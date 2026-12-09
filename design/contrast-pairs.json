@@ -13,6 +13,9 @@
     { "fg": "status.expiredText", "bg": ["panel", "bg", "panel2"], "kind": "text", "use": "'expired 3 days ago', errors, danger button label" },
     { "fg": "text", "bg": ["surface.warn"], "kind": "text", "use": "SyntheticBanner text on its tint" },
     { "fg": "text", "bg": ["surface.danger"], "kind": "text", "use": "OfflineBanner and ErrorState text on their tint" },
+    { "fg": "status.expiredText", "bg": ["surface.danger"], "kind": "text", "use": "'SPIDY won't do this' refusal tag" },
+    { "fg": "accent", "bg": ["surface.accentTint"], "kind": "text", "use": "Permission-level tag (L2/L3/L4) and 'Added by SPIDY' badge" },
+    { "fg": "status.okText", "bg": ["surface.okTint"], "kind": "text", "use": "Ok status tag" },
 
     { "fg": "lineStrong", "bg": ["panel", "panel2", "bg"], "kind": "nontext", "use": "Input, checkbox and switch boundaries" },
     { "fg": "focus", "bg": ["bg", "panel", "panel2"], "kind": "nontext", "use": "Focus ring (drawn with a 2 px offset, so it sits on the surface)" },
@@ -28,7 +31,8 @@
     { "fg": "role.reader", "bg": ["panel"], "kind": "nontext", "use": "Trace dot" },
     { "fg": "role.doer", "bg": ["panel"], "kind": "nontext", "use": "Trace dot" },
     { "fg": "role.watcher", "bg": ["panel"], "kind": "nontext", "use": "Trace dot" },
-    { "fg": "role.gate", "bg": ["panel"], "kind": "nontext", "use": "Trace dot" }
+    { "fg": "role.gate", "bg": ["panel"], "kind": "nontext", "use": "Trace dot" },
+    { "fg": "accent", "bg": ["surface.navActive"], "kind": "nontext", "use": "Active NavBar or rail icon inside its pill" }
   ],
   "forbidden": [
     { "fg": "muted", "bg": "panel2", "why": "4.37:1. Use mutedStrong" },

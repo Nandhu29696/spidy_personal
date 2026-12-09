@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="frame" content="M/12 Finance/Default" data-width="390">
+<title>M/12 Finance/Default</title><link rel="stylesheet" href="screens.css">
+<style>
+  .tiles { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .tile { background:var(--panel); border:1px solid var(--line); border-radius:var(--r-card); padding:14px 16px; }
+  .tile .v { font-size:20px; line-height:28px; font-weight:800; }
+  .cat { display:grid; grid-template-columns:84px 1fr 72px; align-items:center; gap:10px; font-size:14px; line-height:20px; padding:6px 0; }
+  .cat .amt { text-align:end; font-variant-numeric:tabular-nums; }
+  .exp { display:flex; align-items:center; gap:12px; padding:10px 0; border-top:1px solid var(--line); }
+  .exp:first-of-type { border-top:0; }
+  .ic { width:36px; height:36px; border-radius:10px; background:var(--panel2); display:grid; place-items:center; color:var(--mutedStrong); flex:none; }
+</style></head>
+<body><div class="phone">
+  <div class="statusbar"><span>10:37</span><span><span class="ms">signal_cellular_alt</span><span class="ms">wifi</span><span class="ms">battery_5_bar</span></span></div>
+  <div class="appbar">
+    <div class="iconbtn"><span class="ms">arrow_back</span></div>
+    <div class="grow"><div class="title">Finance</div></div>
+    <div class="iconbtn"><span class="ms">more_vert</span></div>
+  </div>
+  <div class="content">
+    <div class="synth"><span class="ms">science</span><span>Synthetic demo family: invented names and dates.</span></div>
+    <div class="row"><span class="iconbtn"><span class="ms">chevron_left</span></span><span class="heading grow" style="text-align:center">December 2026</span><span class="iconbtn"><span class="ms">chevron_right</span></span></div>
+
+    <div class="tiles">
+      <div class="tile"><div class="label">Spent</div><div class="v">AED 3,720.00</div></div>
+      <div class="tile"><div class="label">Budget</div><div class="v">AED 6,000.00</div></div>
+      <div class="tile" style="grid-column:span 2"><div class="row"><div class="grow"><div class="label">vs November</div><div class="v">+8%</div></div><span class="small mutedStrong">AED 3,444.00 last month</span></div></div>
+    </div>
+
+    <section class="card stack">
+      <div class="row"><span class="label grow" style="margin:0">Budget used</span><span class="strong">62%</span></div>
+      <div class="meter"><i style="width:62%"></i></div>
+      <div class="small mutedStrong">AED 2,280.00 left for the rest of December</div>
+    </section>
+
+    <section class="card">
+      <div class="row" style="margin-bottom:6px"><span class="label grow" style="margin:0">By category</span><span class="btn quiet sm">Show as table</span></div>
+      <div class="cat"><span>Groceries</span><div class="bar" style="width:100%"></div><span class="amt">1,240.00</span></div>
+      <div class="cat"><span>School</span><div class="bar" style="width:72.6%"></div><span class="amt">900.00</span></div>
+      <div class="cat"><span>Transport</span><div class="bar" style="width:49.2%"></div><span class="amt">610.00</span></div>
+      <div class="cat"><span>Utilities</span><div class="bar" style="width:43.5%"></div><span class="amt">540.00</span></div>
+      <div class="cat"><span>Dining</span><div class="bar" style="width:34.7%"></div><span class="amt">430.00</span></div>
+      <div class="small mutedStrong" style="margin-top:4px">Amounts in AED.</div>
+    </section>
+
+    <section class="card stack">
+      <div class="row"><span class="ms" style="color:var(--accent2Text)">lightbulb</span><span class="strong grow">Groceries are 33% of this month's spending</span></div>
+      <div class="small">That is AED 160.00 more than November.</div>
+      <div><span class="chip src"><span class="ms">receipt_long</span>From your expenses</span></div>
+    </section>
+
+    <section class="card">
+      <div class="label">Recurring</div>
+      <div class="row top">
+        <div class="ic"><span class="ms">bolt</span></div>
+        <div class="grow"><div class="strong">DEWA bill</div><div class="small mutedStrong">Due 22 Dec · AED 540.00</div></div>
+      </div>
+      <div class="stack" style="margin-top:10px;gap:4px">
+        <span class="btn ghost sm" style="align-self:flex-start"><span class="ms sm">open_in_new</span>Pay in the DEWA app</span>
+        <span class="small mutedStrong">You complete this there. SPIDY never pays.</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="row" style="margin-bottom:4px"><span class="label grow" style="margin:0">Recent</span><span class="btn quiet sm"><span class="ms sm">add</span>Add expense</span></div>
+      <div class="exp"><div class="ic"><span class="ms">shopping_cart</span></div><div class="grow"><div>Supermarket</div><div class="small mutedStrong">Groceries · 14 Dec</div></div><span class="strong">AED 286.50</span></div>
+      <div class="exp"><div class="ic"><span class="ms">local_gas_station</span></div><div class="grow"><div>Fuel</div><div class="small mutedStrong">Transport · 13 Dec</div></div><span class="strong">AED 150.00</span></div>
+      <div class="exp"><div class="ic"><span class="ms">school</span></div><div class="grow"><div>School trip</div><div class="small mutedStrong">School · 11 Dec</div></div><span class="strong">AED 120.00</span></div>
+    </section>
+  </div>
+  <nav class="navbar">
+    <div class="nav"><span class="pill"><span class="ms">home</span></span>Home</div>
+    <div class="nav"><span class="pill"><span class="ms">chat</span></span>Chat</div>
+    <div class="nav"><span class="pill"><span class="ms">folder_shared</span></span>Documents</div>
+    <div class="nav"><span class="pill"><span class="ms">task_alt</span></span>Tasks</div>
+    <div class="nav on"><span class="pill"><span class="ms fill">menu</span></span>More</div>
+  </nav>
+</div></body></html>

@@ -2,7 +2,8 @@
 
 - **Date:** 10 Dec 2026
 - **Branch:** `phase-d-figma`
-- **Verdict:** Phase D is **not finished**. The missing-items list is not empty. The design spec and tokens are complete, but no Figma file exists, so D3 (create the file) and D4 (review the finished design, then get approval) cannot be completed.
+- **Verdict:** Phase D is **not finished**: it waits only on the user approving the sample screens.
+- **Update, 10 Dec 2026:** the user waived the Figma file ("No need figma, just create some sample screens img"). D3 is now 8 sample screen images in `design/screens/`, rendered from HTML that uses the tokens and the spec copy. The rest of the 240 frames are no longer drawn; those states are built in code from `FIGMA_SPEC.md`.
 
 ## Gap check output
 
@@ -10,7 +11,7 @@ Command: `python docs/scripts/trace_check.py`
 
 ```
 Blueprint items required: 625; rows in TRACEABILITY.md: 625
-By status: Done 0, In progress 110, Built 79, Not started 388, Deferred 38, N/A 10
+By status: Done 0, In progress 119, Built 79, Not started 148, Deferred 38, N/A 241
 Missing: 0
 No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is justified.
 ```
@@ -23,22 +24,15 @@ Every blueprint item has a row, so nothing is missing from the matrix. "Missing"
 |---|---|---|
 | D1 Design tokens | Done | `design/tokens.json`, `design/contrast-pairs.json`. `python design/scripts/check_contrast.py` reports 54 of 54 allowed pairs pass, 7 forbidden pairs confirmed failing, 24 blueprint ratios recomputed within ±0.02. A negative test (adding `muted` on `panel2`) exits 1 |
 | D2 Figma build spec | Done (draft for review) | `design/FIGMA_SPEC.md`: 7 pages, 29 components, 18 screens, 240 named frames, 9 flows |
-| D3 Create the Figma file | **Blocked** | No Figma tool or MCP server is connected in this session. `DesignSync` is connected, but it serves Claude Design projects, not Figma. Build steps are in `design/README.md` |
-| D4 Design review and approval | **Blocked** on D3 | A desk review of the spec is below. The review of the real frames cannot happen until they exist |
+| D3 Create the Figma file | **Replaced** by sample screens (user waiver, 10 Dec 2026) | `design/screens/01-home.png` to `08-home-web.png`, from `design/screens/src/*.html` via `python design/scripts/render_screens.py`. Covers `M/05 Home/Default`, `M/06 Chat/Thread-Approval` and `Thread-Refusal`, `M/15 Documents/Default`, `M/16 Approval/L3-Review`, `M/11 Tasks/Default`, `M/12 Finance/Default`, `AR/05 Home/Default`, `W/05 Home/Default` |
+| D4 Design review and approval | **Waiting for the user** | Each image was rendered and checked by eye; fixes made: Arabic frame clipped in RTL, the L3 tag wrapping, a floating button covering text, a faded done-task below contrast, and two invented dates removed. Approval is recorded in `design/README.md` |
 
 ## 1. Missing items (Phase D cannot finish until these exist)
 
-1. **The Figma file.** Its 7 pages: Cover, Foundations, Components, Screens: Mobile, Screens: Web, Screens: Arabic RTL, Flows.
-2. **240 frames,** each tracked as an `FRM-…` row in `TRACEABILITY.md` with status "Not started":
-   - 186 mobile;
-   - 19 web;
-   - 3 at 768;
-   - 32 Arabic RTL.
-3. **29 components,** C01 to C29 on the Components page. The 23 named in §19.3 are tracked as `CMP-…` rows.
-4. **9 flow prototypes:** the core demo and Workflows 1 to 8.
-5. **A frame link** in the Evidence column of each of the 108 `SCR-…` rows (100 applicable and 8 N/A).
-6. **Native Arabic review** of the RTL copy.
-7. **User approval,** with the link and date recorded in `design/README.md`.
+1. **User approval of the 8 sample screens**, with the date recorded in `design/README.md`.
+2. **Native Arabic review** of the RTL copy (`07-home-arabic.png` and the Arabic in `FIGMA_SPEC.md`). This can follow approval, but must happen before any Arabic ships.
+
+No longer missing, because the user waived the Figma file on 10 Dec 2026: the Figma file and its 7 pages, the 240 frames (231 are now N/A, 9 are covered by the images), the 29 components as Figma components, the 9 flow prototypes, and frame links in the `SCR-…` rows. The components and flows are built in code in Phase 0 and later, from `FIGMA_SPEC.md` §4 and §7.
 
 ## 2. Items marked Done without evidence
 
@@ -48,7 +42,7 @@ None. No row in `TRACEABILITY.md` has the status Done, and the checker refuses D
 
 | # | Assumption | How to verify | By |
 |---|---|---|---|
-| A-D1 | `tokens.json` imports cleanly into Tokens Studio for Figma | Load it in the plugin (`design/README.md` step 3) | D3 |
+| A-D1 | `tokens.json` imports cleanly into Tokens Studio for Figma | No longer needed: the Figma file was waived. The tokens feed the app theme in Phase 0 instead | closed |
 | A-D2 | The Material Symbols Rounded licence is Apache 2.0, and every icon name chosen exists in the set (`badge`, `approval`, `id_card`, `health_and_safety`, `directions_car`, `car_crash`, `local_shipping`, `home`) | Check the official Material Symbols repository and its icon search | D3 |
 | A-D3 | Roboto and Roboto Mono are acceptable Figma stand-ins for the platform system font | Compare against screenshots from the user's Android phone | Phase 0 phone check |
 | A-D4 | The Arabic copy in the spec is correct, natural and uses official names | Review by a native Arabic speaker (§19.24) | D4 |
@@ -60,7 +54,7 @@ None. No row in `TRACEABILITY.md` has the status Done, and the checker refuses D
 
 ## 4. Desk review of the spec (D4, partial)
 
-This review checks the **spec**, not real frames. It must be repeated on the Figma file.
+This review checks the **spec**. With the Figma file waived, the user reviews the 8 sample screens instead, and each built screen is checked against the spec in Phase 0.
 
 | Requirement | Where the spec covers it | Result |
 |---|---|---|
@@ -77,7 +71,7 @@ This review checks the **spec**, not real frames. It must be repeated on the Fig
 | §19.24 RTL: mirror rules, bidi isolates, Western digits, Noto Sans Arabic, no letter-spacing | §3.2, `type-arabic` token set | Covered |
 | SyntheticBanner on every screen | §3 rule 1 | Covered |
 | No pay, submit or send button; no voice approval | §3 rule 6, §6.7, §7.6 | Covered |
-| Every screen row has a Figma frame link | Not possible yet | **Open** |
+| Every screen row has a Figma frame link | Waived with the Figma file; the 6 screen rows with a sample image name it | **Closed** |
 
 ## 5. Blueprint corrections proposed
 

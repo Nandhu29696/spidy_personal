@@ -4,13 +4,30 @@
 
 | Item | Value |
 |---|---|
-| Figma file | **Not created yet.** No Figma tool was connected in the session of 10 Dec 2026 |
-| Figma link | none |
-| Approved by | not approved |
-| Approval date | not approved |
+| Figma file | **Waived by the user on 10 Dec 2026** ("No need figma, just create some sample screens img"). No Figma file exists |
+| Stand-in for the Figma file | 8 sample screen images in `design/screens/` (see below), rendered from HTML that uses `tokens.json` and the copy in `FIGMA_SPEC.md` |
+| Sample screens approved by | not approved yet |
+| Approval date | not approved yet |
 | Arabic copy reviewed by a native speaker | no |
 
-**Phase 0 UI work does not start until this table has a link and an approval date.**
+**Phase 0 UI work starts once the user approves the sample screens and this table has an approval date.** `FIGMA_SPEC.md` stays the full design spec: the sample screens cover 8 of its 240 frames, and the rest are built in code straight from the spec.
+
+## Sample screens
+
+| Image | Frame in `FIGMA_SPEC.md` | What it shows |
+|---|---|---|
+| `screens/01-home.png` | `M/05 Home/Default` | Brief, today strip, budget glance, L3 approval card, Ask SPIDY, family documents, trust note, bottom NavBar |
+| `screens/02-chat.png` | `M/06 Chat/Thread-Approval` and `Thread-Refusal` | A renewal proposal with an inline L3 card, then a payment refusal with a DubaiNow hand-off |
+| `screens/03-documents.png` | `M/15 Documents/Default` | All three members' documents with planner status, the next step, and Lina's sponsor block |
+| `screens/04-approval.png` | `M/16 Approval/L3-Review` | The ApprovalSheet: payload, SHA-256 fingerprint, expiry, device signing |
+| `screens/05-tasks.png` | `M/11 Tasks/Default` | My tasks, SPIDY-added tasks, shopping list |
+| `screens/06-finance.png` | `M/12 Finance/Default` | Month totals, category bars, insight, DEWA hand-off (no pay button) |
+| `screens/07-home-arabic.png` | `AR/05 Home/Default` | The Home screen in Arabic, right to left. **The Arabic is a draft and needs a native speaker's review** |
+| `screens/08-home-web.png` | `W/05 Home/Default` | The web layout: side rail, two columns, live trace |
+
+- **Regenerate the images** after changing the HTML in `screens/src/`: `python design/scripts/render_screens.py`. It needs Pillow and an installed Chrome or Edge, and loads fonts and icons from Google Fonts.
+- **All data is synthetic.** Document statuses come from the built planner's output for the Haddad seed. Finance, tasks, calendar and the fingerprint are illustrative.
+- **The approval card's fingerprint is made up** (64 hex characters). It is not the hash of a real payload.
 
 ## What is here
 

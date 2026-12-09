@@ -49,3 +49,10 @@ These are the places where the Figma design (`design/FIGMA_SPEC.md`, `design/tok
 | DD-24 | Arabic copy in FIGMA_SPEC is drafted by the assistant and must be reviewed by a native Arabic speaker before approval (§19.24 Arabic QA). Arabic AI replies carry a "تجريبي" (beta) chip | blueprint |
 | DD-25 | Usage example "312 of 600 AI actions", matching §21.3, instead of §19.21's "312 of 500" (DIS-06) | design |
 | DD-26 | Subscription plan change and cancel are L4 with step-up, following §14.10 rather than §19.22's "n/a" (DIS-07) | design, confirm in Phase 3 |
+
+## Process
+
+| ID | Decision | Type |
+|---|---|---|
+| DD-27 | No Figma file. On 10 Dec 2026 the user said "No need figma, just create some sample screens img". The 8 images in `design/screens/` stand in for the Figma file, and `FIGMA_SPEC.md` stays the full spec that the app is built from (ADR 0003) | user decision |
+| DD-28 | Three tints added as tokens for the sample screens: `surface.accentTint` #EAF5F3 (permission tags, "Added by SPIDY"), `surface.okTint` #E2F3EB and `surface.navActive` #D6ECE8. All three are in `contrast-pairs.json` and pass | design |
