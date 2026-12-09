@@ -1,0 +1,42 @@
+{
+  "_about": "Every foreground/background pair the design allows. 'text' pairs need 4.5:1 (WCAG 2.2 SC 1.4.3), 'nontext' pairs need 3:1 (SC 1.4.11). A pair that is not listed here is not allowed in a frame. Checked by design/scripts/check_contrast.py.",
+  "pairs": [
+    { "fg": "text", "bg": ["panel", "bg", "panel2"], "kind": "text", "use": "Body text" },
+    { "fg": "mutedStrong", "bg": ["panel", "bg", "panel2"], "kind": "text", "use": "Secondary text anywhere; placeholders in inputs" },
+    { "fg": "muted", "bg": ["panel", "bg"], "kind": "text", "use": "Secondary text on cards and page only" },
+    { "fg": "accent", "bg": ["panel", "bg"], "kind": "text", "use": "Links and the SPIDY PERSONAL eyebrow" },
+    { "fg": "onAccent", "bg": ["accent"], "kind": "text", "use": "Primary button label, brief card text and eyebrow" },
+    { "fg": "accent2Text", "bg": ["panel", "bg", "panel2"], "kind": "text", "use": "Planner role name in the trace" },
+    { "fg": "status.okText", "bg": ["panel", "bg", "panel2"], "kind": "text", "use": "'All good. Nothing to renew.' and valid labels" },
+    { "fg": "status.dueText", "bg": ["panel", "bg", "panel2"], "kind": "text", "use": "'expires in 26 days'" },
+    { "fg": "status.urgentText", "bg": ["panel", "bg", "panel2"], "kind": "text", "use": "Urgent and blocked lines, over-budget line" },
+    { "fg": "status.expiredText", "bg": ["panel", "bg", "panel2"], "kind": "text", "use": "'expired 3 days ago', errors, danger button label" },
+    { "fg": "text", "bg": ["surface.warn"], "kind": "text", "use": "SyntheticBanner text on its tint" },
+    { "fg": "text", "bg": ["surface.danger"], "kind": "text", "use": "OfflineBanner and ErrorState text on their tint" },
+
+    { "fg": "lineStrong", "bg": ["panel", "panel2", "bg"], "kind": "nontext", "use": "Input, checkbox and switch boundaries" },
+    { "fg": "focus", "bg": ["bg", "panel", "panel2"], "kind": "nontext", "use": "Focus ring (drawn with a 2 px offset, so it sits on the surface)" },
+    { "fg": "accent", "bg": ["panel", "bg", "panel2"], "kind": "nontext", "use": "Primary button fill, switch on-state, mic button" },
+    { "fg": "status.ok", "bg": ["panel", "bg"], "kind": "nontext", "use": "Valid dot and icon" },
+    { "fg": "status.due", "bg": ["panel", "bg"], "kind": "nontext", "use": "Due dot and icon (darkened)" },
+    { "fg": "status.urgent", "bg": ["panel", "bg"], "kind": "nontext", "use": "Urgent dot and icon" },
+    { "fg": "status.expired", "bg": ["panel", "bg", "panel2"], "kind": "nontext", "use": "Expired dot, danger button border" },
+    { "fg": "role.listener", "bg": ["panel"], "kind": "nontext", "use": "Trace dot" },
+    { "fg": "role.guardian", "bg": ["panel"], "kind": "nontext", "use": "Trace dot" },
+    { "fg": "role.spidy", "bg": ["panel"], "kind": "nontext", "use": "Trace dot" },
+    { "fg": "role.planner", "bg": ["panel"], "kind": "nontext", "use": "Trace dot" },
+    { "fg": "role.reader", "bg": ["panel"], "kind": "nontext", "use": "Trace dot" },
+    { "fg": "role.doer", "bg": ["panel"], "kind": "nontext", "use": "Trace dot" },
+    { "fg": "role.watcher", "bg": ["panel"], "kind": "nontext", "use": "Trace dot" },
+    { "fg": "role.gate", "bg": ["panel"], "kind": "nontext", "use": "Trace dot" }
+  ],
+  "forbidden": [
+    { "fg": "muted", "bg": "panel2", "why": "4.37:1. Use mutedStrong" },
+    { "fg": "accent", "bg": "panel2", "why": "4.44:1 as text. Use text, or bold 14 px or larger" },
+    { "fg": "accent2", "bg": "panel", "why": "2.93:1. Decoration only" },
+    { "fg": "#C58A00", "bg": "panel", "why": "Built due colour, 2.996:1. Replaced by status.due #B07B00" },
+    { "fg": "line", "bg": "panel", "why": "1.36:1. Card borders only, never an input boundary" },
+    { "fg": "onAccent", "bg": "status.due", "why": "White initials on the built due avatar. Avatar moves to a neutral fill with a status ring" },
+    { "fg": "#FFFFFFCC", "bg": "accent", "why": "Built brief-card eyebrow at 80% white. Use solid onAccent" }
+  ]
+}
