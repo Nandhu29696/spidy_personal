@@ -1,0 +1,31 @@
+# Render Blueprint for SPIDY Personal (free plan): one Docker service serving the
+# React Native web app at "/" and the API at /api/v1. Secrets are NOT stored
+# here: Render asks for the values marked `sync: false` when the Blueprint is created.
+services:
+  - type: web
+    name: spidy-personal
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: false
+    envVars:
+      - key: SPIDY_ENVIRONMENT
+        value: production
+      - key: SPIDY_JWT_SECRET
+        generateValue: true
+      - key: SPIDY_DATABASE_URL
+        sync: false # Neon connection string (its own database)
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: GEMINI_FALLBACK_MODEL
+        value: gemini-3-flash-preview
+      - key: SPIDY_NONCE_CACHE_BACKEND
+        value: memory
+      - key: SPIDY_INTEGRITY_VERIFIER
+        value: dev
+      - key: SPIDY_AI_REQUESTS_PER_HOUR
+        value: "60"

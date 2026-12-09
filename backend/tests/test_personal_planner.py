@@ -1,0 +1,56 @@
+"""Personal edition planner: everyday documents, gates inside one person,
+and a dependant's visa held behind the sponsor's visa."""
+
+from datetime import date, timedelta
+
+from app.compliance.planner import DocInput, SponsorInfo, plan_for_person
+
+TODAY = date(2026, 12, 9)
+
+
+def d(doc_type: str, days: int) -> DocInput:
+    return DocInput(doc_type, TODAY + timedelta(days=days))
+
+
+def order(plan):
+    return [s.doc_type for s in plan.steps]
+
+
+def test_health_insurance_is_renewed_before_the_visa():
+    plan = plan_for_person("Omar", [d("passport", 900), d("residence_visa", 20), d("emirates_id", 20), d("health_insurance", 25)], TODAY)
+    assert order(plan) == ["health_insurance", "residence_visa", "emirates_id"]
+    visa = next(s for s in plan.steps if s.doc_type == "residence_visa")
+    assert visa.blocked_by == "health_insurance"
+
+
+def test_car_insurance_gates_registration():
+    plan = plan_for_person("Omar", [d("passport", 900), d("residence_visa", 600), d("vehicle_registration", 12), d("vehicle_insurance", 20)], TODAY)
+    assert order(plan) == ["vehicle_insurance", "vehicle_registration"]
+
+
+def test_dependant_visa_waits_for_sponsor():
+    omar = plan_for_person("Omar", [d("passport", 900), d("residence_visa", 25), d("emirates_id", 25)], TODAY, is_sponsor=True)
+    sponsor_visa = next(x for x in omar.documents if x.doc_type == "residence_visa")
+    sara = plan_for_person(
+        "Sara", [d("passport", 900), d("residence_visa", 28), d("emirates_id", 28)], TODAY, sponsor=SponsorInfo("Omar", sponsor_visa)
+    )
+    visa = next(s for s in sara.steps if s.doc_type == "residence_visa")
+    assert visa.blocked_by == "sponsor:Omar"
+    assert "Omar's residence visa is renewed first" in visa.reason
+    assert "depend on this one" in next(s for s in omar.steps if s.doc_type == "residence_visa").reason
+
+
+def test_dependant_not_blocked_when_sponsor_visa_is_fine():
+    ok_visa = plan_for_person("Omar", [d("residence_visa", 700)], TODAY).documents[0]
+    sara = plan_for_person("Sara", [d("passport", 900), d("residence_visa", 20)], TODAY, sponsor=SponsorInfo("Omar", ok_visa))
+    assert next(s for s in sara.steps if s.doc_type == "residence_visa").blocked_by is None
+
+
+def test_everything_ok_gives_no_steps():
+    plan = plan_for_person("Maria", [d("passport", 900), d("residence_visa", 400), d("emirates_id", 400), d("driving_licence", 300)], TODAY)
+    assert plan.steps == [] and plan.severity == "ok"
+
+
+def test_expired_child_passport_is_expired_severity():
+    plan = plan_for_person("Adam", [d("passport", -3)], TODAY)
+    assert plan.severity == "expired" and order(plan) == ["passport"]

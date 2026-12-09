@@ -1,0 +1,97 @@
+"""Reminder tools (§14 V1 scope: a reminder with a date, no Important Days
+intelligence). `reminder_create` is Level 1 (no confirmation, §8.1);
+`reminder_delete` is Level 3 — its handler still just deletes when called,
+but the orchestrator (app/agent/service.py) never calls a Level 3+ handler
+directly from a model turn. It creates a PendingAction instead and only
+invokes this handler from POST /api/v1/actions/{id}/authorize.
+"""
+
+import uuid
+from datetime import datetime, timezone
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.db.models.reminder import Reminder
+from app.tools.base import SimpleToolSpec, ToolContext, ToolResult
+
+
+async def _create_handler(args: dict, context: ToolContext, db: AsyncSession) -> ToolResult:
+    title = (args.get("title") or "").strip()
+    due_at_raw = args.get("due_at")
+    if not title or not due_at_raw:
+        return ToolResult(ok=False, data={"error": "missing_fields"}, spoken_hint="I need a title and a date for that.")
+
+    try:
+        due_at = datetime.fromisoformat(due_at_raw)
+        if due_at.tzinfo is None:
+            due_at = due_at.replace(tzinfo=timezone.utc)
+    except ValueError:
+        return ToolResult(ok=False, data={"error": "invalid_due_at"}, spoken_hint="I couldn't understand that date.")
+
+    reminder = Reminder(
+        user_id=context.user_id,
+        title=title,
+        due_at=due_at,
+        recurrence=args.get("recurrence"),
+        created_via="agent",
+    )
+    db.add(reminder)
+    await db.commit()
+    await db.refresh(reminder)
+
+    return ToolResult(
+        ok=True,
+        data={"reminder_id": str(reminder.id), "title": title, "due_at": due_at.isoformat()},
+        spoken_hint=f"Reminder set: {title}.",
+    )
+
+
+async def _delete_handler(args: dict, context: ToolContext, db: AsyncSession) -> ToolResult:
+    reminder_id_raw = args.get("reminder_id")
+    try:
+        reminder_id = uuid.UUID(reminder_id_raw)
+    except (TypeError, ValueError):
+        return ToolResult(ok=False, data={"error": "invalid_reminder_id"}, spoken_hint="I couldn't find that reminder.")
+
+    reminder = await db.scalar(
+        select(Reminder).where(Reminder.id == reminder_id, Reminder.user_id == context.user_id)
+    )
+    if reminder is None or reminder.status == "deleted":
+        return ToolResult(ok=False, data={"error": "not_found"}, spoken_hint="I couldn't find that reminder.")
+
+    reminder.status = "deleted"
+    await db.commit()
+
+    return ToolResult(ok=True, data={"reminder_id": str(reminder_id)}, spoken_hint=f"Deleted: {reminder.title}.")
+
+
+REMINDER_CREATE_TOOL = SimpleToolSpec(
+    tool_id="reminder_create",
+    description="Create a reminder with a title and a due date/time (ISO 8601).",
+    input_schema={
+        "type": "object",
+        "properties": {
+            "title": {"type": "string"},
+            "due_at": {"type": "string", "description": "ISO 8601 date-time"},
+            "recurrence": {"type": "string", "description": "Optional recurrence rule, e.g. 'yearly'"},
+        },
+        "required": ["title", "due_at"],
+    },
+    risk_level=1,
+    handler=_create_handler,
+    agent="doer",
+)
+
+REMINDER_DELETE_TOOL = SimpleToolSpec(
+    tool_id="reminder_delete",
+    description="Delete an existing reminder by id.",
+    input_schema={
+        "type": "object",
+        "properties": {"reminder_id": {"type": "string"}},
+        "required": ["reminder_id"],
+    },
+    risk_level=3,
+    handler=_delete_handler,
+    agent="doer",
+)

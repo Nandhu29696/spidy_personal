@@ -1,0 +1,226 @@
+"""Gemini text + function-calling provider (§6.1, §19.5: integrate the model,
+own the interface). This is a plain `generateContent` REST call — **not**
+the realtime Gemini *Live* audio API §6.3 names for the dev-stage voice
+provider; that needs an actual audio session (dev order steps 4-8) that
+doesn't exist yet. See backend/README.md for why a text provider was built
+first.
+
+CONFIDENCE NOTE: the request/response shape for `system_instruction`,
+`contents[].role/parts[].text`, and `tools[].functionDeclarations` matches
+Google's documented `generateContent` contract closely enough that this
+should work as written. The one part built from memory without being able
+to test it — the exact shape of a `functionResponse` part sent back after a
+tool call (`{"role": "user", "parts": [{"functionResponse": {...}}]}` below)
+— is the piece most likely to need a small correction against Google's
+current docs during the first real smoke test with a live API key. Nothing
+in this file has been run against the live Gemini API.
+"""
+
+import asyncio
+import re
+import uuid
+
+import httpx
+from fastapi import HTTPException, status
+
+from app.core.config import get_settings
+from app.providers.llm import ConversationTurn, LLMResponse, ToolCall, ToolDeclaration
+
+_DEFAULT_MODEL = "gemini-3.5-flash"  # override with GEMINI_MODEL; 2.0/2.5-flash returned 404 for our key on 2026-12-09
+
+
+def _turn_to_gemini_content(turn: ConversationTurn) -> dict:
+    if turn.role == "user" and turn.text is not None:
+        return {"role": "user", "parts": [{"text": turn.text}]}
+    if turn.role == "model" and turn.text is not None:
+        return {"role": "model", "parts": [{"text": turn.text}]}
+    if turn.role == "model" and turn.tool_call is not None:
+        part = {"functionCall": {"name": turn.tool_call.name, "args": turn.tool_call.args}}
+        if turn.tool_call.thought_signature:
+            part["thoughtSignature"] = turn.tool_call.thought_signature
+        return {"role": "model", "parts": [part]}
+    if turn.role == "tool":
+        # See the CONFIDENCE NOTE above — least-certain part of this file.
+        return {
+            "role": "user",
+            "parts": [{"functionResponse": {"name": turn.tool_name, "response": {"content": turn.tool_response}}}],
+        }
+    raise ValueError(f"Malformed conversation turn: {turn}")
+
+
+_MAX_RETRY_WAIT_SECONDS = 8.0
+
+
+def _retry_delay_seconds(response: httpx.Response) -> float:
+    """Reads Google's RetryInfo ("retryDelay": "17s") or Retry-After; capped
+    so a voice turn never stalls for long. Defaults to 2 s."""
+    delay = 2.0
+    header = response.headers.get("retry-after")
+    if header and header.replace(".", "", 1).isdigit():
+        delay = float(header)
+    else:
+        match = re.search(r'"retryDelay"\s*:\s*"([\d.]+)s"', response.text)
+        if match:
+            delay = float(match.group(1))
+    return max(0.5, min(delay, _MAX_RETRY_WAIT_SECONDS))
+
+
+# Google's documented placeholder for function calls whose signature came from
+# another model (or none): Gemini 3 rejects a missing signature with HTTP 400
+# (verified live 2026-12-09) but accepts this value.
+_SKIP_SIGNATURE = "skip_thought_signature_validator"
+
+
+def _without_signatures(history: list[ConversationTurn]) -> list[ConversationTurn]:
+    import dataclasses
+
+    return [
+        dataclasses.replace(t, tool_call=dataclasses.replace(t.tool_call, thought_signature=_SKIP_SIGNATURE)) if t.tool_call else t
+        for t in history
+    ]
+
+
+def _contents(history: list[ConversationTurn]) -> list[dict]:
+    """Consecutive turns with the same role are merged into one content, so
+    parallel function calls and their responses travel together as Gemini
+    expects (one model content with N calls, one user content with N responses)."""
+    contents: list[dict] = []
+    for turn in history:
+        content = _turn_to_gemini_content(turn)
+        if contents and contents[-1]["role"] == content["role"]:
+            contents[-1]["parts"].extend(content["parts"])
+        else:
+            contents.append(content)
+    return contents
+
+
+class GeminiProvider:
+    def __init__(
+        self,
+        *,
+        api_key: str,
+        model: str,
+        fallback_model: str | None = None,
+        thinking_level: str | None = None,
+        timeout_seconds: float = 45.0,
+    ) -> None:
+        self._api_key = api_key
+        self._model = model
+        self._fallback_model = fallback_model if fallback_model and fallback_model != model else None
+        self._thinking_level = thinking_level
+        self._timeout = timeout_seconds
+
+    async def complete(
+        self, *, system_prompt: str, history: list[ConversationTurn], tools: list[ToolDeclaration]
+    ) -> LLMResponse:
+        """Primary model first; on timeout or a provider error, the fallback
+        model once. The model that answered is reported in `usage["model"]`.
+        Thought signatures are model-specific, so a fallback call that
+        continues a primary model's tool round replaces them with Google's
+        documented placeholder."""
+        try:
+            return await self._complete_with(self._model, system_prompt, history, tools)
+        except (httpx.TimeoutException, httpx.TransportError, HTTPException):
+            if self._fallback_model is None:
+                raise
+            return await self._complete_with(self._fallback_model, system_prompt, history, tools)
+
+    async def _complete_with(
+        self, model: str, system_prompt: str, history: list[ConversationTurn], tools: list[ToolDeclaration]
+    ) -> LLMResponse:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+
+        body = {
+            "system_instruction": {"parts": [{"text": system_prompt}]},
+            "contents": _contents(history) if model == self._model else _contents(_without_signatures(history)),
+        }
+        if self._thinking_level and model == self._model:
+            body["generationConfig"] = {"thinkingConfig": {"thinkingLevel": self._thinking_level}}
+        if tools:
+            body["tools"] = [
+                {
+                    "functionDeclarations": [
+                        {"name": t.name, "description": t.description, "parameters": t.parameters} for t in tools
+                    ]
+                }
+            ]
+
+        response = await self._post(url, body)
+
+        payload = response.json()
+        meta = payload.get("usageMetadata") or {}
+        usage = {
+            "model": model,
+            "prompt_tokens": meta.get("promptTokenCount", 0),
+            "output_tokens": meta.get("candidatesTokenCount", 0) + meta.get("thoughtsTokenCount", 0),
+            "total_tokens": meta.get("totalTokenCount", 0),
+        }
+        candidates = payload.get("candidates") or []
+        if not candidates:
+            return LLMResponse(text=None, tool_calls=[], usage=usage)
+
+        parts = candidates[0].get("content", {}).get("parts", [])
+        text_parts = [p["text"] for p in parts if "text" in p]
+        tool_calls = [
+            ToolCall(
+                call_id=str(uuid.uuid4()),
+                name=p["functionCall"]["name"],
+                args=p["functionCall"].get("args", {}),
+                thought_signature=p.get("thoughtSignature"),
+            )
+            for p in parts
+            if "functionCall" in p
+        ]
+
+        return LLMResponse(text=" ".join(text_parts) if text_parts else None, tool_calls=tool_calls, usage=usage)
+
+    async def _post(self, url: str, body: dict) -> httpx.Response:
+        # API key in a header, not the query string, so it never lands in URL logs.
+        async with httpx.AsyncClient(timeout=self._timeout) as client:
+            response = await client.post(url, headers={"x-goog-api-key": self._api_key}, json=body)
+            if response.status_code in (429, 503):
+                # Quota / overload: wait what Google suggests (capped), retry once.
+                await asyncio.sleep(_retry_delay_seconds(response))
+                response = await client.post(url, headers={"x-goog-api-key": self._api_key}, json=body)
+        if response.status_code != 200:
+            raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"The AI provider is unavailable right now ({response.status_code})")
+        return response
+
+    async def extract_json(self, *, prompt: str, image: bytes, mime_type: str, schema: dict) -> dict:
+        """Multimodal, schema-constrained extraction (used by the Reader)."""
+        import base64
+        import json
+
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{self._model}:generateContent"
+        body = {
+            "contents": [
+                {
+                    "role": "user",
+                    "parts": [
+                        {"text": prompt},
+                        {"inline_data": {"mime_type": mime_type, "data": base64.b64encode(image).decode("ascii")}},
+                    ],
+                }
+            ],
+            "generationConfig": {"responseMimeType": "application/json", "responseSchema": schema, "temperature": 0},
+        }
+        payload = (await self._post(url, body)).json()
+        try:
+            text = payload["candidates"][0]["content"]["parts"][0]["text"]
+            data = json.loads(text)
+        except (KeyError, IndexError, ValueError):
+            return {}
+        return data if isinstance(data, dict) else {}
+
+
+def get_llm_provider() -> GeminiProvider:
+    settings = get_settings()
+    if not settings.gemini_api_key:
+        raise HTTPException(status.HTTP_501_NOT_IMPLEMENTED, "GEMINI_API_KEY is not configured on this server")
+    return GeminiProvider(
+        api_key=settings.gemini_api_key,
+        model=settings.gemini_model or _DEFAULT_MODEL,
+        fallback_model=settings.gemini_fallback_model,
+        thinking_level=settings.gemini_thinking_level,
+        timeout_seconds=settings.gemini_timeout_seconds,
+    )

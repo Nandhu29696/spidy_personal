@@ -1,0 +1,23 @@
+from app.tools.base import ToolContext, ToolRegistry, ToolResult
+from app.tools.compliance import (
+    COMPLIANCE_OVERVIEW_TOOL,
+    PREPARE_RENEWAL_PACK_TOOL,
+    RENEWAL_PLAN_TOOL,
+)
+from app.tools.datetime_tool import DATETIME_NOW_TOOL
+from app.tools.reminders import REMINDER_CREATE_TOOL, REMINDER_DELETE_TOOL
+
+
+def build_default_registry() -> ToolRegistry:
+    """The P0 tool set (§19.2), minus route_distance/route_duration/web_search/
+    alarm/app_launch — not implemented yet, see backend/README.md."""
+    registry = ToolRegistry()
+    domain = (COMPLIANCE_OVERVIEW_TOOL, RENEWAL_PLAN_TOOL, PREPARE_RENEWAL_PACK_TOOL)
+    for tool in (
+        DATETIME_NOW_TOOL, REMINDER_CREATE_TOOL, REMINDER_DELETE_TOOL, *domain,
+    ):
+        registry.register(tool)
+    return registry
+
+
+__all__ = ["ToolContext", "ToolRegistry", "ToolResult", "build_default_registry"]

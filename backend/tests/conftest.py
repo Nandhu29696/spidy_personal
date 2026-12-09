@@ -1,0 +1,64 @@
+"""Test fixtures. Runs against an in-memory SQLite database (via aiosqlite),
+never against the real Postgres/Redis config — that lets the auth + device
+registration flow be verified even without Docker installed (§25.0), while
+staying isolated from the dev .env entirely."""
+
+from collections.abc import AsyncGenerator
+
+import pytest_asyncio
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import StaticPool
+
+from app.db.base import Base
+from app.db.models import (  # noqa: F401 — registers tables
+    Device,
+    OAuthAccount,
+    Passkey,
+    PendingAction,
+    RefreshToken,
+    Reminder,
+    User,
+)
+from app.db.session import get_db
+from app.main import app
+from app.security.integrity import DevIntegrityVerifier, get_integrity_verifier
+from app.security.nonce_cache import InMemoryNonceCache, get_nonce_cache
+
+
+@pytest_asyncio.fixture
+async def db_session() -> AsyncGenerator[AsyncSession, None]:
+    engine = create_async_engine(
+        "sqlite+aiosqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+
+    session_maker = async_sessionmaker(bind=engine, expire_on_commit=False, class_=AsyncSession)
+    async with session_maker() as session:
+        yield session
+
+    await engine.dispose()
+
+
+@pytest_asyncio.fixture
+async def client(db_session: AsyncSession) -> AsyncGenerator[AsyncClient, None]:
+    async def _get_db_override() -> AsyncGenerator[AsyncSession, None]:
+        yield db_session
+
+    # One shared instance across the whole test's requests — a fresh
+    # InMemoryNonceCache() per call would make replay detection impossible
+    # to observe (every request would look like the first).
+    shared_nonce_cache = InMemoryNonceCache()
+
+    app.dependency_overrides[get_db] = _get_db_override
+    app.dependency_overrides[get_nonce_cache] = lambda: shared_nonce_cache
+    app.dependency_overrides[get_integrity_verifier] = lambda: DevIntegrityVerifier()
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        yield ac
+
+    app.dependency_overrides.clear()

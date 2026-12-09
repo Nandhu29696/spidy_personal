@@ -1,0 +1,267 @@
+"""Agent orchestration loop (§19.1's three-tier router, tier 3 only here).
+Ties §6's LLMProvider to §19's tool engine:
+
+    User text -> Guardian (code, before the LLM) -> LLM (with tool specs) -> tool_calls?
+        level 0-2: execute now, feed results back to the LLM for final phrasing
+        level 3+:  do NOT execute -- build the exact payload, create a
+                   PendingAction bound to its hash, stop, ask for approval
+
+This is the one place that enforces "the LLM never decides its own
+permissions" (§3.1, §19.4) for the agent: a Level 3+ tool_call from the
+model is intercepted here and never reaches `ToolRegistry.invoke`.
+
+Every step is recorded as an AgentEvent (the activity trace), and the last
+few text turns are kept as short-term memory.
+"""
+
+import dataclasses
+import time
+import uuid
+from datetime import timedelta
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.compliance.guard import check_request
+from app.compliance.service import Trace, payload_hash, uae_today
+from app.core.time import is_past, utcnow
+from app.db.models.compliance import ConversationMessage
+from app.db.models.pending_action import PendingAction
+from app.db.models.reminder import Reminder
+from app.providers.llm import ConversationTurn, LLMProvider, ToolDeclaration
+from app.tools import ToolContext, ToolRegistry
+
+_SYSTEM_PROMPT = (
+    "You are SPIDY, a voice-first personal assistant for a family living in the UAE. "
+    "You keep the family's documents on track: passports, residence visas, Emirates IDs, health insurance, "
+    "driving licences, car insurance and registration, and the tenancy contract. The user is the family's "
+    "visa sponsor; 'me' or 'my' means the family member whose relationship is self. "
+    "Speak warmly and briefly: at most three short sentences, because your replies are spoken aloud. "
+    "Use tools for every fact about people, documents, dates and deadlines; never guess them. "
+    "When the user asks you to sort out, handle, take care of, prepare or get ready someone's renewals, they "
+    "want it done: call prepare_renewal_pack for that one person (employee='me' for the user's own "
+    "renewals), once per person they named; do not just describe the plan. The user must approve the pack on "
+    "their phone, so say it is waiting for approval, never that it is done. "
+    "You cannot pay fees, submit government applications or send messages yourself, and you have no "
+    "official connection to any government system; say so plainly if asked. "
+    "Rules you quote are SPIDY's planning policy; suggest checking the official portal. Explain order exactly "
+    "as the plan's blocked_by fields say; blocked_by 'sponsor:<name>' means that person's visa comes first. "
+    "Only call tools you were given; never claim something happened unless a tool confirmed it. "
+    "Today's date in the UAE is {today}."
+)
+
+_MAX_TOOL_ROUNDS = 6
+_MEMORY_TURNS = 10
+_PENDING_ACTION_TTL_SECONDS = 60  # default 60 s pending window (SPIDY_BUILD_PLAN.md section 8.1, Level 3)
+
+
+@dataclasses.dataclass
+class AgentTurnResult:
+    reply: str
+    pending_action_id: uuid.UUID | None = None
+    run_id: uuid.UUID | None = None
+    trace: list = dataclasses.field(default_factory=list)
+    pending_action: PendingAction | None = None
+
+
+async def _confirmation_summary(tool_id: str, args: dict, db: AsyncSession) -> str:
+    if tool_id == "reminder_delete":
+        reminder_id_raw = args.get("reminder_id")
+        try:
+            reminder = await db.get(Reminder, uuid.UUID(reminder_id_raw))
+        except (TypeError, ValueError):
+            reminder = None
+        title = reminder.title if reminder else "that reminder"
+        return f"Delete reminder '{title}'?"
+    return f"Run {tool_id} with {args}?"
+
+
+async def _load_memory(db: AsyncSession, user_id: uuid.UUID) -> list[ConversationTurn]:
+    rows = (
+        await db.scalars(
+            select(ConversationMessage)
+            .where(ConversationMessage.user_id == user_id)
+            .order_by(ConversationMessage.created_at.desc())
+            .limit(_MEMORY_TURNS)
+        )
+    ).all()
+    return [ConversationTurn(role=r.role, text=r.text) for r in reversed(rows)]
+
+
+def _remember(db: AsyncSession, user_id: uuid.UUID, user_text: str, reply: str) -> None:
+    # Explicit, strictly increasing timestamps: both rows are written in the
+    # same instant, and memory is read back in created_at order.
+    now = utcnow()
+    db.add(ConversationMessage(user_id=user_id, role="user", text=user_text[:4000], created_at=now))
+    db.add(ConversationMessage(user_id=user_id, role="model", text=reply[:4000], created_at=now + timedelta(milliseconds=1)))
+
+
+async def _existing_pending(db: AsyncSession, user_id: uuid.UUID, digest: str) -> PendingAction | None:
+    """Duplicate proposal (same payload, still awaiting approval) -> reuse it."""
+    rows = (
+        await db.scalars(
+            select(PendingAction).where(
+                PendingAction.user_id == user_id,
+                PendingAction.payload_hash == digest,
+                PendingAction.status == "pending",
+            )
+        )
+    ).all()
+    return next((r for r in rows if not is_past(r.expires_at)), None)
+
+
+def _brief(data: dict) -> dict:
+    """A small, display-safe slice of a tool result for the activity trace."""
+    keep = {}
+    for key, value in data.items():
+        if key in ("calendar_ics",):
+            continue
+        if isinstance(value, (str, int, float, bool)) or value is None:
+            keep[key] = value
+        elif isinstance(value, list):
+            keep[key] = f"{len(value)} item(s)"
+    return keep
+
+
+async def create_proposal(spec, tool_id: str, raw_args: dict, context: ToolContext, db: AsyncSession, trace: Trace):
+    """Level 3+: never execute. Build the exact payload (via the tool's
+    `prepare`), bind it to its hash and create (or reuse) a PendingAction.
+    Returns (pending, summary, None) or (None, None, error_dict). Shared by
+    the agent loop and the MCP server, so there is one approval path."""
+    args, summary = raw_args, None
+    if spec.prepare is not None:
+        proposal = await spec.prepare(raw_args, context, db)
+        if proposal.error is not None:
+            trace.add(spec.agent, "tool_result", f"{tool_id}: {proposal.error.get('error')}", proposal.error)
+            return None, None, proposal.error
+        args, summary = proposal.args, proposal.summary
+    if summary is None:
+        summary = await _confirmation_summary(tool_id, args, db)
+
+    digest = payload_hash(tool_id, args) if spec.prepare is not None else None
+    pending = await _existing_pending(db, context.user_id, digest) if digest else None
+    if pending is None:
+        ttl = spec.approval_ttl_seconds if spec.prepare is not None else _PENDING_ACTION_TTL_SECONDS
+        pending = PendingAction(
+            user_id=context.user_id,
+            device_id=context.device_id,
+            tool_id=tool_id,
+            args=args,
+            level=spec.risk_level,
+            spoken_summary=summary[:500],
+            expires_at=utcnow() + timedelta(seconds=ttl),
+            payload_hash=digest,
+        )
+        db.add(pending)
+        await db.flush()
+    trace.add(
+        "guardian",
+        "approval_requested",
+        f"Approval needed: {tool_id}",
+        {"action_id": str(pending.id), "payload_hash": digest, "level": spec.risk_level},
+    )
+    return pending, summary, None
+
+
+async def run_agent_turn(
+    *,
+    user_text: str,
+    context: ToolContext,
+    llm: LLMProvider,
+    tools: ToolRegistry,
+    db: AsyncSession,
+) -> AgentTurnResult:
+    trace = Trace(db, context.user_id)
+    trace.add("listener", "heard", user_text[:300])
+
+    def finish(reply: str, pending: PendingAction | None = None) -> AgentTurnResult:
+        trace.add("spidy", "replied", reply[:300], {"total_ms": trace.elapsed_ms()})
+        _remember(db, context.user_id, user_text, reply)
+        return AgentTurnResult(
+            reply=reply,
+            pending_action_id=pending.id if pending else None,
+            run_id=trace.run_id,
+            trace=trace.steps,
+            pending_action=pending,
+        )
+
+    decision = check_request(user_text)
+    if decision.blocked:
+        trace.add("guardian", "refused", f"Blocked: {decision.category}", {"category": decision.category})
+        result = finish(decision.reply)
+        await db.commit()
+        return result
+    trace.add("guardian", "allowed", "Request is within SPIDY's allowed actions")
+    # Steps are committed as they happen so consoles polling /compliance/activity
+    # see the run progress live, not only when it ends.
+    await db.commit()
+
+    tool_declarations = [
+        ToolDeclaration(name=spec.tool_id, description=spec.description, parameters=spec.input_schema)
+        for spec in tools.list_tools()
+    ]
+    history: list[ConversationTurn] = await _load_memory(db, context.user_id)
+    history.append(ConversationTurn(role="user", text=user_text))
+    system_prompt = _SYSTEM_PROMPT.format(today=uae_today().isoformat())
+
+    for _ in range(_MAX_TOOL_ROUNDS):
+        started = time.perf_counter()
+        try:
+            response = await llm.complete(system_prompt=system_prompt, history=history, tools=tool_declarations)
+        except Exception as exc:  # noqa: BLE001 — any provider failure degrades the same way
+            trace.add("spidy", "model_error", "The reasoning model was unavailable",
+                      {"error": type(exc).__name__, "message": str(getattr(exc, "detail", "") or exc)[:200]})
+            result = finish("I couldn't reach my reasoning model just now. Nothing was changed; please try again.")
+            await db.commit()
+            return result
+        think_ms = int((time.perf_counter() - started) * 1000)
+
+        if not response.tool_calls:
+            trace.add("spidy", "thought", "Composed the answer", {"usage": response.usage}, duration_ms=think_ms)
+            result = finish(response.text or "I don't have a response for that.")
+            await db.commit()
+            return result
+
+        trace.add(
+            "spidy",
+            "thought",
+            "Chose " + ", ".join(c.name for c in response.tool_calls),
+            {"tools": [c.name for c in response.tool_calls], "args": [c.args for c in response.tool_calls],
+             "usage": response.usage},
+            duration_ms=think_ms,
+        )
+        await db.commit()
+
+        for call in response.tool_calls:
+            history.append(ConversationTurn(role="model", tool_call=call))
+            spec = tools.get(call.name)
+            if spec is None:
+                trace.add("guardian", "rejected", f"Unknown tool {call.name}")
+                history.append(ConversationTurn(role="tool", tool_name=call.name, tool_response={"error": "unknown_tool"}))
+                continue
+
+            if spec.risk_level >= 3:
+                pending, summary, error = await create_proposal(spec, call.name, call.args, context, db, trace)
+                if error is not None:
+                    history.append(ConversationTurn(role="tool", tool_name=call.name, tool_response=error))
+                    continue
+                result = finish(summary, pending)
+                await db.commit()
+                await db.refresh(pending)
+                return result
+
+            started = time.perf_counter()
+            tool_result = await tools.invoke(call.name, call.args, context, db)
+            trace.add(
+                spec.agent,
+                "tool_result",
+                f"{call.name}: {'ok' if tool_result.ok else tool_result.data.get('error', 'failed')}",
+                _brief(tool_result.data),
+                duration_ms=int((time.perf_counter() - started) * 1000),
+            )
+            history.append(ConversationTurn(role="tool", tool_name=call.name, tool_response=tool_result.data))
+            await db.commit()
+
+    result = finish("I'm having trouble finishing that -- could you rephrase?")
+    await db.commit()
+    return result

@@ -1,0 +1,277 @@
+"""Compliance Desk data access, demo seeding, renewal-pack building and
+execution, plus the agent trace recorder."""
+
+import hashlib
+import json
+import time
+import uuid
+from datetime import date, datetime, timedelta, timezone
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.compliance.ics import build_calendar
+from app.compliance.planner import SEVERITY_RANK, DocInput, EmployeePlan, SponsorInfo, plan_for_person
+from app.compliance.rules import DOC_LABELS
+from app.db.models.compliance import AgentEvent, Company, Employee, EmployeeDocument
+from app.db.models.reminder import Reminder
+
+# Dates are UAE dates (UTC+4, no daylight saving) — a fixed offset,
+# so no tz database is needed on Windows hosts.
+UAE_TZ = timezone(timedelta(hours=4), name="GST")
+
+
+def uae_today() -> date:
+    return datetime.now(UAE_TZ).date()
+
+
+def payload_hash(tool_id: str, args: dict) -> str:
+    canonical = json.dumps({"tool_id": tool_id, "args": args}, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+# --------------------------------------------------------------------------- trace
+
+
+class Trace:
+    """Records one agent run as ordered, user-visible steps (AgentEvent rows).
+    Rows are added to the session; the caller's commit persists them."""
+
+    def __init__(self, db: AsyncSession, user_id: uuid.UUID, run_id: uuid.UUID | None = None) -> None:
+        self._db = db
+        self._user_id = user_id
+        self.run_id = run_id or uuid.uuid4()
+        self.steps: list[AgentEvent] = []
+        self._started = time.perf_counter()
+
+    def add(self, agent: str, kind: str, title: str, detail: dict | None = None, duration_ms: int | None = None) -> AgentEvent:
+        event = AgentEvent(
+            user_id=self._user_id,
+            run_id=self.run_id,
+            seq=len(self.steps) + 1,
+            agent=agent,
+            kind=kind,
+            title=title[:300],
+            detail=detail or {},
+            duration_ms=duration_ms,
+        )
+        self._db.add(event)
+        self.steps.append(event)
+        return event
+
+    def elapsed_ms(self) -> int:
+        return int((time.perf_counter() - self._started) * 1000)
+
+
+# --------------------------------------------------------------------------- records
+
+
+async def get_company(db: AsyncSession, user_id: uuid.UUID) -> Company | None:
+    return await db.scalar(select(Company).where(Company.owner_user_id == user_id).order_by(Company.created_at))
+
+
+async def list_employees_with_docs(
+    db: AsyncSession, company_id: uuid.UUID
+) -> list[tuple[Employee, list[EmployeeDocument]]]:
+    employees = (
+        await db.scalars(select(Employee).where(Employee.company_id == company_id).order_by(Employee.full_name))
+    ).all()
+    if not employees:
+        return []
+    docs = (
+        await db.scalars(select(EmployeeDocument).where(EmployeeDocument.employee_id.in_([e.id for e in employees])))
+    ).all()
+    by_employee: dict[uuid.UUID, list[EmployeeDocument]] = {e.id: [] for e in employees}
+    for doc in docs:
+        by_employee[doc.employee_id].append(doc)
+    return [(e, by_employee[e.id]) for e in employees]
+
+
+def _latest_inputs(docs: list[EmployeeDocument]) -> list[DocInput]:
+    # If a type was recorded twice (e.g. a newer scan), the latest expiry wins.
+    latest: dict[str, EmployeeDocument] = {}
+    for d in docs:
+        if d.doc_type not in latest or d.expiry_date > latest[d.doc_type].expiry_date:
+            latest[d.doc_type] = d
+    return [DocInput(doc_type=d.doc_type, expiry_date=d.expiry_date, number=d.number) for d in latest.values()]
+
+
+def household_plans(rows: list[tuple[Employee, list[EmployeeDocument]]], today: date) -> list[tuple[Employee, EmployeePlan]]:
+    """Plans for a family: sponsors first, then each dependant planned
+    against their sponsor's residence visa."""
+    by_id = {e.id: (e, docs) for e, docs in rows}
+    sponsor_ids = {e.sponsor_id for e, _ in rows if e.sponsor_id}
+    own_plans = {e.id: plan_for_person(e.full_name, _latest_inputs(d), today, is_sponsor=e.id in sponsor_ids) for e, d in rows}
+    result = []
+    for e, docs in rows:
+        sponsor = by_id.get(e.sponsor_id) if e.sponsor_id else None
+        if sponsor is None:
+            result.append((e, own_plans[e.id]))
+            continue
+        sponsor_plan = own_plans[sponsor[0].id]
+        visa = next((d for d in sponsor_plan.documents if d.doc_type == "residence_visa"), None)
+        info = SponsorInfo(name=sponsor[0].full_name.split()[0], visa=visa)
+        result.append((e, plan_for_person(e.full_name, _latest_inputs(docs), today, sponsor=info, is_sponsor=e.id in sponsor_ids)))
+    return result
+
+
+async def company_plans(db: AsyncSession, user_id: uuid.UUID, today: date) -> tuple[Company | None, list[tuple[Employee, EmployeePlan]]]:
+    company = await get_company(db, user_id)
+    if company is None:
+        return None, []
+    rows = await list_employees_with_docs(db, company.id)
+    plans = household_plans(rows, today)
+    plans.sort(key=lambda p: -SEVERITY_RANK[p[1].severity])
+    return company, plans
+
+
+def _normalise(text: str) -> str:
+    return " ".join(text.lower().replace(".", " ").split())
+
+
+async def find_employee(db: AsyncSession, user_id: uuid.UUID, name_or_id: str) -> tuple[Employee | None, list[Employee]]:
+    """Returns (match, candidates). match is None when nothing or several match."""
+    company = await get_company(db, user_id)
+    if company is None or not name_or_id:
+        return None, []
+    employees = (await db.scalars(select(Employee).where(Employee.company_id == company.id))).all()
+    try:
+        wanted_id = uuid.UUID(name_or_id)
+        exact = [e for e in employees if e.id == wanted_id]
+        return (exact[0] if exact else None), exact
+    except ValueError:
+        pass
+    query = _normalise(name_or_id)
+    if query in ("me", "my", "myself", "mine", "i"):
+        own = [e for e in employees if e.relationship == "self"]
+        return (own[0] if len(own) == 1 else None), own
+    exact = [e for e in employees if _normalise(e.full_name) == query]
+    if len(exact) == 1:
+        return exact[0], exact
+    tokens = set(query.split())
+    partial = [e for e in employees if tokens & set(_normalise(e.full_name).split())]
+    if len(partial) == 1:
+        return partial[0], partial
+    return None, partial
+
+
+# --------------------------------------------------------------------------- demo seed
+
+SYNTHETIC_HOUSEHOLD = "The Haddad family (synthetic demo)"
+
+# A sponsor whose health insurance gates his visa, whose car insurance gates the
+# car registration, and whose visa holds back his wife's and son's visas; the
+# son's passport has already expired. All names and numbers are invented.
+_SYNTHETIC_FAMILY = (
+    ("Omar Haddad", "self", None, {
+        "passport": 900, "health_insurance": 12, "residence_visa": 26, "emirates_id": 26,
+        "vehicle_insurance": 9, "vehicle_registration": 15, "driving_licence": 400, "tenancy_contract": 75,
+    }),
+    ("Lina Haddad", "spouse", "Omar Haddad", {"passport": 700, "health_insurance": 200, "residence_visa": 30, "emirates_id": 30}),
+    ("Adam Haddad", "child", "Omar Haddad", {"passport": -3, "health_insurance": 200, "residence_visa": 30, "emirates_id": 30}),
+)
+_RELATION_LABEL = {"self": "You (visa sponsor)", "spouse": "Spouse", "child": "Son", "parent": "Parent"}
+
+
+async def _seed_household(db: AsyncSession, user_id: uuid.UUID, today: date) -> Company:
+    home = Company(owner_user_id=user_id, name=SYNTHETIC_HOUSEHOLD, emirate="Dubai", synthetic=True)
+    db.add(home)
+    await db.flush()
+    ids: dict[str, uuid.UUID] = {}
+    for i, (name, relation, sponsor, offsets) in enumerate(_SYNTHETIC_FAMILY):
+        member = Employee(
+            company_id=home.id, full_name=name, role=_RELATION_LABEL.get(relation), relationship=relation,
+            sponsor_id=ids.get(sponsor) if sponsor else None,
+        )
+        db.add(member)
+        await db.flush()
+        ids[name] = member.id
+        for doc_type, offset in offsets.items():
+            db.add(EmployeeDocument(
+                employee_id=member.id, doc_type=doc_type, number=f"DEMO-{doc_type[:2].upper()}-{2000 + i}",
+                expiry_date=today + timedelta(days=offset), source="synthetic",
+            ))
+    await db.commit()
+    return home
+
+
+async def seed_demo(db: AsyncSession, user_id: uuid.UUID, today: date) -> tuple[Company, bool]:
+    """Idempotent: returns (company, created). Never touches a real company.
+    Seeds the synthetic demo family."""
+    existing = await get_company(db, user_id)
+    if existing is not None:
+        return existing, False
+    return await _seed_household(db, user_id, today), True
+
+
+# --------------------------------------------------------------------------- renewal pack
+
+
+def build_renewal_pack(employee: Employee, plan: EmployeePlan, company_name: str) -> dict | None:
+    """The exact payload the owner approves. Execution performs exactly this
+    and nothing else (its hash is bound to the approval)."""
+    if not plan.steps:
+        return None
+    first_name = employee.full_name.split()[0]
+    reminders = [
+        {
+            "title": f"{step.action} for {employee.full_name}",
+            "due_at": f"{step.start_by}T09:00:00+04:00",
+        }
+        for step in plan.steps
+    ]
+    events = [
+        {
+            "date": step.start_by,
+            "summary": f"SPIDY: {step.action} – {employee.full_name}",
+            "description": f"{step.reason} Verify current requirements: {', '.join(step.verify_at)}",
+        }
+        for step in plan.steps
+    ]
+    docs_needed = ", ".join(DOC_LABELS[s.doc_type] for s in plan.steps)
+    plural = "s" if len(plan.steps) == 1 else ""
+    if employee.relationship == "self":
+        draft = None  # your own renewals: reminders and calendar only, no message
+    else:
+        sponsor_step = next((s for s in plan.steps if (s.blocked_by or "").startswith("sponsor:")), None)
+        after = f" We'll do it after {sponsor_step.blocked_by.split(':', 1)[1]}'s visa is renewed." if sponsor_step else ""
+        draft = (
+            f"Hi {first_name}, your {docs_needed} need{plural} renewing soon.{after} "
+            f"Please keep your passport and a recent photo ready. SPIDY has put the dates in our calendar."
+        )
+    return {
+        "employee_id": str(employee.id),
+        "employee": employee.full_name,
+        "reminders": reminders,
+        "calendar_events": events,
+        "draft_message": {"to": employee.full_name, "text": draft, "channel": "share_sheet"} if draft else None,
+    }
+
+
+def pack_summary(pack: dict) -> str:
+    n = len(pack["reminders"])
+    items = f"{n} reminder{'s' if n != 1 else ''}"
+    items += ", a calendar file and a draft message to them" if pack.get("draft_message") else " and a calendar file"
+    return (
+        f"I've prepared a renewal pack for {pack['employee']}: {items}. "
+        "Nothing is sent or paid. Approve it on your phone?"
+    )
+
+
+async def execute_pack(db: AsyncSession, user_id: uuid.UUID, pack: dict) -> dict:
+    created: list[str] = []
+    for item in pack["reminders"]:
+        due_at = datetime.fromisoformat(item["due_at"]).astimezone(timezone.utc)
+        reminder = Reminder(user_id=user_id, title=item["title"][:500], due_at=due_at, created_via="agent")
+        db.add(reminder)
+        await db.flush()
+        created.append(str(reminder.id))
+    calendar = build_calendar(
+        [(date.fromisoformat(e["date"]), e["summary"], e["description"]) for e in pack["calendar_events"]]
+    )
+    await db.commit()
+    return {
+        "reminder_ids": created,
+        "calendar_ics": calendar,
+        "draft_message": pack.get("draft_message"),
+    }

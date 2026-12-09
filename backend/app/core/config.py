@@ -1,0 +1,118 @@
+"""Backend environment configuration (§5.7.1). Loaded once from environment
+variables / a git-ignored .env file — never bundled into a client build."""
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        env_prefix="SPIDY_",
+        extra="ignore",
+    )
+
+    # "dev" (local) or "production" (hosted). Production refuses to start with
+    # the placeholder JWT secret.
+    environment: Literal["dev", "production"] = "dev"
+
+    # Folder with the entry's Expo web export (index.html), served at "/".
+    web_dist: str | None = None
+
+    database_url: str = "postgresql+asyncpg://spidy:spidy@localhost:5432/spidy_dev"
+
+    # Per-user cap on model-backed requests (agent turns + document reads), so a
+    # public demo URL cannot exhaust the model quota. 0 disables the cap.
+    ai_requests_per_hour: int = 60
+
+    # Comma-separated browser origins allowed to call the API (the Expo web
+    # apps when they are not served from this backend), e.g.
+    # "http://localhost:8081,https://spidy-personal.example". Empty = same origin only.
+    cors_origins: str = ""
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip().rstrip("/") for o in self.cors_origins.split(",") if o.strip()]
+    redis_url: str = "redis://localhost:6379/0"
+    # "redis" (required outside a single-process local run) or "memory" (§25.0
+    # $0 stack fallback when Docker/Redis isn't installed yet — explicit, not
+    # auto-detected, so replay protection never silently weakens).
+    nonce_cache_backend: Literal["redis", "memory"] = "redis"
+
+    jwt_secret: str = "change-me-dev-only-not-a-real-secret"
+    jwt_algorithm: str = "HS256"
+    access_token_ttl_minutes: int = 15
+    refresh_token_ttl_days: int = 30
+
+    # "dev" (accepts any non-empty token, local dev only) or "play_integrity"
+    # (not implemented — see IntegrityVerifier in app/security/integrity.py)
+    integrity_verifier: Literal["dev", "play_integrity"] = "dev"
+
+    # Request-signature replay window (§10.6)
+    signature_window_seconds: int = 300
+    nonce_ttl_seconds: int = 300
+
+    # Unprefixed on purpose — matches the literal example in §5.7.1 (GEMINI_API_KEY,
+    # GEMINI_MODEL), not read yet by this scaffold (Gemini integration is dev order step 9).
+    gemini_api_key: str | None = Field(default=None, validation_alias="GEMINI_API_KEY")
+    gemini_model: str | None = Field(default=None, validation_alias="GEMINI_MODEL")
+    # Used when the primary model times out or errors (reliability for live demos).
+    gemini_fallback_model: str | None = Field(default=None, validation_alias="GEMINI_FALLBACK_MODEL")
+    # Gemini 3 "thinkingLevel" ("low" | "high"); unset = the model's default.
+    gemini_thinking_level: str | None = Field(default=None, validation_alias="GEMINI_THINKING_LEVEL")
+    gemini_timeout_seconds: float = Field(default=20.0, validation_alias="GEMINI_TIMEOUT_SECONDS")
+
+    # Google Sign-In (§11.2 SPIDY Account — "social login" auth method). This is
+    # a separate OAuth client registration from any other integration that might
+    # someday use Google/Microsoft APIs on the user's behalf (e.g. a future
+    # Calendar/Contacts integration, P1) — do not reuse these credentials for that.
+    google_oauth_client_id: str | None = Field(default=None, validation_alias="GOOGLE_OAUTH_CLIENT_ID")
+    google_oauth_client_secret: str | None = Field(default=None, validation_alias="GOOGLE_OAUTH_CLIENT_SECRET")
+    google_oauth_redirect_uri: str | None = Field(default=None, validation_alias="GOOGLE_OAUTH_REDIRECT_URI")
+
+    @field_validator("database_url")
+    @classmethod
+    def _async_driver_url(cls, value: str) -> str:
+        """Accept the plain URLs hosted Postgres providers hand out
+        (postgres://... ?sslmode=require) and turn them into asyncpg form."""
+        return normalize_database_url(value)
+
+
+def normalize_database_url(url: str) -> str:
+    from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+    if url.startswith("postgres://"):
+        url = "postgresql://" + url[len("postgres://"):]
+    if url.startswith("postgresql://"):
+        url = "postgresql+asyncpg://" + url[len("postgresql://"):]
+    if not url.startswith("postgresql+asyncpg://"):
+        return url
+    parts = urlsplit(url)
+    query = []
+    for key, val in parse_qsl(parts.query):
+        if key == "sslmode":
+            query.append(("ssl", val))
+        elif key == "channel_binding":
+            continue  # libpq-only option; asyncpg rejects it
+        else:
+            query.append((key, val))
+    return urlunsplit(parts._replace(query=urlencode(query)))
+
+
+_PLACEHOLDER_JWT_SECRET = "change-me-dev-only-not-a-real-secret"
+
+
+def check_production_settings(settings: "Settings") -> None:
+    if settings.environment == "production" and (
+        settings.jwt_secret == _PLACEHOLDER_JWT_SECRET or len(settings.jwt_secret) < 32
+    ):
+        raise RuntimeError("SPIDY_JWT_SECRET must be set to a random value of 32+ characters in production")
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

@@ -1,0 +1,44 @@
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+
+from app.api.v1 import api_router
+from app.core.config import check_production_settings, get_settings
+from app.mcp.server import router as mcp_router
+
+check_production_settings(get_settings())
+
+app = FastAPI(title="SPIDY Backend", version="0.1.0")
+_origins = get_settings().cors_origin_list
+if _origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=_origins,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+        allow_headers=["Authorization", "Content-Type", "X-Spidy-Device", "X-Spidy-Timestamp", "X-Spidy-Nonce", "X-Spidy-Signature"],
+        allow_credentials=False,  # bearer tokens, not cookies
+    )
+
+app.include_router(api_router)
+app.include_router(mcp_router)
+
+
+
+@app.get("/health")
+async def health() -> dict:
+    return {"status": "ok", "product": "personal"}
+
+
+# The entry's React Native web app (Expo export), when built into the image:
+# served at "/" from the same origin as the API. Mounted last so every API
+# route above wins. Without it (local development), "/" says where the app runs.
+_web_dist = get_settings().web_dist
+if _web_dist and (Path(_web_dist) / "index.html").is_file():
+    app.mount("/", StaticFiles(directory=_web_dist, html=True), name="web")
+else:
+
+    @app.get("/", include_in_schema=False)
+    async def root() -> dict:
+        return {"service": "SPIDY Personal API", "app": "run the Expo app in app/ (npm run web)"}

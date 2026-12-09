@@ -1,0 +1,94 @@
+import uuid
+
+from fastapi import HTTPException, status
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.compliance.service import Trace, payload_hash
+from app.core.time import is_past, utcnow
+from app.db.models.pending_action import PendingAction
+from app.tools import ToolContext, ToolRegistry, ToolResult
+
+
+async def _get_pending(db: AsyncSession, *, user_id: uuid.UUID, action_id: uuid.UUID) -> PendingAction:
+    action = await db.get(PendingAction, action_id)
+    if action is None or action.user_id != user_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Action not found")
+    if action.status != "pending":
+        raise HTTPException(status.HTTP_409_CONFLICT, f"Action is already {action.status}")
+    if is_past(action.expires_at):
+        action.status = "expired"
+        await db.commit()
+        raise HTTPException(status.HTTP_410_GONE, "Confirmation window expired")
+    return action
+
+
+async def authorize_action(
+    db: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    device_id: uuid.UUID,
+    action_id: uuid.UUID,
+    tools: ToolRegistry,
+    approved_hash: str | None = None,
+) -> tuple[PendingAction, ToolResult, Trace]:
+    """KNOWN GAP (see backend/README.md): real Level 3+ authorization needs a
+    BiometricPrompt-bound `confirm_pubkey` signature (SPIDY_BUILD_PLAN.md
+    section 8.1) — that key doesn't exist client-side yet. This endpoint is
+    reached via the same identity-key device signature as every other
+    device-bound request (section 10.6), which proves *which device* is
+    asking but not that the owner just passed a fresh biometric check.
+    """
+    action = await _get_pending(db, user_id=user_id, action_id=action_id)
+    # Payload-bound (Compliance Desk) approvals may come from any of the owner's
+    # own registered devices — e.g. asked at the desk console, approved on the
+    # phone; the router has already checked the signing device belongs to this
+    # user. Older action kinds keep the stricter same-device rule.
+    if action.payload_hash is None and action.device_id != device_id:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Action was not requested by this device")
+
+    trace = Trace(db, user_id)
+    if action.payload_hash is not None:
+        # The approval must name the payload the owner saw, and the stored
+        # payload must still hash to it (no edits after proposal).
+        if approved_hash != action.payload_hash or payload_hash(action.tool_id, action.args) != action.payload_hash:
+            trace.add("guardian", "approval_rejected", "Approval did not match the proposed payload",
+                      {"action_id": str(action.id)})
+            await db.commit()
+            raise HTTPException(status.HTTP_409_CONFLICT, "Approval does not match the proposed action")
+
+    trace.add("guardian", "approved", f"Owner approved {action.tool_id} on a signed device",
+              {"action_id": str(action.id), "device_id": str(device_id), "payload_hash": action.payload_hash})
+    action.status = "executing"  # claims the action: a concurrent second approval sees it as not pending
+    action.authorized_at = utcnow()
+    await db.commit()
+
+    context = ToolContext(user_id=user_id, device_id=device_id)
+    spec = tools.get(action.tool_id)
+    try:
+        result = await tools.invoke(action.tool_id, action.args, context, db)
+    except Exception as exc:  # noqa: BLE001 — record the failure, never leave the action half-claimed
+        await db.rollback()
+        await db.refresh(action)
+        for step in trace.steps:
+            await db.refresh(step)
+        result = ToolResult(ok=False, data={"error": type(exc).__name__}, spoken_hint="That didn't work; nothing was completed.")
+
+    action.status = "executed" if result.ok else "failed"
+    action.executed_at = utcnow()
+    action.result = result.data if action.payload_hash is not None else None
+    trace.add(spec.agent if spec else "doer", "executed" if result.ok else "failed", result.spoken_hint,
+              {k: (f"{len(v)} item(s)" if isinstance(v, list) else v) for k, v in result.data.items()
+               if k != "calendar_ics" and not isinstance(v, dict)})
+    await db.commit()
+    await db.refresh(action)
+
+    return action, result, trace
+
+
+async def cancel_action(db: AsyncSession, *, user_id: uuid.UUID, action_id: uuid.UUID) -> PendingAction:
+    action = await _get_pending(db, user_id=user_id, action_id=action_id)
+    action.status = "cancelled"
+    Trace(db, user_id).add("guardian", "declined", f"Owner declined {action.tool_id}", {"action_id": str(action.id)})
+    await db.commit()
+    await db.refresh(action)
+    return action

@@ -1,0 +1,71 @@
+"""SPIDY Personal edition (SPIDY_PRODUCT=personal): household seed, family
+plans with the sponsor link, 'me' lookup, and the approval-gated pack."""
+
+import pytest
+from httpx import AsyncClient
+
+from app.core.config import get_settings
+from app.providers.llm import LLMResponse, ToolCall
+from tests.test_agent import _override_llm, _post_signed, _signup_login_and_register_device
+
+
+@pytest.fixture(autouse=True)
+def personal_product(monkeypatch):
+    monkeypatch.setenv("SPIDY_PRODUCT", "personal")
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
+
+async def _setup(client: AsyncClient, email: str):
+    token, key, device_id = await _signup_login_and_register_device(client, email)
+    seed = await _post_signed(client, "/api/v1/compliance/demo/seed", key, device_id, token, {})
+    assert seed.status_code == 200, seed.text
+    return token, key, device_id
+
+
+async def test_household_overview_and_sponsor_link(client: AsyncClient) -> None:
+    token, _, _ = await _setup(client, "home1@example.com")
+    body = (await client.get("/api/v1/compliance/overview", headers={"Authorization": f"Bearer {token}"})).json()
+    assert body["product"] == "personal"
+    people = {p["employee"]: p for p in body["employees"]}
+    assert set(people) == {"Omar Haddad", "Lina Haddad", "Adam Haddad"}
+    omar = people["Omar Haddad"]
+    assert [s["doc_type"] for s in omar["steps"]][:4] == ["health_insurance", "residence_visa", "emirates_id", "vehicle_insurance"]
+    lina_visa = next(s for s in people["Lina Haddad"]["steps"] if s["doc_type"] == "residence_visa")
+    assert lina_visa["blocked_by"] == "sponsor:Omar"
+    assert people["Adam Haddad"]["severity"] == "expired"
+    assert people["Lina Haddad"]["sponsor_id"] == omar["id"]
+
+    briefing = (await client.get("/api/v1/compliance/briefing", headers={"Authorization": f"Bearer {token}"})).json()
+    assert "Adam Haddad's passport expired 3 days ago" in briefing["sentence"]
+
+
+async def test_pack_for_me_has_no_message_and_needs_approval(client: AsyncClient) -> None:
+    token, key, device_id = await _setup(client, "home2@example.com")
+    _override_llm([LLMResponse(text=None, tool_calls=[ToolCall(call_id="p", name="prepare_renewal_pack", args={"employee": "me"})])])
+    r = await _post_signed(client, "/api/v1/agent/message", key, device_id, token, {"text": "Sort out my renewals"})
+    assert r.status_code == 200, r.text
+    action = r.json()["pending_action"]
+    assert action["args"]["employee"] == "Omar Haddad"
+    assert action["args"]["draft_message"] is None
+    assert "draft message" not in action["spoken_summary"]
+    ok = await _post_signed(client, f"/api/v1/actions/{action['id']}/authorize", key, device_id, token,
+                            {"payload_hash": action["payload_hash"]})
+    assert ok.status_code == 200, ok.text
+    assert ok.json()["action"]["status"] == "executed"
+
+
+async def test_pack_for_dependant_mentions_sponsor_first(client: AsyncClient) -> None:
+    token, key, device_id = await _setup(client, "home3@example.com")
+    _override_llm([LLMResponse(text=None, tool_calls=[ToolCall(call_id="p", name="prepare_renewal_pack", args={"employee": "Lina"})])])
+    r = await _post_signed(client, "/api/v1/agent/message", key, device_id, token, {"text": "Sort out Lina's visa"})
+    draft = r.json()["pending_action"]["args"]["draft_message"]
+    assert draft["to"] == "Lina Haddad" and "after Omar's visa is renewed" in draft["text"]
+
+
+async def test_personal_document_types_accepted(client: AsyncClient) -> None:
+    token, key, device_id = await _setup(client, "home4@example.com")
+    r = await _post_signed(client, "/api/v1/compliance/documents", key, device_id, token,
+                           {"employee_name": "Omar Haddad", "doc_type": "driving_licence", "expiry_date": "2027-06-01"})
+    assert r.status_code == 200, r.text
