@@ -30,7 +30,7 @@ Create one Figma file named **SPIDY Personal: Product design**, with these pages
 
 `<Set>/<NN> <Screen>/<State>`. The sets are `M` (mobile), `W` (web 1440), `T` (web 768 check) and `AR` (Arabic RTL mobile), plus `ARW` (Arabic RTL web).
 
-Examples: `M/05 Home/Default`, `M/05 Home/Loading`, `W/15 Documents/Empty`, `AR/16 Approval/Default`.
+Examples: `M/05 Home/Default`, `M/05 Home/Loading`, `W/15 Documents/Empty`, `AR/16 Approval/L3-Review`.
 
 The states are `Default`, `Loading`, `Empty`, `Error`, `Offline` and `Denied` (permission denied). A screen may add named states such as `Default-Running` or `Retake`. Every frame in §5 must exist under this exact name, because `TRACEABILITY.md` links to frames by name.
 
@@ -119,7 +119,16 @@ The states are `Default`, `Loading`, `Empty`, `Error`, `Offline` and `Denied` (p
    - a pay, submit or send button. Hand-offs say "Open in …" plus "You complete this there";
    - real people's names;
    - claims of government integration.
-7. **Accessibility annotation layer.** Every screen frame has a hidden layer `_a11y` showing:
+7. **Text scaling and reflow check frames.** Build these extra frames:
+   - at 200% text size (WCAG 1.4.4): `M/05 Home/Text200`, `M/15 Documents/Text200` and `M/16 Approval/Text200`;
+   - at 320 px wide (WCAG 1.4.10): `M/05 Home/Reflow320` and `M/16 Approval/Reflow320`.
+
+   In these frames:
+   - no text may be clipped;
+   - text containers have no fixed heights;
+   - the fingerprint wraps;
+   - tables become stacked rows.
+8. **Accessibility annotation layer.** Every screen frame has a hidden layer `_a11y` showing:
    - numbered focus order;
    - each control's accessible label;
    - which items are live regions.
@@ -191,14 +200,14 @@ Build each component as a Figma component set with the variants listed. All vari
 | C21 | `EmptyState` | `Action=Yes/No` | Icon, one sentence, one primary action | Text plus button | [MVP] (copy [Built]) |
 | C22 | `ErrorState` | `Kind=Generic/Model/Quota/Network`, `Details=Open/Closed` | `surface.danger` panel, error icon, sentence, Retry, Details (shows trace ID in `mono`) | Alert role | [MVP] |
 | C23 | `OfflineBanner` | `State=Offline/Reconnected` | Full-width bar under the app bar, `surface.danger`, "You're offline. Showing what was saved on this device." Reconnected: "Back online" for 3 s | Polite live region | [MVP] |
-| C24 | `AppBar` | `Kind=Home/Section/Sheet`, `Back=Yes/No` | Mobile top bar: back (mirrors in RTL), title, actions (notifications bell with unread count text) | Navigation | [MVP] |
+| C24 | `AppBar` | `Kind=Home/Section/Sheet`, `Back=Yes/No` | Mobile top bar: back (mirrors in RTL), title, actions (notifications bell with unread count text), and an overflow menu that always lists **Help** first, then Settings (WCAG 3.2.6 Consistent Help) | Navigation | [MVP] |
 | C25 | `NavBar` | `Platform=Mobile/Web`, `Active=Home/Chat/Documents/Tasks/More` | Mobile: bottom bar with 5 items, icon plus label, 44+ height. Web: start-side rail with the same items plus Calendar, Finance and Settings | Tab list; the selected tab is announced | [MVP] |
 | C26 | `Row` | `Kind=Setting/Notification/Task/Memory/Expense/Device`, `Trailing=Chevron/Switch/Value/Checkbox` | 56 min height, leading icon, title plus secondary line, trailing control | Row is one focus stop; switch is labelled with the row title | [MVP] |
 | C27 | `Switch`, `Checkbox`, `TextField`, `Select`, `SegmentedControl` | `State=Default/Focus/Error/Disabled`, `On=Yes/No` | Boundaries in `lineStrong`; on-state `accent`; error text in `status.expiredText` under the field | Labelled; errors linked | [MVP] |
 | C28 | `Sheet` | `Kind=Bottom/Side/Full` | Mobile bottom or full sheet; web side sheet 480 (`sizing.sidePanel`) from the end side | Dialog, focus trapped, Escape closes | [MVP] |
 | C29 | `ProgressMeter` | `Kind=Budget/Quota/Steps` | Bar plus text percentage ("62% of AED 6,000"). Over 100%: `urgentText` line "Over budget by AED 420" | Progress bar with a text value | [MVP] |
 
-Components C24 to C29 are not named in §19.3. They are basic kit pieces that the 18 screens need. They are recorded as a design decision in `design/DESIGN_DECISIONS.md` (DD-09).
+Components C24 to C29 are not named in §19.3. They are basic kit pieces that the 18 screens need. They are recorded as a design decision in `design/DESIGN_DECISIONS.md` (DD-20).
 
 ---
 ## 5. Demo data used in every frame (synthetic)
@@ -346,6 +355,7 @@ For every screen:
 ### 6.5 Screen 5: AI home dashboard (§19.8) · RTL core
 
 - **Frames:**
+  - Checks (§3 rule 7): `M/05 Home/Text200`, `M/05 Home/Reflow320`;
   - Mobile: `M/05 Home/Default`, `M/05 Home/Default-Running`, `M/05 Home/Default-Approval`, `M/05 Home/Loading`, `M/05 Home/Empty`, `M/05 Home/Error`, `M/05 Home/Offline`, `M/05 Home/Denied`;
   - Web: `W/05 Home/Default` (two columns from 1000 px wide) and `T/05 Home/Default` (768, one column);
   - Arabic: `AR/05 Home/Default`, `AR/05 Home/Loading`, `AR/05 Home/Empty`, `AR/05 Home/Error`, `AR/05 Home/Offline`, `ARW/05 Home/Default`.
@@ -704,6 +714,7 @@ For every screen:
 ### 6.15 Screen 15: Document manager (§19.18) · RTL core
 
 - **Frames:**
+  - Checks (§3 rule 7): `M/15 Documents/Text200`;
   - Mobile: `M/15 Documents/Default`, `M/15 Documents/MemberDetail`, `M/15 Documents/DocumentDetail` (masked number), `M/15 Documents/Scan-Pick`, `M/15 Documents/Scan-Reading`, `M/15 Documents/Scan-Retake`, `M/15 Documents/Scan-Review`, `M/15 Documents/ManualEntry`;
   - Mobile, approvals: `M/15 Documents/Delete-Approval` (L3), `M/15 Documents/RemoveMember-StepUp` (L4);
   - Mobile, states: `M/15 Documents/Loading`, `M/15 Documents/Empty`, `M/15 Documents/Error`, `M/15 Documents/Offline`, `M/15 Documents/Denied`;
@@ -767,6 +778,7 @@ For every screen:
 ### 6.16 Screen 16: Notifications and the ApprovalSheet (§19.19) · ApprovalSheet is RTL core
 
 - **Frames:**
+  - Checks (§3 rule 7): `M/16 Approval/Text200`, `M/16 Approval/Reflow320`;
   - Notifications: `M/16 Notifications/Default`, `M/16 Notifications/Filtered` (Documents), `M/16 Notifications/Expired`;
   - ApprovalSheet: `M/16 Approval/L3-Review`, `M/16 Approval/L3-Busy`, `M/16 Approval/L4-StepUp`, `M/16 Approval/Done`, `M/16 Approval/Failed`, `M/16 Approval/Expired`;
   - Confirm: `M/16 Confirm/L2`;
@@ -999,12 +1011,12 @@ There is no voice approval anywhere. The footnote reads "Voice can't approve any
 
 | Set | Frames (minimum) |
 |---|---|
-| `M` (mobile) | 181 frames named in §6 |
+| `M` (mobile) | 186 frames named in §6 (including 5 text-scaling and reflow checks) |
 | `W` (web 1440) | 19 named frames (one per screen, plus `W/16 Approval/L3-Review`) |
 | `T` (768) | 3: Home, Chat, Documents |
 | `AR` and `ARW` | 32: Home (6), Chat (5), Documents (8), Approval and Notifications (5), Settings (6), Onboarding language (1), optional Finance (1) |
 | Flows | 9 prototypes (core demo + 8 workflows) |
-| **Total** | **235 named frames + 9 flows** |
+| **Total** | **240 named frames + 9 flows** |
 
 **Before asking for approval, check:**
 1. `python design/scripts/check_contrast.py` passes, and no frame uses a pair outside `contrast-pairs.json`. The Figma plugin "Stark" or "Contrast" can spot-check this.

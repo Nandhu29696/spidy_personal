@@ -1,0 +1,90 @@
+# Gap report: Phase D (Figma screens), interim
+
+- **Date:** 10 Dec 2026
+- **Branch:** `phase-d-figma`
+- **Verdict:** Phase D is **not finished**. The missing-items list is not empty. The design spec and tokens are complete, but no Figma file exists, so D3 (create the file) and D4 (review the finished design, then get approval) cannot be completed.
+
+## Gap check output
+
+Command: `python docs/scripts/trace_check.py`
+
+```
+Blueprint items required: 625; rows in TRACEABILITY.md: 625
+By status: Done 0, In progress 110, Built 79, Not started 388, Deferred 38, N/A 10
+Missing: 0
+No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is justified.
+```
+
+Every blueprint item has a row, so nothing is missing from the matrix. "Missing" below means missing from the Phase D deliverable.
+
+## Phase D step status
+
+| Step | Status | Evidence |
+|---|---|---|
+| D1 Design tokens | Done | `design/tokens.json`, `design/contrast-pairs.json`. `python design/scripts/check_contrast.py` reports 54 of 54 allowed pairs pass, 7 forbidden pairs confirmed failing, 24 blueprint ratios recomputed within ±0.02. A negative test (adding `muted` on `panel2`) exits 1 |
+| D2 Figma build spec | Done (draft for review) | `design/FIGMA_SPEC.md`: 7 pages, 29 components, 18 screens, 240 named frames, 9 flows |
+| D3 Create the Figma file | **Blocked** | No Figma tool or MCP server is connected in this session. `DesignSync` is connected, but it serves Claude Design projects, not Figma. Build steps are in `design/README.md` |
+| D4 Design review and approval | **Blocked** on D3 | A desk review of the spec is below. The review of the real frames cannot happen until they exist |
+
+## 1. Missing items (Phase D cannot finish until these exist)
+
+1. **The Figma file.** Its 7 pages: Cover, Foundations, Components, Screens: Mobile, Screens: Web, Screens: Arabic RTL, Flows.
+2. **240 frames,** each tracked as an `FRM-…` row in `TRACEABILITY.md` with status "Not started":
+   - 186 mobile;
+   - 19 web;
+   - 3 at 768;
+   - 32 Arabic RTL.
+3. **29 components,** C01 to C29 on the Components page. The 23 named in §19.3 are tracked as `CMP-…` rows.
+4. **9 flow prototypes:** the core demo and Workflows 1 to 8.
+5. **A frame link** in the Evidence column of each of the 108 `SCR-…` rows (100 applicable and 8 N/A).
+6. **Native Arabic review** of the RTL copy.
+7. **User approval,** with the link and date recorded in `design/README.md`.
+
+## 2. Items marked Done without evidence
+
+None. No row in `TRACEABILITY.md` has the status Done, and the checker refuses Done without evidence.
+
+## 3. New unverified assumptions (introduced in Phase D)
+
+| # | Assumption | How to verify | By |
+|---|---|---|---|
+| A-D1 | `tokens.json` imports cleanly into Tokens Studio for Figma | Load it in the plugin (`design/README.md` step 3) | D3 |
+| A-D2 | The Material Symbols Rounded licence is Apache 2.0, and every icon name chosen exists in the set (`badge`, `approval`, `id_card`, `health_and_safety`, `directions_car`, `car_crash`, `local_shipping`, `home`) | Check the official Material Symbols repository and its icon search | D3 |
+| A-D3 | Roboto and Roboto Mono are acceptable Figma stand-ins for the platform system font | Compare against screenshots from the user's Android phone | Phase 0 phone check |
+| A-D4 | The Arabic copy in the spec is correct, natural and uses official names | Review by a native Arabic speaker (§19.24) | D4 |
+| A-D5 | Navigation: bottom bar on mobile (Home, Chat, Documents, Tasks, More), rail on web (DD-19). The blueprint is silent on this | User approval | D4 |
+| A-D6 | Breakpoints: compact below 600, medium 600 to 999, expanded from 1000 (DD-14) | User approval; check on the phone and on web | D4 / Phase 0 |
+| A-D7 | The phase for each target table and endpoint (Phase 1 vs 2 vs 3) is this plan's Assumption. §24 does not list tables per phase | Re-check against §24.4 to §24.6 at each phase's planning step | Each phase |
+| A-D8 | Demo data beyond the built seed (tasks, calendar, finance amounts, trip, memories) is invented for the design and labelled synthetic or illustrative | It is synthetic by design. Keep the labels | Ongoing |
+| A-D9 | WCAG large text means 18.66 px bold or 24 px regular (14 pt / 18 pt). On that reading, §19.2's "bold 14 px" allowance is wrong (DD-04) | Re-read WCAG 2.2's definition of "large scale (text)" | D4 |
+
+## 4. Desk review of the spec (D4, partial)
+
+This review checks the **spec**, not real frames. It must be repeated on the Figma file.
+
+| Requirement | Where the spec covers it | Result |
+|---|---|---|
+| §19 all 18 screens, with layout, components, actions with L-level, data and states | FIGMA_SPEC §6.1 to §6.18 | Covered |
+| §19.3 standard states, including permission denied | §3 rule 2 and §3.1. Every screen lists `Default`, `Loading`, `Empty`, `Error`, `Offline` and `Denied`, or an N/A reason (8 N/A screen-state rows in TRACEABILITY) | Covered |
+| §19.3 components | §4, C01 to C23, plus kit pieces C24 to C29 | Covered |
+| 1.4.3 and 1.4.11 contrast | Tokens and pair list, checked by the script | Covered |
+| 1.4.4 resize to 200% and 1.4.10 reflow at 320 px | §3 rule 7 check frames (5) | Covered in the spec. Must be checked on the frames |
+| 2.4.11 focus not obscured | Composer and approval-sheet notes (§6.3, §6.6) | Covered |
+| 2.5.7 dragging alternatives | Onboarding, tasks, calendar and voice notes | Covered |
+| 2.5.8 target size | 44 × 44 `_target` on every control (§2.5, §4) | Covered |
+| 3.2.6 consistent help | Help first in the AppBar overflow menu, and in Settings | Covered |
+| 3.3.8 accessible authentication | §6.3: paste, password managers, passkeys, no CAPTCHA | Covered |
+| §19.24 RTL: mirror rules, bidi isolates, Western digits, Noto Sans Arabic, no letter-spacing | §3.2, `type-arabic` token set | Covered |
+| SyntheticBanner on every screen | §3 rule 1 | Covered |
+| No pay, submit or send button; no voice approval | §3 rule 6, §6.7, §7.6 | Covered |
+| Every screen row has a Figma frame link | Not possible yet | **Open** |
+
+## 5. Blueprint corrections proposed
+
+These are recorded as disagreements in `TRACEABILITY.md` or as design decisions:
+- **DIS-04:** the §16.9 brief wording.
+- **DIS-06:** the §19.21 quota example.
+- **DIS-07:** the §19.22 subscription level.
+- **DD-04:** the §19.2 "bold 14 px" allowance.
+
+The blueprint is not edited in this phase. It is the user's document.

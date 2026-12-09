@@ -490,6 +490,8 @@ Last updated: 10 Dec 2026, Phase D (branch `phase-d-figma`). **No Figma file exi
 | FRM-M/05 Home/Error | FIGMA_SPEC §6 | M/05 Home/Error | D | Not started | Figma frame: not created (no Figma tool in session) |
 | FRM-M/05 Home/Loading | FIGMA_SPEC §6 | M/05 Home/Loading | D | Not started | Figma frame: not created (no Figma tool in session) |
 | FRM-M/05 Home/Offline | FIGMA_SPEC §6 | M/05 Home/Offline | D | Not started | Figma frame: not created (no Figma tool in session) |
+| FRM-M/05 Home/Reflow320 | FIGMA_SPEC §6 | M/05 Home/Reflow320 | D | Not started | Figma frame: not created (no Figma tool in session). Accessibility check frame (WCAG 1.4.4 / 1.4.10), FIGMA_SPEC §3 rule 7 |
+| FRM-M/05 Home/Text200 | FIGMA_SPEC §6 | M/05 Home/Text200 | D | Not started | Figma frame: not created (no Figma tool in session). Accessibility check frame (WCAG 1.4.4 / 1.4.10), FIGMA_SPEC §3 rule 7 |
 | FRM-M/06 Chat/Denied | FIGMA_SPEC §6 | M/06 Chat/Denied | D | Not started | Figma frame: not created (no Figma tool in session) |
 | FRM-M/06 Chat/Empty | FIGMA_SPEC §6 | M/06 Chat/Empty | D | Not started | Figma frame: not created (no Figma tool in session) |
 | FRM-M/06 Chat/Error-Cap | FIGMA_SPEC §6 | M/06 Chat/Error-Cap | D | Not started | Figma frame: not created (no Figma tool in session) |
@@ -594,12 +596,15 @@ Last updated: 10 Dec 2026, Phase D (branch `phase-d-figma`). **No Figma file exi
 | FRM-M/15 Documents/Scan-Reading | FIGMA_SPEC §6 | M/15 Documents/Scan-Reading | D | Not started | Figma frame: not created (no Figma tool in session) |
 | FRM-M/15 Documents/Scan-Retake | FIGMA_SPEC §6 | M/15 Documents/Scan-Retake | D | Not started | Figma frame: not created (no Figma tool in session) |
 | FRM-M/15 Documents/Scan-Review | FIGMA_SPEC §6 | M/15 Documents/Scan-Review | D | Not started | Figma frame: not created (no Figma tool in session) |
+| FRM-M/15 Documents/Text200 | FIGMA_SPEC §6 | M/15 Documents/Text200 | D | Not started | Figma frame: not created (no Figma tool in session). Accessibility check frame (WCAG 1.4.4 / 1.4.10), FIGMA_SPEC §3 rule 7 |
 | FRM-M/16 Approval/Done | FIGMA_SPEC §6 | M/16 Approval/Done | D | Not started | Figma frame: not created (no Figma tool in session) |
 | FRM-M/16 Approval/Expired | FIGMA_SPEC §6 | M/16 Approval/Expired | D | Not started | Figma frame: not created (no Figma tool in session) |
 | FRM-M/16 Approval/Failed | FIGMA_SPEC §6 | M/16 Approval/Failed | D | Not started | Figma frame: not created (no Figma tool in session) |
 | FRM-M/16 Approval/L3-Busy | FIGMA_SPEC §6 | M/16 Approval/L3-Busy | D | Not started | Figma frame: not created (no Figma tool in session) |
 | FRM-M/16 Approval/L3-Review | FIGMA_SPEC §6 | M/16 Approval/L3-Review | D | Not started | Figma frame: not created (no Figma tool in session) |
 | FRM-M/16 Approval/L4-StepUp | FIGMA_SPEC §6 | M/16 Approval/L4-StepUp | D | Not started | Figma frame: not created (no Figma tool in session) |
+| FRM-M/16 Approval/Reflow320 | FIGMA_SPEC §6 | M/16 Approval/Reflow320 | D | Not started | Figma frame: not created (no Figma tool in session). Accessibility check frame (WCAG 1.4.4 / 1.4.10), FIGMA_SPEC §3 rule 7 |
+| FRM-M/16 Approval/Text200 | FIGMA_SPEC §6 | M/16 Approval/Text200 | D | Not started | Figma frame: not created (no Figma tool in session). Accessibility check frame (WCAG 1.4.4 / 1.4.10), FIGMA_SPEC §3 rule 7 |
 | FRM-M/16 Confirm/L2 | FIGMA_SPEC §6 | M/16 Confirm/L2 | D | Not started | Figma frame: not created (no Figma tool in session) |
 | FRM-M/16 Notifications/Default | FIGMA_SPEC §6 | M/16 Notifications/Default | D | Not started | Figma frame: not created (no Figma tool in session) |
 | FRM-M/16 Notifications/Denied | FIGMA_SPEC §6 | M/16 Notifications/Denied | D | Not started | Figma frame: not created (no Figma tool in session) |
