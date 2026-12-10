@@ -2,8 +2,8 @@
 
 - **Date:** 10 Dec 2026
 - **Branch:** `phase-1-foundation`, branched from `phase-2-personal-mvp` (Phase 2 ran first, ADR 0007). Nothing has been pushed.
-- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI), ADR 0014 (identity-table RLS) and ADR 0015 (the notification feed in the app). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
-- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16).
+- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI), ADR 0014 (identity-table RLS) ADR 0015 (the notification feed in the app) and ADR 0016 (passkeys and L4 step-up). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
+- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16); 8, passkeys and L4 step-up, server side.
 - **Verdict:** Phase 1 is **not finished**. The phase gate ("Before any real user data", §25.5) needs:
 
 | Gate item | State |
@@ -17,7 +17,7 @@
 Command: `python docs/scripts/trace_check.py`
 
 ```
-By status: Done 15, In progress 176, Built 68, Not started 93, Deferred 38, N/A 235
+By status: Done 15, In progress 181, Built 63, Not started 93, Deferred 38, N/A 235
 Missing: 0
 No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is justified.
 ```
@@ -34,7 +34,7 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 | Redis nonce cache, rate limits, idempotency across replicas | Not started | The `redis` client is installed; no Redis server here yet |
 | Model Gateway with the Stable `claude-haiku-5-5` fallback, budget caps, cost logging | **Blocked** | No Anthropic API key is configured. Budget caps and cost logging can be built without it |
 | Android Keystore key, biometric confirm key | **Blocked** | Needs the phone and an Expo dev build with a native module |
-| Passkeys for sign-in and L4 step-up | Not started | Server side can be built and tested with a virtual authenticator in Chrome; the phone check needs the phone |
+| Passkeys for sign-in and L4 step-up | **In progress (server side done)** | `backend/app/auth/passkeys.py`, `backend/app/auth/passkey_router.py`, migration `0009`, `backend/tests/test_passkeys.py`, PostgreSQL test, and a real-Chrome check with the virtual authenticator (ADR 0016). Still open: the app buttons, moving export and deletions to L4, the Android origin and the phone check |
 | `spidy_engine` package shared with Business | **Blocked** | Needs the SPIDY Business repository |
 | Azure UAE North staging via Terraform | **Not planned** | The user decided to stay on Render and Neon (10 Dec 2026) |
 | Render and Neon retired | **Not planned** | Same decision. The gate item "Render retired" stays open, so no real user data |
@@ -85,6 +85,27 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 
   Each checks the household first. The old paths stay, and the app still uses them.
 - **App:** the client's `SpidyError` now keeps `code` and `trace_id`. It sends no keys yet.
+
+## What slice 8 changed
+
+- **Passkeys work on the server** (ADR 0016), replacing the 501 stubs:
+  - registration: the options call needs the bearer token, and the verify call is device-signed;
+  - sign-in with discoverable credentials: the options name no account, and the verify call returns tokens as `/auth/login` does;
+  - list and remove.
+- **How a ceremony is checked:**
+  - py_webauthn verifies each ceremony, and user verification is always required;
+  - challenges are server-side, last 5 minutes and work once (migration `0009`, the `webauthn_challenges` table under forced RLS).
+- **L4 step-up:**
+  - `POST /actions/{id}/step-up/options` gives a challenge bound to the action and its payload hash;
+  - `POST /actions/{id}/authorize` refuses any action at level 4 or above without a valid `X-Spidy-StepUp` passkey assertion;
+  - the trace records `step_up: webauthn_uv`.
+- **Configuration:** `SPIDY_WEBAUTHN_RP_ID` and `SPIDY_WEBAUTHN_ORIGINS`. They are left unset on Render (`render.yaml`, `sync: false`) until the user sets the host name, so passkeys fail closed there.
+- **Not yet:**
+  - the app's passkey buttons;
+  - no action is L4 yet: export stays L3 until the app can do the step-up;
+  - the Android Keystore confirm key;
+  - the `approvals` table;
+  - rate limits on sign-in.
 
 ## What slice 7 changed
 
@@ -153,6 +174,24 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 
 ## Tests as run on 10 Dec 2026
 
+- **After slice 8:**
+  - **Backend (SQLite):** 149 passed, 7 skipped. The 7 skipped are the PostgreSQL tests. The new `tests/test_passkeys.py` has 5 tests, using a software authenticator (P-256, `none` attestation). They cover:
+    - register, then sign in with and without a device;
+    - registration that is unsigned, lacks user verification, comes from the wrong origin, replays a challenge or duplicates a credential;
+    - sign-in from the wrong origin, with a forged signature, an unknown credential, no user verification, or a replayed challenge;
+    - removal;
+    - L4 step-up: required, refused when it was made for another action, made with a forged key or made without user verification; accepted once; recorded in the trace.
+  - **PostgreSQL 17:** 7 passed, including `test_passkeys_work_under_rls`. The isolation suite now treats `webauthn_challenges` as protected.
+  - **Migrations:** head, check, base, head and check are clean on SQLite and on PostgreSQL as the non-superuser owner.
+  - **Lint:** ruff is clean.
+  - **Real Chrome:** headless, with the CDP virtual authenticator (CTAP2, internal, resident key, user verification), on `http://localhost:8001`. 9 of 9 checks passed:
+    - registration;
+    - the resident credential is stored;
+    - discoverable sign-in with a device-bound session;
+    - L4 refused without a step-up and approved once with one;
+    - the step-up method is in the trace;
+    - with user verification off, the browser refuses (`NotAllowedError`).
+  - **Phone check:** not run. Android passkeys also need the Android origin and a development build.
 - **After slice 7:**
   - **Backend (SQLite):** 144 passed, 6 skipped. The 6 skipped are the PostgreSQL tests. The new `tests/test_notifications.py` has 4 tests:
     - paging with ties;

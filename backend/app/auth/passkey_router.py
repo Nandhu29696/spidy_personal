@@ -1,35 +1,110 @@
-"""WebAuthn/passkey endpoints (§35.1: POST /auth/passkey/*).
+"""Passkey (WebAuthn) endpoints (§14.10, §19.4; ADR 0016).
 
-NOT IMPLEMENTED. Registration/authentication-ceremony verification is
-security-critical and was deliberately not hand-written without a live
-browser/authenticator to test it against (the `webauthn` package is in
-requirements.txt for when this is picked up). Routes exist now so the
-mobile/web team can code against the final URL shape; every call fails
-closed with 501, never a fake success.
+- `POST /auth/passkey/register/options` and `/register/verify`: add a passkey
+  to the signed-in account. Verify is a device-signed write, like adding a device.
+- `POST /auth/passkey/login/options` and `/login/verify`: sign in with a
+  passkey. Verify returns tokens exactly as `/auth/login` does, bound to the
+  device when `device_id` names one of the account's devices.
+- `GET /auth/passkeys` and `DELETE /auth/passkeys/{id}`: list and remove.
+
+The ceremonies themselves are in app/auth/passkeys.py. L4 step-up uses the
+same passkeys through `POST /actions/{id}/step-up/options` and the
+`X-Spidy-StepUp` header (app/actions/router.py).
 """
 
-from fastapi import APIRouter, HTTPException, status
+import uuid
 
-router = APIRouter(prefix="/auth/passkey", tags=["auth"])
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
-_NOT_IMPLEMENTED = "Passkey/WebAuthn support is not implemented yet (see app/auth/passkey_router.py)."
+from app.auth import passkeys
+from app.auth.deps import get_auth_db, get_current_user
+from app.auth.router import _tokens_for_login
+from app.compliance.service import Trace
+from app.db.models.device import Device
+from app.db.models.passkey import Passkey
+from app.db.models.user import User
+from app.db.session import get_db
+from app.schemas.auth import TokenPair
+from app.security.signing import verify_device_signature
+
+router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-@router.post("/register/options", status_code=status.HTTP_501_NOT_IMPLEMENTED)
-async def passkey_register_options() -> None:
-    raise HTTPException(status.HTTP_501_NOT_IMPLEMENTED, _NOT_IMPLEMENTED)
+class RegisterVerifyIn(BaseModel):
+    challenge_id: uuid.UUID
+    credential: dict
+    name: str | None = Field(default=None, max_length=64)
 
 
-@router.post("/register/verify", status_code=status.HTTP_501_NOT_IMPLEMENTED)
-async def passkey_register_verify() -> None:
-    raise HTTPException(status.HTTP_501_NOT_IMPLEMENTED, _NOT_IMPLEMENTED)
+class LoginVerifyIn(BaseModel):
+    challenge_id: uuid.UUID
+    credential: dict
+    device_id: uuid.UUID | None = None
 
 
-@router.post("/login/options", status_code=status.HTTP_501_NOT_IMPLEMENTED)
-async def passkey_login_options() -> None:
-    raise HTTPException(status.HTTP_501_NOT_IMPLEMENTED, _NOT_IMPLEMENTED)
+def passkey_out(p: Passkey) -> dict:
+    return {"id": str(p.id), "name": p.name, "created_at": p.created_at.isoformat() if p.created_at else None,
+            "last_used_at": p.last_used_at.isoformat() if p.last_used_at else None}
 
 
-@router.post("/login/verify", status_code=status.HTTP_501_NOT_IMPLEMENTED)
-async def passkey_login_verify() -> None:
-    raise HTTPException(status.HTTP_501_NOT_IMPLEMENTED, _NOT_IMPLEMENTED)
+def _own_device(user: User, device: Device) -> None:
+    if device.user_id != user.id:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Device does not belong to the authenticated account")
+
+
+@router.post("/passkey/register/options")
+async def passkey_register_options(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)) -> dict:
+    return await passkeys.registration_options(db, user)
+
+
+@router.post("/passkey/register/verify", status_code=status.HTTP_201_CREATED)
+async def passkey_register_verify(
+    payload: RegisterVerifyIn,
+    user: User = Depends(get_current_user),
+    device: Device = Depends(verify_device_signature),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    _own_device(user, device)
+    passkey = await passkeys.register(db, user, challenge_id=payload.challenge_id, credential=payload.credential,
+                                      name=payload.name)
+    Trace(db, user.id).add("guardian", "passkey_added", "A passkey was added to this account",
+                           {"passkey_id": str(passkey.id), "device_id": str(device.id)})
+    await db.commit()
+    return passkey_out(passkey)
+
+
+@router.post("/passkey/login/options")
+async def passkey_login_options(db: AsyncSession = Depends(get_auth_db)) -> dict:
+    return await passkeys.login_options(db)
+
+
+@router.post("/passkey/login/verify", response_model=TokenPair)
+async def passkey_login_verify(payload: LoginVerifyIn, db: AsyncSession = Depends(get_auth_db)) -> TokenPair:
+    user = await passkeys.login(db, challenge_id=payload.challenge_id, credential=payload.credential)
+    return await _tokens_for_login(db, user=user, device_id=payload.device_id)
+
+
+@router.get("/passkeys")
+async def list_passkeys(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)) -> list[dict]:
+    rows = (await db.scalars(select(Passkey).where(Passkey.user_id == user.id).order_by(Passkey.created_at))).all()
+    return [passkey_out(p) for p in rows]
+
+
+@router.delete("/passkeys/{passkey_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_passkey(
+    passkey_id: uuid.UUID,
+    user: User = Depends(get_current_user),
+    device: Device = Depends(verify_device_signature),
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    _own_device(user, device)
+    passkey = await db.get(Passkey, passkey_id)
+    if passkey is None or passkey.user_id != user.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Passkey not found")
+    await db.delete(passkey)
+    Trace(db, user.id).add("guardian", "passkey_removed", "A passkey was removed from this account",
+                           {"passkey_id": str(passkey_id), "device_id": str(device.id)})
+    await db.commit()

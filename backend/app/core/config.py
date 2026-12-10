@@ -41,6 +41,18 @@ class Settings(BaseSettings):
     worker_mode: Literal["off", "inline"] = "off"
     worker_poll_seconds: float = 30.0
 
+    # Passkeys (WebAuthn; ADR 0016). The relying-party id is the site's domain
+    # (never an IP address), and every origin the app runs on must be listed:
+    # web origins such as "https://spidy-personal.onrender.com", and later the
+    # Android app's "android:apk-key-hash:..." origin.
+    webauthn_rp_id: str = "localhost"
+    webauthn_rp_name: str = "SPIDY Personal"
+    webauthn_origins: str = "http://localhost:8081,http://localhost:8001"
+
+    @property
+    def webauthn_origin_list(self) -> list[str]:
+        return [o.strip().rstrip("/") for o in self.webauthn_origins.split(",") if o.strip()]
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip().rstrip("/") for o in self.cors_origins.split(",") if o.strip()]

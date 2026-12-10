@@ -46,7 +46,8 @@ if _origins:
         allow_origins=_origins,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Request-Id",
-                       "X-Spidy-Device", "X-Spidy-Timestamp", "X-Spidy-Nonce", "X-Spidy-Signature"],
+                       "X-Spidy-Device", "X-Spidy-Timestamp", "X-Spidy-Nonce", "X-Spidy-Signature",
+                       "X-Spidy-StepUp"],
         expose_headers=["Retry-After", "X-Trace-Id", "Idempotent-Replayed"],
         allow_credentials=False,  # bearer tokens, not cookies
     )

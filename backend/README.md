@@ -15,6 +15,6 @@ FastAPI app. Start with the [root README](../README.md) for how to run it, and [
 | `scripts` | Live evals against the real Gemini API (needs `GEMINI_API_KEY`) |
 
 Known gaps:
-- Passkeys and Play Integrity are not implemented (`SPIDY_INTEGRITY_VERIFIER=dev`).
+- Play Integrity is not implemented (`SPIDY_INTEGRITY_VERIFIER=dev`). Passkeys work on the server (ADR 0016); the app has no passkey buttons yet, and Android passkeys need the phone.
 - Stored fields are plaintext.
 - The Android device key is not hardware-backed yet.

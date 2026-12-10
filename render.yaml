@@ -38,3 +38,10 @@ services:
       # A free web service sleeps when idle; due jobs run when it wakes.
       - key: SPIDY_WORKER_MODE
         value: inline
+      # ADR 0016: passkeys. The relying-party id is this service's host name
+      # (for example spidy-personal.onrender.com) and the origin is its https URL.
+      # Until both are set, passkey ceremonies fail closed (origin mismatch).
+      - key: SPIDY_WEBAUTHN_RP_ID
+        sync: false
+      - key: SPIDY_WEBAUTHN_ORIGINS
+        sync: false

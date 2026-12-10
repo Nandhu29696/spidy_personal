@@ -50,7 +50,8 @@ PROTECTED = {"companies", "employees", "employee_documents", "tasks", "calendar_
              "shopping_list_items", "expenses", "budgets", "memory_records", "reminders", "pending_actions",
              "agent_events", "conversation_messages", "consents", "idempotency_keys",
              "jobs", "schedules", "domain_events", "notifications",
-             "users", "devices", "refresh_tokens", "oauth_accounts", "passkeys"}  # identity tables: ADR 0014
+             "users", "devices", "refresh_tokens", "oauth_accounts", "passkeys",  # identity tables: ADR 0014
+             "webauthn_challenges"}  # ADR 0016
 IDENTITY = {"alembic_version"}  # tables RLS does not cover; the identity tables joined PROTECTED in 0008
 HOUSEHOLD_COLUMN = {"employees": "company_id", "tasks": "household_id", "calendar_events": "household_id",
                     "shopping_lists": "household_id", "shopping_list_items": "household_id",
@@ -59,7 +60,8 @@ HOUSEHOLD_COLUMN = {"employees": "company_id", "tasks": "household_id", "calenda
 USER_COLUMN = {"reminders": "user_id", "pending_actions": "user_id", "agent_events": "user_id",
                "conversation_messages": "user_id", "consents": "user_id", "companies": "owner_user_id",
                "idempotency_keys": "user_id", "notifications": "user_id",
-               "users": "id", "devices": "user_id", "refresh_tokens": "user_id"}
+               "users": "id", "devices": "user_id", "refresh_tokens": "user_id", "passkeys": "user_id",
+               "webauthn_challenges": "user_id"}
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -358,3 +360,45 @@ async def test_identity_tables_show_only_your_own_rows(pg) -> None:
             await conn.execute(text("SELECT set_config('app.auth', 'on', true)"))
             assert (await conn.execute(text("SELECT count(*) FROM users"))).scalar() >= 3
             assert (await conn.execute(text("SELECT count(*) FROM companies"))).scalar() == 0  # household data stays closed
+
+
+async def test_passkeys_work_under_rls(pg) -> None:
+    """ADR 0016: register, sign in and step up with a passkey as the app role.
+    Login challenges (no user yet) live under the auth flag; a user scope sees
+    only its own passkeys and challenges."""
+    from tests.test_passkeys import SoftAuthenticator, _login, _register, b64
+
+    client, app_engine, admin = pg
+    a, b = await _owner(client, "pa"), await _owner(client, "pb")
+    a_user = await _user_id(a)
+    ka, kb = SoftAuthenticator(), SoftAuthenticator()
+    assert (await _register(a, ka)).status_code == 201
+    assert (await _register(b, kb)).status_code == 201
+    resp, _ = await _login(client, ka, device_id=a.device_id)
+    assert resp.status_code == 200 and resp.json()["refresh_token"], resp.text
+    dup = SoftAuthenticator()
+    dup.key, dup.cred_id = ka.key, ka.cred_id
+    assert (await _register(b, dup)).status_code == 409  # A's credential id, seen through the auth flag only
+
+    # Step-up on an L4 action, as the app role.
+    action = (await a.send("POST", "/api/v1/me/export")).json()
+    async with admin.begin() as conn:
+        await conn.execute(text("UPDATE pending_actions SET level = 4 WHERE id = :i"), {"i": action["id"]})
+    opts = (await client.post(f"/api/v1/actions/{action['id']}/step-up/options", headers=a.auth)).json()
+    header = b64(json.dumps({"challenge_id": opts["challenge_id"], "credential": ka.get(opts["options"])}).encode())
+    path = f"/api/v1/actions/{action['id']}/authorize"
+    raw = json.dumps({"payload_hash": action["payload_hash"]}).encode()
+    from tests.signing_helper import sign_headers
+
+    headers = {**sign_headers(a.key, device_id=a.device_id, method="POST", path=path, body=raw), **a.auth,
+               "Content-Type": "application/json", "X-Spidy-StepUp": header}
+    done = await client.post(path, content=raw, headers=headers)
+    assert done.status_code == 200 and done.json()["action"]["status"] == "executed", done.text
+
+    async with _scoped(app_engine, a_user, a.hid) as conn:
+        assert (await conn.execute(text("SELECT count(*) FROM passkeys"))).scalar() == 1
+        assert (await conn.execute(text("SELECT count(*) FROM webauthn_challenges WHERE user_id IS DISTINCT FROM :u"),
+                                   {"u": a_user})).scalar() == 0  # not B's, and not the login challenges
+    async with _scoped(app_engine, None, None) as conn:
+        assert (await conn.execute(text("SELECT count(*) FROM webauthn_challenges"))).scalar() == 0
+        assert (await conn.execute(text("SELECT count(*) FROM passkeys"))).scalar() == 0
