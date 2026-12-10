@@ -5,13 +5,15 @@
 | Item | Value |
 |---|---|
 | Figma file | **Waived by the user on 10 Dec 2026** ("No need figma, just create some sample screens img"). No Figma file exists |
-| Stand-in for the Figma file | 8 sample screen images in `design/screens/` (see below), rendered from HTML that uses `tokens.json` and the copy in `FIGMA_SPEC.md` |
+| Stand-in for the Figma file | 13 sample screen images (7 mobile, 6 web) in `design/screens/` (see below), rendered from HTML that uses `tokens.json` and the copy in `FIGMA_SPEC.md` |
 | Theme | **SPIDY Night** (token set `brand`), chosen 10 Dec 2026 after the user asked for a theme and style that can win the competition (ADR 0004). The blueprint palette stays in token set `core` |
 | Sample screens approved by | not approved yet |
 | Approval date | not approved yet |
 | Arabic copy reviewed by a native speaker | no |
 
-**Phase 0 UI work starts once the user approves the sample screens and this table has an approval date.** `FIGMA_SPEC.md` stays the full design spec: the sample screens cover 8 of its 240 frames, and the rest are built in code straight from the spec.
+**Open `design/screens/index.html` in a browser to see all of them on one page.**
+
+**Phase 0 UI work starts once the user approves the sample screens and this table has an approval date.** `FIGMA_SPEC.md` stays the full design spec: the sample screens cover 14 of its 240 frames, and the rest are built in code straight from the spec.
 
 ## Sample screens
 
@@ -25,6 +27,11 @@
 | `screens/06-finance.png` | `M/12 Finance/Default` | Spend ring, category bars, AI insight, DEWA hand-off (no pay button), recent expenses |
 | `screens/07-home-arabic.png` | `AR/05 Home/Default` | The Home screen in Arabic, right to left. **The Arabic is a draft and needs a native speaker's review** |
 | `screens/08-home-web.png` | `W/05 Home/Default` | The web layout at 1440 px: side rail, brief, readiness and timeline, agent trace, approval, family |
+| `screens/09-chat-web.png` | `W/06 Chat/Default` | Conversation list, thread with the agent trace and a refusal, approval and Adam's documents in a side panel |
+| `screens/10-documents-web.png` | `W/15 Documents/Default` | Family list with the readiness ring, Adam's documents as wallet passes, the renewal plan as a side panel |
+| `screens/11-approval-web.png` | `W/16 Approval/L3-Review` | The approval as a centred dialog over Notifications, with the four guarantees and Esc to close |
+| `screens/12-tasks-web.png` | `W/11 Tasks/Default` | Task table with due and assignee columns, today's progress, groceries, and a SPIDY suggestion that needs a confirm (more than 5 items) |
+| `screens/13-finance-web.png` | `W/12 Finance/Default` | Metric tiles in one row, category bars, AI insight, DEWA hand-off, recent expenses |
 
 - **Regenerate the images** after changing the HTML in `screens/src/`: `python design/scripts/render_screens.py`. It needs Pillow and an installed Chrome or Edge, and loads fonts and icons from Google Fonts.
 - **All data is synthetic.** Document statuses come from the built planner's output for the Haddad seed. Finance, tasks, calendar and the fingerprint are illustrative.

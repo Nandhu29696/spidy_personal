@@ -4,6 +4,7 @@
 - **Branch:** `phase-d-figma`
 - **Verdict:** Phase D is **not finished**: it waits only on the user approving the sample screens.
 - **Update 2, 10 Dec 2026:** at the user's request ("we should win the competition") the screens were restyled to the new **SPIDY Night** theme (ADR 0004, DD-29 to DD-31). Contrast check: 58 `core` pairs and 66 `brand` pairs pass.
+- **Update 3, 10 Dec 2026:** at the user's request ("web page also show image") web versions were added for Chat, Documents, Approval, Tasks and Finance (`design/screens/09-…` to `13-…`), plus a gallery page `design/screens/index.html`. 13 images now cover 14 frames.
 - **Update, 10 Dec 2026:** the user waived the Figma file ("No need figma, just create some sample screens img"). D3 is now 8 sample screen images in `design/screens/`, rendered from HTML that uses the tokens and the spec copy. The rest of the 240 frames are no longer drawn; those states are built in code from `FIGMA_SPEC.md`.
 
 ## Gap check output
@@ -30,7 +31,7 @@ Every blueprint item has a row, so nothing is missing from the matrix. "Missing"
 
 ## 1. Missing items (Phase D cannot finish until these exist)
 
-1. **User approval of the 8 sample screens**, with the date recorded in `design/README.md`.
+1. **User approval of the 13 sample screens**, with the date recorded in `design/README.md`.
 2. **Native Arabic review** of the RTL copy (`07-home-arabic.png` and the Arabic in `FIGMA_SPEC.md`). This can follow approval, but must happen before any Arabic ships.
 
 No longer missing, because the user waived the Figma file on 10 Dec 2026: the Figma file and its 7 pages, the 240 frames (231 are now N/A, 9 are covered by the images), the 29 components as Figma components, the 9 flow prototypes, and frame links in the `SCR-…` rows. The components and flows are built in code in Phase 0 and later, from `FIGMA_SPEC.md` §4 and §7.

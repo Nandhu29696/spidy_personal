@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SPIDY Personal · sample screens (SPIDY Night)</title>
+<style>
+  :root { --bg:#08100F; --surface:#0F1A19; --line:#223532; --text:#F2F6F4; --muted:#A7B8B3; --mint:#3EE6B8; --gold:#F2C26B; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background: radial-gradient(900px 500px at 85% -100px, rgba(62,230,184,.16), transparent 70%), var(--bg);
+         color:var(--text); font:400 16px/24px "Plus Jakarta Sans","Segoe UI",system-ui,sans-serif; padding:40px 48px 64px; }
+  h1 { font-size:34px; line-height:42px; font-weight:800; }
+  h2 { font-size:22px; line-height:30px; margin:44px 0 18px; }
+  .eyebrow { font-size:12px; letter-spacing:1.4px; text-transform:uppercase; color:var(--gold); font-weight:700; }
+  .note { color:var(--muted); max-width:860px; margin-top:8px; }
+  .web { display:grid; grid-template-columns:repeat(auto-fill,minmax(560px,1fr)); gap:28px; }
+  .mobile { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:28px; align-items:start; }
+  figure { background:var(--surface); border:1px solid var(--line); border-radius:22px; padding:14px; }
+  figure a { display:block; border-radius:14px; overflow:hidden; }
+  .mobile figure a { max-height:640px; overflow:hidden; }
+  img { display:block; width:100%; height:auto; }
+  figcaption { margin-top:12px; font-size:14px; line-height:20px; }
+  figcaption b { display:block; font-size:15px; }
+  figcaption span { color:var(--muted); }
+  a:focus-visible { outline:2px solid #7CC4FF; outline-offset:2px; }
+</style></head>
+<body>
+  <div class="eyebrow">SPIDY Personal · design</div>
+  <h1>Sample screens · SPIDY Night</h1>
+  <p class="note">All people, dates and amounts are synthetic (the Haddad family demo). Document statuses come from the built planner; finance, tasks and the fingerprint are illustrative. The Arabic copy is a draft awaiting native review. Click any image to open it full size.</p>
+
+  <h2>Web (1440 px)</h2>
+  <div class="web">
+    <figure><a href="08-home-web.png"><img src="08-home-web.png" alt="Home on web"></a><figcaption><b>Home</b><span>W/05 Home/Default</span></figcaption></figure>
+    <figure><a href="09-chat-web.png"><img src="09-chat-web.png" alt="Chat on web"></a><figcaption><b>Chat</b><span>W/06 Chat/Default</span></figcaption></figure>
+    <figure><a href="10-documents-web.png"><img src="10-documents-web.png" alt="Documents on web"></a><figcaption><b>Documents</b><span>W/15 Documents/Default</span></figcaption></figure>
+    <figure><a href="11-approval-web.png"><img src="11-approval-web.png" alt="Approval dialog on web"></a><figcaption><b>Approval</b><span>W/16 Approval/L3-Review</span></figcaption></figure>
+    <figure><a href="12-tasks-web.png"><img src="12-tasks-web.png" alt="Tasks on web"></a><figcaption><b>Tasks</b><span>W/11 Tasks/Default</span></figcaption></figure>
+    <figure><a href="13-finance-web.png"><img src="13-finance-web.png" alt="Finance on web"></a><figcaption><b>Finance</b><span>W/12 Finance/Default</span></figcaption></figure>
+  </div>
+
+  <h2>Mobile (390 px)</h2>
+  <div class="mobile">
+    <figure><a href="01-home.png"><img src="01-home.png" alt="Home on mobile"></a><figcaption><b>Home</b><span>M/05 Home/Default</span></figcaption></figure>
+    <figure><a href="02-chat.png"><img src="02-chat.png" alt="Chat on mobile"></a><figcaption><b>Chat</b><span>M/06 Chat/Thread</span></figcaption></figure>
+    <figure><a href="03-documents.png"><img src="03-documents.png" alt="Documents on mobile"></a><figcaption><b>Documents</b><span>M/15 Documents/MemberDetail</span></figcaption></figure>
+    <figure><a href="04-approval.png"><img src="04-approval.png" alt="Approval sheet on mobile"></a><figcaption><b>Approval</b><span>M/16 Approval/L3-Review</span></figcaption></figure>
+    <figure><a href="05-tasks.png"><img src="05-tasks.png" alt="Tasks on mobile"></a><figcaption><b>Tasks</b><span>M/11 Tasks/Default</span></figcaption></figure>
+    <figure><a href="06-finance.png"><img src="06-finance.png" alt="Finance on mobile"></a><figcaption><b>Finance</b><span>M/12 Finance/Default</span></figcaption></figure>
+    <figure><a href="07-home-arabic.png"><img src="07-home-arabic.png" alt="Home in Arabic, right to left"></a><figcaption><b>Home · Arabic (RTL)</b><span>AR/05 Home/Default · draft copy</span></figcaption></figure>
+  </div>
+</body></html>

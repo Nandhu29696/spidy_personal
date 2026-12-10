@@ -32,7 +32,7 @@ One row per blueprint item. Gap check: `python docs/scripts/trace_check.py`. The
 | PP | §29.2 pre-pitch task |
 | FRM | Figma frame named in `design/FIGMA_SPEC.md` §6 |
 
-Last updated: 10 Dec 2026, Phase D (branch `phase-d-figma`). **The user waived the Figma file on 10 Dec 2026** and asked for sample screen images instead. Eight images in `design/screens/` cover 9 frames; those `FRM-…` rows are In progress until the user approves them. The other frame rows are N/A: those states are built in code straight from `design/FIGMA_SPEC.md` and tracked by their `SCR-…` rows.
+Last updated: 10 Dec 2026, Phase D (branch `phase-d-figma`). **The user waived the Figma file on 10 Dec 2026** and asked for sample screen images instead. Thirteen images in `design/screens/` cover 14 frames; those `FRM-…` rows are In progress until the user approves them. The other frame rows are N/A: those states are built in code straight from `design/FIGMA_SPEC.md` and tracked by their `SCR-…` rows.
 
 | ID | Blueprint ref | Item | Phase | Status | Evidence |
 |---|---|---|---|---|---|
@@ -647,17 +647,17 @@ Last updated: 10 Dec 2026, Phase D (branch `phase-d-figma`). **The user waived t
 | FRM-W/03 Auth/SignIn | FIGMA_SPEC §6 | W/03 Auth/SignIn | D | N/A | Figma waived by the user on 10 Dec 2026: no Figma frame is made. The state is built in code from design/FIGMA_SPEC.md §6 and tracked by its SCR row |
 | FRM-W/04 Setup/Default | FIGMA_SPEC §6 | W/04 Setup/Default | D | N/A | Figma waived by the user on 10 Dec 2026: no Figma frame is made. The state is built in code from design/FIGMA_SPEC.md §6 and tracked by its SCR row |
 | FRM-W/05 Home/Default | FIGMA_SPEC §6 | W/05 Home/Default | D | In progress | Sample screen image design/screens/08-home-web.png (stands in for the Figma frame; Figma waived by the user on 10 Dec 2026). Awaiting user approval |
-| FRM-W/06 Chat/Default | FIGMA_SPEC §6 | W/06 Chat/Default | D | N/A | Figma waived by the user on 10 Dec 2026: no Figma frame is made. The state is built in code from design/FIGMA_SPEC.md §6 and tracked by its SCR row |
+| FRM-W/06 Chat/Default | FIGMA_SPEC §6 | W/06 Chat/Default | D | In progress | Sample screen image design/screens/09-chat-web.png (stands in for the Figma frame; Figma waived by the user on 10 Dec 2026). Awaiting user approval |
 | FRM-W/07 Voice/Docked | FIGMA_SPEC §6 | W/07 Voice/Docked | D | N/A | Figma waived by the user on 10 Dec 2026: no Figma frame is made. The state is built in code from design/FIGMA_SPEC.md §6 and tracked by its SCR row |
 | FRM-W/08 Agents/Default | FIGMA_SPEC §6 | W/08 Agents/Default | D | N/A | Figma waived by the user on 10 Dec 2026: no Figma frame is made. The state is built in code from design/FIGMA_SPEC.md §6 and tracked by its SCR row |
 | FRM-W/09 Memory/Default | FIGMA_SPEC §6 | W/09 Memory/Default | D | N/A | Figma waived by the user on 10 Dec 2026: no Figma frame is made. The state is built in code from design/FIGMA_SPEC.md §6 and tracked by its SCR row |
 | FRM-W/10 Calendar/Month | FIGMA_SPEC §6 | W/10 Calendar/Month | D | N/A | Figma waived by the user on 10 Dec 2026: no Figma frame is made. The state is built in code from design/FIGMA_SPEC.md §6 and tracked by its SCR row |
-| FRM-W/11 Tasks/Default | FIGMA_SPEC §6 | W/11 Tasks/Default | D | N/A | Figma waived by the user on 10 Dec 2026: no Figma frame is made. The state is built in code from design/FIGMA_SPEC.md §6 and tracked by its SCR row |
-| FRM-W/12 Finance/Default | FIGMA_SPEC §6 | W/12 Finance/Default | D | N/A | Figma waived by the user on 10 Dec 2026: no Figma frame is made. The state is built in code from design/FIGMA_SPEC.md §6 and tracked by its SCR row |
+| FRM-W/11 Tasks/Default | FIGMA_SPEC §6 | W/11 Tasks/Default | D | In progress | Sample screen image design/screens/12-tasks-web.png (stands in for the Figma frame; Figma waived by the user on 10 Dec 2026). Awaiting user approval |
+| FRM-W/12 Finance/Default | FIGMA_SPEC §6 | W/12 Finance/Default | D | In progress | Sample screen image design/screens/13-finance-web.png (stands in for the Figma frame; Figma waived by the user on 10 Dec 2026). Awaiting user approval |
 | FRM-W/13 Health/Default | FIGMA_SPEC §6 | W/13 Health/Default | D | N/A | Figma waived by the user on 10 Dec 2026: no Figma frame is made. The state is built in code from design/FIGMA_SPEC.md §6 and tracked by its SCR row |
 | FRM-W/14 Travel/Default | FIGMA_SPEC §6 | W/14 Travel/Default | D | N/A | Figma waived by the user on 10 Dec 2026: no Figma frame is made. The state is built in code from design/FIGMA_SPEC.md §6 and tracked by its SCR row |
-| FRM-W/15 Documents/Default | FIGMA_SPEC §6 | W/15 Documents/Default | D | N/A | Figma waived by the user on 10 Dec 2026: no Figma frame is made. The state is built in code from design/FIGMA_SPEC.md §6 and tracked by its SCR row |
-| FRM-W/16 Approval/L3-Review | FIGMA_SPEC §6 | W/16 Approval/L3-Review | D | N/A | Figma waived by the user on 10 Dec 2026: no Figma frame is made. The state is built in code from design/FIGMA_SPEC.md §6 and tracked by its SCR row |
+| FRM-W/15 Documents/Default | FIGMA_SPEC §6 | W/15 Documents/Default | D | In progress | Sample screen image design/screens/10-documents-web.png (stands in for the Figma frame; Figma waived by the user on 10 Dec 2026). Awaiting user approval |
+| FRM-W/16 Approval/L3-Review | FIGMA_SPEC §6 | W/16 Approval/L3-Review | D | In progress | Sample screen image design/screens/11-approval-web.png (stands in for the Figma frame; Figma waived by the user on 10 Dec 2026). Awaiting user approval |
 | FRM-W/16 Notifications/Panel | FIGMA_SPEC §6 | W/16 Notifications/Panel | D | N/A | Figma waived by the user on 10 Dec 2026: no Figma frame is made. The state is built in code from design/FIGMA_SPEC.md §6 and tracked by its SCR row |
 | FRM-W/17 Settings/Default | FIGMA_SPEC §6 | W/17 Settings/Default | D | N/A | Figma waived by the user on 10 Dec 2026: no Figma frame is made. The state is built in code from design/FIGMA_SPEC.md §6 and tracked by its SCR row |
 | FRM-W/18 Subscription/Default | FIGMA_SPEC §6 | W/18 Subscription/Default | D | N/A | Figma waived by the user on 10 Dec 2026: no Figma frame is made. The state is built in code from design/FIGMA_SPEC.md §6 and tracked by its SCR row |
