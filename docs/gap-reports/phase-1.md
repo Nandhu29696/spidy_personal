@@ -2,8 +2,8 @@
 
 - **Date:** 11 Dec 2026
 - **Branch:** `phase-1-foundation`, branched from `phase-2-personal-mvp` (Phase 2 ran first, ADR 0007). Nothing has been pushed.
-- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI), ADR 0014 (identity-table RLS) ADR 0015 (the notification feed in the app) ADR 0016 (passkeys and L4 step-up), ADR 0017 (passkeys in the app, export at L4), ADR 0018 (the live notification feed over SSE) ADR 0019 (family tables and `tenant_id`), ADR 0020 (the separate sign-in role), ADR 0021 (the separate worker role), ADR 0022 (household roles and memberships), ADR 0023 (role permissions), ADR 0024 (household invitations), ADR 0026 (`SPIDY_DATA_KEY` backup and rotation), ADR 0027 (notification preferences and quiet hours) ADR 0028 (the app's `Idempotency-Key`, household paths and RateLimit headers) ADR 0029 (shared state in Redis) and ADR 0030 (Model Gateway metering and the monthly AI allowance). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
-- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16); 8, passkeys and L4 step-up, server side; 9, passkeys in the web app and data export at L4; 10, the live notification feed over SSE; 11, the family tables and `tenant_id` (DIS-01); 12, the separate sign-in role `spidy_personal_auth`; 13, the separate worker role `spidy_personal_worker`; 14, household roles and memberships; 15, role permissions on the household routes; 16, household invitations at L4; 17, `SPIDY_DATA_KEY` backup and rotation (tracker W29); 18, notification preferences and quiet hours (W30); 19, the app sends `Idempotency-Key` and uses the household paths, with RateLimit headers and the per-device write limit (W28); 20, shared state in Redis: nonces, rate limits and the live-feed signal (W27); 21, Model Gateway metering, cost logging and a monthly AI allowance (W26).
+- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI), ADR 0014 (identity-table RLS) ADR 0015 (the notification feed in the app) ADR 0016 (passkeys and L4 step-up), ADR 0017 (passkeys in the app, export at L4), ADR 0018 (the live notification feed over SSE) ADR 0019 (family tables and `tenant_id`), ADR 0020 (the separate sign-in role), ADR 0021 (the separate worker role), ADR 0022 (household roles and memberships), ADR 0023 (role permissions), ADR 0024 (household invitations), ADR 0026 (`SPIDY_DATA_KEY` backup and rotation), ADR 0027 (notification preferences and quiet hours) ADR 0028 (the app's `Idempotency-Key`, household paths and RateLimit headers) ADR 0029 (shared state in Redis) ADR 0030 (Model Gateway metering and the monthly AI allowance) and ADR 0031 (the `core`, `ai` and `personal` schemas). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
+- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16); 8, passkeys and L4 step-up, server side; 9, passkeys in the web app and data export at L4; 10, the live notification feed over SSE; 11, the family tables and `tenant_id` (DIS-01); 12, the separate sign-in role `spidy_personal_auth`; 13, the separate worker role `spidy_personal_worker`; 14, household roles and memberships; 15, role permissions on the household routes; 16, household invitations at L4; 17, `SPIDY_DATA_KEY` backup and rotation (tracker W29); 18, notification preferences and quiet hours (W30); 19, the app sends `Idempotency-Key` and uses the household paths, with RateLimit headers and the per-device write limit (W28); 20, shared state in Redis: nonces, rate limits and the live-feed signal (W27); 21, Model Gateway metering, cost logging and a monthly AI allowance (W26); 22, the tables moved into the `core`, `ai` and `personal` schemas (W24).
 - **Verdict:** Phase 1 is **not finished**. The phase gate ("Before any real user data", §25.5) needs:
 
 | Gate item | State |
@@ -26,7 +26,7 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 
 | Deliverable | Status | Evidence or blocker |
 |---|---|---|
-| Table renames, `tenant_id`, RLS forced; isolation suite on PostgreSQL | **In progress (RLS and renames done)** | Migrations `0004` and `0010`, `backend/app/db/tenancy.py`, `backend/tests/test_isolation_pg.py`, `backend/tests/test_schema_names.py`. Since slice 11 the household tables are `family_groups`, `family_members` and `documents`, and every household key is `tenant_id` (ADR 0019). Still to do: move tables into the `core`, `ai` and `personal` schemas with the engine and product migration branches (§12.10), The identity tables have RLS since slice 6, with an auth flag (ADR 0014). Since slice 12 sign-in can run as the separate `spidy_personal_auth` role with column grants (migration `0011`, ADR 0020); it is not yet turned on in the Render demo. Since slice 14 households are reached through `memberships` (migration `0013`, ADR 0022), with role permissions on every household route since slice 15 (migration `0014`, ADR 0023), and invitations since slice 16 (migration `0015`, ADR 0024) |
+| Table renames, `tenant_id`, RLS forced; isolation suite on PostgreSQL | **In progress (RLS, renames and schemas done)** | Migrations `0004` and `0010`, `backend/app/db/tenancy.py`, `backend/tests/test_isolation_pg.py`, `backend/tests/test_schema_names.py`. Since slice 11 the household tables are `family_groups`, `family_members` and `documents`, and every household key is `tenant_id` (ADR 0019). Since slice 22 the tables are in the `core`, `ai` and `personal` schemas, found through the database's `search_path` (migration `0018`, ADR 0031). Still to do: the engine and product migration branches (§12.10, they need `spidy_engine`) and the §12.10 renames and new tables. The identity tables have RLS since slice 6, with an auth flag (ADR 0014). Since slice 12 sign-in can run as the separate `spidy_personal_auth` role with column grants (migration `0011`, ADR 0020); it is not yet turned on in the Render demo. Since slice 14 households are reached through `memberships` (migration `0013`, ADR 0022), with role permissions on every household route since slice 15 (migration `0014`, ADR 0023), and invitations since slice 16 (migration `0015`, ADR 0024) |
 | Field-level envelope encryption for DC2 | **In progress (numbers and phones done)** | `backend/app/security/fieldcrypt.py`, `backend/app/household/sensitive.py`, migration `0005`, `backend/tests/test_fieldcrypt.py` (ADR 0010). Still open: key backup and rotation procedure; whether dates must be encrypted too |
 | Problem Details errors, `Idempotency-Key`, tenant-scoped aliases | **In progress (server side done)** | `backend/app/core/problems.py`, `backend/app/core/idempotency.py`, migration `0006`, `backend/app/household/aliases.py`, `backend/tests/test_api_contract.py` (ADR 0011). Since slice 19 the app sends `Idempotency-Key` on every signed write and calls the household paths, and responses carry `RateLimit-*` headers (ADR 0028). Still open: cursor pagination, Redis caching of keys |
 | Transactional outbox, job table, worker, expiry scans | **In progress (bar met in tests)** | `backend/app/worker/` (runner, handlers, cron), `backend/app/core/outbox.py`, `backend/app/notifications/router.py`, migration `0007`, `backend/tests/test_worker.py`, PostgreSQL test with two workers (ADR 0012). The roadmap bar, "a job survives a worker restart; an expiry scan produces exactly one notification per due item", is tested. The app shows the feed since slice 7 (ADR 0015), live over SSE on web since slice 10 (ADR 0018). Since slice 13 the worker can run as its own role, `spidy_personal_worker` (migration `0012`, ADR 0021), not yet on in the Render demo. Still open: push, Redis fan-out for the stream, quiet hours and preferences, and a separate worker service |
@@ -85,6 +85,23 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 
   Each checks the household first. The old paths stay, and the app still uses them.
 - **App:** the client's `SpidyError` now keeps `code` and `trace_id`. It sends no keys yet.
+
+## What slice 22 changed
+
+- **Tracker W24, ADR 0031** (§12.3 to §12.5, §12.10). The last Priority 1 item.
+- **Migration `0018` moves all 33 tables** with `ALTER TABLE … SET SCHEMA`: 20 into `core`, 4 into `ai`, 9 into `personal`. Rows, indexes, policies, forced RLS and grants move with them. On SQLite it does nothing.
+- **The database's `search_path` is `public, core, ai, personal`**, so the code keeps plain table names:
+  - `public` comes first, so a table created without its schema is caught by the tests;
+  - if the migrating role does not own the database, the path is set for that role only, with a notice.
+- **USAGE on the new schemas goes to PUBLIC**, as on `public`. Table grants and RLS still decide access, so no one's access changed.
+- **`app/db/schemas.py`** maps each table to its schema; a test fails if a model has none.
+- **`alembic check` on PostgreSQL** compares the models in their schemas. A probe in `env.py` now ends its own transaction first; without that, an upgrade would never commit.
+- **Deploys:** the container's `alembic upgrade head` applies 0017 and 0018 to Neon on the next deploy.
+- **Restores:** a plain `pg_dump` does not carry the `search_path`; the runbook says how to set it.
+- **Not yet:**
+  - the engine and product Alembic branches (they need `spidy_engine`);
+  - the §12.10 renames (`authentication_sessions`, `agent_execution_steps`, `messages`) and new tables;
+  - the `migrator` and `ops_readonly` roles.
 
 ## What slice 21 changed
 
@@ -398,6 +415,18 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
   - `POST /notifications/{id}/read`, device-signed
 
 ## Tests as run on 11 Dec 2026
+
+- **After slice 22:**
+  - **Backend (SQLite):** 214 passed, 17 skipped. `tests/test_schema_names.py` adds a check that every model has a schema and that migration 0018 moves exactly those tables.
+  - **PostgreSQL 17:** 17 passed. Two are new:
+    - `test_every_table_is_in_its_schema_and_found_by_search_path`;
+    - `test_schema_move_down_and_up_keeps_rows_policies_and_grants`: with a seeded household, down to 0017 and back up. Rows, policies and forced RLS are unchanged, `alembic check` is clean, and the app role still sees its own household and nothing else, directly and through the API.
+  - **Migration 0018 by hand:** up, down and up with `alembic check` clean on:
+    - `spidy_mig` (non-superuser owner);
+    - a scratch database owned by another role (the fallback path; the database was then dropped);
+    - a scratch copy of a SQLite database.
+  - **Lint:** ruff is clean.
+  - **Not run:** a web check, because the app did not change. The migration has not run on Neon.
 
 - **After slice 21:**
   - **Backend (SQLite):** 213 passed, 14 skipped. The new `tests/test_model_gateway.py` has 11 tests: list prices and the 1 Jan 2027 change, the Dubai month, an agent turn with several model calls counted as one action, a document read, refusal at the action limit and at the budget, last month not counted, an account with no household, owner-only usage (a member gets 403, another account 404), an unpriced model marked and charged high.

@@ -7,9 +7,9 @@ This is the running state of the engineering run. It is updated after each slice
 | | |
 |---|---|
 | Date | 11 Dec 2026 |
-| Branch | `phase-1-foundation`; slice 21 (W26) is the latest commit. Nothing is pushed |
-| Stage | Engineering execution: Priority 1 under way |
-| Next slice | W24: move the tables into the `core`, `ai` and `personal` schemas |
+| Branch | `phase-1-foundation`; slice 22 (W24) is the latest commit. Nothing is pushed |
+| Stage | Engineering execution: Priority 1 done; Priority 2 under way |
+| Next slice | W31 (Priority 2, first in the plan's order) |
 | Waiting on you | Back up the Render `SPIDY_DATA_KEY` (runbook section 1); the items in `SPIDY_BLOCKERS_AND_PENDING_ITEMS.md` |
 
 ## Done in this run
@@ -41,10 +41,11 @@ These deliverables are written once the slices they describe are built, so that 
 | 18 | W30: notification preferences and quiet hours (ADR 0027) | 38bb237 | 182 passed / 14 skipped; PostgreSQL 14 passed | 13/13 | The choices take effect for delivery when push (W51) lands |
 | 19 | W28: the app sends `Idempotency-Key` and uses the household paths; RateLimit headers and the per-device write limit (ADR 0028) | 323a5f6 | 187 passed / 14 skipped; PostgreSQL 14 passed | 28/28 | The web check used a mock model. The counters are per process until W27 |
 | 20 | W27: shared state in Redis: nonces, rate limits, the live-feed signal; `/readyz` (ADR 0029) | 3202fd6 | 202 passed / 14 skipped; PostgreSQL 14 passed | Not needed (no app change) | Tested with fakeredis; Render stays on memory with one instance |
-| 21 | W26: Model Gateway metering, cost logging and a monthly AI allowance; AI-use card on More (ADR 0030) | see git log | 213 passed / 14 skipped; PostgreSQL 15 passed | 18/18 | Mock model with synthetic usage. Prices are the blueprint's list prices (Assumptions). The Haiku fallback is W45 |
+| 21 | W26: Model Gateway metering, cost logging and a monthly AI allowance; AI-use card on More (ADR 0030) | edf6d6d | 213 passed / 14 skipped; PostgreSQL 15 passed | 18/18 | Mock model with synthetic usage. Prices are the blueprint's list prices (Assumptions). The Haiku fallback is W45 |
+| 22 | W24: tables in the `core`, `ai` and `personal` schemas through `search_path` (ADR 0031) | see git log | 214 passed / 17 skipped; PostgreSQL 17 passed | Not needed (no app change) | Engine and product Alembic branches wait for `spidy_engine` |
 
 ## Local environment notes for resuming
 
 - **Local PostgreSQL 17:** the cluster is at `D:/spidy-pg/data`, port 55432. Start it with `"C:/Program Files/PostgreSQL/17/bin/pg_ctl.exe" -D D:/spidy-pg/data -l D:/spidy-pg/server.log start`. The test URLs are in `runapp.txt`.
 - **Your servers:** port 8001 (backend) and port 8081 (Expo) are yours; Claude uses port 8002 for web checks. Port 8010 belongs to another project.
-- **Your dev database** `backend/spidy_personal_dev.db` is at revision 0014. Run `alembic upgrade head` to reach 0017 (invitations, notification preferences, the AI usage ledger).
+- **Your dev database** `backend/spidy_personal_dev.db` is at revision 0014. Run `alembic upgrade head` to reach 0018 (invitations, notification preferences, the AI usage ledger; 0018 does nothing on SQLite).

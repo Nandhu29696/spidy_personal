@@ -2,11 +2,12 @@ import asyncio
 from logging.config import fileConfig
 
 from alembic import context
-from sqlalchemy import pool
+from sqlalchemy import MetaData, pool
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from app.core.config import get_settings
 from app.db.base import Base
+from app.db.schemas import SCHEMA_OF, SCHEMAS
 from app.db.models import (  # noqa: F401 — registers tables on Base.metadata
     Device,
     OAuthAccount,
@@ -34,8 +35,47 @@ def run_migrations_offline() -> None:
         context.run_migrations()
 
 
+def _schema_metadata() -> MetaData:
+    """The models with each table in its PostgreSQL schema (ADR 0031), for autogenerate and `alembic check`.
+
+    The ORM models are unqualified and found through `search_path`; compared as
+    they are, they would be looked for in one schema only. The copy follows what
+    PostgreSQL reflection reports with that `search_path`:
+    - a foreign key to a table in the same schema names that schema;
+    - a foreign key to another schema names none (the table is on the path), so
+      it points at an unqualified stand-in, which `_ours` leaves out of the comparison;
+    - index names are the models' own (`ix_<table>_<column>`), not schema-prefixed.
+    """
+    placed = MetaData(naming_convention={"ix": "ix_%(table_name)s_%(column_0_name)s"})
+    for table in target_metadata.sorted_tables:  # the stand-ins
+        table.to_metadata(placed, schema=None)
+    for table in target_metadata.sorted_tables:
+        own = SCHEMA_OF[table.name]
+        table.to_metadata(placed, schema=own, referred_schema_fn=lambda _t, _s, fk, _r, own=own: (
+            own if SCHEMA_OF[fk.referred_table.name] == own else None))
+    return placed
+
+
+def _ours(obj, name, type_, reflected, compare_to) -> bool:
+    if type_ == "table" and not reflected and obj.schema is None:
+        return False  # a stand-in
+    return True
+
+
+def _schemas(name, type_, parent_names) -> bool:
+    return type_ != "schema" or name in SCHEMAS or name in (None, "public")
+
+
 def do_run_migrations(connection) -> None:
-    context.configure(connection=connection, target_metadata=target_metadata)
+    placed = False
+    if connection.dialect.name == "postgresql":
+        placed = bool(connection.exec_driver_sql("SELECT count(*) FROM pg_namespace WHERE nspname = 'core'").scalar())
+        connection.commit()  # end the probe's transaction, or the migrations would run inside it and never commit
+    if placed:
+        context.configure(connection=connection, target_metadata=_schema_metadata(), include_schemas=True,
+                          include_name=_schemas, include_object=_ours)
+    else:
+        context.configure(connection=connection, target_metadata=target_metadata)
     with context.begin_transaction():
         context.run_migrations()
 

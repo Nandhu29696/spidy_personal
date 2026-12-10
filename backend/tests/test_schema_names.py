@@ -29,3 +29,21 @@ def test_every_household_key_is_tenant_id() -> None:
     # Every household table, documents included (its own key since ADR 0019).
     assert {"family_members", "documents", "tasks", "calendar_events", "shopping_lists", "shopping_list_items",
             "expenses", "budgets", "memory_records", "notifications"} <= set(keyed)
+
+
+def test_every_table_has_a_schema_and_migration_0018_moves_it() -> None:
+    """ADR 0031: a new table must be filed in core, ai or personal."""
+    import importlib.util
+    from pathlib import Path
+
+    from app.db.schemas import SCHEMA_OF, SCHEMAS, table_schema
+
+    assert set(SCHEMA_OF) == set(Base.metadata.tables), set(SCHEMA_OF) ^ set(Base.metadata.tables)
+    assert set(SCHEMA_OF.values()) == set(SCHEMAS)
+    assert table_schema("documents", "postgresql") == "personal" and table_schema("documents", "sqlite") is None
+    path = Path(__file__).resolve().parents[1] / "alembic" / "versions" / "0018_schemas.py"
+    spec = importlib.util.spec_from_file_location("m0018", path)
+    m0018 = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m0018)
+    moved = {t: schema for schema, tables in m0018.SCHEMA_OF.items() for t in tables}
+    assert moved == SCHEMA_OF  # tables added after 0018 are created in their schema by their own migration

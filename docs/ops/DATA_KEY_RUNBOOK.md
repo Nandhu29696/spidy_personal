@@ -106,3 +106,13 @@ The drill proves that the backup key and the database backup work together.
 | `FAILED household …: no configured key opens its data key` | That household's data key was wrapped by a key you have not given. Find the right backup with `check-backup` |
 | `FAILED household …: an encrypted field does not decrypt` | A damaged value. The household was left unchanged. Investigate before rotating it |
 | The app will not start: `SPIDY_DATA_KEY_PREVIOUS is the same as SPIDY_DATA_KEY` | Step 3 of section 3 was half done. Set the new key as `SPIDY_DATA_KEY` |
+
+## After restoring the database by other means (ADR 0031)
+
+Since migration 0018 the tables live in the `core`, `ai` and `personal` schemas, and the database's `search_path` finds them. A plain `pg_dump` does not carry that setting. After restoring into a new database without `--create`, run as the database's owner:
+
+```sql
+ALTER DATABASE <db> SET search_path TO public, core, ai, personal;
+```
+
+Without it the app fails at once with "relation … does not exist"; nothing is read or written wrongly.

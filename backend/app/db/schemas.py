@@ -1,0 +1,67 @@
+"""Which PostgreSQL schema each table lives in (blueprint §12.3 to §12.5, §12.10; ADR 0031).
+
+- `core`: identity, households' membership, jobs and other engine tables.
+- `ai`: agent traces, messages, pending actions, memory.
+- `personal`: the household's own records.
+
+The ORM models stay unqualified. On PostgreSQL the database's `search_path`
+(set by migration 0018) finds each table in its schema; SQLite has no schemas
+and keeps every table in one file. A new table must be added here, and its
+migration must create it in this schema on PostgreSQL (see `table_schema`).
+"""
+
+from __future__ import annotations
+
+CORE = "core"
+AI = "ai"
+PERSONAL = "personal"
+SCHEMAS = (CORE, AI, PERSONAL)
+
+# The order PostgreSQL searches. `public` first: an unqualified CREATE TABLE
+# lands there, and tests/test_isolation_pg.py fails on any app table in public,
+# so a table created without its schema is caught instead of silently filed.
+SEARCH_PATH = ("public", CORE, AI, PERSONAL)
+
+SCHEMA_OF: dict[str, str] = {
+    # core (§12.3)
+    "users": CORE,
+    "oauth_accounts": CORE,
+    "refresh_tokens": CORE,  # §12.10: becomes core.authentication_sessions
+    "passkeys": CORE,
+    "webauthn_challenges": CORE,
+    "devices": CORE,
+    "memberships": CORE,
+    "roles": CORE,
+    "permissions": CORE,
+    "role_permissions": CORE,
+    "invitations": CORE,
+    "consents": CORE,
+    "usage_records": CORE,
+    "notifications": CORE,
+    "notification_preferences": CORE,
+    "reminders": CORE,
+    "jobs": CORE,
+    "schedules": CORE,
+    "domain_events": CORE,
+    "idempotency_keys": CORE,
+    # ai (§12.4)
+    "agent_events": AI,  # §12.10: becomes ai.agent_execution_steps
+    "conversation_messages": AI,  # §12.10: becomes ai.messages
+    "pending_actions": AI,
+    "memory_records": AI,
+    # personal (§12.5)
+    "family_groups": PERSONAL,
+    "family_members": PERSONAL,
+    "documents": PERSONAL,
+    "tasks": PERSONAL,
+    "calendar_events": PERSONAL,
+    "expenses": PERSONAL,
+    "budgets": PERSONAL,
+    "shopping_lists": PERSONAL,
+    "shopping_list_items": PERSONAL,
+}
+
+
+def table_schema(table: str, dialect: str) -> str | None:
+    """The schema to create `table` in: its schema on PostgreSQL, none on SQLite."""
+    return SCHEMA_OF[table] if dialect == "postgresql" else None

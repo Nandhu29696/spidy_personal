@@ -76,6 +76,8 @@ def fresh_schema():
     async def reset():
         engine = create_async_engine(ADMIN_URL, poolclass=NullPool)
         async with engine.begin() as conn:
+            for schema in ("core", "ai", "personal"):
+                await conn.execute(text(f"DROP SCHEMA IF EXISTS {schema} CASCADE"))
             await conn.execute(text("DROP SCHEMA public CASCADE"))
             await conn.execute(text("CREATE SCHEMA public"))
         await engine.dispose()
@@ -83,8 +85,10 @@ def fresh_schema():
     async def grant():
         engine = create_async_engine(ADMIN_URL, poolclass=NullPool)
         async with engine.begin() as conn:
-            await conn.execute(text(f"GRANT USAGE ON SCHEMA public TO {app_role}"))
-            await conn.execute(text(f"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO {app_role}"))
+            for schema in ("public", "core", "ai", "personal"):
+                await conn.execute(text(f"GRANT USAGE ON SCHEMA {schema} TO {app_role}"))
+                await conn.execute(text(
+                    f"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA {schema} TO {app_role}"))
         await engine.dispose()
 
     asyncio.run(reset())
@@ -146,12 +150,72 @@ async def test_rls_is_enabled_and_forced_on_every_scoped_table(pg) -> None:
     async with admin.connect() as conn:
         rows = (await conn.execute(text(
             "SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class "
-            "WHERE relkind = 'r' AND relnamespace = 'public'::regnamespace"))).all()
+            "WHERE relkind = 'r' AND relnamespace::regnamespace::text IN ('public', 'core', 'ai', 'personal') "
+            "AND relname <> 'alembic_version'"))).all()
     flags = {name: (on, forced) for name, on, forced in rows}
     assert PROTECTED <= set(flags)
     assert all(flags[t] == (True, True) for t in PROTECTED), {t: flags[t] for t in PROTECTED if flags[t] != (True, True)}
     # Any new table must be either protected or a known identity table.
     assert set(flags) - PROTECTED - IDENTITY == set()
+
+
+async def test_every_table_is_in_its_schema_and_found_by_search_path(pg) -> None:
+    """ADR 0031: core, ai and personal; nothing of the app's left in public."""
+    from app.db.schemas import SCHEMA_OF
+
+    _client, app_engine, admin = pg
+    async with admin.connect() as conn:
+        placed = dict((await conn.execute(text(
+            "SELECT c.relname, n.nspname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+            "WHERE c.relkind = 'r' AND n.nspname IN ('public', 'core', 'ai', 'personal')"))).all())
+    assert placed.pop("alembic_version") == "public"
+    assert placed == SCHEMA_OF
+    # Every role finds the tables by their plain names: the database's search_path.
+    async with app_engine.connect() as conn:
+        assert (await conn.execute(text("SHOW search_path"))).scalar() == "public, core, ai, personal"
+        for table, schema in (("documents", "personal"), ("users", "core"), ("agent_events", "ai")):
+            found = (await conn.execute(text(
+                "SELECT relnamespace::regnamespace::text FROM pg_class WHERE oid = to_regclass(:t)"), {"t": table})).scalar()
+            assert found == schema, (table, found)
+
+
+async def test_schema_move_down_and_up_keeps_rows_policies_and_grants(pg) -> None:
+    """Migration 0018 down and up again on a database with data in it."""
+    client, app_engine, admin = pg
+    owner = await _owner(client, "schema-move")
+    uid = await _user_id(owner)
+
+    async def state() -> tuple:
+        async with admin.connect() as conn:
+            docs = (await conn.execute(text("SELECT count(*) FROM documents WHERE tenant_id = :h"),
+                                       {"h": owner.hid})).scalar()
+            policies = (await conn.execute(text("SELECT count(*) FROM pg_policies"))).scalar()
+            forced = (await conn.execute(text("SELECT count(*) FROM pg_class WHERE relforcerowsecurity"))).scalar()
+        return docs, policies, forced
+
+    def alembic(*argv: str) -> None:
+        done = subprocess.run([sys.executable, "-m", "alembic", *argv], cwd=BACKEND, capture_output=True, text=True,
+                              env={**os.environ, "SPIDY_DATABASE_URL": ADMIN_URL})
+        assert done.returncode == 0, done.stderr[-2000:]
+
+    before = await state()
+    assert before[0] > 0
+    alembic("downgrade", "0017")
+    async with admin.connect() as conn:
+        assert (await conn.execute(text("SELECT to_regclass('public.documents') IS NOT NULL"))).scalar()
+        assert (await conn.execute(text(
+            "SELECT count(*) FROM pg_namespace WHERE nspname IN ('core', 'ai', 'personal')"))).scalar() == 0
+    assert await state() == before
+    alembic("upgrade", "head")
+    assert await state() == before
+    alembic("check")
+    # The app role still reads its own household, and only that, under RLS.
+    async with _scoped(app_engine, uid, owner.hid) as conn:
+        assert (await conn.execute(text("SELECT count(*) FROM documents"))).scalar() == before[0]
+    async with _scoped(app_engine, uid, None) as conn:
+        assert (await conn.execute(text("SELECT count(*) FROM documents"))).scalar() == 0
+    listed = await owner.get(owner.h("/documents"))
+    assert listed.status_code == 200 and len(listed.json()) == before[0]
 
 
 async def test_app_role_cannot_bypass_rls(pg) -> None:
