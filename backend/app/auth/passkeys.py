@@ -49,7 +49,7 @@ from app.core.time import utcnow
 from app.db.models.passkey import Passkey, WebAuthnChallenge
 from app.db.models.pending_action import PendingAction
 from app.db.models.user import User
-from app.db.tenancy import auth_scope
+from app.db.tenancy import identity_lookup
 
 CHALLENGE_TTL = timedelta(minutes=5)
 TIMEOUT_MS = 120_000
@@ -146,8 +146,8 @@ async def register(db: AsyncSession, user: User, *, challenge_id: uuid.UUID, cre
     except Exception as exc:  # noqa: BLE001 — every verification failure is the same refusal
         raise ProblemException(400, f"The passkey could not be verified: {exc}", code="passkey_invalid") from None
     # Another account's credential id is invisible under RLS; ask with the auth flag.
-    async with auth_scope(db):
-        taken = await db.scalar(select(Passkey.id).where(Passkey.credential_id == verified.credential_id))
+    async with identity_lookup(db) as lookup:
+        taken = await lookup.scalar(select(Passkey.id).where(Passkey.credential_id == verified.credential_id))
     if taken is not None:
         raise ProblemException(409, "This passkey is already registered", code="passkey_exists")
     transports = (credential.get("response") or {}).get("transports")

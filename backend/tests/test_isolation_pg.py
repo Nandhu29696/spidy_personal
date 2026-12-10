@@ -416,3 +416,84 @@ async def test_passkeys_work_under_rls(pg) -> None:
     async with _scoped(app_engine, None, None) as conn:
         assert (await conn.execute(text("SELECT count(*) FROM webauthn_challenges"))).scalar() == 0
         assert (await conn.execute(text("SELECT count(*) FROM passkeys"))).scalar() == 0
+
+
+@asynccontextmanager
+async def _flagged(engine, *, user_id: str | None = None):
+    """A raw connection with the auth flag set (and optionally a user scope)."""
+    async with engine.connect() as conn:
+        async with conn.begin():
+            await conn.execute(text("SELECT set_config('app.auth', 'on', true), set_config('app.user_id', :u, true)"),
+                               {"u": user_id or ""})
+            yield conn
+
+
+async def test_separate_sign_in_role(pg, monkeypatch) -> None:
+    """ADR 0020. While spidy_personal_auth cannot log in, the flag path works
+    (every test above). Once it can, sign-in runs as that role, which reads
+    only the identity columns it needs and no household table, and the main
+    app role's flag no longer opens anything."""
+    from app.db import session as db_session
+
+    client, app_engine, admin = pg
+    email, password = f"authrole-{uuid.uuid4().hex[:8]}@example.com", "correct horse battery"
+    before_token, _, _ = await _signup_login_and_register_device(client, email)  # flag path, role not in use
+    assert before_token
+    async with _flagged(app_engine) as conn:
+        assert (await conn.execute(text("SELECT count(*) FROM users"))).scalar() > 0  # the flag opens users today
+
+    auth_url = "postgresql+asyncpg://spidy_personal_auth:local-test-only@" + APP_URL.split("@", 1)[1]
+    async with admin.begin() as conn:
+        await conn.execute(text("ALTER ROLE spidy_personal_auth LOGIN PASSWORD 'local-test-only'"))
+    auth_engine = create_async_engine(auth_url, poolclass=NullPool)
+    try:
+        # The main app role, even with the flag set, now sees only its own user's rows.
+        async with _flagged(app_engine) as conn:
+            assert (await conn.execute(text("SELECT count(*) FROM users"))).scalar() == 0
+            assert (await conn.execute(text("SELECT count(*) FROM devices"))).scalar() == 0
+        # Without the sign-in pool configured, sign-in fails closed.
+        refused = await client.post("/api/v1/auth/login", json={"email": email, "password": password})
+        assert refused.status_code == 401
+
+        auth_maker = async_sessionmaker(bind=auth_engine, expire_on_commit=False, class_=AsyncSession)
+        monkeypatch.setattr(db_session, "get_auth_session_factory", lambda: auth_maker)
+
+        # Sign-up, login, a device, a signed request, refresh and passkey login options, all as the sign-in role.
+        email2 = f"authrole2-{uuid.uuid4().hex[:8]}@example.com"
+        token, key, device_id = await _signup_login_and_register_device(client, email2)
+        seeded = await _post_signed(client, "/api/v1/compliance/demo/seed", key, device_id, token, {})
+        assert seeded.status_code in (200, 201), seeded.text  # the device signature was checked as the sign-in role
+        login = await client.post("/api/v1/auth/login", json={"email": email, "password": password})
+        assert login.status_code == 200 and login.json()["access_token"]
+        again = await client.post("/api/v1/auth/login",
+                                  json={"email": email, "password": password, "device_id": device_id})
+        assert again.status_code == 401  # another account's device
+        b = await client.post("/api/v1/auth/login", json={"email": email, "password": "wrong password"})
+        assert b.status_code == 401
+        options = await client.post("/api/v1/auth/passkey/login/options", json={})
+        assert options.status_code == 200, options.text
+
+        own = await client.post("/api/v1/auth/login", json={"email": email2, "password": password, "device_id": device_id})
+        assert own.status_code == 200 and own.json()["refresh_token"]
+        rotated = await client.post("/api/v1/auth/refresh", json={"refresh_token": own.json()["refresh_token"]})
+        assert rotated.status_code == 200 and rotated.json()["refresh_token"]
+
+        # What the sign-in role itself can and cannot do.
+        async with _flagged(auth_engine) as conn:
+            keys = (await conn.execute(text("SELECT count(*) FROM (SELECT id, user_id, identity_pubkey, revoked_at FROM devices) d"))).scalar()
+            assert keys >= 2  # across users, for the signature check
+        for denied in ("SELECT name FROM devices", "SELECT count(*) FROM family_groups", "SELECT count(*) FROM documents",
+                       "SELECT count(*) FROM agent_events", "UPDATE users SET status = 'active'",
+                       "DELETE FROM refresh_tokens"):
+            with pytest.raises(Exception) as err:
+                async with _flagged(auth_engine) as conn:
+                    await conn.execute(text(denied))
+            assert "permission denied" in str(err.value).lower(), denied
+        async with auth_engine.connect() as conn:  # no flag: nothing visible
+            assert (await conn.execute(text("SELECT count(*) FROM users"))).scalar() == 0
+    finally:
+        async with admin.begin() as conn:
+            await conn.execute(text("ALTER ROLE spidy_personal_auth NOLOGIN PASSWORD NULL"))
+        await auth_engine.dispose()
+    async with _flagged(app_engine) as conn:  # switched off again: the flag path is back
+        assert (await conn.execute(text("SELECT count(*) FROM users"))).scalar() > 0

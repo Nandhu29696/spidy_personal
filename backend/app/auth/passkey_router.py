@@ -21,9 +21,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import passkeys
 from app.auth.deps import get_auth_db, get_current_user
+from app.auth.device_key import DeviceKey, device_key
 from app.auth.router import _tokens_for_login
 from app.compliance.service import Trace
-from app.db.models.device import Device
 from app.db.models.passkey import Passkey
 from app.db.models.user import User
 from app.db.session import get_db
@@ -50,7 +50,7 @@ def passkey_out(p: Passkey) -> dict:
             "last_used_at": p.last_used_at.isoformat() if p.last_used_at else None}
 
 
-def _own_device(user: User, device: Device) -> None:
+def _own_device(user: User, device: DeviceKey) -> None:
     if device.user_id != user.id:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Device does not belong to the authenticated account")
 
@@ -64,7 +64,7 @@ async def passkey_register_options(user: User = Depends(get_current_user), db: A
 async def passkey_register_verify(
     payload: RegisterVerifyIn,
     user: User = Depends(get_current_user),
-    device: Device = Depends(verify_device_signature),
+    device: DeviceKey = Depends(verify_device_signature),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     _own_device(user, device)
@@ -90,7 +90,7 @@ async def passkey_login_verify(payload: LoginVerifyIn, db: AsyncSession = Depend
     # second passkey prompt. Only a valid device gets a refresh token.
     device_id = payload.device_id
     if device_id is not None:
-        device = await db.get(Device, device_id)
+        device = await device_key(db, device_id)
         if device is None or device.user_id != user.id or device.is_revoked:
             device_id = None
     return await _tokens_for_login(db, user=user, device_id=device_id)
@@ -106,7 +106,7 @@ async def list_passkeys(user: User = Depends(get_current_user), db: AsyncSession
 async def remove_passkey(
     passkey_id: uuid.UUID,
     user: User = Depends(get_current_user),
-    device: Device = Depends(verify_device_signature),
+    device: DeviceKey = Depends(verify_device_signature),
     db: AsyncSession = Depends(get_db),
 ) -> None:
     _own_device(user, device)

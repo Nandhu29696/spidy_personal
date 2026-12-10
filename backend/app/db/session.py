@@ -10,6 +10,12 @@ _settings = get_settings()
 engine = create_async_engine(_settings.database_url, pool_pre_ping=True)
 SessionLocal = async_sessionmaker(bind=engine, expire_on_commit=False, class_=AsyncSession)
 
+# The sign-in role's own small pool (§12.7; ADR 0020), only when configured.
+_auth_engine = (create_async_engine(_settings.auth_database_url, pool_pre_ping=True, pool_size=2, max_overflow=3)
+                if _settings.auth_database_url else None)
+AuthSessionLocal = (async_sessionmaker(bind=_auth_engine, expire_on_commit=False, class_=AsyncSession)
+                    if _auth_engine is not None else None)
+
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
     async with SessionLocal() as session:
@@ -20,3 +26,9 @@ def get_session_factory() -> Callable[[], AbstractAsyncContextManager[AsyncSessi
     """For responses that outlive the request's own session (SSE streams):
     each call opens a short-lived session. Tests override it."""
     return SessionLocal
+
+
+def get_auth_session_factory() -> Callable[[], AbstractAsyncContextManager[AsyncSession]] | None:
+    """Sessions as the separate sign-in role, or None when it is not configured
+    (then sign-in uses the main session with the auth flag). Tests patch it."""
+    return AuthSessionLocal

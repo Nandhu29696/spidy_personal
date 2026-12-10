@@ -7,7 +7,7 @@ from app.auth import service
 from app.auth.deps import get_auth_db, get_current_user
 from app.auth.oauth_google import GoogleOAuthClient, get_google_oauth_client
 from app.core.security import create_access_token
-from app.db.models.device import Device
+from app.auth.device_key import device_key
 from app.db.models.user import User
 from app.db.session import get_db
 from app.schemas.auth import GoogleOAuthRequest, LoginRequest, RefreshRequest, SignupRequest, TokenPair, UserOut
@@ -23,7 +23,7 @@ async def _tokens_for_login(db: AsyncSession, *, user: User, device_id: uuid.UUI
         access_token, expires_in = create_access_token(user_id=user.id)
         return TokenPair(access_token=access_token, expires_in=expires_in, refresh_token=None)
 
-    device = await db.get(Device, device_id)
+    device = await device_key(db, device_id)
     if device is None or device.user_id != user.id or device.is_revoked:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Unknown or revoked device")
 

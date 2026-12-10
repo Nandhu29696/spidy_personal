@@ -23,8 +23,8 @@ from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
-from app.db.models.device import Device
-from app.db.tenancy import auth_scope
+from app.auth.device_key import DeviceKey, device_key
+from app.db.tenancy import identity_lookup
 from app.db.session import get_db
 from app.security.nonce_cache import NonceCache, get_nonce_cache
 
@@ -60,7 +60,7 @@ async def verify_device_signature(
     request: Request,
     db: AsyncSession = Depends(get_db),
     nonce_cache: NonceCache = Depends(get_nonce_cache),
-) -> Device:
+) -> DeviceKey:
     """FastAPI dependency: verifies the signed-request headers and returns the
     calling Device. Raises 401 on any failure — the reason is logged server-side
     only (§27.2: never leak why auth failed to the client)."""
@@ -89,10 +89,11 @@ async def verify_device_signature(
     if not await nonce_cache.claim(nonce, settings.nonce_ttl_seconds):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Nonce already used")
 
-    # The signature check may run before a user is known (ADR 0014): the
-    # device row is read under the auth flag, then the previous scope returns.
-    async with auth_scope(db):
-        device = await db.get(Device, device_id)
+    # The signature check may run before a user is known (ADR 0014): only the
+    # device's key columns are read, as the sign-in role when it is configured
+    # (ADR 0020), else under the auth flag, then the previous scope returns.
+    async with identity_lookup(db) as lookup:
+        device = await device_key(lookup, device_id)
     if device is None or device.is_revoked:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Unknown or revoked device")
 

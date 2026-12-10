@@ -22,6 +22,7 @@ from sqlalchemy import event, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
+from app.db import session as db_session
 from app.db.models.compliance import FamilyGroup
 
 _SET = text(
@@ -70,6 +71,25 @@ async def set_context(
 async def _apply(db: AsyncSession) -> None:
     if db.get_bind().dialect.name == "postgresql" and db.in_transaction():
         await db.execute(_SET, _values(db.info))
+
+
+@asynccontextmanager
+async def identity_lookup(db: AsyncSession):
+    """A session for one identity-table lookup that must work before (or
+    across) users: the device-signature check, and the passkey duplicate check.
+
+    With the separate sign-in role configured (ADR 0020) it is a short session
+    as that role, under the auth flag; that role can read only the identity
+    columns sign-in needs, and no household table at all. Otherwise it is the
+    request's own session under `auth_scope`, as before (ADR 0014)."""
+    factory = db_session.get_auth_session_factory()
+    if factory is None:
+        async with auth_scope(db):
+            yield db
+        return
+    async with factory() as session:
+        await set_context(session, None, auth=True)  # applied when its transaction begins
+        yield session
 
 
 @asynccontextmanager

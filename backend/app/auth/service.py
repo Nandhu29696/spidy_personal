@@ -15,7 +15,7 @@ from app.core.security import (
 )
 from app.auth.oauth_google import GoogleUserInfo
 from app.core.time import is_past, utcnow
-from app.db.models.device import Device
+from app.auth.device_key import DeviceKey, device_key
 from app.db.models.oauth_account import OAuthAccount
 from app.db.models.refresh_token import RefreshToken
 from app.db.models.user import User
@@ -80,7 +80,7 @@ async def authenticate(db: AsyncSession, *, email: str, password: str) -> User:
     return user
 
 
-async def issue_tokens_for_device(db: AsyncSession, *, user: User, device: Device) -> tuple[str, int, str]:
+async def issue_tokens_for_device(db: AsyncSession, *, user: User, device: DeviceKey) -> tuple[str, int, str]:
     """Returns (access_token, expires_in, raw_refresh_token)."""
     settings = get_settings()
     access_token, expires_in = create_access_token(user_id=user.id, device_id=device.id)
@@ -106,7 +106,7 @@ async def rotate_refresh_token(db: AsyncSession, *, raw_refresh_token: str) -> t
     if row is None or row.revoked_at is not None or is_past(row.expires_at):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired refresh token")
 
-    device = await db.get(Device, row.device_id)
+    device = await device_key(db, row.device_id)
     if device is None or device.is_revoked:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Device no longer trusted")
 

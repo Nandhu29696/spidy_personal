@@ -45,3 +45,7 @@ services:
         sync: false
       - key: SPIDY_WEBAUTHN_ORIGINS
         sync: false
+      # ADR 0020: optional connection string for the sign-in role spidy_personal_auth.
+      # Leave unset until the role can log in on Neon (see the ADR's operator steps).
+      - key: SPIDY_AUTH_DATABASE_URL
+        sync: false
