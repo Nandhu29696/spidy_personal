@@ -54,7 +54,8 @@ async def set_context(
     `worker=True` is only ever set by `app/worker` (ADR 0012). It opens the
     worker-only tables (jobs, and schedules and the outbox across households)
     and the idempotency-key sweep; household data still needs the household
-    scope. The API never sets it.
+    scope. The API never sets it. Once the separate worker role can log in
+    (ADR 0021), the flag counts only for that role.
 
     `auth=True` opens the identity tables (users, devices, refresh tokens,
     OAuth accounts, passkeys) beyond the user's own rows, for the steps that

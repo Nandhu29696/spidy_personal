@@ -24,11 +24,11 @@ async def lifespan(_app: FastAPI):
     if settings.worker_mode != "inline":
         yield
         return
-    from app.db.session import SessionLocal
+    from app.db.session import get_worker_session_factory
     from app.worker.runner import run_forever
 
     stop = asyncio.Event()
-    task = asyncio.create_task(run_forever(SessionLocal, poll_seconds=settings.worker_poll_seconds, stop=stop))
+    task = asyncio.create_task(run_forever(get_worker_session_factory(), poll_seconds=settings.worker_poll_seconds, stop=stop))
     try:
         yield
     finally:

@@ -49,3 +49,7 @@ services:
       # Leave unset until the role can log in on Neon (see the ADR's operator steps).
       - key: SPIDY_AUTH_DATABASE_URL
         sync: false
+      # ADR 0021: optional connection string for the worker role spidy_personal_worker.
+      # Leave unset until the role can log in on Neon (see the ADR's operator steps).
+      - key: SPIDY_WORKER_DATABASE_URL
+        sync: false

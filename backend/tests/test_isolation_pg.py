@@ -497,3 +497,85 @@ async def test_separate_sign_in_role(pg, monkeypatch) -> None:
         await auth_engine.dispose()
     async with _flagged(app_engine) as conn:  # switched off again: the flag path is back
         assert (await conn.execute(text("SELECT count(*) FROM users"))).scalar() > 0
+
+
+@asynccontextmanager
+async def _as_worker(engine, *, user_id: str | None = None, tenant_id: str | None = None):
+    """A raw connection with the worker flag set (and optionally a household scope)."""
+    async with engine.connect() as conn:
+        async with conn.begin():
+            await conn.execute(text("SELECT set_config('app.worker', 'on', true), set_config('app.user_id', :u, true), "
+                                    "set_config('app.tenant_id', :t, true)"), {"u": user_id or "", "t": tenant_id or ""})
+            yield conn
+
+
+async def test_separate_worker_role(pg) -> None:
+    """ADR 0021. While spidy_personal_worker cannot log in, the worker flag works
+    on the main role (test_worker_runs_under_rls_and_notifies_once). Once it can,
+    the worker runs as that role, which reaches the job tables and only the
+    household tables the expiry scan reads, and the main role's flag opens nothing."""
+    from app.core.time import utcnow
+    from app.worker.runner import Worker
+
+    client, app_engine, admin = pg
+    a, b = await _owner(client, "wra"), await _owner(client, "wrb")
+    doc = (await a.get(a.h("/documents"))).json()[0]
+    # A saved document is an outbox event; the worker turns it into a scan job.
+    assert (await a.send("PATCH", a.h(f"/documents/{doc['id']}"), {"number": "SYN-PG-W1"})).status_code == 200
+    async with admin.begin() as conn:
+        await conn.execute(text("UPDATE schedules SET next_run_at = now() - interval '1 minute'"))
+    async with _as_worker(app_engine) as conn:
+        assert (await conn.execute(text("SELECT count(*) FROM schedules"))).scalar() >= 2  # the flag works today
+
+    worker_url = "postgresql+asyncpg://spidy_personal_worker:local-test-only@" + APP_URL.split("@", 1)[1]
+    async with admin.begin() as conn:
+        await conn.execute(text("ALTER ROLE spidy_personal_worker LOGIN PASSWORD 'local-test-only'"))
+    worker_engine = create_async_engine(worker_url, poolclass=NullPool)
+    try:
+        # The main app role, even with the worker flag, now sees no job, schedule or outbox row.
+        async with _as_worker(app_engine) as conn:
+            for table in ("jobs", "schedules", "domain_events"):
+                assert (await conn.execute(text(f"SELECT count(*) FROM {table}"))).scalar() == 0, table
+        app_maker = async_sessionmaker(bind=app_engine, expire_on_commit=False, class_=AsyncSession)
+        idle = await Worker(app_maker, worker_id="main-role").run_once()
+        assert idle == {"scheduled": 0, "dispatched": 0, "done": 0, "retried": 0, "failed": 0}
+
+        # The worker role: two workers at once, schedules, the outbox, scans and the key sweep.
+        maker = async_sessionmaker(bind=worker_engine, expire_on_commit=False, class_=AsyncSession)
+        started = utcnow()
+        results = await asyncio.gather(Worker(maker, worker_id="wr1").run_once(),
+                                       Worker(maker, worker_id="wr2").run_once())
+        assert sum(r["failed"] + r["retried"] for r in results) == 0, results
+        assert sum(r["scheduled"] for r in results) >= 3 and sum(r["dispatched"] for r in results) >= 1, results
+        async with admin.connect() as conn:
+            kinds = set((await conn.execute(text(
+                "SELECT kind FROM jobs WHERE status = 'done' AND finished_at >= :t AND payload::jsonb ? 'result'"),
+                {"t": started})).scalars())
+            assert {"expiry_scan", "idempotency_sweep"} <= kinds
+            assert (await conn.execute(text("SELECT count(*) FROM domain_events WHERE dispatched_at IS NULL"))).scalar() == 0
+        for owner in (a, b):
+            assert len((await owner.get(owner.h("/notifications"))).json()["items"]) > 0
+
+        # What the worker role itself cannot do, even with the flag and a household scope.
+        a_user = await _user_id(a)
+        for denied in ("SELECT count(*) FROM users", "SELECT count(*) FROM devices", "SELECT count(*) FROM refresh_tokens",
+                       "SELECT count(*) FROM tasks", "SELECT count(*) FROM expenses", "SELECT count(*) FROM memory_records",
+                       "SELECT count(*) FROM conversation_messages", "SELECT response_body FROM idempotency_keys",
+                       "UPDATE documents SET expiry_date = expiry_date", "UPDATE family_groups SET name = name",
+                       "DELETE FROM jobs", "DELETE FROM notifications"):
+            with pytest.raises(Exception) as err:
+                async with _as_worker(worker_engine, user_id=a_user, tenant_id=a.hid) as conn:
+                    await conn.execute(text(denied))
+            assert "permission denied" in str(err.value).lower(), denied
+        async with worker_engine.connect() as conn:  # no flag, no scope: nothing visible
+            for table in ("jobs", "schedules", "family_groups", "documents"):
+                assert (await conn.execute(text(f"SELECT count(*) FROM {table}"))).scalar() == 0, table
+        async with _as_worker(worker_engine, user_id=a_user, tenant_id=a.hid) as conn:
+            # In a job's household scope it sees that household only.
+            assert (await conn.execute(text("SELECT count(DISTINCT tenant_id) FROM documents"))).scalar() == 1
+    finally:
+        async with admin.begin() as conn:
+            await conn.execute(text("ALTER ROLE spidy_personal_worker NOLOGIN PASSWORD NULL"))
+        await worker_engine.dispose()
+    async with _as_worker(app_engine) as conn:  # switched off again: the flag path is back
+        assert (await conn.execute(text("SELECT count(*) FROM jobs"))).scalar() > 0

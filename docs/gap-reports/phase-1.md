@@ -2,13 +2,13 @@
 
 - **Date:** 10 Dec 2026
 - **Branch:** `phase-1-foundation`, branched from `phase-2-personal-mvp` (Phase 2 ran first, ADR 0007). Nothing has been pushed.
-- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI), ADR 0014 (identity-table RLS) ADR 0015 (the notification feed in the app) ADR 0016 (passkeys and L4 step-up), ADR 0017 (passkeys in the app, export at L4), ADR 0018 (the live notification feed over SSE) ADR 0019 (family tables and `tenant_id`) and ADR 0020 (the separate sign-in role). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
-- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16); 8, passkeys and L4 step-up, server side; 9, passkeys in the web app and data export at L4; 10, the live notification feed over SSE; 11, the family tables and `tenant_id` (DIS-01); 12, the separate sign-in role `spidy_personal_auth`.
+- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI), ADR 0014 (identity-table RLS) ADR 0015 (the notification feed in the app) ADR 0016 (passkeys and L4 step-up), ADR 0017 (passkeys in the app, export at L4), ADR 0018 (the live notification feed over SSE) ADR 0019 (family tables and `tenant_id`), ADR 0020 (the separate sign-in role) and ADR 0021 (the separate worker role). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
+- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16); 8, passkeys and L4 step-up, server side; 9, passkeys in the web app and data export at L4; 10, the live notification feed over SSE; 11, the family tables and `tenant_id` (DIS-01); 12, the separate sign-in role `spidy_personal_auth`; 13, the separate worker role `spidy_personal_worker`.
 - **Verdict:** Phase 1 is **not finished**. The phase gate ("Before any real user data", §25.5) needs:
 
 | Gate item | State |
 |---|---|
-| Isolation suite on PostgreSQL with RLS forced | **Passes** on a local PostgreSQL 17, as a NOBYPASSRLS app role (8 tests), now including the identity tables (ADR 0014) and the separate sign-in role (ADR 0020) |
+| Isolation suite on PostgreSQL with RLS forced | **Passes** on a local PostgreSQL 17, as a NOBYPASSRLS app role (9 tests), now including the identity tables (ADR 0014) and the separate sign-in and worker roles (ADR 0020, ADR 0021) |
 | DC2 fields encrypted | **Done for numbers and phones**. Document numbers and member phones are envelope-encrypted, and a `pg_dump` holds no plaintext. Expiry dates stay plain, as in the blueprint's target table (§12.6). The key is a Render secret, not Key Vault |
 | Render retired | **No, by the user's decision** (10 Dec 2026). The gate stays open, so no real user data is allowed |
 
@@ -29,7 +29,7 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 | Table renames, `tenant_id`, RLS forced; isolation suite on PostgreSQL | **In progress (RLS and renames done)** | Migrations `0004` and `0010`, `backend/app/db/tenancy.py`, `backend/tests/test_isolation_pg.py`, `backend/tests/test_schema_names.py`. Since slice 11 the household tables are `family_groups`, `family_members` and `documents`, and every household key is `tenant_id` (ADR 0019). Still to do: move tables into the `core`, `ai` and `personal` schemas with the engine and product migration branches (§12.10), The identity tables have RLS since slice 6, with an auth flag (ADR 0014). Since slice 12 sign-in can run as the separate `spidy_personal_auth` role with column grants (migration `0011`, ADR 0020); it is not yet turned on in the Render demo |
 | Field-level envelope encryption for DC2 | **In progress (numbers and phones done)** | `backend/app/security/fieldcrypt.py`, `backend/app/household/sensitive.py`, migration `0005`, `backend/tests/test_fieldcrypt.py` (ADR 0010). Still open: key backup and rotation procedure; whether dates must be encrypted too |
 | Problem Details errors, `Idempotency-Key`, tenant-scoped aliases | **In progress (server side done)** | `backend/app/core/problems.py`, `backend/app/core/idempotency.py`, migration `0006`, `backend/app/household/aliases.py`, `backend/tests/test_api_contract.py` (ADR 0011). Still open: the app sending `Idempotency-Key` and calling the new paths, `RateLimit-*` headers, cursor pagination, Redis caching of keys |
-| Transactional outbox, job table, worker, expiry scans | **In progress (bar met in tests)** | `backend/app/worker/` (runner, handlers, cron), `backend/app/core/outbox.py`, `backend/app/notifications/router.py`, migration `0007`, `backend/tests/test_worker.py`, PostgreSQL test with two workers (ADR 0012). The roadmap bar, "a job survives a worker restart; an expiry scan produces exactly one notification per due item", is tested. The app shows the feed since slice 7 (ADR 0015), live over SSE on web since slice 10 (ADR 0018). Still open: push, Redis fan-out for the stream, quiet hours and preferences, and a separate worker service and DB role |
+| Transactional outbox, job table, worker, expiry scans | **In progress (bar met in tests)** | `backend/app/worker/` (runner, handlers, cron), `backend/app/core/outbox.py`, `backend/app/notifications/router.py`, migration `0007`, `backend/tests/test_worker.py`, PostgreSQL test with two workers (ADR 0012). The roadmap bar, "a job survives a worker restart; an expiry scan produces exactly one notification per due item", is tested. The app shows the feed since slice 7 (ADR 0015), live over SSE on web since slice 10 (ADR 0018). Since slice 13 the worker can run as its own role, `spidy_personal_worker` (migration `0012`, ADR 0021), not yet on in the Render demo. Still open: push, Redis fan-out for the stream, quiet hours and preferences, and a separate worker service |
 | GitHub Actions: tests, build, deploy | **In progress (tests, scans and image build; no deploy)** | `.github/workflows/ci.yml` (ADR 0013). Not run on GitHub yet, because nothing is pushed. No registry push or staging deploy: Render deploys stay manual. Merges are blocked only once branch protection is turned on for `main` |
 | Redis nonce cache, rate limits, idempotency across replicas | Not started | The `redis` client is installed; no Redis server here yet |
 | Model Gateway with the Stable `claude-haiku-5-5` fallback, budget caps, cost logging | **Blocked** | No Anthropic API key is configured. Budget caps and cost logging can be built without it |
@@ -85,6 +85,22 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 
   Each checks the household first. The old paths stay, and the app still uses them.
 - **App:** the client's `SpidyError` now keeps `code` and `trace_id`. It sends no keys yet.
+
+## What slice 13 changed
+
+- **Migration `0012`** (ADR 0021; §12.3 "Worker role", §12.7):
+  - creates the role `spidy_personal_worker` (NOLOGIN, NOBYPASSRLS), or raises a NOTICE and carries on when the migrating role lacks CREATEROLE;
+  - `app_grant_worker_role()` grants only what the worker uses:
+    - the job tables (`jobs`, `schedules`, `domain_events`), with UPDATE limited to the columns the worker changes;
+    - the expiry scan's reads (`family_groups`, `family_members`, `documents`) and writes (`notifications`, `agent_events` insert);
+    - the idempotency-key sweep (`user_id`, `expires_at`, DELETE).
+
+    It grants nothing on accounts, devices, tokens, tasks, money, memory or messages;
+  - once the role can log in, `app_is_worker()` holds only for members of the role, so the `app.worker` flag on the main role opens nothing;
+  - the downgrade revokes the grants and drops the functions, and keeps the role.
+- **Code:** `SPIDY_WORKER_DATABASE_URL` gives the worker its own pool (`get_worker_session_factory()`), used by both the inline worker and `python -m app.worker`. Unset, nothing changes.
+- **Render:** `render.yaml` lists `SPIDY_WORKER_DATABASE_URL` (`sync: false`). The ADR has the operator steps for Neon.
+- **Not yet:** turning the role on in the Render demo; the `spidy_personal_migrator` and `ops_readonly` roles; the schema move.
 
 ## What slice 12 changed
 
@@ -242,6 +258,24 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 
 ## Tests as run on 10 Dec 2026
 
+- **After slice 13:**
+  - **Backend (SQLite):** 155 passed, 9 skipped. The 9 skipped are the PostgreSQL tests.
+  - **PostgreSQL 17:** 9 passed. The new `test_separate_worker_role` turns the role on and checks five things:
+    - the main role's flag no longer reaches jobs, schedules or the outbox;
+    - a worker on the main role finds nothing to do;
+    - two workers on the new role complete the schedules, the outbox, the expiry scans and the key sweep, with no failures;
+    - the role is refused on accounts, tokens, tasks, money, memory, messages, stored responses, document and household updates, and job and notification deletes;
+    - it sees only the job's household.
+  - **Migrations, as the non-superuser owner without CREATEROLE:**
+    - with no role, base to head runs with a NOTICE and `alembic check` is clean;
+    - after the admin created the role, `SELECT app_grant_worker_role()` gave exactly the planned grants;
+    - the downgrade to 0011 removes every grant and both functions, restores the old function and keeps the role;
+    - the re-upgrade grants again.
+
+    On SQLite the revision is a no-op both ways.
+  - **Lint:** ruff is clean. There were no app changes.
+  - **Web check:** not rerun; the app did not change.
+  - **Phone check:** not run.
 - **After slice 12:**
   - **Backend (SQLite):** 155 passed, 8 skipped. The 8 skipped are the PostgreSQL tests.
   - **PostgreSQL 17:** 8 passed. The new `test_separate_sign_in_role` turns the role on, runs every sign-in path through the auth pool, checks the main role's flag no longer opens anything, and checks the auth role is refused on device names, household tables, documents, agent events, user updates and refresh-token deletes.
@@ -404,7 +438,7 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 
 - **Render environment:** add `SPIDY_DATA_KEY` (a random value of 32+ characters) to the existing Render service before the next deploy, or the app will refuse to start. Keep a safe copy: losing it makes the encrypted fields unreadable.
 - **Expiry dates:** the gate says "numbers and dates", but the blueprint's target table keeps dates plain. Decide whether they must be encrypted before real data.
-- **The sign-in role on Neon:** decide when to turn on `spidy_personal_auth` in the demo (ADR 0020's operator steps: give the role LOGIN and a password, and set `SPIDY_AUTH_DATABASE_URL` on Render at the same time). Whether Neon's owner can create the role is not verified.
+- **The sign-in and worker roles on Neon:** decide when to turn on `spidy_personal_auth` and `spidy_personal_worker` in the demo (the operator steps in ADR 0020 and ADR 0021: give each role LOGIN and a password, and set `SPIDY_AUTH_DATABASE_URL` and `SPIDY_WORKER_DATABASE_URL` on Render at the same time). Whether Neon's owner can create the role is not verified.
 - **An Anthropic API key**, for the Stable fallback in the Model Gateway.
 - **Access to the SPIDY Business repository**, for the `spidy_engine` extraction. Alternatively, a decision to defer that step.
 - Still open from earlier phases: R-27, ADR 0005, committing the blueprint and prompt files, the Arabic image approval, a native Arabic review, and the phone check.

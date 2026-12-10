@@ -16,6 +16,12 @@ _auth_engine = (create_async_engine(_settings.auth_database_url, pool_pre_ping=T
 AuthSessionLocal = (async_sessionmaker(bind=_auth_engine, expire_on_commit=False, class_=AsyncSession)
                     if _auth_engine is not None else None)
 
+# The worker role's own small pool (ADR 0021), only when configured.
+_worker_engine = (create_async_engine(_settings.worker_database_url, pool_pre_ping=True, pool_size=2, max_overflow=2)
+                  if _settings.worker_database_url else None)
+WorkerSessionLocal = (async_sessionmaker(bind=_worker_engine, expire_on_commit=False, class_=AsyncSession)
+                      if _worker_engine is not None else None)
+
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
     async with SessionLocal() as session:
@@ -32,3 +38,9 @@ def get_auth_session_factory() -> Callable[[], AbstractAsyncContextManager[Async
     """Sessions as the separate sign-in role, or None when it is not configured
     (then sign-in uses the main session with the auth flag). Tests patch it."""
     return AuthSessionLocal
+
+
+def get_worker_session_factory() -> Callable[[], AbstractAsyncContextManager[AsyncSession]]:
+    """Sessions for the background worker: as the separate worker role when
+    SPIDY_WORKER_DATABASE_URL is set (ADR 0021), else the main sessions."""
+    return WorkerSessionLocal if WorkerSessionLocal is not None else SessionLocal

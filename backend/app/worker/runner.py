@@ -20,7 +20,9 @@ On SQLite (tests, local demo) `SKIP LOCKED` is ignored; it is only needed
 when more than one worker runs, which needs PostgreSQL anyway.
 
 The worker sets `app.worker` (RLS) to reach the worker-only tables, and the
-household scope of each household job for everything else.
+household scope of each household job for everything else. With
+SPIDY_WORKER_DATABASE_URL set it runs as the separate role
+`spidy_personal_worker`, and then only that role's flag counts (ADR 0021).
 """
 
 import asyncio

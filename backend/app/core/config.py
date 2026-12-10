@@ -30,6 +30,12 @@ class Settings(BaseSettings):
     # identity columns they need. Unset: they use the main connection with the
     # auth flag (ADR 0014).
     auth_database_url: str | None = None
+    # The separate worker role, spidy_personal_worker (§12.3 jobs and outbox;
+    # ADR 0021). When set, the background worker (inline or `python -m
+    # app.worker`) uses this connection, which can reach the job tables and
+    # only the household tables the expiry scan reads. Unset: the worker uses
+    # the main connection with the worker flag (ADR 0012).
+    worker_database_url: str | None = None
 
     # Per-user cap on model-backed requests (agent turns + document reads), so a
     # public demo URL cannot exhaust the model quota. 0 disables the cap.
@@ -104,7 +110,7 @@ class Settings(BaseSettings):
     google_oauth_client_secret: str | None = Field(default=None, validation_alias="GOOGLE_OAUTH_CLIENT_SECRET")
     google_oauth_redirect_uri: str | None = Field(default=None, validation_alias="GOOGLE_OAUTH_REDIRECT_URI")
 
-    @field_validator("database_url", "auth_database_url")
+    @field_validator("database_url", "auth_database_url", "worker_database_url")
     @classmethod
     def _async_driver_url(cls, value: str | None) -> str | None:
         """Accept the plain URLs hosted Postgres providers hand out
