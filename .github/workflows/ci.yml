@@ -1,0 +1,195 @@
+# SPIDY Personal CI (Phase 1 slice 5, ADR 0013). Runs on every push and pull
+# request. It tests and builds; it never deploys (Render deploys stay manual,
+# autoDeploy: false in render.yaml). No secrets are needed: every test uses
+# synthetic data, fake model providers and throwaway databases. Gate 1 of the
+# blueprint (§25.5, "every merge"): unit, API, tool-permission and isolation
+# suites, plus dependency and secret scans.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-sqlite:
+    name: Backend (lint, tests on SQLite)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Lint (ruff)
+        run: ruff check app tests scripts alembic
+      - name: Dependency scan (pip-audit; fails on any known vulnerability)
+        run: pip-audit -r requirements.txt --progress-spinner off
+      - name: Tests (SQLite; the PostgreSQL tests run in the next job)
+        run: pytest -q
+      - name: Migrations on SQLite (head, check, base, head, check)
+        env:
+          SPIDY_DATABASE_URL: sqlite+aiosqlite:///${{ runner.temp }}/migrations.db
+        run: |
+          alembic upgrade head
+          alembic check
+          alembic downgrade base
+          alembic upgrade head
+          alembic check
+
+  backend-postgres:
+    name: Backend (RLS isolation and migrations on PostgreSQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: spidy_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Roles (app role without BYPASSRLS; a non-superuser schema owner, as on Neon)
+        run: |
+          psql -v ON_ERROR_STOP=1 -d postgres <<'SQL'
+          CREATE ROLE spidy_app LOGIN PASSWORD 'ci-only' NOSUPERUSER NOBYPASSRLS;
+          CREATE ROLE spidy_owner LOGIN PASSWORD 'ci-only' NOSUPERUSER NOBYPASSRLS;
+          CREATE DATABASE spidy_mig OWNER spidy_owner;
+          SQL
+      - name: Isolation suite (the whole API runs as the app role)
+        env:
+          SPIDY_REQUIRE_PG_TESTS: "1"
+          SPIDY_TEST_PG_ADMIN_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/spidy_test
+          SPIDY_TEST_PG_APP_URL: postgresql+asyncpg://spidy_app:ci-only@localhost:5432/spidy_test
+        run: pytest -q tests/test_isolation_pg.py
+      - name: Migrations as the non-superuser owner under forced RLS (head, check, base, head, check)
+        env:
+          SPIDY_DATABASE_URL: postgresql+asyncpg://spidy_owner:ci-only@localhost:5432/spidy_mig
+        run: |
+          alembic upgrade head
+          alembic check
+          alembic downgrade base
+          alembic upgrade head
+          alembic check
+
+  app:
+    name: App (type check)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npx tsc --noEmit
+      - name: Dependency scan (runtime packages; fails on high or critical)
+        run: npm audit --omit=dev --audit-level=high
+
+  secrets:
+    name: Secret scan (gitleaks, whole history)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  traceability:
+    name: Traceability gap check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Gap check (needs SPIDY_PERSONAL_BLUEPRINT.md in the repository)
+        run: |
+          if [ -f SPIDY_PERSONAL_BLUEPRINT.md ]; then
+            python docs/scripts/trace_check.py
+          else
+            echo "::notice::Skipped: SPIDY_PERSONAL_BLUEPRINT.md is not committed, so the gap check cannot run here."
+          fi
+
+  image:
+    name: Docker image (build and smoke test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [backend-sqlite, app]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: spidy_smoke
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build (web export + API, as Render builds it)
+        run: docker build -t spidy-personal:ci .
+      - name: Smoke test (migrations at start-up, /health, the web app at /)
+        run: |
+          docker run -d --name spidy --network host \
+            -e PORT=8000 \
+            -e SPIDY_DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/spidy_smoke \
+            -e SPIDY_NONCE_CACHE_BACKEND=memory \
+            -e SPIDY_WORKER_MODE=inline \
+            spidy-personal:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8000/health; then break; fi
+            sleep 2
+          done
+          curl -fsS http://localhost:8000/health | grep -q '"status":"ok"'
+          curl -fsS http://localhost:8000/ | grep -qi '<html'
+          curl -fsS -o /dev/null -w '%{http_code}\n' http://localhost:8000/api/v1/compliance/overview | grep -q 401
+      - name: Container log
+        if: always()
+        run: docker logs spidy || true

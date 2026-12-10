@@ -8,7 +8,6 @@ from httpx import AsyncClient
 
 from app.agent import router as agent_router
 from app.agent.service import run_agent_turn
-from app.main import app
 from app.providers.llm import LLMResponse, ToolCall
 from app.tools import ToolContext, ToolRegistry, ToolResult
 from app.tools.base import Proposal, SimpleToolSpec

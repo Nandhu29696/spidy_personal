@@ -39,6 +39,9 @@ from tests.test_household import Owner
 
 ADMIN_URL = os.environ.get("SPIDY_TEST_PG_ADMIN_URL")
 APP_URL = os.environ.get("SPIDY_TEST_PG_APP_URL")
+if os.environ.get("SPIDY_REQUIRE_PG_TESTS") and not (ADMIN_URL and APP_URL):
+    # CI sets this, so a missing database fails the run instead of skipping silently.
+    raise RuntimeError("SPIDY_REQUIRE_PG_TESTS is set but the PostgreSQL URLs are missing")
 pytestmark = pytest.mark.skipif(not (ADMIN_URL and APP_URL), reason="needs SPIDY_TEST_PG_ADMIN_URL and SPIDY_TEST_PG_APP_URL")
 
 BACKEND = Path(__file__).resolve().parents[1]

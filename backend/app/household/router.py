@@ -20,7 +20,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agent.router import get_tool_registry
 from app.agent.service import create_proposal
 from app.auth.deps import get_current_user
-from app.compliance.rules import PERSONAL_DOC_TYPES
 from app.compliance.service import UAE_TZ, Trace, uae_today
 from app.core.outbox import emit
 from app.core.time import as_aware_utc, utcnow

@@ -2,8 +2,8 @@
 
 - **Date:** 10 Dec 2026
 - **Branch:** `phase-1-foundation`, branched from `phase-2-personal-mvp` (Phase 2 ran first, ADR 0007). Nothing has been pushed.
-- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract) and ADR 0012 (jobs, outbox, worker). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
-- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan.
+- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker) and ADR 0013 (CI). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
+- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans.
 - **Verdict:** Phase 1 is **not finished**. The phase gate ("Before any real user data", §25.5) needs:
 
 | Gate item | State |
@@ -30,7 +30,7 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 | Field-level envelope encryption for DC2 | **In progress (numbers and phones done)** | `backend/app/security/fieldcrypt.py`, `backend/app/household/sensitive.py`, migration `0005`, `backend/tests/test_fieldcrypt.py` (ADR 0010). Still open: key backup and rotation procedure; whether dates must be encrypted too |
 | Problem Details errors, `Idempotency-Key`, tenant-scoped aliases | **In progress (server side done)** | `backend/app/core/problems.py`, `backend/app/core/idempotency.py`, migration `0006`, `backend/app/household/aliases.py`, `backend/tests/test_api_contract.py` (ADR 0011). Still open: the app sending `Idempotency-Key` and calling the new paths, `RateLimit-*` headers, cursor pagination, Redis caching of keys |
 | Transactional outbox, job table, worker, expiry scans | **In progress (bar met in tests)** | `backend/app/worker/` (runner, handlers, cron), `backend/app/core/outbox.py`, `backend/app/notifications/router.py`, migration `0007`, `backend/tests/test_worker.py`, PostgreSQL test with two workers (ADR 0012). The roadmap bar, "a job survives a worker restart; an expiry scan produces exactly one notification per due item", is tested. Still open: push, quiet hours, the app's notification feed, and a separate worker service and DB role |
-| GitHub Actions: tests, build, deploy | Not started | Slice 5 (tests on SQLite and PostgreSQL). Deploy needs the hosting choice |
+| GitHub Actions: tests, build, deploy | **In progress (tests, scans and image build; no deploy)** | `.github/workflows/ci.yml` (ADR 0013). Not run on GitHub yet, because nothing is pushed. No registry push or staging deploy: Render deploys stay manual. Merges are blocked only once branch protection is turned on for `main` |
 | Redis nonce cache, rate limits, idempotency across replicas | Not started | The `redis` client is installed; no Redis server here yet |
 | Model Gateway with the Stable `claude-haiku-5-5` fallback, budget caps, cost logging | **Blocked** | No Anthropic API key is configured. Budget caps and cost logging can be built without it |
 | Android Keystore key, biometric confirm key | **Blocked** | Needs the phone and an Expo dev build with a native module |
@@ -86,6 +86,25 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
   Each checks the household first. The old paths stay, and the app still uses them.
 - **App:** the client's `SpidyError` now keeps `code` and `trace_id`. It sends no keys yet.
 
+## What slice 5 changed
+
+- **`.github/workflows/ci.yml`** runs on every push and pull request. It has 6 jobs:
+  - **Backend on SQLite:** ruff, pip-audit, pytest, and the migration round trip.
+  - **Backend on PostgreSQL 17:** the isolation suite as an app role without BYPASSRLS. It fails if the database URLs are missing, instead of skipping. Then the migration round trip as a non-superuser owner.
+  - **App:** tsc, and npm audit at high severity.
+  - **gitleaks** over the whole git history.
+  - **Traceability gap check:** it runs once the blueprint is committed, and skips with a notice until then.
+  - **Docker image:** build, then a smoke test.
+- **The dependency scan found known advisories in the pinned backend packages**, so they were updated:
+  - PyJWT 2.10.1 to 2.15.1
+  - cryptography 44.0.2 to 51.0.1
+  - python-multipart 0.0.20 to 0.0.34
+  - FastAPI 0.115.6 to 0.166.0, which moves Starlette from 0.41.3 to 1.10.0
+  - webauthn 2.5.2 to 3.0.1, which moves pyOpenSSL to 26.5.1
+
+  pip-audit now reports none. The app's runtime packages have 6 moderate advisories, all in Expo build tooling, and no high or critical ones.
+- **Lint:** two unused imports removed, so ruff passes.
+
 ## What slice 4 changed
 
 - **New tables (migration `0007`):** `jobs`, `schedules`, `domain_events` (the outbox) and `notifications`.
@@ -109,6 +128,19 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 
 ## Tests as run on 10 Dec 2026
 
+- **After slice 5 (dependency update and CI):**
+  - **Backend (SQLite) on the updated dependencies:** 140 passed, 5 skipped. The same suite from a clean copy of the tracked files also passes, so it needs no `.env`, blueprint or build output.
+  - **PostgreSQL 17 on the updated dependencies:** 5 passed, with `SPIDY_REQUIRE_PG_TESTS=1`. The guard fails collection when the URLs are missing.
+  - **Migrations:** head, check, base, head and check are clean on SQLite, and on a fresh PostgreSQL database owned by a non-superuser.
+  - **The image job's steps, run without Docker:**
+    - the Expo web export;
+    - the container's start command (migrations, then uvicorn) against a fresh PostgreSQL;
+    - `/health` ok, the web app at `/`, 401 `application/problem+json` from the API, and sign-up and login over HTTP.
+
+    `docker build` itself was not run: Docker Desktop is not running here.
+  - **Scans:** pip-audit finds no known vulnerabilities. `npm audit --omit=dev --audit-level=high` exits 0 (6 moderate). gitleaks was not run locally. A grep of the full history for key patterns, and for committed `.env`, `.db` or key files, found none.
+  - **App:** `npx tsc --noEmit` is clean.
+  - **On GitHub:** not run yet, because nothing is pushed.
 - **After slice 4:**
   - **Backend (SQLite):** **140 passed, 5 skipped**. The 5 skipped are the PostgreSQL tests.
   - **`tests/test_worker.py`:** **9 passed.** It covers:
