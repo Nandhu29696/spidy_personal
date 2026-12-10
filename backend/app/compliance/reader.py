@@ -12,7 +12,7 @@ from typing import Protocol
 from app.compliance.rules import DOC_TYPES
 
 EXTRACTION_PROMPT = (
-    "You are reading a photo of a single identity document for an employee-records system. "
+    "You are reading a photo of a single identity document for a family's document wallet. "
     "Return only what is printed on the document. If ANY character of a field is hidden by glare, blur, "
     "shadow, a watermark or the frame edge, return null for that field and list it in obscured_fields; never "
     "complete a partly hidden value from context or patterns. Dates must be YYYY-MM-DD (convert from the printed format). doc_type is one of "

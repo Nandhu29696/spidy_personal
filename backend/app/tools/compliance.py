@@ -1,4 +1,4 @@
-"""Compliance Desk tools the agent can call. The planner tools are read-only
+"""Household document tools the agent can call. The planner tools are read-only
 (Level 0). `prepare_renewal_pack` is Level 3: the model can only *propose*
 it; the orchestrator turns the proposal into an approval request bound to
 the exact payload, and only an approval signed by the owner's device runs it.
@@ -17,12 +17,12 @@ async def _overview_handler(args: dict, context: ToolContext, db: AsyncSession) 
     if company is None:
         return ToolResult(
             ok=False,
-            data={"error": "no_company", "hint": "No household is set up yet. The user can load the demo family in the app."},
+            data={"error": "no_household", "hint": "No household is set up yet. The user can load the demo family in the app."},
             spoken_hint="You haven't set up your household yet.",
         )
-    employees = [
+    members = [
         {
-            "employee": plan.employee,
+            "name": plan.name,
             "severity": plan.severity,
             "documents": [
                 {"type": d.label, "days_left": d.days_left, "status": d.status} for d in plan.documents
@@ -31,27 +31,27 @@ async def _overview_handler(args: dict, context: ToolContext, db: AsyncSession) 
         }
         for _, plan in plans
     ]
-    attention = [e for e in employees if e["severity"] != "ok"]
+    attention = [e for e in members if e["severity"] != "ok"]
     return ToolResult(
         ok=True,
         data={
-            "company": company.name,
+            "household": company.name,
             "synthetic_data": company.synthetic,
             "today": today.isoformat(),
-            "employees_total": len(employees),
+            "members_total": len(members),
             "needing_attention": len(attention),
-            "employees": employees,
+            "members": members,
         },
-        spoken_hint=f"{len(attention)} of {len(employees)} family members need attention.",
+        spoken_hint=f"{len(attention)} of {len(members)} family members need attention.",
     )
 
 
 async def _resolve(args: dict, context: ToolContext, db: AsyncSession):
-    name = str(args.get("employee") or "").strip()
+    name = str(args.get("member") or "").strip()
     employee, candidates = await service.find_employee(db, context.user_id, name)
     if employee is None:
         error = {
-            "error": "employee_not_found" if not candidates else "ambiguous_employee",
+            "error": "member_not_found" if not candidates else "ambiguous_member",
             "candidates": [c.full_name for c in candidates],
         }
         return None, None, error
@@ -75,7 +75,7 @@ async def _prepare_pack(args: dict, context: ToolContext, db: AsyncSession) -> P
     company = await service.get_company(db, context.user_id)
     pack = service.build_renewal_pack(employee, plan, company.name)
     if pack is None:
-        return Proposal(args=None, error={"error": "nothing_due", "employee": employee.full_name})
+        return Proposal(args=None, error={"error": "nothing_due", "member": employee.full_name})
     return Proposal(args=pack, summary=service.pack_summary(pack))
 
 
@@ -89,7 +89,7 @@ async def _execute_pack(args: dict, context: ToolContext, db: AsyncSession) -> T
         data=result,
         spoken_hint=(
             f"Done. {n} reminder{'s' if n != 1 else ''} set, the calendar file is ready, and the "
-            f"draft message to {args['employee']} is waiting for you to send."
+            f"draft message to {args['member']} is waiting for you to send."
             if args.get("draft_message")
             else f"Done. {n} reminder{'s' if n != 1 else ''} set and the calendar file is ready."
         ),
@@ -118,8 +118,8 @@ RENEWAL_PLAN_TOOL = SimpleToolSpec(
     ),
     input_schema={
         "type": "object",
-        "properties": {"employee": {"type": "string", "description": "Family member's name as the user said it (or 'me')"}},
-        "required": ["employee"],
+        "properties": {"member": {"type": "string", "description": "Family member's name as the user said it (or 'me')"}},
+        "required": ["member"],
     },
     risk_level=0,
     handler=_plan_handler,
@@ -135,8 +135,8 @@ PREPARE_RENEWAL_PACK_TOOL = SimpleToolSpec(
     ),
     input_schema={
         "type": "object",
-        "properties": {"employee": {"type": "string", "description": "Family member's name as the user said it (or 'me')"}},
-        "required": ["employee"],
+        "properties": {"member": {"type": "string", "description": "Family member's name as the user said it (or 'me')"}},
+        "required": ["member"],
     },
     risk_level=3,
     handler=_execute_pack,

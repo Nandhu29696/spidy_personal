@@ -18,7 +18,7 @@ const NODES: Record<NodeKey, { x: number; y: number; label: string; sub: string 
   gate: { x: 680, y: 125, label: "Approval gate", sub: "signed device" },
   reply: { x: 830, y: 125, label: "Outcome", sub: "reply + results" },
 };
-const FONT = "Inter, Segoe UI, Roboto, system-ui, sans-serif";
+const FONT = "PlusJakartaSans_700Bold, Plus Jakarta Sans, system-ui, sans-serif";
 const EDGES: [NodeKey, NodeKey][] = [
   ["listener", "guardian"], ["guardian", "brain"], ["brain", "planner"], ["brain", "reader"], ["brain", "doer"],
   ["planner", "brain"], ["doer", "gate"], ["planner", "gate"], ["gate", "doer"], ["brain", "reply"], ["gate", "reply"], ["guardian", "reply"],
@@ -64,7 +64,7 @@ export function WorkflowGraph({ steps, finished }: { steps: TraceStep[]; finishe
   const { width } = useWindowDimensions();
   const narrow = width < 760;
   const graph = (
-    <View style={{ width: narrow ? 720 : "100%", aspectRatio: 900 / 250 }} accessibilityLabel="Agent workflow graph">
+    <View style={{ width: narrow ? 720 : "100%", aspectRatio: 900 / 250, direction: "ltr" }} accessibilityLabel="Agent workflow graph">
       <Svg width="100%" height="100%" viewBox="0 0 900 250">
         {EDGES.map(([a, b]) => {
           const A = NODES[a], B = NODES[b], mx = (A.x + B.x) / 2;
@@ -73,12 +73,12 @@ export function WorkflowGraph({ steps, finished }: { steps: TraceStep[]; finishe
         })}
         {(Object.keys(NODES) as NodeKey[]).map((k) => {
           const n = NODES[k], s = nodes[k];
-          const textColor = s === "active" || s === "blocked" || s === "waiting" ? "#FFFFFF" : t.text;
+          const textColor = s === "active" ? t.onAccent : s === "blocked" || s === "waiting" ? t.bg : t.text;
           return (
             <G key={k}>
               <Rect x={n.x - 60} y={n.y - 26} width={120} height={52} rx={12} fill={fill(s)} stroke={stroke(s)} strokeWidth={2} />
               <SvgText x={n.x} y={n.y - 4} fontFamily={FONT} fontSize={14} fontWeight="700" fill={textColor} textAnchor="middle">{n.label}</SvgText>
-              <SvgText x={n.x} y={n.y + 14} fontFamily={FONT} fontSize={11} fill={s && s !== "done" && s !== "idle" ? "#FFFFFFCC" : t.muted} textAnchor="middle">{n.sub}</SvgText>
+              <SvgText x={n.x} y={n.y + 14} fontFamily={FONT} fontSize={11} fill={s && s !== "done" && s !== "idle" ? textColor : t.muted} textAnchor="middle">{n.sub}</SvgText>
             </G>
           );
         })}

@@ -56,11 +56,11 @@ export interface PlanStep {
   verify_at: string[];
 }
 
-export interface EmployeeOverview {
+export interface MemberOverview {
   id: string;
-  employee: string;
+  name: string;
   role?: string | null;
-  relationship?: string | null; // Personal: self | spouse | child | parent | other
+  relationship?: string | null; // self | spouse | child | parent | other
   sponsor_id?: string | null;
   severity: string;
   documents: DocStatus[];
@@ -70,13 +70,25 @@ export interface EmployeeOverview {
 }
 
 export interface Overview {
-  company: { id: string; name: string; synthetic?: boolean } | null;
-  employees: EmployeeOverview[];
+  household: { id: string; name: string; emirate?: string; synthetic?: boolean } | null;
+  members: MemberOverview[];
+  today?: string;
   [k: string]: unknown;
+}
+
+export interface BriefingAlert {
+  member: string;
+  member_id: string;
+  document: string;
+  doc_type?: string;
+  days_left: number;
+  status: string;
 }
 
 export interface Briefing {
   sentence: string;
+  today?: string;
+  alerts?: BriefingAlert[];
   [k: string]: unknown;
 }
 

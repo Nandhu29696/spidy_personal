@@ -5,15 +5,15 @@
 | Item | Value |
 |---|---|
 | Figma file | **Waived by the user on 10 Dec 2026** ("No need figma, just create some sample screens img"). No Figma file exists |
-| Stand-in for the Figma file | 13 sample screen images (7 mobile, 6 web) in `design/screens/` (see below), rendered from HTML that uses `tokens.json` and the copy in `FIGMA_SPEC.md` |
+| Stand-in for the Figma file | 14 sample screen images (7 mobile, 7 web) in `design/screens/` (see below), rendered from HTML that uses `tokens.json` and the copy in `FIGMA_SPEC.md` |
 | Theme | **SPIDY Night** (token set `brand`), chosen 10 Dec 2026 after the user asked for a theme and style that can win the competition (ADR 0004). The blueprint palette stays in token set `core` |
-| Sample screens approved by | not approved yet |
-| Approval date | not approved yet |
-| Arabic copy reviewed by a native speaker | no |
+| Sample screens approved by | The user ("approved, start phase 0") |
+| Approval date | 10 Dec 2026 |
+| Arabic copy reviewed by a native speaker | no (still open; the Arabic frames and `app/src/i18n/ar.json` are drafts) |
 
 **Open `design/screens/index.html` in a browser to see all of them on one page.**
 
-**Phase 0 UI work starts once the user approves the sample screens and this table has an approval date.** `FIGMA_SPEC.md` stays the full design spec: the sample screens cover 14 of its 240 frames, and the rest are built in code straight from the spec.
+**The user approved the sample screens on 10 Dec 2026, and Phase 0 restyled the app to them** (`app/src/ui/`, SPIDY Night theme, English and Arabic resource bundle in `app/src/i18n/`). `FIGMA_SPEC.md` stays the full design spec: the sample screens cover 14 of its 240 frames, and the rest are built in code straight from the spec.
 
 ## Sample screens
 
@@ -32,6 +32,7 @@
 | `screens/11-approval-web.png` | `W/16 Approval/L3-Review` | The approval as a centred dialog over Notifications, with the four guarantees and Esc to close |
 | `screens/12-tasks-web.png` | `W/11 Tasks/Default` | Task table with due and assignee columns, today's progress, groceries, and a SPIDY suggestion that needs a confirm (more than 5 items) |
 | `screens/13-finance-web.png` | `W/12 Finance/Default` | Metric tiles in one row, category bars, AI insight, DEWA hand-off, recent expenses |
+| `screens/14-home-web-arabic.png` | `ARW/05 Home/Default` | The web Home in Arabic, right to left, added 10 Dec 2026 at the user's request. **Draft Arabic; awaits approval and a native speaker's review** |
 
 - **Regenerate the images** after changing the HTML in `screens/src/`: `python design/scripts/render_screens.py`. It needs Pillow and an installed Chrome or Edge, and loads fonts and icons from Google Fonts.
 - **All data is synthetic.** Document statuses come from the built planner's output for the Haddad seed. Finance, tasks, calendar and the fingerprint are illustrative.

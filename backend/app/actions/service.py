@@ -39,7 +39,7 @@ async def authorize_action(
     asking but not that the owner just passed a fresh biometric check.
     """
     action = await _get_pending(db, user_id=user_id, action_id=action_id)
-    # Payload-bound (Compliance Desk) approvals may come from any of the owner's
+    # Payload-bound (renewal pack) approvals may come from any of the owner's
     # own registered devices — e.g. asked at the desk console, approved on the
     # phone; the router has already checked the signing device belongs to this
     # user. Older action kinds keep the stricter same-device rule.

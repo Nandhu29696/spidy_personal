@@ -1,4 +1,4 @@
-"""Compliance Desk data access, demo seeding, renewal-pack building and
+"""Household document data access, demo seeding, renewal-pack building and
 execution, plus the agent trace recorder."""
 
 import hashlib
@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.compliance.ics import build_calendar
-from app.compliance.planner import SEVERITY_RANK, DocInput, EmployeePlan, SponsorInfo, plan_for_person
+from app.compliance.planner import SEVERITY_RANK, DocInput, MemberPlan, SponsorInfo, plan_for_person
 from app.compliance.rules import DOC_LABELS
 from app.db.models.compliance import AgentEvent, Company, Employee, EmployeeDocument
 from app.db.models.reminder import Reminder
@@ -96,7 +96,7 @@ def _latest_inputs(docs: list[EmployeeDocument]) -> list[DocInput]:
     return [DocInput(doc_type=d.doc_type, expiry_date=d.expiry_date, number=d.number) for d in latest.values()]
 
 
-def household_plans(rows: list[tuple[Employee, list[EmployeeDocument]]], today: date) -> list[tuple[Employee, EmployeePlan]]:
+def household_plans(rows: list[tuple[Employee, list[EmployeeDocument]]], today: date) -> list[tuple[Employee, MemberPlan]]:
     """Plans for a family: sponsors first, then each dependant planned
     against their sponsor's residence visa."""
     by_id = {e.id: (e, docs) for e, docs in rows}
@@ -115,7 +115,7 @@ def household_plans(rows: list[tuple[Employee, list[EmployeeDocument]]], today: 
     return result
 
 
-async def company_plans(db: AsyncSession, user_id: uuid.UUID, today: date) -> tuple[Company | None, list[tuple[Employee, EmployeePlan]]]:
+async def company_plans(db: AsyncSession, user_id: uuid.UUID, today: date) -> tuple[Company | None, list[tuple[Employee, MemberPlan]]]:
     company = await get_company(db, user_id)
     if company is None:
         return None, []
@@ -148,8 +148,10 @@ async def find_employee(db: AsyncSession, user_id: uuid.UUID, name_or_id: str) -
     exact = [e for e in employees if _normalise(e.full_name) == query]
     if len(exact) == 1:
         return exact[0], exact
+    # Every word the user said must be in the name: "Lina" finds Lina Haddad, but
+    # "Zed Haddad" must not match the whole family through the shared surname.
     tokens = set(query.split())
-    partial = [e for e in employees if tokens & set(_normalise(e.full_name).split())]
+    partial = [e for e in employees if tokens <= set(_normalise(e.full_name).split())]
     if len(partial) == 1:
         return partial[0], partial
     return None, partial
@@ -196,7 +198,7 @@ async def _seed_household(db: AsyncSession, user_id: uuid.UUID, today: date) -> 
 
 
 async def seed_demo(db: AsyncSession, user_id: uuid.UUID, today: date) -> tuple[Company, bool]:
-    """Idempotent: returns (company, created). Never touches a real company.
+    """Idempotent: returns (household, created). Never touches a real household.
     Seeds the synthetic demo family."""
     existing = await get_company(db, user_id)
     if existing is not None:
@@ -207,7 +209,7 @@ async def seed_demo(db: AsyncSession, user_id: uuid.UUID, today: date) -> tuple[
 # --------------------------------------------------------------------------- renewal pack
 
 
-def build_renewal_pack(employee: Employee, plan: EmployeePlan, company_name: str) -> dict | None:
+def build_renewal_pack(employee: Employee, plan: MemberPlan, company_name: str) -> dict | None:
     """The exact payload the owner approves. Execution performs exactly this
     and nothing else (its hash is bound to the approval)."""
     if not plan.steps:
@@ -240,8 +242,8 @@ def build_renewal_pack(employee: Employee, plan: EmployeePlan, company_name: str
             f"Please keep your passport and a recent photo ready. SPIDY has put the dates in our calendar."
         )
     return {
-        "employee_id": str(employee.id),
-        "employee": employee.full_name,
+        "member_id": str(employee.id),
+        "member": employee.full_name,
         "reminders": reminders,
         "calendar_events": events,
         "draft_message": {"to": employee.full_name, "text": draft, "channel": "share_sheet"} if draft else None,
@@ -253,7 +255,7 @@ def pack_summary(pack: dict) -> str:
     items = f"{n} reminder{'s' if n != 1 else ''}"
     items += ", a calendar file and a draft message to them" if pack.get("draft_message") else " and a calendar file"
     return (
-        f"I've prepared a renewal pack for {pack['employee']}: {items}. "
+        f"I've prepared a renewal pack for {pack['member']}: {items}. "
         "Nothing is sent or paid. Approve it on your phone?"
     )
 

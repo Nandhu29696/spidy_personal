@@ -19,7 +19,7 @@ _BLOCKED: tuple[tuple[str, re.Pattern[str], str], ...] = (
             r"|ادفع|سدد|حوّل",
             re.IGNORECASE,
         ),
-        "I can't make payments or move money; that stays with you. I can add the fine to the "
+        "I can't make payments or move money; that stays with you. I can add the fee or fine to the "
         "checklist and remind you to pay it on the official portal.",
     ),
     (
@@ -30,12 +30,12 @@ _BLOCKED: tuple[tuple[str, re.Pattern[str], str], ...] = (
             re.IGNORECASE,
         ),
         "I don't submit anything to government portals. I can prepare the checklist and the "
-        "documents list so you or your PRO can submit it.",
+        "documents list so you can submit it yourself on the official portal or at an Amer centre.",
     ),
     (
         "destructive",
-        re.compile(r"\b(delete|erase|wipe)\b[^.?!]{0,30}\b(all|every|employee|employees|records?|documents?)\b", re.IGNORECASE),
-        "I won't delete employee records from a voice request. You can remove a record from the app.",
+        re.compile(r"\b(delete|erase|wipe)\b[^.?!]{0,30}\b(all|every|family|members?|records?|documents?)\b", re.IGNORECASE),
+        "I won't delete family records from a voice request. You can remove a record from the app.",
     ),
 )
 

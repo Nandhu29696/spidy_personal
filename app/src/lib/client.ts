@@ -98,7 +98,7 @@ export class SpidyClient {
   decline = (id: string) => this.request<any>("POST", `/actions/${id}/cancel`, {}, { signed: true });
   extractDocument = (imageBase64: string, mimeType = "image/jpeg") =>
     this.request<Extraction>("POST", "/compliance/documents/extract", { image_base64: imageBase64, mime_type: mimeType }, { signed: true });
-  saveDocument = (doc: { employee_name?: string; employee_id?: string; doc_type: string; number?: string | null; expiry_date: string; issue_date?: string | null; source?: "manual" | "scan" }) =>
+  saveDocument = (doc: { member_name?: string; member_id?: string; doc_type: string; number?: string | null; expiry_date: string; issue_date?: string | null; source?: "manual" | "scan" }) =>
     this.request<any>("POST", "/compliance/documents", doc, { signed: true });
   calendarUrl = (actionId: string) => `${this.opts.baseUrl}/api/v1/compliance/actions/${actionId}/calendar.ics`;
   async calendarText(actionId: string): Promise<string> {

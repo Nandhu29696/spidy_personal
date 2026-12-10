@@ -158,8 +158,8 @@ async def _handle(message: dict, context: ToolContext, db: AsyncSession) -> dict
         return _rpc_result(msg_id, {
             "protocolVersion": requested if requested in PROTOCOL_VERSIONS else PROTOCOL_VERSIONS[0],
             "capabilities": {"tools": {"listChanged": False}},
-            "serverInfo": {"name": "spidy-compliance-desk", "version": "0.1.0"},
-            "instructions": "SPIDY tracks UAE employee documents (passport, residence visa, Emirates ID). "
+            "serverInfo": {"name": "spidy-personal", "version": "0.1.0"},
+            "instructions": "SPIDY tracks a UAE family's documents (passports, residence visas, Emirates IDs and more). "
                             "Read-only tools answer immediately; prepare_renewal_pack only proposes, and the "
                             "owner approves on their own device. Demo data may be synthetic.",
         })

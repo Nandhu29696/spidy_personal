@@ -1,4 +1,4 @@
-"""Compliance Desk: planner, guard, reader validation, and the full agent
+"""Household documents: planner, guard, reader validation, and the full agent
 workflow (trigger -> plan -> proposal -> device-signed approval -> execution),
 including the failure paths judges asked about: invalid input, model failure,
 unauthorized and duplicate approvals, rejection and expiry."""
@@ -30,7 +30,7 @@ def test_guard_blocks_payments_submissions_and_mass_deletes() -> None:
         "Pay her visa fine",
         "please transfer 500 AED for the fee",
         "submit the visa application for Adam",
-        "delete all employee records",
+        "delete all family records",
         "ادفع الغرامة",
     ):
         assert check_request(text).blocked, text
@@ -101,7 +101,7 @@ async def _setup(client: AsyncClient, email: str):
 
 
 def _pack_call(name: str = "me") -> LLMResponse:
-    return LLMResponse(text=None, tool_calls=[ToolCall(call_id="p", name="prepare_renewal_pack", args={"employee": name})])
+    return LLMResponse(text=None, tool_calls=[ToolCall(call_id="p", name="prepare_renewal_pack", args={"member": name})])
 
 
 async def test_end_to_end_plan_propose_approve_execute(client: AsyncClient, db_session) -> None:
@@ -112,7 +112,7 @@ async def test_end_to_end_plan_propose_approve_execute(client: AsyncClient, db_s
             # Two tools in one round (parallel calls), then the proposal.
             LLMResponse(text=None, tool_calls=[
                 ToolCall(call_id="a", name="compliance_overview", args={}),
-                ToolCall(call_id="b", name="renewal_plan", args={"employee": "me"}),
+                ToolCall(call_id="b", name="renewal_plan", args={"member": "me"}),
             ]),
             _pack_call(),
         ]
@@ -251,13 +251,13 @@ async def test_model_failure_degrades_gracefully(client: AsyncClient) -> None:
     assert any(s["kind"] == "model_error" for s in response.json()["trace"])
 
 
-async def test_unknown_employee_is_reported_back_to_the_model(client: AsyncClient) -> None:
+async def test_unknown_member_is_reported_back_to_the_model(client: AsyncClient) -> None:
     token, key, device_id = await _setup(client, "desk9@example.com")
     fake = _override_llm([_pack_call("Zed"), LLMResponse(text="I couldn't find Zed.", tool_calls=[])])
     body = (await _post_signed(client, "/api/v1/agent/message", key, device_id, token, {"text": "pack for Zed"})).json()
     assert body["pending_action_id"] is None
     assert body["reply"] == "I couldn't find Zed."
-    assert fake.calls[1][-1].tool_response["error"] == "employee_not_found"
+    assert fake.calls[1][-1].tool_response["error"] == "member_not_found"
 
 
 async def test_short_term_memory_carries_previous_turns(client: AsyncClient) -> None:
@@ -278,8 +278,8 @@ async def test_seed_is_idempotent_and_requires_signature(client: AsyncClient) ->
     assert unsigned.status_code == 401
 
     overview = (await client.get("/api/v1/compliance/overview", headers={"Authorization": f"Bearer {token}"})).json()
-    assert overview["company"]["synthetic"] is True
-    assert overview["employees"][0]["severity"] == "expired"
+    assert overview["household"]["synthetic"] is True
+    assert overview["members"][0]["severity"] == "expired"
 
     briefing = (await client.get("/api/v1/compliance/briefing", headers={"Authorization": f"Bearer {token}"})).json()
     assert briefing["alerts"][0]["status"] == "expired"
@@ -312,13 +312,13 @@ async def test_document_extract_and_save(client: AsyncClient) -> None:
     assert read["status"] == "ok"
 
     saved = await _post_signed(client, "/api/v1/compliance/documents", key, device_id, token, {
-        "employee_name": read["full_name"], "doc_type": read["doc_type"], "number": read["document_number"],
+        "member_name": read["full_name"], "doc_type": read["doc_type"], "number": read["document_number"],
         "issue_date": read["issue_date"], "expiry_date": read["expiry_date"], "source": "scan"})
     assert saved.status_code == 200, saved.text
-    assert saved.json()["employee"] == "New Hire"
+    assert saved.json()["member"] == "New Hire"
 
     bad = await _post_signed(client, "/api/v1/compliance/documents", key, device_id, token, {
-        "employee_name": "X", "doc_type": "labour_card", "expiry_date": "2027-01-01"})
+        "member_name": "X", "doc_type": "labour_card", "expiry_date": "2027-01-01"})
     assert bad.status_code == 422
 
 
@@ -384,7 +384,7 @@ async def test_mcp_lists_tools_reads_and_only_proposes(client: AsyncClient, db_s
     assert "Adam Haddad" in overview["result"]["content"][0]["text"]
 
     proposed = (await _mcp(client, mcp_token, "tools/call",
-                           {"name": "prepare_renewal_pack", "arguments": {"employee": "me"}})).json()
+                           {"name": "prepare_renewal_pack", "arguments": {"member": "me"}})).json()
     import json as jsonlib
     payload = jsonlib.loads(proposed["result"]["content"][0]["text"])
     assert payload["status"] == "awaiting_owner_approval"

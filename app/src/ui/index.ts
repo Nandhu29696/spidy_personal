@@ -6,3 +6,6 @@ export * from "./theme";
 export * from "./trace";
 export * from "./signin";
 export * from "./scan";
+export * from "./icon";
+export * from "./text";
+export * from "./visual";

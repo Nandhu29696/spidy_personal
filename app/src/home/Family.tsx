@@ -1,75 +1,80 @@
-import type { EmployeeOverview } from "../lib";
-import { Body, Button, statusColor, styles, useTheme } from "../ui";
+import type { MemberOverview } from "../lib";
+import { useI18n } from "../i18n";
+import { Avatar, Button, Icon, IconName, Status, styles, T, useTheme } from "../ui";
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 
-export const DOC_ICON: Record<string, string> = {
-  passport: "🛂", residence_visa: "📄", emirates_id: "🆔", health_insurance: "🩺", driving_licence: "🚗",
-  vehicle_insurance: "🛡️", vehicle_registration: "🚘", tenancy_contract: "🏠",
+export const DOC_ICON: Record<string, IconName> = {
+  passport: "badge", residence_visa: "article", emirates_id: "credit-card", health_insurance: "health-and-safety",
+  driving_licence: "directions-car", vehicle_insurance: "shield", vehicle_registration: "description", tenancy_contract: "home",
 };
 
-function when(days: number): string {
-  if (days < 0) return `expired ${-days} day${days === -1 ? "" : "s"} ago`;
-  if (days === 0) return "expires today";
-  if (days < 60) return `expires in ${days} day${days === 1 ? "" : "s"}`;
-  if (days < 730) return `expires in ${Math.round(days / 30)} months`;
-  return `valid for ${Math.round(days / 365)} years`;
+const ORDER = ["self", "spouse", "child", "parent", "other"];
+
+export function sortMembers(people: MemberOverview[]): MemberOverview[] {
+  return people.slice().sort((a, b) => ORDER.indexOf(String(a.relationship ?? "other")) - ORDER.indexOf(String(b.relationship ?? "other")));
 }
 
 /** The family document wallet: each person, who sponsors their visa, every
  * document with a plain-language status, and SPIDY's next step. */
 export function FamilyWallet({ people, onPlan, onPrepare }: {
-  people: EmployeeOverview[]; onPlan: (name: string) => void; onPrepare: (name: string) => void;
+  people: MemberOverview[]; onPlan: (name: string) => void; onPrepare: (name: string) => void;
 }) {
   const t = useTheme();
-  if (!people.length) return <Body muted>No family members yet. Load the demo family to try SPIDY.</Body>;
+  const { t: tr, tn, lang, docLabel, when, date } = useI18n();
+  if (!people.length) return <T muted>{tr("family.empty")}</T>;
   const byId = Object.fromEntries(people.map((p) => [p.id, p]));
-  const order = ["self", "spouse", "child", "parent", "other"];
-  const sorted = people.slice().sort((a, b) => order.indexOf(String(a.relationship ?? "other")) - order.indexOf(String(b.relationship ?? "other")));
   return (
     <View style={{ gap: 12 }}>
-      {sorted.map((p) => {
+      {sortMembers(people).map((p, index) => {
         const sponsor = p.sponsor_id ? byId[String(p.sponsor_id)] : null;
         const steps = p.steps ?? [];
         const next = steps[0];
-        const first = p.employee.split(" ")[0];
+        const first = p.name.split(" ")[0];
+        // English shows the server's role words; Arabic maps the relationship.
+        const role = lang === "en" && p.role ? p.role : tr(`role.${p.relationship ?? "other"}`);
         return (
-          <View key={p.id} style={{ backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.line, padding: 16, gap: 10 }}>
-            <View style={styles.row}>
-              <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: statusColor(t, p.severity), alignItems: "center", justifyContent: "center" }}>
-                <Text style={{ color: "#fff", fontSize: 20, fontWeight: "900" }}>{first[0]}</Text>
-              </View>
+          <View key={p.id} style={{ backgroundColor: t.panel2, borderRadius: t.radiusInner, padding: 16, gap: 12 }}>
+            <View style={[styles.row, { gap: 12 }]}>
+              <Avatar name={p.name} index={index} status={p.severity} />
               <View style={{ flex: 1 }}>
-                <Text style={{ color: t.text, fontSize: 19, fontWeight: "800" }}>{p.employee}</Text>
-                <Text style={{ color: t.muted, fontSize: 14 }}>
-                  {p.role ?? ""}{sponsor ? ` · visa sponsored by ${sponsor.employee.split(" ")[0]}` : ""}
-                </Text>
+                <T w={800} size={17}>{p.name}</T>
+                <T size={13} muted>
+                  {role}{sponsor ? ` · ${tr("family.sponsoredBy", { name: sponsor.name.split(" ")[0] })}` : ""}
+                </T>
               </View>
             </View>
-            <View style={{ gap: 6 }}>
+            <View style={{ gap: 8 }}>
               {p.documents.map((d) => (
                 <View key={d.doc_type} style={[styles.row, { gap: 10 }]}>
-                  <Text style={{ fontSize: 18, width: 26 }}>{DOC_ICON[d.doc_type] ?? "📄"}</Text>
-                  <Text style={{ color: t.text, fontSize: 16, flex: 1 }}>{d.label[0].toUpperCase() + d.label.slice(1)}</Text>
-                  <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: statusColor(t, d.status) }} />
-                  <Text style={{ color: d.status === "ok" ? t.muted : statusColor(t, d.status), fontSize: 14, fontWeight: d.status === "ok" ? "400" : "700" }}>{when(d.days_left)}</Text>
+                  <Icon name={DOC_ICON[d.doc_type] ?? "description"} size={18} color={t.muted} />
+                  <T size={15} style={{ flex: 1 }}>{docLabel(d.doc_type, d.label)}</T>
+                  <Status status={d.status} label={when(d.days_left)} />
                 </View>
               ))}
             </View>
             {next ? (
-              <View style={{ backgroundColor: t.panel2, borderRadius: 12, padding: 12, gap: 4 }}>
-                <Text style={{ color: t.text, fontSize: 15, fontWeight: "800" }}>
-                  Next: {next.action} · start by {next.start_by}
-                </Text>
-                <Text style={{ color: t.muted, fontSize: 14 }}>{next.reason}</Text>
-                {steps.length > 1 ? <Text style={{ color: t.muted, fontSize: 13 }}>+ {steps.length - 1} more step{steps.length > 2 ? "s" : ""} in order</Text> : null}
+              <View style={{ backgroundColor: t.panel, borderRadius: 14, padding: 12, gap: 4, borderWidth: 1, borderColor: t.line }}>
+                <View style={[styles.row, { gap: 6 }]}>
+                  <Icon name="flag" size={16} color={t.gold} />
+                  <T w={800} size={14} style={{ flex: 1 }}>
+                    {tr("family.next", { action: lang === "en" ? next.action : tr("family.renew", { doc: docLabel(next.doc_type) }) })}
+                  </T>
+                </View>
+                <T size={13} color={t.gold}>{tr("family.startBy", { date: date(next.start_by) })}</T>
+                {/* Planner reasons come from the server in English. */}
+                <T size={13} muted style={lang === "ar" ? { writingDirection: "ltr", textAlign: "right" } : undefined}>{next.reason}</T>
+                {steps.length > 1 ? <T size={12} muted>{tn("family.moreSteps", steps.length - 1)}</T> : null}
               </View>
             ) : (
-              <Text style={{ color: t.ok, fontSize: 15, fontWeight: "700" }}>All good. Nothing to renew.</Text>
+              <View style={[styles.row, { gap: 6 }]}>
+                <Icon name="check-circle" size={18} color={t.ok} />
+                <T w={700} size={14} color={t.ok}>{tr("family.allGood")}</T>
+              </View>
             )}
             <View style={styles.wrap}>
-              <Button small kind="ghost" label="Why this order?" onPress={() => onPlan(p.employee)} />
-              {next ? <Button small label={`Prepare ${first}'s renewals`} onPress={() => onPrepare(p.employee)} /> : null}
+              <Button small kind="ghost" icon="help-outline" label={tr("family.why")} onPress={() => onPlan(p.name)} />
+              {next ? <Button small icon="auto-awesome" label={tr("family.prepare", { name: first })} onPress={() => onPrepare(p.name)} /> : null}
             </View>
           </View>
         );

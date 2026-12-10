@@ -45,8 +45,8 @@ class PlanStep:
 
 
 @dataclasses.dataclass
-class EmployeePlan:
-    employee: str
+class MemberPlan:
+    name: str
     severity: str
     documents: list[DocStatus]
     steps: list[PlanStep]
@@ -95,7 +95,7 @@ class SponsorInfo:
 
 def plan_for_person(
     person: str, docs: list[DocInput], today: date, sponsor: SponsorInfo | None = None, is_sponsor: bool = False
-) -> EmployeePlan:
+) -> MemberPlan:
     """Household plan for one person: identity documents plus everyday-life
     renewals, ordered by GATES, and a dependant's visa held behind the
     sponsor's visa. Pure function, same output shape for every family member."""
@@ -175,4 +175,4 @@ def plan_for_person(
         )
 
     severity = max((s.status for s in statuses.values()), key=SEVERITY_RANK.__getitem__, default="ok")
-    return EmployeePlan(employee=person, severity=severity, documents=list(statuses.values()), steps=steps, warnings=warnings)
+    return MemberPlan(name=person, severity=severity, documents=list(statuses.values()), steps=steps, warnings=warnings)

@@ -1,0 +1,185 @@
+{
+  "app": {
+    "name": "SPIDY Personal",
+    "wordmark": "SPIDY"
+  },
+  "lang": {
+    "other": "العربية",
+    "switch": "Switch to Arabic",
+    "arabicNote": ""
+  },
+  "unit": {
+    "days": { "one": "{n} day", "other": "{n} days" },
+    "months": { "one": "{n} month", "other": "{n} months" },
+    "years": { "one": "{n} year", "other": "{n} years" }
+  },
+  "when": {
+    "expiredAgo": "expired {d} ago",
+    "today": "expires today",
+    "in": "expires in {d}",
+    "validFor": "valid for {d}",
+    "short": {
+      "expiredAgo": "expired {d} ago",
+      "today": "today",
+      "in": "in {d}"
+    }
+  },
+  "doc": {
+    "passport": "Passport",
+    "residence_visa": "Residence visa",
+    "emirates_id": "Emirates ID",
+    "health_insurance": "Health insurance",
+    "driving_licence": "Driving licence",
+    "vehicle_insurance": "Car insurance",
+    "vehicle_registration": "Car registration",
+    "tenancy_contract": "Tenancy contract"
+  },
+  "role": {
+    "self": "You (visa sponsor)",
+    "spouse": "Spouse",
+    "child": "Child",
+    "parent": "Parent",
+    "other": "Family member"
+  },
+  "signin": {
+    "subtitle": "Your family's documents, handled. SPIDY watches every expiry date, plans renewals in the right order and gets them ready. You approve; it never pays or submits for you.",
+    "footnote": "This device gets its own signing key on first sign-in. Demo data is synthetic.",
+    "email": "Email",
+    "password": "Password",
+    "signIn": "Sign in",
+    "create": "Create account",
+    "failed": "Sign-in failed"
+  },
+  "home": {
+    "morning": "Good morning",
+    "afternoon": "Good afternoon",
+    "evening": "Good evening",
+    "greetName": "{greeting}, {name}",
+    "readAloudOn": "Read aloud: on",
+    "readAloudOff": "Read aloud: off",
+    "signOut": "Sign out",
+    "synthetic": "Synthetic demo family: invented names and dates.",
+    "trust": "SPIDY never pays, submits or sends anything on its own. Rules are SPIDY's planning policy, each with a link to the official source to check."
+  },
+  "brief": {
+    "eyebrow": "Today's brief",
+    "checking": "Checking your family's documents…",
+    "read": "Read my brief",
+    "loadDemo": "Load the demo family",
+    "why": "Why this order?",
+    "noHousehold": "No household is set up yet, so there is nothing to check.",
+    "allClear": "Everything is on track. Nothing needs your attention today.",
+    "nothingUrgent": "Nothing is urgent today. {n} coming up; SPIDY is watching.",
+    "attention": { "one": "{n} item needs attention.", "other": "{n} items need attention." },
+    "mostUrgent": "Most urgent: {name}'s {doc} {when}.",
+    "more": "{n} more coming up."
+  },
+  "approval": {
+    "section": "Needs your OK",
+    "tag": "Needs your OK · L{level}",
+    "expires": "Expires {time}",
+    "packFor": "Renewal pack · {name}",
+    "reminder": "Reminder: {title} · {date}",
+    "calendar": "Calendar file with {n} event(s)",
+    "draftTo": "Draft to {name} (not sent)",
+    "fingerprint": "Fingerprint (SHA-256)",
+    "bound": "Bound to this exact content",
+    "once": "Runs once",
+    "deviceKey": "Signed with this device's key",
+    "softKey": "(Interim software key on this phone.)",
+    "approve": "Approve with this device",
+    "decline": "Decline"
+  },
+  "readiness": {
+    "title": "Family documents",
+    "toRenew": "to renew",
+    "of": "of {n}",
+    "expired": "expired",
+    "due": "due soon",
+    "ok": "valid",
+    "next90": "Next 90 days",
+    "today": "Today",
+    "days": "{n} d",
+    "empty": "Nothing in the next 90 days."
+  },
+  "ask": {
+    "title": "Ask SPIDY",
+    "placeholder": "e.g. Sort out my renewals",
+    "label": "Task for SPIDY",
+    "run": "Run",
+    "working": "Working…",
+    "mic": "Speak a task",
+    "listening": "Listening",
+    "how": "How SPIDY worked it out",
+    "showAgents": "Show agents",
+    "hideAgents": "Hide agents",
+    "suggestions": [
+      "What does my family need to renew?",
+      "Sort out my renewals",
+      "Why does Lina's visa have to wait?",
+      "Pay my car fine"
+    ],
+    "emptyTrace": "Each step SPIDY takes appears here, live.",
+    "failed": "Something went wrong",
+    "declined": "Declined. Nothing was done.",
+    "approvalFailed": "The approval failed",
+    "done": "Done."
+  },
+  "family": {
+    "title": "Family",
+    "empty": "No family members yet. Load the demo family to try SPIDY.",
+    "sponsoredBy": "visa sponsored by {name}",
+    "next": "Next: {action}",
+    "renew": "Renew {doc}",
+    "startBy": "Start by {date}",
+    "moreSteps": { "one": "+ {n} more step in order", "other": "+ {n} more steps in order" },
+    "allGood": "All good. Nothing to renew.",
+    "why": "Why this order?",
+    "prepare": "Prepare {name}'s renewals"
+  },
+  "result": {
+    "section": "Done",
+    "title": "Done · {name}",
+    "reminders": "{n} reminder(s) created",
+    "calendar": "Calendar file ready",
+    "draft": "Draft message ready (you send it)",
+    "ics": "Calendar (.ics)",
+    "whatsapp": "Open in WhatsApp",
+    "copy": "Copy draft",
+    "copied": "Calendar file copied."
+  },
+  "scan": {
+    "title": "Add a document",
+    "body": "Take a photo of a passport, visa or Emirates ID. SPIDY reads it, you check it, then it's saved. The photo isn't stored.",
+    "takePhoto": "Take photo",
+    "upload": "Upload a document photo",
+    "choose": "Choose photo",
+    "reading": "The Reader is reading the document…",
+    "retake": "Retake needed",
+    "retakeAdvice": "Please take the photo again.",
+    "issues": "Issues: {list}",
+    "check": "Read with confidence {c}. Check every field, then confirm.",
+    "person": "Family member",
+    "newPerson": "New: {name}",
+    "nameOnDoc": "Name on document",
+    "number": "Document number",
+    "issue": "Issue date (YYYY-MM-DD)",
+    "expiry": "Expiry date (YYYY-MM-DD)",
+    "save": "Confirm and save",
+    "discard": "Discard",
+    "saved": "Saved {name}'s {doc}. SPIDY will plan from it.",
+    "cameraNeeded": "Camera permission is needed to scan.",
+    "readerFailed": "The Reader failed",
+    "saveFailed": "Saving failed"
+  },
+  "agent": {
+    "listener": "Listener",
+    "guardian": "Guardian",
+    "spidy": "Brain",
+    "planner": "Planner",
+    "reader": "Reader",
+    "doer": "Doer",
+    "watcher": "Watcher",
+    "gate": "Approval gate"
+  }
+}

@@ -2,6 +2,8 @@ import type { SpidyClient } from "./client";
 import { Briefing, Overview, parseTime, PendingAction, TraceStep } from "./types";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { useI18n } from "../i18n";
+
 const key = (s: TraceStep) => `${s.run_id}:${s.seq}`;
 
 function merge(into: TraceStep[], more: TraceStep[]): TraceStep[] {
@@ -16,6 +18,7 @@ export type RunState = "idle" | "running" | "waiting" | "done" | "failed" | "dec
 /** All the live state of a SPIDY desk (Business or Personal): the current run's trace, the
  * approval queue, results, team overview and the audit feed. */
 export function useDesk(client: SpidyClient) {
+  const { t: tr } = useI18n();
   const [overview, setOverview] = useState<Overview | null>(null);
   const [briefing, setBriefing] = useState<Briefing | null>(null);
   const [actions, setActions] = useState<PendingAction[]>([]);
@@ -79,13 +82,13 @@ export function useDesk(client: SpidyClient) {
       setMeta(`${Date.now() - t0} ms end to end · run ${String(res.run_id).slice(0, 8)}`);
     } catch (e: any) {
       clearInterval(poll);
-      setReply(e?.message ?? "Something went wrong");
+      setReply(e?.message ?? tr("ask.failed"));
       setRunState("failed");
     } finally {
       running.current = false;
       refreshAll();
     }
-  }, [client, pollLive, refreshAll]);
+  }, [client, pollLive, refreshAll, tr]);
 
   const decide = useCallback(async (action: PendingAction, approve: boolean) => {
     setBusyAction(action.id);
@@ -93,21 +96,21 @@ export function useDesk(client: SpidyClient) {
       if (approve) {
         const res = await client.approve(action.id, action.payload_hash);
         setSteps((cur) => merge(cur, res.trace ?? []));
-        setReply(res.result_spoken_hint ?? "Done.");
+        setReply(res.result_spoken_hint ?? tr("ask.done"));
         setRunState("done");
       } else {
         await client.decline(action.id);
-        setReply("Declined. Nothing was done.");
+        setReply(tr("ask.declined"));
         setRunState("declined");
       }
     } catch (e: any) {
-      setReply(e?.message ?? "The approval failed");
+      setReply(e?.message ?? tr("ask.approvalFailed"));
       setRunState("failed");
     } finally {
       setBusyAction(null);
       refreshAll();
     }
-  }, [client, refreshAll]);
+  }, [client, refreshAll, tr]);
 
   const seed = useCallback(async () => {
     await client.seedDemo();

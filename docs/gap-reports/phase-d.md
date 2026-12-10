@@ -2,7 +2,8 @@
 
 - **Date:** 10 Dec 2026
 - **Branch:** `phase-d-figma`
-- **Verdict:** Phase D is **not finished**: it waits only on the user approving the sample screens.
+- **Verdict:** Phase D is **finished**: the user approved the sample screens on 10 Dec 2026 ("approved, start phase 0"). One item carries into Phase 0 and later: a native speaker's review of the Arabic.
+- **Update 4, 10 Dec 2026:** approval recorded in `design/README.md`; the 13 approved frames are Done in `TRACEABILITY.md` (AR/05 stays In progress until the native Arabic review). At the user's request an Arabic web Home image was added (`design/screens/14-home-web-arabic.png`, `ARW/05 Home/Default`), which awaits approval.
 - **Update 2, 10 Dec 2026:** at the user's request ("we should win the competition") the screens were restyled to the new **SPIDY Night** theme (ADR 0004, DD-29 to DD-31). Contrast check: 58 `core` pairs and 66 `brand` pairs pass.
 - **Update 3, 10 Dec 2026:** at the user's request ("web page also show image") web versions were added for Chat, Documents, Approval, Tasks and Finance (`design/screens/09-…` to `13-…`), plus a gallery page `design/screens/index.html`. 13 images now cover 14 frames.
 - **Update, 10 Dec 2026:** the user waived the Figma file ("No need figma, just create some sample screens img"). D3 is now 8 sample screen images in `design/screens/`, rendered from HTML that uses the tokens and the spec copy. The rest of the 240 frames are no longer drawn; those states are built in code from `FIGMA_SPEC.md`.

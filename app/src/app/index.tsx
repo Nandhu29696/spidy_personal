@@ -1,28 +1,25 @@
-import { useDesk, useSession } from "../lib";
-import { ApprovalCard, Body, Button, Card, CommandBar, ResultCard, ScanPanel, SignInCard, styles, TraceTimeline, useTheme, WorkflowGraph } from "../ui";
+import { Briefing, MemberOverview, useDesk, useSession } from "../lib";
+import { I18n, useI18n } from "../i18n";
+import {
+  ApprovalCard, Avatar, Button, Card, CommandBar, Icon, IconButton, Orb, readiness, ReadinessRing, ResultCard, ScanPanel,
+  SignInCard, StarPattern, Status, styles, T, Timeline90, TraceTimeline, useTheme, Wordmark, WorkflowGraph,
+} from "../ui";
 import * as Clipboard from "expo-clipboard";
 import React, { useEffect, useState } from "react";
-import { ActivityIndicator, Linking, Platform, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, Linking, Platform, ScrollView, useWindowDimensions, View } from "react-native";
 
-import { FamilyWallet } from "../home/Family";
+import { FamilyWallet, sortMembers } from "../home/Family";
 import { canListen, listenOnce, speak } from "../home/voice";
 
-const SUGGESTIONS = [
-  "What does my family need to renew?",
-  "Sort out my renewals",
-  "Why does Lina's visa have to wait?",
-  "Pay my car fine",
-];
-
-const PERSONAL_DOC_TYPES: [string, string][] = [
-  ["passport", "Passport"], ["residence_visa", "Residence visa"], ["emirates_id", "Emirates ID"],
-  ["health_insurance", "Health insurance"], ["driving_licence", "Driving licence"],
-  ["vehicle_insurance", "Car insurance"], ["vehicle_registration", "Car registration"], ["tenancy_contract", "Tenancy contract"],
+const PERSONAL_DOC_TYPES = [
+  "passport", "residence_visa", "emirates_id", "health_insurance", "driving_licence",
+  "vehicle_insurance", "vehicle_registration", "tenancy_contract",
 ];
 
 export default function Home() {
   const session = useSession();
   const t = useTheme();
+  const { t: tr } = useI18n();
   if (!session.ready) {
     return (
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: t.bg }}>
@@ -31,45 +28,64 @@ export default function Home() {
     );
   }
   if (!session.signedIn) {
-    return (
-      <SignInCard
-        title="SPIDY Personal"
-        subtitle="Your family's documents, handled. SPIDY watches every expiry date, plans renewals in the right order and gets them ready. You approve; it never pays or submits for you."
-        footnote="This device gets its own signing key on first sign-in. Demo data is synthetic."
-        onSignIn={session.signIn}
-      />
-    );
+    return <SignInCard title={tr("app.name")} subtitle={tr("signin.subtitle")} footnote={tr("signin.footnote")} onSignIn={session.signIn} />;
   }
   return <HomeScreen />;
 }
 
-function greeting(): string {
+function greeting(i: I18n): string {
   const h = new Date().getHours();
-  return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+  return i.t(h < 12 ? "home.morning" : h < 18 ? "home.afternoon" : "home.evening");
+}
+
+/** The brief in the UI language. English uses the server's sentence word for
+ * word; Arabic is composed from the same alerts and counts. */
+function briefSentence(i: I18n, briefing: Briefing | null, members: MemberOverview[], hasHousehold: boolean): string | null {
+  if (!briefing) return null;
+  if (i.lang === "en") return briefing.sentence;
+  if (!hasHousehold) return i.t("brief.noHousehold");
+  const alerts = briefing.alerts ?? [];
+  const upcoming = members.flatMap((m) => m.documents).filter((d) => d.status === "due").length;
+  if (!alerts.length) return upcoming ? i.t("brief.nothingUrgent", { n: upcoming }) : i.t("brief.allClear");
+  const first = alerts[0];
+  let s = `${i.tn("brief.attention", alerts.length)} ${i.t("brief.mostUrgent", {
+    name: first.member, doc: i.docLabel(first.doc_type ?? "", first.document), when: i.when(first.days_left),
+  })}`;
+  if (upcoming) s += ` ${i.t("brief.more", { n: upcoming })}`;
+  return s;
 }
 
 function HomeScreen() {
   const { client, signOut } = useSession();
   const t = useTheme();
+  const i18n = useI18n();
+  const { t: tr, rtl } = i18n;
   const desk = useDesk(client);
   const { width } = useWindowDimensions();
   const wide = width >= 1000;
   const [readAloud, setReadAloud] = useState(true);
   const [listening, setListening] = useState(false);
   const [showGraph, setShowGraph] = useState(false);
+  const [heroSize, setHeroSize] = useState({ w: 0, h: 0 });
 
   useEffect(() => {
     if (readAloud && desk.reply) speak(desk.reply);
   }, [desk.reply]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const people = desk.overview?.employees ?? [];
+  const people = desk.overview?.members ?? [];
   const me = people.find((p) => p.relationship === "self");
-  const home = desk.overview?.company;
+  const home = desk.overview?.household;
+  const docs = people.flatMap((p) => p.documents.map((d) => ({ ...d, person: p.name })));
+  const ready = readiness(docs);
+  const soonest = docs.filter((d) => d.status !== "ok").sort((a, b) => a.days_left - b.days_left).slice(0, 3);
+  const sentence = briefSentence(i18n, desk.briefing, people, !!home);
+  const firstAlert = desk.briefing?.alerts?.[0];
+  const indexOf = (name: string) => sortMembers(people).findIndex((p) => p.name === name);
 
   const mic = canListen()
     ? () => {
         setListening(true);
-        listenOnce((text) => desk.run(text), () => setListening(false));
+        listenOnce((text) => desk.run(text), () => setListening(false), i18n.lang);
       }
     : undefined;
 
@@ -81,48 +97,121 @@ function HomeScreen() {
       URL.revokeObjectURL(url);
     } else {
       await Clipboard.setStringAsync(text);
-      desk.setReply("Calendar file copied.");
+      desk.setReply(tr("result.copied"));
     }
   };
 
+  const today = desk.overview?.today ?? desk.briefing?.today;
+
   const header = (
-    <View style={[styles.row, { flexWrap: "wrap", gap: 10 }]}>
-      <View style={{ flex: 1, minWidth: 220 }}>
-        <Text style={{ color: t.accent, fontWeight: "900", letterSpacing: 2, fontSize: 12 }}>SPIDY PERSONAL</Text>
-        <Text style={{ color: t.text, fontSize: 28, fontWeight: "900" }}>{greeting()}{me ? `, ${me.employee.split(" ")[0]}` : ""}</Text>
-        {home ? <Text style={{ color: t.muted, fontSize: 14 }}>{home.name}</Text> : null}
+    <View style={{ gap: 14 }}>
+      <View style={[styles.row, { gap: 10 }]}>
+        <Orb size={26} />
+        <Wordmark />
+        <View style={{ flex: 1 }} />
+        <Button small kind="ghost" label={tr("lang.other")} onPress={i18n.toggle} />
+        <IconButton icon={readAloud ? "volume-up" : "volume-off"} label={readAloud ? tr("home.readAloudOn") : tr("home.readAloudOff")}
+          active={readAloud} onPress={() => setReadAloud(!readAloud)} />
+        <IconButton icon="logout" label={tr("home.signOut")} onPress={signOut} />
       </View>
-      <Button small kind="ghost" label={readAloud ? "🔊 Read aloud: on" : "🔈 Read aloud: off"} onPress={() => setReadAloud(!readAloud)} />
-      <Button small kind="ghost" label="Sign out" onPress={signOut} />
+      <View style={{ gap: 2 }}>
+        {today ? <T w={700} size={12} color={t.gold} label>{i18n.date(today)}</T> : null}
+        <T w={800} size={wide ? 32 : 28} accessibilityRole="header">
+          {me ? tr("home.greetName", { greeting: greeting(i18n), name: me.name.split(" ")[0] }) : greeting(i18n)}
+        </T>
+        {home ? <T size={14} muted>{home.name}</T> : null}
+      </View>
+      {home?.synthetic ? (
+        <View style={[styles.row, { backgroundColor: t.dueTint, borderColor: "#5C4A1A", borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 8 }]}>
+          <Icon name="science" size={17} color={t.due} />
+          <T size={13} style={{ flex: 1 }}>{tr("home.synthetic")}</T>
+        </View>
+      ) : null}
+      {rtl ? (
+        <View style={[styles.row, { backgroundColor: t.violetTint, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 8 }]}>
+          <Icon name="translate" size={17} color={t.violet} />
+          <T size={13} style={{ flex: 1 }}>{tr("lang.arabicNote")}</T>
+        </View>
+      ) : null}
     </View>
   );
 
   const brief = (
-    <View style={{ backgroundColor: t.accent, borderRadius: t.radius, padding: 20, gap: 12 }}>
-      <Text style={{ color: "#FFFFFFCC", fontSize: 12, fontWeight: "900", letterSpacing: 1.5 }}>TODAY</Text>
-      <Text style={{ color: "#fff", fontSize: 22, fontWeight: "800", lineHeight: 30 }}>{desk.briefing?.sentence ?? "Checking your family's documents…"}</Text>
+    <View onLayout={(e) => setHeroSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
+      style={{ backgroundColor: t.hero, borderRadius: 28, borderWidth: 1, borderColor: "#1E6B60", padding: 22, gap: 14, overflow: "hidden" }}>
+      {heroSize.w ? <StarPattern width={heroSize.w} height={heroSize.h} color={t.heroMuted} /> : null}
+      <View style={[styles.row, { justifyContent: "space-between" }]}>
+        <T w={800} size={12} color={t.heroMuted} label>{tr("brief.eyebrow")}</T>
+        <Orb size={34} />
+      </View>
+      <T w={700} size={21} style={{ lineHeight: rtl ? 34 : 30 }} accessibilityLiveRegion="polite">{sentence ?? tr("brief.checking")}</T>
       <View style={styles.wrap}>
-        {desk.briefing?.sentence ? <Button small kind="ghost" label="🔊 Read my brief" onPress={() => speak(desk.briefing!.sentence)} /> : null}
-        {!home ? <Button small kind="ghost" label="Load the demo family" onPress={desk.seed} /> : null}
+        {sentence ? <Button small icon="play-arrow" label={tr("brief.read")} onPress={() => speak(sentence)} /> : null}
+        {firstAlert ? (
+          <Button small kind="hero" label={tr("brief.why")}
+            onPress={() => desk.run(`What should ${firstAlert.member.split(" ")[0]} renew first, and why?`)} />
+        ) : null}
+        {!home ? <Button small kind="hero" icon="family-restroom" label={tr("brief.loadDemo")} onPress={desk.seed} /> : null}
       </View>
     </View>
   );
 
+  const approvals = desk.pending.length ? (
+    <View style={{ gap: 12 }}>
+      {desk.pending.map((a) => (
+        <ApprovalCard key={a.id} action={a} busy={desk.busyAction === a.id} onApprove={() => desk.decide(a, true)} onDecline={() => desk.decide(a, false)}
+          deviceNote={client.keyIsHardwareBacked ? undefined : tr("approval.softKey")} />
+      ))}
+    </View>
+  ) : null;
+
+  const readinessCard = docs.length ? (
+    <Card title={tr("readiness.title")} icon="health-and-safety">
+      <View style={[styles.row, { gap: 18 }]}>
+        <ReadinessRing r={ready} />
+        <View style={{ flex: 1, gap: 8 }}>
+          <Status status="expired" label={`${ready.expired}  ${tr("readiness.expired")}`} size={14} />
+          <Status status="due" label={`${ready.due}  ${tr("readiness.due")}`} size={14} />
+          <Status status="ok" label={`${ready.ok}  ${tr("readiness.ok")}`} size={14} />
+        </View>
+      </View>
+      <T w={700} size={12} muted label style={{ marginTop: 6 }}>{tr("readiness.next90")}</T>
+      <Timeline90 days={docs} />
+      <View>
+        {soonest.map((d, k) => (
+          <View key={`${d.person}-${d.doc_type}`} style={[styles.row, { gap: 10, paddingVertical: 10, borderTopWidth: k ? 1 : 0, borderTopColor: t.line }]}>
+            <Avatar name={d.person} index={indexOf(d.person)} size={28} />
+            <T size={14} style={{ flex: 1 }}>{`${d.person.split(" ")[0]} · ${i18n.docLabel(d.doc_type, d.label)}`}</T>
+            <Status status={d.status} label={i18n.when(d.days_left, true)} />
+          </View>
+        ))}
+      </View>
+    </Card>
+  ) : null;
+
   const ask = (
-    <Card title="Ask SPIDY">
-      <CommandBar onSubmit={desk.run} busy={desk.runState === "running"} suggestions={SUGGESTIONS} placeholder="e.g. Sort out my renewals" onMic={mic} listening={listening} />
+    <Card>
+      <View style={[styles.row, { gap: 10 }]}>
+        <Orb size={24} />
+        <T w={800} size={17} style={{ flex: 1 }} accessibilityRole="header">{tr("ask.title")}</T>
+      </View>
+      <CommandBar onSubmit={desk.run} busy={desk.runState === "running"} suggestions={i18n.list("ask.suggestions")} onMic={mic} listening={listening} />
       {desk.reply ? (
-        <View style={{ backgroundColor: t.panel2, borderRadius: 14, padding: 14, gap: 6 }}>
-          <Text style={{ color: t.accent, fontSize: 12, fontWeight: "900", letterSpacing: 1 }}>SPIDY</Text>
-          <Text style={{ color: t.text, fontSize: 17, lineHeight: 25 }}>{desk.reply}</Text>
+        <View style={{ backgroundColor: t.panel2, borderRadius: 18, borderTopStartRadius: 6, padding: 14, gap: 6, borderWidth: 1, borderColor: t.line }}>
+          <View style={[styles.row, { gap: 6 }]}>
+            <Orb size={16} />
+            <T w={800} size={12} color={t.accent} label>SPIDY</T>
+          </View>
+          <T size={16} style={{ lineHeight: 25 }} accessibilityLiveRegion="polite">{desk.reply}</T>
         </View>
       ) : null}
       {desk.steps.length ? (
-        <View style={{ gap: 8 }}>
-          <View style={styles.row}>
-            <Text style={{ color: t.muted, fontSize: 13, fontWeight: "800", flex: 1 }}>HOW SPIDY WORKED IT OUT {desk.meta ? `· ${desk.meta}` : ""}</Text>
-            <Button small kind="ghost" label={showGraph ? "Hide agents" : "Show agents"} onPress={() => setShowGraph(!showGraph)} />
+        <View style={{ gap: 10 }}>
+          <View style={[styles.row, { flexWrap: "wrap" }]}>
+            <T w={700} size={12} muted label style={{ flex: 1 }}>{tr("ask.how")}</T>
+            <Button small kind="quiet" icon="hub" label={showGraph ? tr("ask.hideAgents") : tr("ask.showAgents")} onPress={() => setShowGraph(!showGraph)} />
           </View>
+          {desk.meta ? <T mono size={11} muted>{desk.meta}</T> : null}
           {showGraph ? <WorkflowGraph steps={desk.steps} finished={desk.runState !== "running" && desk.runState !== "waiting"} /> : null}
           <TraceTimeline steps={desk.steps} />
         </View>
@@ -130,17 +219,8 @@ function HomeScreen() {
     </Card>
   );
 
-  const approvals = desk.pending.length ? (
-    <Card title="Needs your OK">
-      {desk.pending.map((a) => (
-        <ApprovalCard key={a.id} action={a} busy={desk.busyAction === a.id} onApprove={() => desk.decide(a, true)} onDecline={() => desk.decide(a, false)}
-          deviceNote={client.keyIsHardwareBacked ? undefined : "(Interim software key on this phone.)"} />
-      ))}
-    </Card>
-  ) : null;
-
   const family = (
-    <Card title="Family documents">
+    <Card title={tr("family.title")} icon="family-restroom">
       <FamilyWallet
         people={people}
         onPlan={(name) => desk.run(`What should ${name.split(" ")[0]} renew first, and why?`)}
@@ -150,7 +230,7 @@ function HomeScreen() {
   );
 
   const done = desk.done.length ? (
-    <Card title="Done">
+    <Card title={tr("result.section")} icon="task-alt">
       {desk.done.map((a) => (
         <ResultCard key={a.id} action={a} onCalendar={() => openCalendar(a.id)} onCopy={(text) => Clipboard.setStringAsync(text)}
           onWhatsApp={(text) => Linking.openURL(`https://wa.me/?text=${encodeURIComponent(text)}`)} />
@@ -159,31 +239,34 @@ function HomeScreen() {
   ) : null;
 
   const add = (
-    <Card title="Add a document">
-      <Body muted size={14}>Take a photo of a passport, visa or Emirates ID. SPIDY reads it, you check it, then it's saved. The photo isn't stored.</Body>
-      <ScanPanel client={client} employees={people} docTypes={PERSONAL_DOC_TYPES} personLabel="Family member"
+    <Card title={tr("scan.title")} icon="document-scanner">
+      <T size={14} muted>{tr("scan.body")}</T>
+      <ScanPanel client={client} members={people} docTypes={PERSONAL_DOC_TYPES}
         onRun={(id) => { desk.showRun(id); desk.setRunState("done"); }} onSaved={desk.refreshAll} />
     </Card>
   );
 
   const trust = (
-    <Body muted size={13}>
-      {home?.synthetic ? "Synthetic demo family. " : ""}SPIDY never pays, submits or sends anything on its own. Rules are SPIDY's planning policy, each with a link to the official source to check.
-    </Body>
+    <View style={[styles.row, { alignItems: "flex-start", paddingHorizontal: 6 }]}>
+      <Icon name="shield" size={17} color={t.accent} />
+      <T size={13} muted style={{ flex: 1 }}>{tr("home.trust")}</T>
+    </View>
   );
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: wide ? 28 : 16, gap: 16, maxWidth: 1200, width: "100%", alignSelf: "center" }}>
+    <ScrollView style={{ flex: 1, backgroundColor: t.bg }}
+      contentContainerStyle={{ padding: wide ? 32 : 16, paddingTop: wide ? 28 : 20, gap: 16, maxWidth: 1240, width: "100%", alignSelf: "center" }}>
       {header}
       {wide ? (
-        <View style={{ flexDirection: "row", gap: 16, alignItems: "flex-start" }}>
-          <View style={{ flex: 1, gap: 16 }}>
+        <View style={{ flexDirection: "row", gap: 20, alignItems: "flex-start" }}>
+          <View style={{ flex: 1.1, gap: 16 }}>
             {brief}
             {approvals}
             {ask}
             {done}
           </View>
           <View style={{ flex: 1, gap: 16 }}>
+            {readinessCard}
             {family}
             {add}
             {trust}
@@ -193,6 +276,7 @@ function HomeScreen() {
         <>
           {brief}
           {approvals}
+          {readinessCard}
           {ask}
           {family}
           {done}
