@@ -6,6 +6,9 @@ from pydantic import BaseModel, Field
 
 class AgentMessageRequest(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
+    # Optional, chosen by the client so it can open the step stream
+    # (GET /agent/runs/{run_id}/events) before the reply arrives.
+    run_id: uuid.UUID | None = None
 
 
 class TraceStepOut(BaseModel):

@@ -20,7 +20,9 @@ from app.db.models import (  # noqa: F401 — registers tables
     Reminder,
     User,
 )
-from app.db.session import get_db
+from contextlib import asynccontextmanager
+
+from app.db.session import get_db, get_session_factory
 from app.main import app
 from app.security.integrity import DevIntegrityVerifier, get_integrity_verifier
 from app.security.nonce_cache import InMemoryNonceCache, get_nonce_cache
@@ -54,6 +56,12 @@ async def client(db_session: AsyncSession) -> AsyncGenerator[AsyncClient, None]:
     shared_nonce_cache = InMemoryNonceCache()
 
     app.dependency_overrides[get_db] = _get_db_override
+
+    @asynccontextmanager
+    async def _shared_session():
+        yield db_session  # the test's one in-memory session; not closed here
+
+    app.dependency_overrides[get_session_factory] = lambda: _shared_session
     app.dependency_overrides[get_nonce_cache] = lambda: shared_nonce_cache
     app.dependency_overrides[get_integrity_verifier] = lambda: DevIntegrityVerifier()
 

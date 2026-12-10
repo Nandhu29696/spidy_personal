@@ -2,8 +2,8 @@
 Ties §6's LLMProvider to §19's tool engine:
 
     User text -> Guardian (code, before the LLM) -> LLM (with tool specs) -> tool_calls?
-        level 0-2: execute now, feed results back to the LLM for final phrasing
-        level 3+:  do NOT execute -- build the exact payload, create a
+        level 0-1: execute now, feed results back to the LLM for final phrasing
+        level 2+:  do NOT execute -- build the exact payload, create a
                    PendingAction bound to its hash, stop, ask for approval
 
 This is the one place that enforces "the LLM never decides its own
@@ -126,8 +126,10 @@ def _brief(data: dict) -> dict:
     return keep
 
 
-async def create_proposal(spec, tool_id: str, raw_args: dict, context: ToolContext, db: AsyncSession, trace: Trace):
-    """Level 3+: never execute. Build the exact payload (via the tool's
+async def create_proposal(
+    spec, tool_id: str, raw_args: dict, context: ToolContext, db: AsyncSession, trace: Trace, level: int | None = None
+):
+    """Level 2+: never execute. Build the exact payload (via the tool's
     `prepare`), bind it to its hash and create (or reuse) a PendingAction.
     Returns (pending, summary, None) or (None, None, error_dict). Shared by
     the agent loop and the MCP server, so there is one approval path."""
@@ -150,7 +152,7 @@ async def create_proposal(spec, tool_id: str, raw_args: dict, context: ToolConte
             device_id=context.device_id,
             tool_id=tool_id,
             args=args,
-            level=spec.risk_level,
+            level=level if level is not None else spec.risk_level,
             spoken_summary=summary[:500],
             expires_at=utcnow() + timedelta(seconds=ttl),
             payload_hash=digest,
@@ -161,7 +163,7 @@ async def create_proposal(spec, tool_id: str, raw_args: dict, context: ToolConte
         "guardian",
         "approval_requested",
         f"Approval needed: {tool_id}",
-        {"action_id": str(pending.id), "payload_hash": digest, "level": spec.risk_level},
+        {"action_id": str(pending.id), "payload_hash": digest, "level": pending.level},
     )
     return pending, summary, None
 
@@ -173,8 +175,9 @@ async def run_agent_turn(
     llm: LLMProvider,
     tools: ToolRegistry,
     db: AsyncSession,
+    run_id: uuid.UUID | None = None,
 ) -> AgentTurnResult:
-    trace = Trace(db, context.user_id)
+    trace = Trace(db, context.user_id, run_id)
     trace.add("listener", "heard", user_text[:300])
 
     def finish(reply: str, pending: PendingAction | None = None) -> AgentTurnResult:
@@ -201,7 +204,7 @@ async def run_agent_turn(
 
     tool_declarations = [
         ToolDeclaration(name=spec.tool_id, description=spec.description, parameters=spec.input_schema)
-        for spec in tools.list_tools()
+        for spec in tools.model_tools()
     ]
     history: list[ConversationTurn] = await _load_memory(db, context.user_id)
     history.append(ConversationTurn(role="user", text=user_text))
@@ -238,13 +241,16 @@ async def run_agent_turn(
         for call in response.tool_calls:
             history.append(ConversationTurn(role="model", tool_call=call))
             spec = tools.get(call.name)
-            if spec is None:
+            if spec is None or not spec.exposed_to_model:
                 trace.add("guardian", "rejected", f"Unknown tool {call.name}")
                 history.append(ConversationTurn(role="tool", tool_name=call.name, tool_response={"error": "unknown_tool"}))
                 continue
 
-            if spec.risk_level >= 3:
-                pending, summary, error = await create_proposal(spec, call.name, call.args, context, db, trace)
+            level = spec.effective_level(call.args)
+            if level >= 2:
+                # L2 (one-tap confirm) and L3+ (approval) both become a
+                # PendingAction; nothing runs until a device-signed authorize.
+                pending, summary, error = await create_proposal(spec, call.name, call.args, context, db, trace, level)
                 if error is not None:
                     history.append(ConversationTurn(role="tool", tool_name=call.name, tool_response=error))
                     continue

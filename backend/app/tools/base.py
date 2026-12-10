@@ -69,6 +69,16 @@ class SimpleToolSpec:
     # Level 3+ only: expands the model's args into the full approvable payload.
     prepare: ProposalBuilder | None = None
     approval_ttl_seconds: int = 60
+    # False for app-only tools (e.g. deleting a document, forgetting all
+    # memories): the registry runs them after an approved PendingAction, but
+    # the model and MCP clients never see or call them (§10, N7).
+    exposed_to_model: bool = True
+    # Optional per-call level: e.g. a task for yourself is L1, the same task
+    # assigned to another family member is L2 (§10). Defaults to risk_level.
+    level_for: Callable[[dict], int] | None = None
+
+    def effective_level(self, args: dict) -> int:
+        return self.level_for(args) if self.level_for is not None else self.risk_level
 
 
 class ToolRegistry:
@@ -85,6 +95,10 @@ class ToolRegistry:
 
     def list_tools(self) -> list[SimpleToolSpec]:
         return list(self._tools.values())
+
+    def model_tools(self) -> list[SimpleToolSpec]:
+        """What the model may see and call: app-only tools are left out."""
+        return [spec for spec in self._tools.values() if spec.exposed_to_model]
 
     async def invoke(self, tool_id: str, args: dict, context: ToolContext, db: AsyncSession) -> ToolResult:
         spec = self.get(tool_id)

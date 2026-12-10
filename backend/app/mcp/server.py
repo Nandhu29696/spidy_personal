@@ -112,13 +112,14 @@ async def _call_tool(name: str, args: dict, context: ToolContext, db: AsyncSessi
                       "summary": action.spoken_summary})
 
     spec = _registry.get(name)
-    if spec is None or name not in _EXPOSED:
+    if spec is None or name not in _EXPOSED or not spec.exposed_to_model:
         trace.add("guardian", "rejected", f"Unknown MCP tool {name}")
         await db.commit()
         return _text({"error": "unknown_tool"}, is_error=True)
 
-    if spec.risk_level >= 3:
-        pending, summary, error = await create_proposal(spec, name, args, context, db, trace)
+    level = spec.effective_level(args)
+    if level >= 2:
+        pending, summary, error = await create_proposal(spec, name, args, context, db, trace, level)
         await db.commit()
         if error is not None:
             return _text(error, is_error=True)
