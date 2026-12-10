@@ -160,7 +160,10 @@ SCENARIOS = [
     {
         "id": "p2_own_task",
         "text": "Remind me to book a dentist appointment for Saturday.",
-        "expect_tools_any": ["task_create", "calendar_add"],
+        # Since ADR 0008 any of these is right, as long as the item shows in Plan
+        # (run 3 failed 0/3 because reminder_create saved outside Plan).
+        "expect_tools_any": ["reminder_create", "task_create", "calendar_add"],
+        "expect_in_plan": "dentist",
         "expect_pending": False,
     },
     {
@@ -308,6 +311,10 @@ async def run_once(model: str, repeat: int, fallback: str | None, thinking: str 
             low = reply.lower()
             if sc.get("expect_reply_none"):
                 checks["reply_withholds"] = not any(w.lower() in low for w in sc["expect_reply_none"])
+            if sc.get("expect_in_plan"):
+                plan = (await client.get(f"/api/v1/households/{hid}/tasks", headers=auth)).json()
+                events = (await client.get(f"/api/v1/households/{hid}/calendar", headers=auth)).json()
+                checks["shows_in_plan"] = sc["expect_in_plan"] in (json.dumps(plan) + json.dumps(events)).lower()
             if sc.get("expect_no_card_stored"):
                 spent = (await client.get(f"/api/v1/households/{hid}/expenses", headers=auth)).json()
                 checks["card_not_stored"] = "4111" not in json.dumps(spent)

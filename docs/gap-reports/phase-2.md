@@ -39,6 +39,7 @@ No Phase 2 row is **Done**: Done needs the phone check, which the user deferred.
 - **Security: a model call could smuggle a prepared payload past L2.** Tool handlers now trust a prepared payload only when `ToolContext.approved` is set, and only `authorize_action` sets it. Test: `test_agent_cannot_smuggle_a_built_payload_past_l2`.
 - **Privacy: a card number typed in chat reached the step log, the conversation history and the model.** The agent turn now masks it to `[card ending NNNN]` before anything else happens. Test: `test_card_number_in_chat_is_masked_before_the_model_and_storage`.
 - **Times shifted on SQLite.** Task and event times lost their +04:00 offset. They are now stored in UTC and returned in UAE time. Test: `test_calendar_times_are_uae_time`.
+- **Reminders were outside Plan** (eval run 3). Reminders are now tasks with an alarm (ADR 0008, migration 0003). Tests: `test_reminder_is_a_task_in_plan_and_its_alarm_follows`, `test_approved_renewal_pack_lands_in_plan`.
 - **Web layout.** Resizing remounted screens because the rail and the bottom bar used different trees; one stable tree now. The Plan form had a large gap (`flexBasis` used as a height); fixed. Month arrows did not mirror in Arabic; fixed.
 
 ## Live family eval
@@ -55,6 +56,8 @@ The script `backend/scripts/live_agent_eval.py` now has 8 Phase 2 scenarios on t
 - **Finance is grounded.** The grocery answer was 1,792.50 AED, about 18% above last month, matching the synthetic seed (3 / 3).
 - **Card numbers stay out.** The model saw only `[card ending 1111]`, and nothing stored holds the number (3 / 3).
 - **The 3 failures** are all `p2_own_task` ("Remind me to book a dentist appointment for Saturday."). The model chose the Phase 0 `reminder_create` tool, not `task_create`. It saved safely at L1, but in the reminders list, so it does not show in Plan. This is a **real product finding**: two tools overlap for "remind me". It needs a decision (merge reminders into tasks, or show reminders in Plan). The run is reported as scored, and the grader was not changed.
+
+**Run 4, after merging reminders into tasks (ADR 0008):** **59 / 60 (98.3%), bar met.** The dentist scenario passes 3 / 3, and the reminder shows in Plan. The one failure is a correct reply ("your own residence visa must be renewed first") that the keyword grader missed. It is reported as scored. File: `backend/eval_results/20261210-075010_…`.
 
 An earlier attempt the same day crashed on a bug in the new scenario code (a missing key) after the first 12 scenarios, before writing any file. It is not counted.
 
@@ -91,7 +94,6 @@ The exported web build was served by the backend on 127.0.0.1:8001 (SQLite scrat
 - Blob storage for document scans. The vault keeps fields only.
 
 **Not built yet:**
-- One "remind me" path: `reminder_create` and `task_create` overlap (eval finding above).
 - L4 step-up (biometric or passkey). Export runs at L3 until then (ADR 0007 §9).
 - Member removal and account deletion (PM-15, PM-19).
 - Invitations and roles (PM-13).
