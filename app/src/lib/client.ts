@@ -5,7 +5,8 @@ import { base64, DeviceKey, KeyValueStore } from "./keys";
 import type { ActionResult, AgentReply, Briefing, Extraction, Overview, PendingAction, TraceStep } from "./types";
 
 export class SpidyError extends Error {
-  constructor(message: string, readonly status: number) {
+  /** `code` and `traceId` come from the API's Problem Details body (ADR 0011), when present. */
+  constructor(message: string, readonly status: number, readonly code?: string, readonly traceId?: string) {
     super(message);
   }
 }
@@ -161,7 +162,7 @@ export class SpidyClient {
   async request<T>(method: string, path: string, body?: unknown, o: { signed?: boolean } = {}): Promise<T> {
     const r = await this.raw(method, path, body, o);
     const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw new SpidyError(typeof data.detail === "string" ? data.detail : `HTTP ${r.status}`, r.status);
+    if (!r.ok) throw new SpidyError(typeof data.detail === "string" ? data.detail : `HTTP ${r.status}`, r.status, data.code, data.trace_id);
     return data as T;
   }
 

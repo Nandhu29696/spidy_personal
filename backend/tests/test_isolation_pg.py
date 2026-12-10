@@ -33,6 +33,7 @@ from app.providers.gemini import get_llm_provider
 from app.providers.llm import LLMResponse, ToolCall
 from app.security.integrity import DevIntegrityVerifier, get_integrity_verifier
 from app.security.nonce_cache import InMemoryNonceCache, get_nonce_cache
+from tests.test_api_contract import send
 from tests.test_agent import ScriptedLLM, _post_signed, _signup_login_and_register_device
 from tests.test_household import Owner
 
@@ -44,13 +45,14 @@ BACKEND = Path(__file__).resolve().parents[1]
 # Tables RLS must protect, and the identity tables a later slice covers (auth role, §12.7).
 PROTECTED = {"companies", "employees", "employee_documents", "tasks", "calendar_events", "shopping_lists",
              "shopping_list_items", "expenses", "budgets", "memory_records", "reminders", "pending_actions",
-             "agent_events", "conversation_messages", "consents"}
+             "agent_events", "conversation_messages", "consents", "idempotency_keys"}
 IDENTITY = {"users", "devices", "refresh_tokens", "oauth_accounts", "passkeys", "alembic_version"}
 HOUSEHOLD_COLUMN = {"employees": "company_id", "tasks": "household_id", "calendar_events": "household_id",
                     "shopping_lists": "household_id", "shopping_list_items": "household_id",
                     "expenses": "household_id", "budgets": "household_id", "memory_records": "household_id"}
 USER_COLUMN = {"reminders": "user_id", "pending_actions": "user_id", "agent_events": "user_id",
-               "conversation_messages": "user_id", "consents": "user_id", "companies": "owner_user_id"}
+               "conversation_messages": "user_id", "consents": "user_id", "companies": "owner_user_id",
+               "idempotency_keys": "user_id"}
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -152,8 +154,13 @@ async def test_two_households_cannot_see_or_touch_each_other(pg) -> None:
     a, b = await _owner(client, "a"), await _owner(client, "b")
     a_user, b_user = await _user_id(a), await _user_id(b)
 
-    # A writes one of everything through the API, as the app role.
-    assert (await a.send("POST", a.h("/tasks"), {"title": "A secret task"})).status_code == 201
+    # A writes one of everything through the API, as the app role. The task is
+    # sent twice with one Idempotency-Key: stored and replayed under RLS (ADR 0011).
+    key = str(uuid.uuid4())
+    first = await send(a, "POST", a.h("/tasks"), {"title": "A secret task"}, key=key)
+    assert first.status_code == 201, first.text
+    replay = await send(a, "POST", a.h("/tasks"), {"title": "A secret task"}, key=key)
+    assert replay.headers.get("idempotent-replayed") == "true" and replay.json() == first.json()
     assert (await a.send("PUT", "/api/v1/me/consents/memory_long_term", {"granted": True})).status_code == 200
     assert (await a.send("POST", a.h("/memories"), {"content": "A's private note"})).status_code == 201
     assert (await a.send("POST", a.h("/expenses"), {"amount": 42, "merchant": "A shop", "category": "groceries"})).status_code == 201

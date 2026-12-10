@@ -2,8 +2,8 @@
 
 - **Date:** 10 Dec 2026
 - **Branch:** `phase-1-foundation`, branched from `phase-2-personal-mvp` (Phase 2 ran first, ADR 0007). Nothing has been pushed.
-- **Scope decisions:** ADR 0009 (Phase 1 in slices) and ADR 0010 (encryption, key on Render). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
-- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption.
+- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render) and ADR 0011 (API contract). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
+- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases.
 - **Verdict:** Phase 1 is **not finished**. The phase gate ("Before any real user data", §25.5) needs:
 
 | Gate item | State |
@@ -17,7 +17,7 @@
 Command: `python docs/scripts/trace_check.py`
 
 ```
-By status: Done 15, In progress 161, Built 69, Not started 107, Deferred 38, N/A 235
+By status: Done 15, In progress 168, Built 69, Not started 100, Deferred 38, N/A 235
 Missing: 0
 No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is justified.
 ```
@@ -28,7 +28,7 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 |---|---|---|
 | Table renames, `tenant_id`, RLS forced; isolation suite on PostgreSQL | **In progress (RLS done)** | Migration `0004`, `backend/app/db/tenancy.py`, `backend/tests/test_isolation_pg.py`. Still to do: rename the household column to `tenant_id`, move tables into the `core`, `ai` and `personal` schemas (§12.10, DIS-01), and RLS on the identity tables through an auth role |
 | Field-level envelope encryption for DC2 | **In progress (numbers and phones done)** | `backend/app/security/fieldcrypt.py`, `backend/app/household/sensitive.py`, migration `0005`, `backend/tests/test_fieldcrypt.py` (ADR 0010). Still open: key backup and rotation procedure; whether dates must be encrypted too |
-| Problem Details errors, `Idempotency-Key`, tenant-scoped aliases | Not started | Slice 3 |
+| Problem Details errors, `Idempotency-Key`, tenant-scoped aliases | **In progress (server side done)** | `backend/app/core/problems.py`, `backend/app/core/idempotency.py`, migration `0006`, `backend/app/household/aliases.py`, `backend/tests/test_api_contract.py` (ADR 0011). Still open: the app sending `Idempotency-Key` and calling the new paths, `RateLimit-*` headers, cursor pagination, Redis caching of keys |
 | Transactional outbox, job table, worker, expiry scans | Not started | Slice 4 |
 | GitHub Actions: tests, build, deploy | Not started | Slice 5 (tests on SQLite and PostgreSQL). Deploy needs the hosting choice |
 | Redis nonce cache, rate limits, idempotency across replicas | Not started | The `redis` client is installed; no Redis server here yet |
@@ -60,8 +60,42 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 - **Migration `0005`** encrypts existing rows. On PostgreSQL it lifts FORCE RLS only within its own transaction. Its downgrade decrypts back.
 - **The API is unchanged for the app:** lists show the last 4, the detail view shows the full number, member lists show the phone, and the approved export holds the full values.
 
+## What slice 3 changed
+
+- **Problem Details (RFC 9457) for every error.** Bodies are `application/problem+json` with `type`, `title`, `status`, `detail`, `instance`, `code` and `trace_id`. `trace_id` is also sent in the `X-Trace-Id` header.
+  - `detail` keeps the old message, so the app still works. For 422 it is now a readable string, and the per-field list is in `errors[]`.
+  - Codes follow the §14.6 table: `unauthenticated`, `signature_invalid`, `nonce_replayed`, `device_not_owned`, `tenant_forbidden`, `already_executed`, `payload_mismatch`, `approval_expired`, `payload_too_large`, `validation_failed`, `rate_limited` and `model_unavailable`.
+- **Status changes:**
+  - The AI cap's 429 now carries `Retry-After`.
+  - A model outage in the Reader is 503 (it was 502), and a missing model key is 503 (it was 501).
+  - No other status codes changed.
+- **`Idempotency-Key`** on POST, PUT, PATCH and DELETE:
+  - **Same key and body:** the stored response is returned (`Idempotent-Replayed: true`), and the handler does not run again.
+  - **Different body:** 422 `idempotency_key_reuse`.
+  - **Request still running:** 409.
+  - **What is kept:** only 2xx responses, each sealed with AES-256-GCM, for 24 hours.
+  - **Storage:** table `idempotency_keys` (migration `0006`), user-scoped under forced RLS.
+- **Household-scoped aliases:**
+  - `GET /households/{hid}/overview`
+  - `GET .../members/{mid}/plan`
+  - `POST .../briefings`
+  - `POST .../documents/extract`
+  - `POST .../agent/messages`
+  - `GET .../actions?status`
+
+  Each checks the household first. The old paths stay, and the app still uses them.
+- **App:** the client's `SpidyError` now keeps `code` and `trace_id`. It sends no keys yet.
+
 ## Tests as run on 10 Dec 2026
 
+- **After slice 3:**
+  - **Backend (SQLite):** `.venv/Scripts/python -m pytest -q` gives **131 passed, 4 skipped**. The 4 skipped are the PostgreSQL tests.
+  - **`tests/test_api_contract.py`:** **14 passed.** It covers Problem Details bodies and codes, `Retry-After`, the 503, replay, reuse and sealed storage, failures not stored, a retried approval, per-user keys, and the aliases plus their refusals.
+  - **PostgreSQL 17:** `tests/test_isolation_pg.py` gives **4 passed**. `idempotency_keys` is now in the protected set, and a keyed replay works as the app role.
+  - **Migration `0006`:** upgrade, check, downgrade, upgrade and check are clean on SQLite, and on PostgreSQL as the non-superuser owner, with RLS forced and the policy present.
+  - **App:** `npx tsc --noEmit` is clean.
+  - **Manual:** not run (deferred by the user).
+- **Before slice 3:**
 - **Backend (SQLite):** `.venv/Scripts/python -m pytest -q` gives **109 passed, 4 skipped**. The 4 skipped are the PostgreSQL tests, which need the two URLs.
 - **Backend (PostgreSQL 17, local cluster on D:):** `tests/test_isolation_pg.py` gives **4 passed**. It checks:
   - the RLS flags on every table;

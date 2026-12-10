@@ -125,10 +125,15 @@ async def company_plans(db: AsyncSession, user_id: uuid.UUID, today: date) -> tu
     company = await get_company(db, user_id)
     if company is None:
         return None, []
+    return company, await plans_for(db, company, today)
+
+
+async def plans_for(db: AsyncSession, company: Company, today: date) -> list[tuple[Employee, MemberPlan]]:
+    """Every member's plan in one household, most severe first."""
     rows = await list_employees_with_docs(db, company.id)
     plans = household_plans(rows, today)
     plans.sort(key=lambda p: -SEVERITY_RANK[p[1].severity])
-    return company, plans
+    return plans
 
 
 def _normalise(text: str) -> str:

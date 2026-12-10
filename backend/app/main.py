@@ -5,20 +5,26 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.api.v1 import api_router
+from app.core import problems
 from app.core.config import check_data_key, check_production_settings, get_settings
+from app.core.idempotency import IdempotencyMiddleware
 from app.mcp.server import router as mcp_router
 
 check_production_settings(get_settings())
 check_data_key(get_settings())
 
 app = FastAPI(title="SPIDY Backend", version="0.1.0")
+problems.install(app)  # RFC 9457 Problem Details for every error (ADR 0011)
+app.add_middleware(IdempotencyMiddleware)  # Idempotency-Key on side-effecting requests (ADR 0011)
 _origins = get_settings().cors_origin_list
 if _origins:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=_origins,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-        allow_headers=["Authorization", "Content-Type", "X-Spidy-Device", "X-Spidy-Timestamp", "X-Spidy-Nonce", "X-Spidy-Signature"],
+        allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Request-Id",
+                       "X-Spidy-Device", "X-Spidy-Timestamp", "X-Spidy-Nonce", "X-Spidy-Signature"],
+        expose_headers=["Retry-After", "X-Trace-Id", "Idempotent-Replayed"],
         allow_credentials=False,  # bearer tokens, not cookies
     )
 

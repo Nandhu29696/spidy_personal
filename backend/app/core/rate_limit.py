@@ -25,9 +25,11 @@ def ai_rate_limit(user: User = Depends(get_current_user)) -> None:
     while hits and now - hits[0] > _WINDOW_SECONDS:
         hits.popleft()
     if len(hits) >= limit:
+        retry_after = max(1, int(_WINDOW_SECONDS - (now - hits[0])) + 1)
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS,
             f"Limit of {limit} AI requests per hour reached. Please try again later.",
+            headers={"Retry-After": str(retry_after)},
         )
     hits.append(now)
 

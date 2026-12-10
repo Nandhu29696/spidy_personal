@@ -10,6 +10,7 @@ from app.db.models.household import (
     ShoppingListItem,
     Task,
 )
+from app.db.models.idempotency import IdempotencyKey
 from app.db.models.oauth_account import OAuthAccount
 from app.db.models.passkey import Passkey
 from app.db.models.pending_action import PendingAction
@@ -24,4 +25,4 @@ __all__ = [
     "Employee",
     "EmployeeDocument",
     "Budget", "CalendarEvent", "Consent", "Expense", "MemoryRecord", "ShoppingList", "ShoppingListItem", "Task",
-    "Device", "OAuthAccount", "Passkey", "PendingAction", "RefreshToken", "Reminder", "User"]
+    "Device", "IdempotencyKey", "OAuthAccount", "Passkey", "PendingAction", "RefreshToken", "Reminder", "User"]

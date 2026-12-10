@@ -51,6 +51,7 @@ class LocalKeyProvider:
 
         self._kek = AESGCM(derive(b"kek/v1"))
         self._hmac_key = derive(b"lookup-hmac/v1")
+        self._records = AESGCM(derive(b"idempotency-records/v1"))
 
     def wrap(self, dek: bytes, household_id: uuid.UUID) -> bytes:
         nonce = os.urandom(12)
@@ -63,6 +64,16 @@ class LocalKeyProvider:
 
     def hmac_key(self) -> bytes:
         return self._hmac_key
+
+    def seal_record(self, value: bytes, aad: bytes) -> bytes:
+        """Short-lived per-user records (stored idempotent responses): not household data, so no DEK."""
+        nonce = os.urandom(12)
+        return _VERSION + nonce + self._records.encrypt(nonce, value, aad)
+
+    def open_record(self, blob: bytes, aad: bytes) -> bytes:
+        if not blob or blob[:1] != _VERSION:
+            raise ValueError("unknown record format")
+        return self._records.decrypt(blob[1:13], blob[13:], aad)
 
 
 @lru_cache

@@ -55,17 +55,22 @@ async def seed_demo(
 async def overview(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)) -> dict:
     today = service.uae_today()
     company, plans = await service.company_plans(db, user.id, today)
+    return overview_body(company, plans, today)
+
+
+def member_out(employee: Employee, plan) -> dict:
+    return {"id": str(employee.id), "role": employee.role, "relationship": employee.relationship,
+            "sponsor_id": str(employee.sponsor_id) if employee.sponsor_id else None, **plan.as_dict()}
+
+
+def overview_body(company, plans, today: date) -> dict:
     if company is None:
         return {"household": None, "today": today.isoformat(), "members": []}
     return {
         "household": {"id": str(company.id), "name": company.name, "emirate": company.emirate, "synthetic": company.synthetic},
         "product": "personal",
         "today": today.isoformat(),
-        "members": [
-            {"id": str(e.id), "role": e.role, "relationship": e.relationship,
-             "sponsor_id": str(e.sponsor_id) if e.sponsor_id else None, **plan.as_dict()}
-            for e, plan in plans
-        ],
+        "members": [member_out(e, plan) for e, plan in plans],
         "rules": {
             t: {"lead_days": r.lead_days, "urgent_days": r.urgent_days, "note": r.note,
                 "verify_at": list(r.verify_at), "verified": r.verified}
@@ -80,6 +85,10 @@ async def briefing(user: User = Depends(get_current_user), db: AsyncSession = De
     as one sentence SPIDY can say. Logged as a watcher run in the trace."""
     today = service.uae_today()
     company, plans = await service.company_plans(db, user.id, today)
+    return await briefing_body(db, user, company, plans, today)
+
+
+async def briefing_body(db: AsyncSession, user: User, company, plans, today: date) -> dict:
     alerts = []
     for employee, plan in plans:
         for doc in plan.documents:

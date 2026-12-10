@@ -183,7 +183,10 @@ class GeminiProvider:
                 await asyncio.sleep(_retry_delay_seconds(response))
                 response = await client.post(url, headers={"x-goog-api-key": self._api_key}, json=body)
         if response.status_code != 200:
-            raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"The AI provider is unavailable right now ({response.status_code})")
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                f"The AI provider is unavailable right now ({response.status_code}). Nothing was changed.",
+            )
         return response
 
     async def extract_json(self, *, prompt: str, image: bytes, mime_type: str, schema: dict) -> dict:
@@ -216,7 +219,7 @@ class GeminiProvider:
 def get_llm_provider() -> GeminiProvider:
     settings = get_settings()
     if not settings.gemini_api_key:
-        raise HTTPException(status.HTTP_501_NOT_IMPLEMENTED, "GEMINI_API_KEY is not configured on this server")
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "GEMINI_API_KEY is not configured on this server")
     return GeminiProvider(
         api_key=settings.gemini_api_key,
         model=settings.gemini_model or _DEFAULT_MODEL,
