@@ -62,7 +62,7 @@ async def authorize_action(
     action.authorized_at = utcnow()
     await db.commit()
 
-    context = ToolContext(user_id=user_id, device_id=device_id)
+    context = ToolContext(user_id=user_id, device_id=device_id, approved=True)
     spec = tools.get(action.tool_id)
     try:
         result = await tools.invoke(action.tool_id, action.args, context, db)

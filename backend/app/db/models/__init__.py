@@ -1,5 +1,15 @@
 from app.db.models.compliance import AgentEvent, Company, ConversationMessage, Employee, EmployeeDocument
 from app.db.models.device import Device
+from app.db.models.household import (
+    Budget,
+    CalendarEvent,
+    Consent,
+    Expense,
+    MemoryRecord,
+    ShoppingList,
+    ShoppingListItem,
+    Task,
+)
 from app.db.models.oauth_account import OAuthAccount
 from app.db.models.passkey import Passkey
 from app.db.models.pending_action import PendingAction
@@ -13,4 +23,5 @@ __all__ = [
     "ConversationMessage",
     "Employee",
     "EmployeeDocument",
+    "Budget", "CalendarEvent", "Consent", "Expense", "MemoryRecord", "ShoppingList", "ShoppingListItem", "Task",
     "Device", "OAuthAccount", "Passkey", "PendingAction", "RefreshToken", "Reminder", "User"]

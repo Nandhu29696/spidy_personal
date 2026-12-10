@@ -25,6 +25,8 @@ FAMILY_FACING = [
     APP / "agent" / "service.py",
     APP / "mcp" / "server.py",
     APP / "actions" / "service.py",
+    *sorted((APP / "household").glob("*.py")),
+    APP / "tools" / "household.py",
 ]
 BUSINESS = re.compile(
     r"\b(employees?|employer|company|companies|PRO|HR|staff|workforce|payroll|labour card|compliance desk|business)\b",

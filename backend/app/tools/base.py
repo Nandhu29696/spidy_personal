@@ -22,6 +22,9 @@ class ToolContext:
 
     user_id: uuid.UUID
     device_id: uuid.UUID
+    # True only when the registry runs an owner-approved PendingAction
+    # (POST /actions/{id}/authorize): the args are then the approved payload.
+    approved: bool = False
 
 
 @dataclasses.dataclass

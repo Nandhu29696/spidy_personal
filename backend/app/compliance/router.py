@@ -22,6 +22,7 @@ from app.db.models.device import Device
 from app.db.models.pending_action import PendingAction
 from app.db.models.user import User
 from app.db.session import get_db
+from app.household.service import seed_personal_extras
 from app.providers.gemini import GeminiProvider, get_llm_provider
 from app.schemas.agent import PendingActionOut, TraceStepOut
 from app.security.signing import verify_device_signature
@@ -44,6 +45,8 @@ async def seed_demo(
 ) -> dict:
     _same_owner(device, user)
     company, created = await service.seed_demo(db, user.id, service.uae_today())
+    # Phase 2: synthetic tasks, lists, money and events, added once (ADR 0007).
+    await seed_personal_extras(db, company, user.id, service.uae_today())
     return {"household_id": str(company.id), "name": company.name, "synthetic": company.synthetic, "created": created}
 
 

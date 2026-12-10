@@ -79,7 +79,11 @@ async def list_employees_with_docs(
     if not employees:
         return []
     docs = (
-        await db.scalars(select(EmployeeDocument).where(EmployeeDocument.employee_id.in_([e.id for e in employees])))
+        await db.scalars(
+            select(EmployeeDocument).where(
+                EmployeeDocument.employee_id.in_([e.id for e in employees]), EmployeeDocument.deleted_at.is_(None)
+            )
+        )
     ).all()
     by_employee: dict[uuid.UUID, list[EmployeeDocument]] = {e.id: [] for e in employees}
     for doc in docs:

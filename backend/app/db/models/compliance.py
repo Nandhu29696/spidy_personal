@@ -41,12 +41,16 @@ class Employee(Base):
     full_name: Mapped[str] = mapped_column(String(200), nullable=False)
     role: Mapped[str | None] = mapped_column(String(100), nullable=True)
     nationality: Mapped[str | None] = mapped_column(String(100), nullable=True)
-    # Household only: "self" | "spouse" | "child" | "parent" | "other", and the
-    # family member whose residence sponsors this person's visa.
+    # Household only: "self" | "spouse" | "child" | "parent" | "domestic_worker" |
+    # "other", and the family member whose residence sponsors this person's visa.
     relationship: Mapped[str | None] = mapped_column(String(32), nullable=True)
     sponsor_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("employees.id", ondelete="SET NULL"), nullable=True
     )
+    # Phase 2 (P6). KNOWN GAP: phone is plaintext; the target is phone_enc + phone_hmac (DC2).
+    birth_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    phone: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    is_emergency_contact: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
 
 
@@ -64,6 +68,9 @@ class EmployeeDocument(Base):
     # "manual" | "scan" | "synthetic"
     source: Mapped[str] = mapped_column(String(16), nullable=False, default="manual")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
+    # Phase 2 (P4): edits are recorded; deletion is an approved L3 action in the app, and soft.
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class AgentEvent(Base):
