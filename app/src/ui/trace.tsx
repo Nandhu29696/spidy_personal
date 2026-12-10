@@ -20,7 +20,7 @@ export function TraceTimeline({ steps, emptyText }: { steps: TraceStep[]; emptyT
 
 function Step({ step, last }: { step: TraceStep; last: boolean }) {
   const t = useTheme();
-  const { t: tr } = useI18n();
+  const { t: tr, tn } = useI18n();
   const [open, setOpen] = useState(false);
   const usage = (step.detail as any)?.usage;
   const meta = [step.duration_ms != null ? `${step.duration_ms} ms` : "", usage?.total_tokens ? `${usage.total_tokens} tok` : ""].filter(Boolean).join(" · ");
@@ -37,7 +37,7 @@ function Step({ step, last }: { step: TraceStep; last: boolean }) {
       </View>
       <View style={{ flex: 1, gap: 2, paddingBottom: last ? 0 : 12 }}>
         <T w={800} size={11} color={bad ? t.expired : c} label>{agentName.startsWith("agent.") ? step.agent : agentName}</T>
-        <T size={14}>{step.title}</T>
+        <T size={14}>{stepTitle(step, tn)}</T>
         {meta ? <T mono size={11} muted>{meta}</T> : null}
         {open ? (
           <T mono selectable size={11} muted style={{ backgroundColor: t.panel2, padding: 8, borderRadius: 10, writingDirection: "ltr", textAlign: "left" }}>
@@ -47,4 +47,13 @@ function Step({ step, last }: { step: TraceStep; last: boolean }) {
       </View>
     </Pressable>
   );
+}
+
+/** Steps whose wording the device owns; others keep the server's English title. */
+function stepTitle(step: TraceStep, tn: (key: string, n: number, vars?: Record<string, string | number>) => string): string {
+  const d = (step.detail ?? {}) as Record<string, unknown>;
+  if (step.agent === "memory" && step.kind === "recalled" && typeof d.memories === "number") {
+    return tn("privacy.memoryUsed", d.memories, { m: Number(d.relevant ?? 0) });
+  }
+  return step.title;
 }

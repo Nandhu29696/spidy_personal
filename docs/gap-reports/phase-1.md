@@ -2,8 +2,8 @@
 
 - **Date:** 11 Dec 2026
 - **Branch:** `phase-1-foundation`, branched from `phase-2-personal-mvp` (Phase 2 ran first, ADR 0007). Nothing has been pushed.
-- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI), ADR 0014 (identity-table RLS) ADR 0015 (the notification feed in the app) ADR 0016 (passkeys and L4 step-up), ADR 0017 (passkeys in the app, export at L4), ADR 0018 (the live notification feed over SSE) ADR 0019 (family tables and `tenant_id`), ADR 0020 (the separate sign-in role), ADR 0021 (the separate worker role), ADR 0022 (household roles and memberships), ADR 0023 (role permissions), ADR 0024 (household invitations), ADR 0026 (`SPIDY_DATA_KEY` backup and rotation), ADR 0027 (notification preferences and quiet hours) ADR 0028 (the app's `Idempotency-Key`, household paths and RateLimit headers) ADR 0029 (shared state in Redis) ADR 0030 (Model Gateway metering and the monthly AI allowance), ADR 0031 (the `core`, `ai` and `personal` schemas), ADR 0032 (member removal and account deletion), ADR 0033 (the household switcher, role changes and the acceptance notice), ADR 0034 (stored conversations) and ADR 0035 (skeletons, the offline banner and the approval sheet). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
-- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16); 8, passkeys and L4 step-up, server side; 9, passkeys in the web app and data export at L4; 10, the live notification feed over SSE; 11, the family tables and `tenant_id` (DIS-01); 12, the separate sign-in role `spidy_personal_auth`; 13, the separate worker role `spidy_personal_worker`; 14, household roles and memberships; 15, role permissions on the household routes; 16, household invitations at L4; 17, `SPIDY_DATA_KEY` backup and rotation (tracker W29); 18, notification preferences and quiet hours (W30); 19, the app sends `Idempotency-Key` and uses the household paths, with RateLimit headers and the per-device write limit (W28); 20, shared state in Redis: nonces, rate limits and the live-feed signal (W27); 21, Model Gateway metering, cost logging and a monthly AI allowance (W26); 22, the tables moved into the `core`, `ai` and `personal` schemas (W24); 23, removing a member and deleting an account, both at L4 (W31); 24, opening a joined household, role changes at L4 and the owner told when an invitation is accepted (W32: W70, roles.manage, W71); 25, stored conversations: chat threads, memory per chat, list, open and delete (W33); 26, skeletons, the offline banner and the approval sheet (W35).
+- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI), ADR 0014 (identity-table RLS) ADR 0015 (the notification feed in the app) ADR 0016 (passkeys and L4 step-up), ADR 0017 (passkeys in the app, export at L4), ADR 0018 (the live notification feed over SSE) ADR 0019 (family tables and `tenant_id`), ADR 0020 (the separate sign-in role), ADR 0021 (the separate worker role), ADR 0022 (household roles and memberships), ADR 0023 (role permissions), ADR 0024 (household invitations), ADR 0026 (`SPIDY_DATA_KEY` backup and rotation), ADR 0027 (notification preferences and quiet hours) ADR 0028 (the app's `Idempotency-Key`, household paths and RateLimit headers) ADR 0029 (shared state in Redis) ADR 0030 (Model Gateway metering and the monthly AI allowance), ADR 0031 (the `core`, `ai` and `personal` schemas), ADR 0032 (member removal and account deletion), ADR 0033 (the household switcher, role changes and the acceptance notice), ADR 0034 (stored conversations), ADR 0035 (skeletons, the offline banner and the approval sheet) and ADR 0036 (memory recall and embeddings). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
+- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16); 8, passkeys and L4 step-up, server side; 9, passkeys in the web app and data export at L4; 10, the live notification feed over SSE; 11, the family tables and `tenant_id` (DIS-01); 12, the separate sign-in role `spidy_personal_auth`; 13, the separate worker role `spidy_personal_worker`; 14, household roles and memberships; 15, role permissions on the household routes; 16, household invitations at L4; 17, `SPIDY_DATA_KEY` backup and rotation (tracker W29); 18, notification preferences and quiet hours (W30); 19, the app sends `Idempotency-Key` and uses the household paths, with RateLimit headers and the per-device write limit (W28); 20, shared state in Redis: nonces, rate limits and the live-feed signal (W27); 21, Model Gateway metering, cost logging and a monthly AI allowance (W26); 22, the tables moved into the `core`, `ai` and `personal` schemas (W24); 23, removing a member and deleting an account, both at L4 (W31); 24, opening a joined household, role changes at L4 and the owner told when an invitation is accepted (W32: W70, roles.manage, W71); 25, stored conversations: chat threads, memory per chat, list, open and delete (W33); 26, skeletons, the offline banner and the approval sheet (W35); 27, memory recall by keywords and vectors, with stored embeddings (W34, partly: no pgvector, no real embeddings call).
 - **Verdict:** Phase 1 is **not finished**. The phase gate ("Before any real user data", §25.5) needs:
 
 | Gate item | State |
@@ -17,7 +17,7 @@
 Command: `python docs/scripts/trace_check.py`
 
 ```
-By status: Done 15, In progress 202, Built 63, Not started 72, Deferred 38, N/A 235
+By status: Done 15, In progress 203, Built 63, Not started 71, Deferred 38, N/A 235
 Missing: 0
 No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is justified.
 ```
@@ -85,6 +85,26 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 
   Each checks the household first. The old paths stay, and the app still uses them.
 - **App:** the client's `SpidyError` now keeps `code` and `trace_id`. It sends no keys yet.
+
+## What slice 27 changed
+
+- **Tracker W34, ADR 0036** (§5.4, §7.6, §12.4 `ai.memory_embeddings`). **Partly done:** no pgvector and no real embeddings call (DIS-15).
+- **Recall:** the agent no longer gets just the 20 newest memories.
+  - `app/agent/recall.py` ranks the user's memories for each message by shared words, normalised for English and Arabic, and, when an embeddings provider is on, by cosine similarity.
+  - The two rankings are merged by reciprocal rank. Relevant memories come first; the newest fill the rest, up to 20 memories and 4,000 characters.
+  - Each memory used gets `last_used_at`. The trace has a **Memory** step.
+- **Vectors:**
+  - a new `memory_embeddings` table in the `ai` schema (migration `0022`), one per memory and model, private to its owner under forced RLS, deleted with the memory;
+  - vectors are made inside the user's turn when first needed, and again after an edit;
+  - card numbers are masked before text is embedded.
+- **Provider:** `SPIDY_EMBEDDINGS_PROVIDER` is `off` (default), `azure` (Azure OpenAI `text-embedding-3-small`; only run against a stand-in transport, never against Azure) or `mock` (a word-hashing MOCK for tests and checks).
+  - Embedding calls are metered as kind `embedding` under the turn's action, at USD 0.02 per 1M tokens (the OpenAI list price as a proxy).
+  - A failed call leaves the turn on keywords.
+- **App:**
+  - the memory list says **Last used** or **Not used yet**;
+  - the Memory step is worded on the device in English and Arabic.
+- **Fix found on the way:** the conversation routes gave UTC times, so a chat from 01:30 in Dubai showed the day before. They now give UAE time, like the household routes.
+- **Not yet:** pgvector and full-text indexes (DIS-15); a real embeddings call (needs an Azure resource and the user's go-ahead); recall across languages; retrieval over document fields; the phone check.
 
 ## What slice 26 changed
 
@@ -494,6 +514,42 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
   - `POST /notifications/{id}/read`, device-signed
 
 ## Tests as run on 11 Dec 2026
+
+- **After slice 27:**
+  - **Backend (SQLite):** 245 passed, 19 skipped. The new `tests/test_memory_recall.py` has 11 tests:
+    - words are normalised for English and Arabic (prefixes, ة, diacritics, letter forms, stop words);
+    - shared rare words rank first, in both languages;
+    - the merge rewards both rankings agreeing;
+    - the relevant memory, the oldest of 25, reaches the prompt first, and a message matching nothing still gets the newest;
+    - without consent nothing is recalled or embedded;
+    - vectors are made once, made again after an edit, and go with forget-all;
+    - a stand-in model finds what shared words miss;
+    - a failed call falls back to keywords and is not billed;
+    - the Azure client's request shape, card masking and metering under the same action;
+    - the Azure client reports failures;
+    - the provider follows the settings.
+
+    `test_conversations` also checks the chat list times are UAE time.
+  - **PostgreSQL 17:** 19 passed.
+    - The new `test_memory_embeddings_under_rls`: recall writes vectors as the app role; another adult in the household sees none and cannot write one; forget-all removes them.
+    - `memory_embeddings` is in the protected and per-user sets, and the worker role is refused.
+    - The round-trip test leaves out the tables 0021 and 0022 create.
+  - **Migration 0022 by hand:** up, down and up, with `alembic check` clean:
+    - on `spidy_mig` as the non-superuser owner: the table is in `ai`, with RLS on and forced and the two-part policy;
+    - on a scratch copy of the dev database (0014 to 0022).
+  - **App:** `npx tsc --noEmit` passes; the English and Arabic files have the same keys.
+  - **Web check, 11 Dec 2026** (Chrome, synthetic data; a MOCK chat model that repeats the first memory it was given; MOCK embeddings): 10/10. It covered:
+    - 22 memories saved in More, none used yet;
+    - the oldest (the school memory) given to the model first, out of 20;
+    - the Memory step "Used 20 saved memories (1 matching this message)";
+    - 22 vectors from the MOCK, none metered;
+    - a message matching nothing gets the newest first;
+    - More shows Last used on the 21 used and Not used yet on the one never used;
+    - Arabic: the Memory step and the list;
+    - no page errors.
+
+    The first runs failed on the driver, not the app: it targeted Home's hidden composer, then clicked through the Undo toast. One check was also failed by the MOCK's word hashing, which led to raising the cosine floor to 0.3.
+  - **Not run:** the phone check; Azure embeddings; the migration on Neon.
 
 - **After slice 26:**
   - **Backend:** no change in this slice, so the counts after slice 25 stand: SQLite 234 passed, 18 skipped; PostgreSQL 17, 18 passed.

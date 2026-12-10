@@ -379,7 +379,7 @@ function JoinHousehold({ client }: { client: SpidyClient }) {
 
 function Privacy({ client, hid, desk }: { client: SpidyClient; hid: string; desk: Desk }) {
   const t = useTheme();
-  const { t: tr } = useI18n();
+  const { t: tr, date } = useI18n();
   const toast = useToast();
   const consents = useLoad(() => client.get<ConsentState[]>("/me/consents"), [client]);
   const memories = useLoad(async () => (desk.can("memory.own") ? client.get<{ enabled: boolean; items: Memory[] }>(`/households/${hid}/memories`) : null),
@@ -451,7 +451,8 @@ function Privacy({ client, hid, desk }: { client: SpidyClient; hid: string; desk
         <View>
           {(memories.data?.items ?? []).map((m, k) => (
             <Row key={m.id} first={k === 0} lead={<Icon name="bookmark" size={19} color={t.violet} />} title={m.content}
-              sub={`${tr(`privacy.kind.${m.kind}`)} · ${tr(`privacy.source.${m.source}`)}`}
+              sub={`${tr(`privacy.kind.${m.kind}`)} · ${tr(`privacy.source.${m.source}`)} · ${
+                m.last_used_at ? tr("privacy.lastUsed", { date: date(m.last_used_at.slice(0, 10), false) }) : tr("privacy.notUsed")}`}
               trail={
                 <Pressable onPress={() => forget(m)} accessibilityRole="button" accessibilityLabel={tr("privacy.forget")} hitSlop={6}>
                   <Icon name="close" size={19} color={t.muted} />

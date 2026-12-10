@@ -541,7 +541,13 @@
     "memoryTitle": "What SPIDY remembers",
     "on": "On",
     "off": "Off",
-    "memoryOn": "SPIDY uses these in its answers. Delete any one, or forget everything.",
+    "memoryOn": "SPIDY uses these in its answers, the ones that match your message first. Delete any one, or forget everything.",
+    "lastUsed": "Last used {date}",
+    "notUsed": "Not used yet",
+    "memoryUsed": {
+      "one": "Used 1 saved memory ({m} matching this message)",
+      "other": "Used {n} saved memories ({m} matching this message)"
+    },
     "memoryOff": "Memory is off. SPIDY keeps nothing between chats except the last 10 messages.",
     "noMemories": "Nothing saved.",
     "kind": {

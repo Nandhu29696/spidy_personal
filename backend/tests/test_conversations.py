@@ -58,6 +58,7 @@ async def test_turns_stay_in_their_thread_and_a_new_chat_starts_clean(client: As
     assert [(c["id"], c["title"], c["messages"]) for c in listed] == [
         (a, "When does school end?", 6), (b, "Add milk to the list", 2)]
     assert all(c["household_id"] == owner.hid and c["channel"] == "app" for c in listed)
+    assert all(c["last_message_at"].endswith("+04:00") for c in listed)  # UAE time, like the household routes
     assert (await owner.get(owner.h("/conversations"))).json() == listed
 
     thread = (await owner.get(f"/api/v1/me/conversations/{a}/messages")).json()

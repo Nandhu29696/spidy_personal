@@ -28,6 +28,7 @@ from app.core import shared_state
 from app.core.rate_limit import reset_rate_limits
 from app.db.session import enforce_sqlite_foreign_keys, get_db, get_session_factory
 from app.main import app
+from app.providers.embeddings import reset_embedding_provider, set_embedding_provider
 from app.security.integrity import DevIntegrityVerifier, get_integrity_verifier
 from app.security.nonce_cache import InMemoryNonceCache, get_nonce_cache
 
@@ -85,3 +86,12 @@ def _fresh_rate_limits():
     yield
     reset_rate_limits()
     shared_state.use(None)
+
+
+@pytest.fixture(autouse=True)
+def _embeddings_off():
+    """Embeddings are off in every test unless it picks a provider (ADR 0036),
+    whatever SPIDY_EMBEDDINGS_PROVIDER says locally."""
+    set_embedding_provider(None)
+    yield
+    reset_embedding_provider()

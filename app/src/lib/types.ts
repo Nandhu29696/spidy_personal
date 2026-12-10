@@ -228,7 +228,7 @@ export interface FinanceSummary {
   subscriptions: { count: number; monthly_total: number };
 }
 
-export interface Memory { id: string; kind: string; content: string; source: string; visibility: string; created_at: string | null }
+export interface Memory { id: string; kind: string; content: string; source: string; visibility: string; created_at: string | null; last_used_at?: string | null }
 export interface ConsentState { purpose: string; granted: boolean; version: string | null; changed_at: string | null }
 /** GET /me/notification-preferences (ADR 0027). Times are 24-hour Asia/Dubai. */
 export interface NotificationPreferences {

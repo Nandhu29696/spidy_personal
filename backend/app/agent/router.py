@@ -16,6 +16,7 @@ from app.db.models.compliance import AgentEvent
 from app.db.models.device import Device
 from app.db.models.user import User
 from app.db.session import get_db, get_session_factory
+from app.providers.embeddings import get_embedding_provider
 from app.providers.gateway import Metered, check_allowance
 from app.providers.gemini import GeminiProvider, get_llm_provider
 from app.schemas.agent import AgentMessageRequest, AgentMessageResponse, PendingActionOut, TraceStepOut
@@ -52,12 +53,15 @@ async def send_message(
     await check_allowance(db, user.id)  # the monthly AI allowance (ADR 0030): 429 quota_exceeded
     run_id = payload.run_id or uuid.uuid4()
     metered = Metered(llm, db, user_id=user.id, kind="agent_turn", execution_id=run_id)
+    embeddings = get_embedding_provider()  # None when off: recall by keywords (ADR 0036)
+    embedder = (Metered(embeddings, db, user_id=user.id, kind="embedding", execution_id=run_id)
+                if embeddings is not None else None)
     context = ToolContext(user_id=user.id, device_id=signed_device.id)
     conversation = await open_conversation(db, user.id, payload.text, conversation_id=payload.conversation_id,
                                            new=payload.new_conversation)
     result = await run_agent_turn(
         user_text=payload.text, context=context, llm=metered, tools=_registry, db=db, run_id=run_id,
-        conversation=conversation,
+        conversation=conversation, embedder=embedder,
     )
     return AgentMessageResponse(
         reply=result.reply,

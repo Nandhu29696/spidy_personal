@@ -207,8 +207,8 @@ class Consent(Base):
 class MemoryRecord(Base):
     """Consented long-term memory (P2). Stored only while the owner's
     `memory_long_term` consent is granted; injected into the model prompt as
-    data, never as instructions. No embeddings yet (pgvector needs Phase 1
-    Postgres in the UAE region)."""
+    data, never as instructions. Its vectors, when an embeddings provider is
+    on, are in `memory_embeddings` (ADR 0036)."""
 
     __tablename__ = "memory_records"
 
@@ -229,3 +229,29 @@ class MemoryRecord(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
     updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class MemoryEmbedding(Base):
+    """A memory's vector for recall (blueprint §12.4 `ai.memory_embeddings`,
+    §7.6; ADR 0036). One per memory and model: vectors of different models
+    cannot be compared. `content_hash` is the SHA-256 of the text it was made
+    from, so an edited memory is embedded again before its vector is used.
+
+    The vector is a JSON list of numbers, compared in code, not a pgvector
+    column: pgvector is not installed where this is tested (DIS-15). Deleting
+    the memory deletes its vectors (FK cascade), and so do forget-all and
+    deleting the account. Private to its owner under forced RLS."""
+
+    __tablename__ = "memory_embeddings"
+    __table_args__ = (UniqueConstraint("memory_id", "model", name="uq_memory_embeddings__memory_id_model"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    memory_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("memory_records.id", ondelete="CASCADE"), nullable=False, index=True)
+    tenant_id: Mapped[uuid.UUID] = _household_fk()
+    owner_user_id: Mapped[uuid.UUID] = _user_fk()
+    model: Mapped[str] = mapped_column(String(64), nullable=False)
+    dims: Mapped[int] = mapped_column(Integer, nullable=False)
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    vector: Mapped[list] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())

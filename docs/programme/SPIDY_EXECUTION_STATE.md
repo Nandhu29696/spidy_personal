@@ -7,9 +7,9 @@ This is the running state of the engineering run. It is updated after each slice
 | | |
 |---|---|
 | Date | 11 Dec 2026 |
-| Branch | `phase-1-foundation`; slice 26 (W35) is the latest commit. Nothing is pushed |
+| Branch | `phase-1-foundation`; slice 27 (W34) is the latest commit. Nothing is pushed |
 | Stage | Engineering execution: Priority 1 done; Priority 2 under way |
-| Next slice | W34: pgvector embeddings for consented memory, with keyword search when pgvector is absent |
+| Next slice | W36: the reader eval for all 8 document types, an Arabic eval and a grounding check (offline runs; live runs only with the user's word) |
 | Waiting on you | Back up the Render `SPIDY_DATA_KEY` (runbook section 1); the items in `SPIDY_BLOCKERS_AND_PENDING_ITEMS.md` |
 
 ## Done in this run
@@ -46,10 +46,11 @@ These deliverables are written once the slices they describe are built, so that 
 | 23 | W31: removing a member and deleting an account, both at L4; 30-day purge (ADR 0032) | f3a9f26 | 221 passed / 18 skipped; PostgreSQL 18 passed | 19/19 | SQLite now enforces foreign keys. Deviation DIS-13: members are deleted at once; restore is operator-only |
 | 24 | W32 rest: open a joined household (W70), role changes at L4, the owner told when an invitation is accepted (W71) (ADR 0033) | 7338855 | 228 passed / 18 skipped; PostgreSQL 18 passed | 25/25 | Approvals now load with no household of one's own; More waits for the household lookup |
 | 25 | W33: stored conversations: chat threads, memory per chat, list, open and delete (ADR 0034) | a594c5f | 234 passed / 18 skipped; PostgreSQL 18 passed | 11/11 | Mock model. Deviation DIS-14: deleting a chat has no undo. Chat titles are masked like the turns |
-| 26 | W35: skeletons, the offline banner and the full-screen ApprovalSheet (ADR 0035) | (pending) | No backend change: 234 passed / 18 skipped; PostgreSQL 18 passed | 20/20 | App only. Offline copy differs from the spec (no device cache); inline approval cards stay on Home and Chat |
+| 26 | W35: skeletons, the offline banner and the full-screen ApprovalSheet (ADR 0035) | b69c319 | No backend change: 234 passed / 18 skipped; PostgreSQL 18 passed | 20/20 | App only. Offline copy differs from the spec (no device cache); inline approval cards stay on Home and Chat |
+| 27 | W34, partly: memory recall by keywords and vectors, stored embeddings (ADR 0036) | (pending) | 245 passed / 19 skipped; PostgreSQL 19 passed | 10/10 | MOCK chat model and MOCK embeddings. DIS-15: vectors as JSON, ranked in code, no pgvector. The Azure client has not run against Azure. Chat list times now UAE time |
 
 ## Local environment notes for resuming
 
 - **Local PostgreSQL 17:** the cluster is at `D:/spidy-pg/data`, port 55432. Start it with `"C:/Program Files/PostgreSQL/17/bin/pg_ctl.exe" -D D:/spidy-pg/data -l D:/spidy-pg/server.log start`. The test URLs are in `runapp.txt`.
 - **Your servers:** port 8001 (backend) and port 8081 (Expo) are yours; Claude uses port 8002 for web checks. Port 8010 belongs to another project.
-- **Your dev database** `backend/spidy_personal_dev.db` is at revision 0014. Run `alembic upgrade head` to reach 0021 (invitations, notification preferences, the AI usage ledger, account deletion, stored conversations; 0018 and 0020 do nothing on SQLite). 0021 puts your earlier chat turns into one conversation.
+- **Your dev database** `backend/spidy_personal_dev.db` is at revision 0014. Run `alembic upgrade head` to reach 0022 (invitations, notification preferences, the AI usage ledger, account deletion, stored conversations, memory embeddings; 0018 and 0020 do nothing on SQLite). 0021 puts your earlier chat turns into one conversation.

@@ -67,6 +67,9 @@ PRICES: tuple[Price, ...] = (
     _p("gemini-3.8-flash", "1.50", "7.50", since=date(2027, 1, 1)),
     _p("claude-haiku-5-5", "0.10", "0.50"),  # the blueprint says "from"; not routed yet (W45)
     _p("claude-sonnet-5-5", "2.00", "10.00"),
+    # Embeddings: the OpenAI list price as a proxy (blueprint §21.4); the Azure
+    # UAE North price is unverified. Embeddings have no output tokens.
+    _p("text-embedding-3-small", "0.02", "0"),
 )
 # A model missing from the table is charged at the highest listed prices, so a
 # new or renamed model can only make the meter cautious, never blind.
@@ -134,6 +137,27 @@ class Metered:
                                                          schema=schema), None
         self._record(usage, started)
         return data
+
+    # Embeddings (ADR 0036): metered as kind "embedding" under the same action,
+    # so they add cost but never count as a second AI action.
+    @property
+    def model(self) -> str:
+        return self._inner.model
+
+    @property
+    def dims(self) -> int:
+        return self._inner.dims
+
+    @property
+    def metered(self) -> bool:
+        return bool(getattr(self._inner, "metered", True))
+
+    async def embed(self, texts: list[str]) -> tuple[list[list[float]], dict]:
+        started = time.perf_counter()
+        vectors, usage = await self._inner.embed(texts)
+        if self.metered:  # a provider that runs on this server is never billed
+            self._record(usage, started)
+        return vectors, usage
 
 
 def _tenant(db: AsyncSession) -> uuid.UUID | None:

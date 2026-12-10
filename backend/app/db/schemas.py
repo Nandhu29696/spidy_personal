@@ -50,6 +50,7 @@ SCHEMA_OF: dict[str, str] = {
     "conversation_messages": AI,  # §12.10: becomes ai.messages
     "pending_actions": AI,
     "memory_records": AI,
+    "memory_embeddings": AI,  # created in ai by migration 0022 (ADR 0036)
     # personal (§12.5)
     "family_groups": PERSONAL,
     "family_members": PERSONAL,

@@ -56,7 +56,9 @@ PROTECTED = {"family_groups", "family_members", "documents", "tasks", "calendar_
              "invitations",  # ADR 0024
              "notification_preferences",  # ADR 0027
              "usage_records",  # ADR 0030
-             "conversations"}  # ADR 0034
+             "conversations",  # ADR 0034
+             "memory_embeddings"}  # ADR 0036
+LATER = "('conversations', 'memory_embeddings')"  # tables created after 0018
 IDENTITY = {"alembic_version", "roles", "permissions", "role_permissions"}  # outside RLS: global, fixed rows (ADR 0022, 0023)
 # Every household table keys the household as tenant_id since ADR 0019 (documents included).
 HOUSEHOLD_COLUMN = {t: "tenant_id" for t in ("family_members", "documents", "tasks", "calendar_events", "shopping_lists",
@@ -67,7 +69,7 @@ USER_COLUMN = {"reminders": "user_id", "pending_actions": "user_id", "agent_even
                "idempotency_keys": "user_id", "notifications": "user_id",
                "users": "id", "devices": "user_id", "refresh_tokens": "user_id", "passkeys": "user_id",
                "webauthn_challenges": "user_id", "notification_preferences": "user_id", "usage_records": "user_id",
-               "conversations": "user_id"}
+               "conversations": "user_id", "memory_embeddings": "owner_user_id"}
 
 
 async def _grant_app_role() -> None:
@@ -194,11 +196,12 @@ async def test_schema_move_down_and_up_keeps_rows_policies_and_grants(pg) -> Non
         async with admin.connect() as conn:
             docs = (await conn.execute(text("SELECT count(*) FROM documents WHERE tenant_id = :h"),
                                        {"h": owner.hid})).scalar()
-            # Tables made after 0018 (conversations: 0021) go with a downgrade to 0017; not counted.
+            # Tables made after 0018 (conversations: 0021, memory_embeddings: 0022) go with a
+            # downgrade to 0017; not counted.
             policies = (await conn.execute(text(
-                "SELECT count(*) FROM pg_policies WHERE tablename <> 'conversations'"))).scalar()
+                f"SELECT count(*) FROM pg_policies WHERE tablename NOT IN {LATER}"))).scalar()
             forced = (await conn.execute(text(
-                "SELECT count(*) FROM pg_class WHERE relforcerowsecurity AND relname <> 'conversations'"))).scalar()
+                f"SELECT count(*) FROM pg_class WHERE relforcerowsecurity AND relname NOT IN {LATER}"))).scalar()
         return docs, policies, forced
 
     def alembic(*argv: str) -> None:
@@ -217,7 +220,7 @@ async def test_schema_move_down_and_up_keeps_rows_policies_and_grants(pg) -> Non
     alembic("upgrade", "head")
     assert await state() == before
     alembic("check")
-    await _grant_app_role()  # 0021 made conversations again
+    await _grant_app_role()  # 0021 and 0022 made their tables again
     # The app role still reads its own household, and only that, under RLS.
     async with _scoped(app_engine, uid, owner.hid) as conn:
         assert (await conn.execute(text("SELECT count(*) FROM documents"))).scalar() == before[0]
@@ -653,6 +656,7 @@ async def test_separate_worker_role(pg) -> None:
         for denied in ("SELECT email FROM users", "SELECT count(*) FROM devices", "SELECT count(*) FROM refresh_tokens",
                        "SELECT count(*) FROM tasks", "SELECT count(*) FROM expenses", "SELECT count(*) FROM memory_records",
                        "SELECT count(*) FROM conversation_messages", "SELECT count(*) FROM conversations",
+                       "SELECT count(*) FROM memory_embeddings",
                        "SELECT response_body FROM idempotency_keys",
                        "UPDATE documents SET expiry_date = expiry_date", "UPDATE family_groups SET name = name",
                        "DELETE FROM jobs", "DELETE FROM notifications"):
@@ -1009,3 +1013,48 @@ async def test_data_key_rotation_under_forced_rls(pg, monkeypatch) -> None:
     monkeypatch.setattr(fieldcrypt, "key_ring", lambda: KeyRing(new))
     for o in (a, b):
         assert {i: (await o.get(o.h(f"/documents/{i}"))).json()["number"] for i in before[o.hid]} == before[o.hid]
+
+
+async def test_memory_embeddings_under_rls(pg) -> None:
+    """ADR 0036: a memory's vectors are its owner's alone, even inside the
+    household; recall writes them as the app role; forget-all removes them."""
+    from app.providers.embeddings import MockEmbeddings, set_embedding_provider
+
+    client, app_engine, admin = pg
+    a, c = await _owner(client, "vec-a"), await _owner(client, "vec-c")
+    a_user, c_user = await _user_id(a), await _user_id(c)
+    assert (await a.send("PUT", "/api/v1/me/consents/memory_long_term", {"granted": True})).status_code == 200
+    for content in ("Adam's school ends at 14:30", "Lina prefers Arabic reminders"):
+        assert (await a.send("POST", a.h("/memories"), {"content": content})).status_code == 201
+    set_embedding_provider(MockEmbeddings())
+    app.dependency_overrides[get_llm_provider] = lambda: ScriptedLLM([LLMResponse(text="14:30.", tool_calls=[])])
+    turn = await a.send("POST", a.h("/agent/messages"), {"text": "When does school end?"})
+    assert turn.status_code == 200, turn.text
+    async with admin.connect() as conn:
+        assert (await conn.execute(text("SELECT count(*) FROM memory_embeddings WHERE owner_user_id = :u"),
+                                   {"u": a_user})).scalar() == 2
+    async with _scoped(app_engine, a_user, a.hid) as conn:
+        assert (await conn.execute(text("SELECT count(*) FROM memory_embeddings"))).scalar() == 2
+
+    # Another adult in A's household: the vectors stay A's.
+    async with admin.begin() as conn:
+        await conn.execute(text(
+            "INSERT INTO memberships (id, tenant_id, user_id, role_id, member_id, status) "
+            "SELECT :id, :h, :u, r.id, m.id, 'active' FROM roles r, family_members m "
+            "WHERE r.code = 'adult' AND m.tenant_id = :h AND m.full_name = 'Lina Haddad'"),
+            {"id": str(uuid.uuid4()), "h": a.hid, "u": c_user})
+    async with _scoped(app_engine, c_user, a.hid) as conn:
+        assert (await conn.execute(text("SELECT count(*) FROM memory_embeddings"))).scalar() == 0
+    with pytest.raises(Exception) as refused:
+        async with _scoped(app_engine, c_user, a.hid) as conn:
+            await conn.execute(text(
+                "INSERT INTO memory_embeddings (id, memory_id, tenant_id, owner_user_id, model, dims, content_hash, vector) "
+                "SELECT :id, m.id, m.tenant_id, :owner, 'x', 1, 'h', '[1]' FROM memory_records m LIMIT 1"),
+                {"id": str(uuid.uuid4()), "owner": a_user})
+    assert "row-level security" in str(refused.value).lower()
+
+    # Forget-all (L3) takes the vectors with the memories.
+    action = (await a.send("POST", a.h("/memories/forget-all"))).json()
+    assert (await a.approve(action)).json()["action"]["status"] == "executed"
+    async with admin.connect() as conn:
+        assert (await conn.execute(text("SELECT count(*) FROM memory_embeddings"))).scalar() == 0

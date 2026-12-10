@@ -27,7 +27,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.deps import get_current_user
 from app.core.problems import ProblemException
-from app.core.time import utcnow
+from app.compliance.service import UAE_TZ
+from app.core.time import as_aware_utc, utcnow
 from app.db.membership import first_household_id
 from app.db.models.compliance import Conversation, ConversationMessage, FamilyGroup
 from app.db.models.device import Device
@@ -89,7 +90,8 @@ async def open_conversation(db: AsyncSession, user_id: uuid.UUID, first_text: st
 
 
 def _iso(value: datetime | None) -> str | None:
-    return value.isoformat() if value else None
+    """UAE time, as the household routes give it, so the app's dates are Dubai days."""
+    return as_aware_utc(value).astimezone(UAE_TZ).isoformat() if value else None
 
 
 async def _list(db: AsyncSession, user_id: uuid.UUID, limit: int, tenant_id: uuid.UUID | None = None,

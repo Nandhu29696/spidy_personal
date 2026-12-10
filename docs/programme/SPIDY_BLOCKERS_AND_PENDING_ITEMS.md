@@ -26,6 +26,7 @@
 | W59 | Data gate | Synthetic data everywhere | The gate | **You:** your 10 Dec 2026 decision keeps Render and Neon, so the gate stays open and only synthetic data is used. Real voice recordings are covered by this gate |
 | W60 | Local clean-up | None (Claude does not read your `.env`) | A 32-byte JWT secret; delete `D:/spidy-venvs` | **You** |
 | W72 | Personal voice cloning | Decisions approved 10 Dec 2026 (ADR 0025). V1 and V2 with a fake provider and synthetic audio, after Priority 1 and 2 | V3 onwards | **You:** an ElevenLabs account (paid) before V3; the data gate before any real voice |
+| W34 | Memory embeddings | Recall by keywords and vectors, stored vectors, the Azure client tested against a stand-in (ADR 0036) | pgvector and full-text indexes (DIS-15); a real embeddings call | **You:** an Azure OpenAI resource in UAE North (paid) and its key, set as `SPIDY_EMBEDDINGS_PROVIDER=azure` with the endpoint and key; whether pgvector is enabled on Neon. Locally, pgvector would have to be installed under C:/Program Files/PostgreSQL |
 | W73 | Back up the Render `SPIDY_DATA_KEY` | The tool and runbook (ADR 0026) | Recording the backup and proving it | **You:** `docs/ops/DATA_KEY_RUNBOOK.md` section 1; Claude does not handle the key |
 
 ## Items that need a decision before they start
@@ -33,6 +34,6 @@
 | Item | Decision | Proposal |
 |---|---|---|
 | W27, production part | A Redis instance (a paid resource) | Build and test with fakeredis now; you choose the provider later |
-| W34 on Neon | Whether pgvector is enabled | Check in the Neon console; the code falls back to keyword search |
+| W34 on Neon | Whether pgvector is enabled | Check in the Neon console; until then vectors are JSON compared in code (DIS-15) |
 | W36 live runs | Using the Gemini key for eval runs | Run only when you say so |
 | W37, W38 | Changes near the competition branch | Wait until after 15 Dec 2026 |

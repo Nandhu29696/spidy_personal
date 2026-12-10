@@ -54,6 +54,17 @@ class Settings(BaseSettings):
     ai_monthly_actions: int = 600
     ai_monthly_budget_usd: float = 5.0
 
+    # Embeddings for memory recall (§7.6; ADR 0036). "off": keyword recall
+    # only. "azure": Azure OpenAI text-embedding-3-small (UAE North in the
+    # blueprint), not yet run against Azure. "mock": a word-hashing MOCK for
+    # tests and local checks, never for users.
+    embeddings_provider: Literal["off", "azure", "mock"] = "off"
+    azure_openai_endpoint: str | None = None
+    azure_openai_api_key: str | None = None
+    azure_embeddings_deployment: str = "text-embedding-3-small"
+    azure_openai_api_version: str = "2024-10-21"
+    embeddings_timeout_seconds: float = 10.0
+
     # Comma-separated browser origins allowed to call the API (the Expo web
     # apps when they are not served from this backend), e.g.
     # "http://localhost:8081,https://spidy-personal.example". Empty = same origin only.
