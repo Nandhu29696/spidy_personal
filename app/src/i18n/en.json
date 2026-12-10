@@ -122,7 +122,8 @@
       "prepare_renewal_pack": "Renewal pack"
     },
     "approvePasskey": "Approve with a passkey",
-    "passkeyCheck": "Passkey check on this device"
+    "passkeyCheck": "Passkey check on this device",
+    "needsConnection": "Approving needs a connection."
   },
   "readiness": {
     "title": "Family documents",
@@ -269,7 +270,6 @@
     "newChat": "New chat",
     "showChats": "Chats",
     "back": "Back to the chat",
-    "loadingChats": "Loading your chats…",
     "noChats": "No chats yet. What you ask SPIDY is kept here, for you only.",
     "messages": {
       "one": "{n} message",
@@ -281,7 +281,9 @@
     "deleteConfirm": "Delete this chat and its messages? This cannot be undone. Saved memories and approvals stay.",
     "deleted": "Chat deleted.",
     "openFailed": "That chat could not be opened.",
-    "deleteFailed": "That chat could not be deleted."
+    "deleteFailed": "That chat could not be deleted.",
+    "needsConnection": "Chat needs a connection.",
+    "listFailed": "Your chats could not be loaded."
   },
   "vault": {
     "title": "Documents",
@@ -582,8 +584,7 @@
       "push": "Push notifications (needs a push service set up).",
       "scans": "Keeping document photos (needs the UAE storage vault).",
       "beta": "Real family data and a closed beta: after UAE hosting and encryption are in place. Everything here is synthetic."
-    },
-    "loading": "Loading…"
+    }
   },
   "notif": {
     "title": "Notifications",
@@ -702,5 +703,28 @@
       "adult": "You see your own records and, if you are linked to a family member, their documents; plus shared tasks, lists, the calendar and spending.",
       "viewer": "You see the chores assigned to you and the shopping list, and you can tick items off."
     }
+  },
+  "state": {
+    "loading": "Loading",
+    "offline": "You're offline. You're seeing what was already loaded; changes need a connection.",
+    "backOnline": "Back online"
+  },
+  "sheet": {
+    "title": "Approval needed",
+    "close": "Close",
+    "open": "Review: {title}",
+    "who": "Who this affects: {who}",
+    "whoYou": "you",
+    "whoHousehold": "everyone in your household",
+    "whoInvited": "the account you invite",
+    "timeLeft": "Expires in {time}",
+    "stepUp": "Confirm it's you",
+    "stepUpBody": "Use your passkey: fingerprint, face or device PIN.",
+    "done": "Approved. SPIDY carried it out.",
+    "donePack": "Approved. SPIDY prepared the pack.",
+    "declined": "Declined. Nothing was changed.",
+    "failed": "Not approved. Nothing was changed.",
+    "expired": "Expired. Ask SPIDY again to prepare a new one.",
+    "tryAgain": "Try again"
   }
 }

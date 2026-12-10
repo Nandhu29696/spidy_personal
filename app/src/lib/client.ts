@@ -2,6 +2,7 @@ import { sha256 } from "@noble/hashes/sha256";
 import { bytesToHex, randomBytes, utf8ToBytes } from "@noble/hashes/utils";
 
 import { base64, DeviceKey, KeyValueStore } from "./keys";
+import { setOnline } from "./network";
 import { createPasskey, getPasskey, stepUpHeader } from "./passkey";
 import type { ActionResult, AgentReply, AiUsage, Briefing, ConversationSummary, ConversationThread, Extraction, HouseholdSummary, NotificationPage, NotificationStreamEvent, Overview, PendingAction, TraceStep } from "./types";
 
@@ -442,7 +443,7 @@ export class SpidyClient {
     if (o.signed) Object.assign(headers, await this.signedHeaders(method, fullPath.split("?")[0], text));
     if (o.idempotencyKey) headers["Idempotency-Key"] = o.idempotencyKey;
     if (o.headers) Object.assign(headers, o.headers);
-    const r = await fetch(this.opts.baseUrl + fullPath, { method, headers, body: body === undefined ? undefined : text, signal: o.signal });
+    const r = await reach(fetch(this.opts.baseUrl + fullPath, { method, headers, body: body === undefined ? undefined : text, signal: o.signal }));
     if (r.status === 401 && !retried && (await this.refreshTokens())) return this.raw(method, path, body, o, true);
     if (r.status === 401) {
       await this.signOut();
@@ -476,11 +477,23 @@ export class SpidyClient {
   }
 
   private post(path: string, body: unknown): Promise<Response> {
-    return fetch(`${this.opts.baseUrl}/api/v1${path}`, {
+    return reach(fetch(`${this.opts.baseUrl}/api/v1${path}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
-    });
+    }));
+  }
+}
+
+/** Notes whether SPIDY answered (any response) or could not be reached (no response; not a cancel). */
+async function reach(request: Promise<Response>): Promise<Response> {
+  try {
+    const r = await request;
+    setOnline(true);
+    return r;
+  } catch (e: any) {
+    if (e?.name !== "AbortError") setOnline(false);
+    throw e;
   }
 }
 

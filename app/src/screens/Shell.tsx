@@ -6,7 +6,7 @@ import { Pressable, View } from "react-native";
 
 import { useI18n } from "../i18n";
 import type { useDesk } from "../lib";
-import { ApprovalCard, Icon, IconName, Orb, styles, T, useTheme } from "../ui";
+import { ApprovalCard, Icon, IconName, OfflineBanner, Orb, styles, T, useTheme } from "../ui";
 import { useWide } from "./kit";
 
 export type Tab = "home" | "chat" | "docs" | "plan" | "money" | "more";
@@ -89,7 +89,10 @@ export function Shell({ tab, setTab, pendingCount, tabs, children }: {
           {nav}
         </View>
       ) : null}
-      <View key="screen" style={{ flex: 1 }}>{children}</View>
+      <View key="screen" style={{ flex: 1 }}>
+        <OfflineBanner />
+        {children}
+      </View>
       {wide ? null : (
         <View accessibilityRole="tablist" style={[styles.row, { borderTopWidth: 1, borderTopColor: t.line, backgroundColor: t.panel, paddingHorizontal: 4, paddingTop: 6, paddingBottom: 10, gap: 0 }]}>
           {nav}

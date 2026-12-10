@@ -7,7 +7,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
 import { useI18n } from "../i18n";
-import { Button, CommandBar, Icon, IconButton, Orb, styles, T, Tag, TraceTimeline, useTheme, WorkflowGraph } from "../ui";
+import { Button, CommandBar, Icon, IconButton, Orb, Skeleton, styles, T, Tag, TraceTimeline, useTheme, WorkflowGraph } from "../ui";
+import { useOnline } from "../lib";
 import { canListen, listenOnce } from "../home/voice";
 import { Bell, ConfirmInline, Empty, ErrorLine, useToast, useWide } from "./kit";
 import { Approvals, Desk } from "./Shell";
@@ -55,8 +56,8 @@ function ChatList({ desk, onOpened }: { desk: Desk; onOpened?: () => void }) {
           onPress={() => { desk.newThread(); onOpened?.(); }} />
       </View>
       <T size={12} muted>{tr("chat.chatsNote")}</T>
-      <ErrorLine text={error} />
-      {list === null ? <T size={13} muted>{tr("chat.loadingChats")}</T>
+      <ErrorLine text={error ?? (desk.chatsFailed ? tr("chat.listFailed") : null)} />
+      {list === null ? <Skeleton shape="rows" count={3} />
         : !list.length ? <Empty icon="chat-bubble-outline" text={tr("chat.noChats")} />
         : list.map((c, k) => {
           const selected = desk.thread === c.id;
@@ -91,6 +92,7 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
   const [listening, setListening] = useState(false);
   const [showGraph, setShowGraph] = useState(false);
   const [showList, setShowList] = useState(false);
+  const online = useOnline();
   const scroller = useRef<any>(null);
   const running = desk.runState === "running";
   const { startChat } = desk;
@@ -112,7 +114,7 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
 
   const conversation = (
     <View style={{ gap: 12 }}>
-      {!desk.messages.length ? (
+      {desk.threadLoading && !desk.messages.length ? <Skeleton shape="bubbles" count={4} /> : !desk.messages.length ? (
         <View style={{ backgroundColor: t.panel, borderColor: t.line, borderWidth: 1, borderRadius: 20, padding: 18, gap: 8 }}>
           <View style={[styles.row, { gap: 8 }]}>
             <Orb size={22} />
@@ -175,7 +177,7 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
 
   const composer = (
     <CommandBar onSubmit={desk.run} busy={running} suggestions={i18n.list("chat.suggestions")} onMic={mic} listening={listening}
-      placeholder={tr("chat.placeholder")} />
+      placeholder={tr("chat.placeholder")} disabledNote={online ? undefined : tr("chat.needsConnection")} />
   );
 
   return (

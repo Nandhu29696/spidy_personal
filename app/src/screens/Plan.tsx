@@ -7,7 +7,7 @@ import { Pressable, View } from "react-native";
 
 import { useI18n } from "../i18n";
 import type { CalendarItem, FamilyMember, HouseholdTask, ShoppingListT, SpidyClient } from "../lib";
-import { Button, Card, Chip, Icon, IconName, styles, T, Tag, useTheme } from "../ui";
+import { Button, Card, Chip, Icon, IconName, Skeleton, styles, T, Tag, useTheme } from "../ui";
 import { ConfirmInline, Empty, ErrorLine, Field, money, Row, Screen, Segments, todayIso, useLoad, useUndo, useWide } from "./kit";
 import { Approvals, Desk } from "./Shell";
 
@@ -101,6 +101,7 @@ function TaskList({ client, hid, kinds, members, changes, bills, can }: {
         right={bills && rows.length ? <T w={700} size={13} muted>{money(total)}</T> : undefined}>
         {bills ? <T size={13} muted>{tr("plan.billsNote")}</T> : null}
         <ErrorLine text={tasks.error} />
+        {tasks.loading && !tasks.data ? <Skeleton shape="rows" count={4} /> : null}
         {!tasks.loading && !rows.length ? <Empty icon="inbox" text={tr("plan.none")} /> : null}
         <View>
           {rows.map((x, k) => (
@@ -202,6 +203,7 @@ function Shopping({ client, hid, changes, can }: { client: SpidyClient; hid: str
     <Card title={list?.name ?? tr("plan.shoppingTitle")} icon="shopping-cart"
       right={list ? <Tag label={tr("plan.sharedList")} color={t.violet} tint={t.violetTint} icon="group" /> : undefined}>
       <ErrorLine text={lists.error ?? error} />
+      {lists.loading && !lists.data ? <Skeleton shape="rows" count={4} /> : null}
       {!lists.loading && !list ? <Empty icon="shopping-cart" text={tr("plan.noList")} /> : null}
       <View>
         {(list?.items ?? []).map((i, k) => (
@@ -270,6 +272,7 @@ function Calendar({ client, hid, members, changes, can }: { client: SpidyClient;
       <Card title={tr("plan.calendarTitle")} icon="calendar-month">
         <T size={13} muted>{tr("plan.calendarNote")}</T>
         <ErrorLine text={cal.error} />
+        {cal.loading && !cal.data ? <Skeleton shape="lines" count={5} /> : null}
         {!cal.loading && !items.length ? <Empty icon="event-available" text={tr("plan.noEvents")} /> : null}
         {days.map((d) => (
           <View key={d} style={{ gap: 2 }}>

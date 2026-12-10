@@ -1,8 +1,8 @@
-import { Briefing, CalendarItem, MemberOverview, SpidyClient, useDesk, useSession } from "../lib";
+import { Briefing, CalendarItem, MemberOverview, SpidyClient, useDesk, useOnline, useSession } from "../lib";
 import { I18n, useI18n } from "../i18n";
 import {
   ApprovalCard, Avatar, Button, Card, CommandBar, Icon, IconButton, Orb, readiness, ReadinessRing, ResultCard, ScanPanel,
-  SignInCard, StarPattern, Status, styles, T, Timeline90, TraceTimeline, useTheme, Wordmark, WorkflowGraph,
+  SignInCard, Skeleton, StarPattern, Status, styles, T, Timeline90, TraceTimeline, useTheme, Wordmark, WorkflowGraph,
 } from "../ui";
 import * as Clipboard from "expo-clipboard";
 import React, { useEffect, useState } from "react";
@@ -99,6 +99,7 @@ function UpNext({ client, hid, changes, onOpen }: { client: SpidyClient; hid: st
   const items = (cal.data?.items ?? []).slice(0, 6);
   return (
     <Card title={tr("home.upNext")} icon="calendar-month" right={<Button small kind="quiet" label={tr("home.openPlan")} onPress={onOpen} />}>
+      {cal.loading && !cal.data ? <Skeleton shape="rows" count={3} /> : null}
       {!cal.loading && !items.length ? <Empty icon="event-available" text={tr("plan.noEvents")} /> : null}
       <View>
         {items.map((i, k) => (
@@ -149,6 +150,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
     if (readAloud && desk.reply) speak(desk.reply);
   }, [desk.reply]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const online = useOnline();
   const people = desk.overview?.members ?? [];
   const me = people.find((p) => p.relationship === "self");
   const home = desk.overview?.household;
@@ -273,7 +275,8 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
         <Orb size={24} />
         <T w={800} size={17} style={{ flex: 1 }} accessibilityRole="header">{tr("ask.title")}</T>
       </View>
-      <CommandBar onSubmit={desk.run} busy={desk.runState === "running"} suggestions={i18n.list("ask.suggestions")} onMic={mic} listening={listening} />
+      <CommandBar onSubmit={desk.run} busy={desk.runState === "running"} suggestions={i18n.list("ask.suggestions")} onMic={mic} listening={listening}
+        disabledNote={online ? undefined : tr("chat.needsConnection")} />
       {desk.reply ? (
         <View style={{ backgroundColor: t.panel2, borderRadius: 18, borderTopStartRadius: 6, padding: 14, gap: 6, borderWidth: 1, borderColor: t.line }}>
           <View style={[styles.row, { gap: 6 }]}>
@@ -299,11 +302,13 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
 
   const family = (
     <Card title={tr("family.title")} icon="family-restroom">
-      <FamilyWallet
-        people={people}
-        onPlan={(name) => desk.run(`What should ${name.split(" ")[0]} renew first, and why?`)}
-        onPrepare={(name) => desk.run(`Sort out ${name.split(" ")[0]}'s renewals for me`)}
-      />
+      {!desk.loaded ? <Skeleton shape="tiles" count={3} /> : (
+        <FamilyWallet
+          people={people}
+          onPlan={(name) => desk.run(`What should ${name.split(" ")[0]} renew first, and why?`)}
+          onPrepare={(name) => desk.run(`Sort out ${name.split(" ")[0]}'s renewals for me`)}
+        />
+      )}
     </Card>
   );
 

@@ -6,7 +6,7 @@ import { View } from "react-native";
 
 import { useI18n } from "../i18n";
 import type { SpidyClient, VaultDocument } from "../lib";
-import { Avatar, Button, Card, Chip, Icon, ScanPanel, Status, styles, T, Tag, useTheme } from "../ui";
+import { Avatar, Button, Card, Chip, Icon, ScanPanel, Skeleton, Status, styles, T, Tag, useTheme } from "../ui";
 import { ConfirmInline, Empty, ErrorLine, Field, Row, Screen, Segments, useLoad, useToast, useWide } from "./kit";
 import { Approvals, Desk } from "./Shell";
 
@@ -131,6 +131,7 @@ export function VaultScreen({ client, desk, deviceNote }: { client: SpidyClient;
       </View>
       <ErrorLine text={docs.error} />
       {!hid ? <Empty icon="family-restroom" text={tr("family.empty")} /> : null}
+      {hid && docs.loading && !docs.data ? <Skeleton shape="rows" count={5} /> : null}
       {hid && !docs.loading && !shown.length ? <Empty icon="search-off" text={tr("vault.none")} /> : null}
       <View>
         {shown.map((d, k) => (

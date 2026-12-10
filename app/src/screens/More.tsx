@@ -12,7 +12,7 @@ import { Platform, Pressable, Switch, View } from "react-native";
 import { useI18n } from "../i18n";
 import { isPasskeyCancel, passkeysAvailable } from "../lib";
 import type { ConsentState, FamilyMember, HouseholdAccessRow, Invitation, InvitationPreview, Memory, PendingAction, SpidyClient } from "../lib";
-import { Avatar, Button, Card, Chip, Icon, styles, T, Tag, useTheme } from "../ui";
+import { Avatar, Button, Card, Chip, Icon, Skeleton, styles, T, Tag, useTheme } from "../ui";
 import { ConfirmInline, Empty, ErrorLine, Field, Row, Screen, useLoad, useToast, useUndo, useWide } from "./kit";
 import { AiUsage } from "./AiUsage";
 import { NotificationSettings } from "./NotificationSettings";
@@ -640,7 +640,7 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut }: {
       <Approvals desk={desk} deviceNote={deviceNote} />
       {/* Wait for the household before choosing a layout: switching layouts would
           remount the cards, and an invitation being joined would be lost. */}
-      {!desk.loaded ? <Empty icon="hourglass-empty" text={tr("more.loading")} /> : !hid ? (
+      {!desk.loaded ? <Skeleton shape="cards" count={3} /> : !hid ? (
         <>
           <Empty icon="family-restroom" text={tr("family.empty")} />
           <JoinHousehold client={client} />

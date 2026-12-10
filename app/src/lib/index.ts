@@ -1,6 +1,7 @@
 export * from "./client";
 export * from "./keys";
 export * from "./limits";
+export * from "./network";
 export * from "./passkey";
 export * from "./types";
 export * from "./platform";

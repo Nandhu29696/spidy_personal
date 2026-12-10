@@ -6,7 +6,7 @@ import { Pressable, View } from "react-native";
 
 import { useI18n } from "../i18n";
 import type { Expense, FinanceSummary, SpidyClient } from "../lib";
-import { Button, Card, Chip, Icon, IconButton, Metric, statusColor, styles, T, Tag, useTheme } from "../ui";
+import { Button, Card, Chip, Icon, IconButton, Metric, Skeleton, statusColor, styles, T, Tag, useTheme } from "../ui";
 import { Empty, ErrorLine, Field, money, Row, Screen, thisMonth, todayIso, useLoad, useUndo, useWide } from "./kit";
 import { Approvals, Desk } from "./Shell";
 
@@ -165,6 +165,7 @@ export function MoneyScreen({ client, desk, deviceNote }: { client: SpidyClient;
 
   const list = (
     <Card title={tr("money.expenses")} icon="receipt-long">
+      {expenses.loading && !expenses.data ? <Skeleton shape="rows" count={4} /> : null}
       {!expenses.loading && !(expenses.data ?? []).length ? <Empty icon="receipt-long" text={tr("money.noSpend")} /> : null}
       <View>
         {(expenses.data ?? []).map((e, k) => (

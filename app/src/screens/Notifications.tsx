@@ -10,8 +10,8 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { Pressable, ScrollView, View } from "react-native";
 
 import { I18n, useI18n } from "../i18n";
-import { SpidyError, type AppNotification, type MemberOverview, type SpidyClient } from "../lib";
-import { ApprovalCard, Button, Icon, IconButton, IconName, styles, T, useTheme } from "../ui";
+import { parseTime, SpidyError, type AppNotification, type MemberOverview, type PendingAction, type SpidyClient } from "../lib";
+import { actionSubject, ApprovalCard, ApprovalSheet, Button, Icon, IconButton, IconName, Skeleton, styles, T, Tag, useTheme } from "../ui";
 import { Empty, ErrorLine, Segments, useToast, useWide } from "./kit";
 import type { Desk, Tab } from "./Shell";
 
@@ -253,6 +253,32 @@ function NotificationRow({ n, first, onOpen }: { n: AppNotification; first: bool
 
 
 /** Screen 16. Compact: fills the screen. Expanded: a panel over the end side. */
+/** An L3/L4 approval waiting: one row that opens the ApprovalSheet (§19.19). */
+function ApprovalRow({ action, onOpen }: { action: PendingAction; onOpen: () => void }) {
+  const t = useTheme();
+  const { t: tr, rtl } = useI18n();
+  const subject = action.tool_id === "prepare_renewal_pack" ? actionSubject(action) : undefined;
+  const title = subject ? tr("approval.packFor", { name: subject }) : tr(`approval.tool.${action.tool_id}`);
+  const expires = parseTime(action.expires_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+  return (
+    <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={tr("sheet.open", { title })}
+      style={({ pressed }) => ({ borderRadius: 16, borderWidth: 1, borderColor: t.accent, backgroundColor: t.panel, padding: 14, gap: 6,
+        opacity: pressed ? 0.85 : 1 })}>
+      <View style={[styles.row, { gap: 8, flexWrap: "wrap" }]}>
+        <Tag label={tr("approval.tag", { level: action.level })} color={t.accent} tint={t.accentTint} icon="verified-user" />
+        <View style={{ flex: 1 }} />
+        <Icon name="timer" size={16} />
+        <T size={13} muted>{tr("approval.expires", { time: expires })}</T>
+      </View>
+      <View style={[styles.row, { gap: 8 }]}>
+        <T w={800} size={15} style={{ flex: 1 }}>{title}</T>
+        <Icon name={rtl ? "chevron-left" : "chevron-right"} size={22} color={t.muted} />
+      </View>
+      <T size={13} muted numberOfLines={2}>{action.spoken_summary}</T>
+    </Pressable>
+  );
+}
+
 export function NotificationsPanel({ desk, inbox, deviceNote, onClose, go }: {
   desk: Desk; inbox: Inbox; deviceNote?: string; onClose: () => void; go: (tab: Tab) => void;
 }) {
@@ -263,6 +289,8 @@ export function NotificationsPanel({ desk, inbox, deviceNote, onClose, go }: {
   const [filter, setFilter] = useState<Filter>("all");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** The L3/L4 approval open in the ApprovalSheet (C10). */
+  const [sheet, setSheet] = useState<PendingAction | null>(null);
   const shown = filter === "all" ? inbox.items : inbox.items.filter((n) => n.category === filter);
   const count = (f: Filter) => (f === "all" ? inbox.items : inbox.items.filter((n) => n.category === f)).length;
 
@@ -290,10 +318,12 @@ export function NotificationsPanel({ desk, inbox, deviceNote, onClose, go }: {
   const waiting = desk.pending.length || desk.expired.length ? (
     <View style={{ gap: 12 }}>
       <T w={800} size={12} muted label>{tr("approval.section")}</T>
-      {desk.pending.map((a) => (
+      {desk.pending.map((a) => (a.level >= 3 ? (
+        <ApprovalRow key={a.id} action={a} onOpen={() => setSheet(a)} />
+      ) : (
         <ApprovalCard key={a.id} action={a} busy={desk.busyAction === a.id} error={desk.errorFor(a.id)} deviceNote={deviceNote}
           onApprove={() => desk.decide(a, true)} onDecline={() => desk.decide(a, false)} />
-      ))}
+      )))}
       {desk.expired.map((a) => (
         <View key={a.id} accessibilityState={{ disabled: true }}
           style={{ borderRadius: 16, borderWidth: 1, borderColor: t.line, backgroundColor: t.panel2, padding: 14, gap: 4, opacity: 0.6 }}>
@@ -327,6 +357,7 @@ export function NotificationsPanel({ desk, inbox, deviceNote, onClose, go }: {
           <Segments value={filter} onChange={setFilter}
             options={FILTERS.map((f) => ({ key: f.key, icon: f.icon, label: tr(`notif.filter.${f.key}`), count: count(f.key) }))} />
           <ErrorLine text={inbox.error ?? error} />
+          {inbox.loading && !inbox.items.length ? <Skeleton shape="rows" count={4} /> : null}
           {!inbox.loading && !shown.length ? (
             <Empty icon={filter === "all" ? "done-all" : "inbox"} text={filter === "all" && !waiting ? tr("notif.caughtUp") : tr("notif.nothingHere")} />
           ) : null}
@@ -338,6 +369,10 @@ export function NotificationsPanel({ desk, inbox, deviceNote, onClose, go }: {
         <Button small kind="quiet" icon="account-tree" label={tr("notif.log")} onPress={() => { go("chat"); onClose(); }} />
         <T size={12} muted>{tr(inbox.live ? "notif.live" : "notif.polling")}</T>
       </ScrollView>
+      {sheet ? (
+        <ApprovalSheet action={sheet} wide={wide} deviceNote={deviceNote} error={desk.errorFor(sheet.id)} onClose={() => setSheet(null)}
+          decide={(approve, onStep) => desk.decide(sheet, approve, onStep)} />
+      ) : null}
     </DeskCtx.Provider>
   );
 

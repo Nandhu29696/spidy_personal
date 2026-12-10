@@ -1,4 +1,5 @@
 import { parseTime, PendingAction } from "../lib";
+import { useOnline } from "../lib/network";
 import { useI18n } from "../i18n";
 import React from "react";
 import { View } from "react-native";
@@ -93,6 +94,7 @@ function OneTapCard({ action, onApprove, onDecline, busy }: {
 }) {
   const t = useTheme();
   const { t: tr } = useI18n();
+  const online = useOnline();
   return (
     <View style={{ backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.violet, padding: 16, gap: 10 }}>
       <View style={[styles.row, { justifyContent: "space-between", flexWrap: "wrap" }]}>
@@ -104,27 +106,31 @@ function OneTapCard({ action, onApprove, onDecline, busy }: {
       <PayloadLines action={action} />
       <View style={[styles.row, { flexWrap: "wrap" }]}>
         <View style={{ flexGrow: 1 }}>
-          <Button label={tr("approval.confirm")} icon="check" onPress={onApprove} busy={busy} block />
+          <Button label={tr("approval.confirm")} icon="check" onPress={onApprove} busy={busy} disabled={!online} block />
         </View>
-        <Button label={tr("approval.notNow")} kind="ghost" onPress={onDecline} disabled={busy} />
+        <Button label={tr("approval.notNow")} kind="ghost" onPress={onDecline} disabled={busy || !online} />
       </View>
+      {!online ? <T size={13} muted>{tr("approval.needsConnection")}</T> : null}
     </View>
   );
 }
 
 /** An action SPIDY prepared and is holding until this device signs the approval. */
-export function ApprovalCard({ action, onApprove, onDecline, busy, deviceNote, error }: {
+export function ApprovalCard({ action, onApprove, onDecline, busy, deviceNote, error, bare }: {
   action: PendingAction; onApprove: () => void; onDecline: () => void; busy?: boolean; deviceNote?: string; error?: string;
+  /** Inside the ApprovalSheet: no border of its own. */
+  bare?: boolean;
 }) {
   const t = useTheme();
   const { t: tr } = useI18n();
+  const online = useOnline();
   if (action.level <= 2) return <OneTapCard action={action} onApprove={onApprove} onDecline={onDecline} busy={busy} />;
   const subject = action.tool_id === "prepare_renewal_pack" ? actionSubject(action) : undefined;
   // L4 (§10.5): approving also needs a passkey check bound to this action (ADR 0016, 0017).
   const stepUp = action.level >= 4;
   const expires = parseTime(action.expires_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
   return (
-    <View style={{ backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.accent, padding: 18, gap: 12 }}>
+    <View style={bare ? { gap: 12 } : { backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.accent, padding: 18, gap: 12 }}>
       <View style={[styles.row, { justifyContent: "space-between", flexWrap: "wrap" }]}>
         <Tag label={tr("approval.tag", { level: action.level })} color={t.accent} tint={t.accentTint} icon="verified-user" />
         <View style={[styles.row, { gap: 4 }]}>
@@ -154,10 +160,12 @@ export function ApprovalCard({ action, onApprove, onDecline, busy, deviceNote, e
       {deviceNote ? <T size={12} muted>{deviceNote}</T> : null}
       <View style={[styles.row, { flexWrap: "wrap" }]}>
         <View style={{ flexGrow: 1 }}>
-          <Button label={stepUp ? tr("approval.approvePasskey") : tr("approval.approve")} icon="fingerprint" onPress={onApprove} busy={busy} block />
+          <Button label={stepUp ? tr("approval.approvePasskey") : tr("approval.approve")} icon="fingerprint" onPress={onApprove} busy={busy}
+            disabled={!online} block />
         </View>
-        <Button label={tr("approval.decline")} kind="ghost" onPress={onDecline} disabled={busy} />
+        <Button label={tr("approval.decline")} kind="ghost" onPress={onDecline} disabled={busy || !online} />
       </View>
+      {!online ? <T size={13} muted>{tr("approval.needsConnection")}</T> : null}
       {error ? <T size={13} color={t.expired} accessibilityLiveRegion="polite">{error}</T> : null}
     </View>
   );

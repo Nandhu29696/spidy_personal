@@ -7,9 +7,9 @@ This is the running state of the engineering run. It is updated after each slice
 | | |
 |---|---|
 | Date | 11 Dec 2026 |
-| Branch | `phase-1-foundation`; slice 25 (W33) is the latest commit. Nothing is pushed |
+| Branch | `phase-1-foundation`; slice 26 (W35) is the latest commit. Nothing is pushed |
 | Stage | Engineering execution: Priority 1 done; Priority 2 under way |
-| Next slice | W35: skeletons, the offline banner and the full-screen ApprovalSheet |
+| Next slice | W34: pgvector embeddings for consented memory, with keyword search when pgvector is absent |
 | Waiting on you | Back up the Render `SPIDY_DATA_KEY` (runbook section 1); the items in `SPIDY_BLOCKERS_AND_PENDING_ITEMS.md` |
 
 ## Done in this run
@@ -45,7 +45,8 @@ These deliverables are written once the slices they describe are built, so that 
 | 22 | W24: tables in the `core`, `ai` and `personal` schemas through `search_path` (ADR 0031) | 4d3cd0e | 214 passed / 17 skipped; PostgreSQL 17 passed | Not needed (no app change) | Engine and product Alembic branches wait for `spidy_engine` |
 | 23 | W31: removing a member and deleting an account, both at L4; 30-day purge (ADR 0032) | f3a9f26 | 221 passed / 18 skipped; PostgreSQL 18 passed | 19/19 | SQLite now enforces foreign keys. Deviation DIS-13: members are deleted at once; restore is operator-only |
 | 24 | W32 rest: open a joined household (W70), role changes at L4, the owner told when an invitation is accepted (W71) (ADR 0033) | 7338855 | 228 passed / 18 skipped; PostgreSQL 18 passed | 25/25 | Approvals now load with no household of one's own; More waits for the household lookup |
-| 25 | W33: stored conversations: chat threads, memory per chat, list, open and delete (ADR 0034) | (this commit) | 234 passed / 18 skipped; PostgreSQL 18 passed | 11/11 | Mock model. Deviation DIS-14: deleting a chat has no undo. Chat titles are masked like the turns |
+| 25 | W33: stored conversations: chat threads, memory per chat, list, open and delete (ADR 0034) | a594c5f | 234 passed / 18 skipped; PostgreSQL 18 passed | 11/11 | Mock model. Deviation DIS-14: deleting a chat has no undo. Chat titles are masked like the turns |
+| 26 | W35: skeletons, the offline banner and the full-screen ApprovalSheet (ADR 0035) | (pending) | No backend change: 234 passed / 18 skipped; PostgreSQL 18 passed | 20/20 | App only. Offline copy differs from the spec (no device cache); inline approval cards stay on Home and Chat |
 
 ## Local environment notes for resuming
 

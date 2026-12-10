@@ -2,8 +2,8 @@
 
 - **Date:** 11 Dec 2026
 - **Branch:** `phase-1-foundation`, branched from `phase-2-personal-mvp` (Phase 2 ran first, ADR 0007). Nothing has been pushed.
-- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI), ADR 0014 (identity-table RLS) ADR 0015 (the notification feed in the app) ADR 0016 (passkeys and L4 step-up), ADR 0017 (passkeys in the app, export at L4), ADR 0018 (the live notification feed over SSE) ADR 0019 (family tables and `tenant_id`), ADR 0020 (the separate sign-in role), ADR 0021 (the separate worker role), ADR 0022 (household roles and memberships), ADR 0023 (role permissions), ADR 0024 (household invitations), ADR 0026 (`SPIDY_DATA_KEY` backup and rotation), ADR 0027 (notification preferences and quiet hours) ADR 0028 (the app's `Idempotency-Key`, household paths and RateLimit headers) ADR 0029 (shared state in Redis) ADR 0030 (Model Gateway metering and the monthly AI allowance), ADR 0031 (the `core`, `ai` and `personal` schemas), ADR 0032 (member removal and account deletion), ADR 0033 (the household switcher, role changes and the acceptance notice) and ADR 0034 (stored conversations). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
-- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16); 8, passkeys and L4 step-up, server side; 9, passkeys in the web app and data export at L4; 10, the live notification feed over SSE; 11, the family tables and `tenant_id` (DIS-01); 12, the separate sign-in role `spidy_personal_auth`; 13, the separate worker role `spidy_personal_worker`; 14, household roles and memberships; 15, role permissions on the household routes; 16, household invitations at L4; 17, `SPIDY_DATA_KEY` backup and rotation (tracker W29); 18, notification preferences and quiet hours (W30); 19, the app sends `Idempotency-Key` and uses the household paths, with RateLimit headers and the per-device write limit (W28); 20, shared state in Redis: nonces, rate limits and the live-feed signal (W27); 21, Model Gateway metering, cost logging and a monthly AI allowance (W26); 22, the tables moved into the `core`, `ai` and `personal` schemas (W24); 23, removing a member and deleting an account, both at L4 (W31); 24, opening a joined household, role changes at L4 and the owner told when an invitation is accepted (W32: W70, roles.manage, W71); 25, stored conversations: chat threads, memory per chat, list, open and delete (W33).
+- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI), ADR 0014 (identity-table RLS) ADR 0015 (the notification feed in the app) ADR 0016 (passkeys and L4 step-up), ADR 0017 (passkeys in the app, export at L4), ADR 0018 (the live notification feed over SSE) ADR 0019 (family tables and `tenant_id`), ADR 0020 (the separate sign-in role), ADR 0021 (the separate worker role), ADR 0022 (household roles and memberships), ADR 0023 (role permissions), ADR 0024 (household invitations), ADR 0026 (`SPIDY_DATA_KEY` backup and rotation), ADR 0027 (notification preferences and quiet hours) ADR 0028 (the app's `Idempotency-Key`, household paths and RateLimit headers) ADR 0029 (shared state in Redis) ADR 0030 (Model Gateway metering and the monthly AI allowance), ADR 0031 (the `core`, `ai` and `personal` schemas), ADR 0032 (member removal and account deletion), ADR 0033 (the household switcher, role changes and the acceptance notice), ADR 0034 (stored conversations) and ADR 0035 (skeletons, the offline banner and the approval sheet). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
+- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16); 8, passkeys and L4 step-up, server side; 9, passkeys in the web app and data export at L4; 10, the live notification feed over SSE; 11, the family tables and `tenant_id` (DIS-01); 12, the separate sign-in role `spidy_personal_auth`; 13, the separate worker role `spidy_personal_worker`; 14, household roles and memberships; 15, role permissions on the household routes; 16, household invitations at L4; 17, `SPIDY_DATA_KEY` backup and rotation (tracker W29); 18, notification preferences and quiet hours (W30); 19, the app sends `Idempotency-Key` and uses the household paths, with RateLimit headers and the per-device write limit (W28); 20, shared state in Redis: nonces, rate limits and the live-feed signal (W27); 21, Model Gateway metering, cost logging and a monthly AI allowance (W26); 22, the tables moved into the `core`, `ai` and `personal` schemas (W24); 23, removing a member and deleting an account, both at L4 (W31); 24, opening a joined household, role changes at L4 and the owner told when an invitation is accepted (W32: W70, roles.manage, W71); 25, stored conversations: chat threads, memory per chat, list, open and delete (W33); 26, skeletons, the offline banner and the approval sheet (W35).
 - **Verdict:** Phase 1 is **not finished**. The phase gate ("Before any real user data", §25.5) needs:
 
 | Gate item | State |
@@ -85,6 +85,27 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 
   Each checks the household first. The old paths stay, and the app still uses them.
 - **App:** the client's `SpidyError` now keeps `code` and `trace_id`. It sends no keys yet.
+
+## What slice 26 changed
+
+- **Tracker W35, ADR 0035** (blueprint §17.3, §17.4 C10, C20, C23; Screen 16).
+- **Skeletons:** `Skeleton` in `app/src/ui/states.tsx` (rows, cards, lines, bubbles, tiles):
+  - shown after 300 ms, on a first load only, so a quick load never flashes and a refresh keeps what is on screen;
+  - on Home, Documents, Plan, Money, Notifications, Chat (the list and the thread) and More;
+  - the blocks are hidden from screen readers, which hear one "Loading"; the pulse stops when reduced motion is on.
+- **Offline banner:** `OfflineBanner`, with the online flag in `app/src/lib/network.ts` (browser events, plus the app's own requests: a failed fetch means offline, any answer means online):
+  - under the app bar on every tab, as a polite live region; **Back online** shows for 3 s;
+  - while offline, the Chat and Home composers say they need a connection, and approval buttons are disabled with a note.
+  - The copy differs from the spec: there is no device cache yet, so the banner says what is on screen was already loaded and changes need a connection.
+- **ApprovalSheet:** `app/src/ui/sheet.tsx`. L3 and L4 approvals in Notifications are now rows that open it; L2 stays an inline card.
+  - Full screen on a phone; a centred dialog 560 wide over a backdrop when wide.
+  - Who it affects (you, the household, an invited person, or a named member) and a live countdown.
+  - States: review, the L4 passkey step, done, declined, failed with **Try again**, and expired.
+  - Focus moves to the title; Escape closes it on the web, except while it is working or asking for the passkey.
+  - `decide` in `useDesk` now reports what happened (approved, declined, failed, cancelled) and when it is asking for the passkey.
+- **Deviations** (ADR 0035): inline approval cards stay on Home and Chat; there is no mock-up of the phone's own biometric prompt; crossing 900 px closes the sheet; failures show no Details or trace id yet.
+- **Backend:** no change.
+- **Not yet:** a device cache for offline reading; the phone check.
 
 ## What slice 25 changed
 
@@ -473,6 +494,20 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
   - `POST /notifications/{id}/read`, device-signed
 
 ## Tests as run on 11 Dec 2026
+
+- **After slice 26:**
+  - **Backend:** no change in this slice, so the counts after slice 25 stand: SQLite 234 passed, 18 skipped; PostgreSQL 17, 18 passed.
+  - **App:** `npx tsc --noEmit` passes; the English and Arabic files have the same keys.
+  - **Web check, 11 Dec 2026** (Chrome, synthetic data, a MOCK model that proposes a renewal pack): 20/20. It covered:
+    - Needs your OK lists the L3 approval as a row; the row opens the sheet, which says who it affects and counts down, and the countdown moves;
+    - focus moves to the sheet's title; wide, it is a centred dialog about 560 wide; Escape closes it;
+    - approving in the sheet shows Done, and the pack ran once;
+    - offline: the banner shows under the app bar, Chat says it needs a connection and will not send, **Back online** shows and goes after 3 s;
+    - a slow first load of Plan shows a skeleton labelled Loading, with its blocks hidden from screen readers;
+    - compact: the sheet is full screen; an L4 export says it affects you, asks for the passkey and is approved with a virtual passkey;
+    - Arabic: an L3 sheet naming the member, declined, saying nothing was changed;
+    - no page errors.
+  - **Not run:** the phone check, including TalkBack on the sheet.
 
 - **After slice 25:**
   - **Backend (SQLite):** 234 passed, 18 skipped. The new `tests/test_conversations.py` has 6 tests:

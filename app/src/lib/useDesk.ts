@@ -26,6 +26,9 @@ export interface ChatMessage {
   failed?: boolean;
 }
 
+/** How an approval ended (the ApprovalSheet shows each). */
+export type Outcome = "approved" | "declined" | "failed" | "cancelled";
+
 export type RunState = "idle" | "running" | "waiting" | "done" | "failed" | "declined" | "retake";
 
 /** All the live state of a SPIDY desk (Business or Personal): the current run's trace, the
@@ -59,6 +62,9 @@ export function useDesk(client: SpidyClient) {
   const [conversations, setConversations] = useState<ConversationSummary[] | null>(null);
   const [thread, setThreadState] = useState<string | null>(null);
   const threadRef = useRef<string | null>(null);
+  /** A stored chat is being opened (Chat shows a skeleton of the thread). */
+  const [opening, setOpening] = useState(false);
+  const [chatsFailed, setChatsFailed] = useState(false);
   const setThread = (id: string | null) => {
     threadRef.current = id;
     setThreadState(id);
@@ -111,9 +117,16 @@ export function useDesk(client: SpidyClient) {
   }, [client]);
 
   const loadConversations = useCallback(async () => {
-    const list = await client.conversations();
-    setConversations(list);
-    return list;
+    try {
+      const list = await client.conversations();
+      setConversations(list);
+      setChatsFailed(false);
+      return list;
+    } catch (e) {
+      setConversations((cur) => cur ?? []);
+      setChatsFailed(true);
+      throw e;
+    }
   }, [client]);
 
   const run = useCallback(async (text: string) => {
@@ -162,7 +175,9 @@ export function useDesk(client: SpidyClient) {
     }
   }, [client, pollLive, refreshAll, loadConversations, tr]);
 
-  const decide = useCallback(async (action: PendingAction, approve: boolean) => {
+  /** Approves or declines; says how it ended, and (for the ApprovalSheet) when the passkey prompt is up. */
+  const decide = useCallback(async (action: PendingAction, approve: boolean,
+    onStep?: (step: "stepUp" | "signing") => void): Promise<Outcome> => {
     setBusyAction(action.id);
     setApprovalError(null);
     try {
@@ -171,34 +186,39 @@ export function useDesk(client: SpidyClient) {
         let stepUp: string | undefined;
         if (action.level >= 4) {
           if (!passkeysAvailable()) throw new SpidyError(tr("passkey.needBrowser"), 0, "passkey_unavailable");
+          onStep?.("stepUp");
           stepUp = await client.stepUp(action.id);
         }
+        onStep?.("signing");
         const res = await client.approve(action.id, action.payload_hash, stepUp);
         const erase = action.tool_id === "account_delete" && res.action?.status === "executed" ? res.action.result?.erase_on : null;
         if (erase) {
           // Closed at once on the server (ADR 0032): leave, and say when it is erased.
           await client.signOut(tr("account.closed", { date: `${date(erase, false)} ${String(erase).slice(0, 4)}` }));
-          return;
+          return "approved";
         }
         setSteps((cur) => merge(cur, res.trace ?? []));
         setReply(res.result_spoken_hint ?? tr("ask.done"));
         setMessages((m) => [...m, { role: "spidy", text: res.result_spoken_hint ?? tr("ask.done") }]);
-        setRunState("done");
-      } else {
-        await client.decline(action.id);
-        setReply(tr("ask.declined"));
-        setRunState("declined");
+        const ran = !res.action?.status || res.action.status === "executed";
+        if (!ran) setApprovalError({ id: action.id, text: res.result_spoken_hint ?? tr("ask.approvalFailed") });
+        setRunState(ran ? "done" : "failed");
+        return ran ? "approved" : "failed";
       }
+      await client.decline(action.id);
+      setReply(tr("ask.declined"));
+      setRunState("declined");
+      return "declined";
     } catch (e: any) {
       const text = isPasskeyCancel(e) ? tr("passkey.cancelled")
         : e?.code === "passkey_required" ? tr("passkey.addFirst")
         : e?.code === "step_up_invalid" ? tr("passkey.stepUpFailed")
         : e?.message ?? tr("ask.approvalFailed");
       setApprovalError({ id: action.id, text });
-      if (!isPasskeyCancel(e)) {
-        setReply(text);
-        setRunState("failed");
-      }
+      if (isPasskeyCancel(e)) return "cancelled";
+      setReply(text);
+      setRunState("failed");
+      return "failed";
     } finally {
       setBusyAction(null);
       setChanges((n) => n + 1);
@@ -215,7 +235,13 @@ export function useDesk(client: SpidyClient) {
   /** Shows a stored chat: its turns replace the screen's messages. */
   const openThread = useCallback(async (id: string) => {
     if (running.current) return;
-    const found = await client.conversation(id);
+    setOpening(true);
+    let found;
+    try {
+      found = await client.conversation(id);
+    } finally {
+      setOpening(false);
+    }
     setThread(found.id);
     setMessages(found.messages.map((m) => ({ role: m.role === "you" ? "user" : "spidy", text: m.text })));
     setSteps([]);
@@ -275,7 +301,7 @@ export function useDesk(client: SpidyClient) {
 
   return {
     overview, briefing, household, households, can, loaded, pending, expired, done, audit, steps, runState, setRunState, reply, meta, busyAction, metrics,
-    conversations, thread, startChat, openThread, newThread, removeThread,
+    conversations, thread, chatsFailed, threadLoading: opening || (conversations === null && !chatsFailed && thread === null), startChat, openThread, newThread, removeThread,
     run, decide, seed, errorFor: (id: string) => (approvalError?.id === id ? approvalError.text : undefined), refreshAll, showRun, setReply, messages, transport, loadActions, changes, bump: () => setChanges((n) => n + 1),
   };
 }
