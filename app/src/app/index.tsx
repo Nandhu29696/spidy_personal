@@ -1,4 +1,4 @@
-import { Briefing, MemberOverview, useDesk, useSession } from "../lib";
+import { Briefing, CalendarItem, MemberOverview, SpidyClient, useDesk, useSession } from "../lib";
 import { I18n, useI18n } from "../i18n";
 import {
   ApprovalCard, Avatar, Button, Card, CommandBar, Icon, IconButton, Orb, readiness, ReadinessRing, ResultCard, ScanPanel,
@@ -10,6 +10,13 @@ import { ActivityIndicator, Linking, Platform, ScrollView, useWindowDimensions, 
 
 import { FamilyWallet, sortMembers } from "../home/Family";
 import { canListen, listenOnce, speak } from "../home/voice";
+import { ChatScreen } from "../screens/Chat";
+import { Empty, money, Row, ToastHost, useLoad } from "../screens/kit";
+import { MoneyScreen } from "../screens/Money";
+import { MoreScreen } from "../screens/More";
+import { PlanScreen } from "../screens/Plan";
+import { Desk, Shell, Tab } from "../screens/Shell";
+import { VaultScreen } from "../screens/Vault";
 
 const PERSONAL_DOC_TYPES = [
   "passport", "residence_visa", "emirates_id", "health_insurance", "driving_licence",
@@ -30,7 +37,52 @@ export default function Home() {
   if (!session.signedIn) {
     return <SignInCard title={tr("app.name")} subtitle={tr("signin.subtitle")} footnote={tr("signin.footnote")} onSignIn={session.signIn} />;
   }
-  return <HomeScreen />;
+  return <SignedIn />;
+}
+
+/** Signed in: one shared desk (runs, approvals, records) behind the rail or bottom bar. */
+function SignedIn() {
+  const { client, signOut } = useSession();
+  const { t: tr } = useI18n();
+  const desk = useDesk(client);
+  const [tab, setTab] = useState<Tab>("home");
+  const deviceNote = client.keyIsHardwareBacked ? undefined : tr("approval.softKey");
+  const props = { client, desk, deviceNote };
+  return (
+    <ToastHost>
+      <Shell tab={tab} setTab={setTab} pendingCount={desk.pending.length}>
+        {tab === "home" ? <HomeScreen desk={desk} go={setTab} /> : null}
+        {tab === "chat" ? <ChatScreen desk={desk} deviceNote={deviceNote} /> : null}
+        {tab === "docs" ? <VaultScreen {...props} /> : null}
+        {tab === "plan" ? <PlanScreen {...props} /> : null}
+        {tab === "money" ? <MoneyScreen {...props} /> : null}
+        {tab === "more" ? <MoreScreen {...props} onSignOut={signOut} /> : null}
+      </Shell>
+    </ToastHost>
+  );
+}
+
+const UP_ICON: Record<string, any> = { event: "event", bill: "receipt-long", subscription: "autorenew", birthday: "cake", renewal: "badge", school: "school", chore: "cleaning-services", task: "task-alt" };
+
+/** Phase 2 on Home: the next 7 days from the family calendar. */
+function UpNext({ client, hid, changes, onOpen }: { client: SpidyClient; hid: string; changes: number; onOpen: () => void }) {
+  const t = useTheme();
+  const { t: tr, date } = useI18n();
+  const to = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+  const cal = useLoad(() => client.get<{ items: CalendarItem[] }>(`/households/${hid}/calendar?to=${to}`), [client, hid, changes]);
+  const items = (cal.data?.items ?? []).slice(0, 6);
+  return (
+    <Card title={tr("home.upNext")} icon="calendar-month" right={<Button small kind="quiet" label={tr("home.openPlan")} onPress={onOpen} />}>
+      {!cal.loading && !items.length ? <Empty icon="event-available" text={tr("plan.noEvents")} /> : null}
+      <View>
+        {items.map((i, k) => (
+          <Row key={i.id} first={k === 0} lead={<Icon name={UP_ICON[i.type] ?? "event"} size={20} color={i.type === "renewal" ? t.due : i.type === "birthday" ? t.violet : t.accent} />}
+            title={i.title} sub={`${date(i.at.slice(0, 10), true)}${i.at.length > 10 ? ` · ${i.at.slice(11, 16)}` : ""}`}
+            trail={i.amount ? <T w={700} size={13}>{money(i.amount)}</T> : undefined} />
+        ))}
+      </View>
+    </Card>
+  );
 }
 
 function greeting(i: I18n): string {
@@ -55,12 +107,11 @@ function briefSentence(i: I18n, briefing: Briefing | null, members: MemberOvervi
   return s;
 }
 
-function HomeScreen() {
+function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
   const { client, signOut } = useSession();
   const t = useTheme();
   const i18n = useI18n();
   const { t: tr, rtl } = i18n;
-  const desk = useDesk(client);
   const { width } = useWindowDimensions();
   const wide = width >= 1000;
   const [readAloud, setReadAloud] = useState(true);
@@ -246,6 +297,8 @@ function HomeScreen() {
     </Card>
   );
 
+  const upNext = home ? <UpNext client={client} hid={home.id} changes={desk.changes} onOpen={() => go("plan")} /> : null;
+
   const trust = (
     <View style={[styles.row, { alignItems: "flex-start", paddingHorizontal: 6 }]}>
       <Icon name="shield" size={17} color={t.accent} />
@@ -267,6 +320,7 @@ function HomeScreen() {
           </View>
           <View style={{ flex: 1, gap: 16 }}>
             {readinessCard}
+            {upNext}
             {family}
             {add}
             {trust}
@@ -277,6 +331,7 @@ function HomeScreen() {
           {brief}
           {approvals}
           {readinessCard}
+          {upNext}
           {ask}
           {family}
           {done}

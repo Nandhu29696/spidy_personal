@@ -51,13 +51,75 @@ function Guarantee({ icon, label }: { icon: IconName; label: string }) {
   );
 }
 
+/** Plain-language lines for the payload of a Phase 2 action (never raw JSON for known tools). */
+function PayloadLines({ action }: { action: PendingAction }) {
+  const t = useTheme();
+  const { t: tr, date, docLabel } = useI18n();
+  const a = action.args;
+  const lines: { icon: IconName; text: string }[] = [];
+  if (action.tool_id === "task_create") {
+    lines.push({ icon: "task-alt", text: `${tr(`kind.${a.kind}`)} · ${a.title}` });
+    if (a.member) lines.push({ icon: "person", text: tr("approval.forMember", { name: a.member }) });
+    if (a.due_at) lines.push({ icon: "event", text: date(String(a.due_at).slice(0, 10), true) });
+  } else if (action.tool_id === "shopping_add") {
+    for (const item of a.items ?? []) lines.push({ icon: "shopping-cart", text: item.quantity ? `${item.title} · ${item.quantity}` : item.title });
+  } else if (action.tool_id === "calendar_add") {
+    lines.push({ icon: "event", text: `${a.title} · ${date(String(a.starts_at).slice(0, 10), true)} ${String(a.starts_at).slice(11, 16)}` });
+    if (a.members?.length) lines.push({ icon: "group", text: a.members.join(", ") });
+  } else if (action.tool_id === "document_delete") {
+    lines.push({ icon: "delete-outline", text: `${a.member} · ${docLabel(a.doc_type)} · ${date(a.expiry_date)}` });
+  } else if (action.tool_id === "memory_forget_all") {
+    lines.push({ icon: "psychology", text: tr("approval.forgetCount", { n: a.count ?? 0 }) });
+  } else if (action.tool_id === "data_export") {
+    lines.push({ icon: "download", text: tr("approval.exportWhat") });
+  } else {
+    return <T mono size={12} muted>{JSON.stringify(a)}</T>;
+  }
+  return (
+    <View style={{ gap: 6 }}>
+      {lines.map((l, i) => (
+        <View key={i} style={[styles.row, { alignItems: "flex-start" }]}>
+          <Icon name={l.icon} size={17} color={t.accent} />
+          <T size={14} style={{ flex: 1 }}>{l.text}</T>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** L2: a reversible change that touches other family members. One tap in this signed-in app. */
+function OneTapCard({ action, onApprove, onDecline, busy }: {
+  action: PendingAction; onApprove: () => void; onDecline: () => void; busy?: boolean;
+}) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  return (
+    <View style={{ backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.violet, padding: 16, gap: 10 }}>
+      <View style={[styles.row, { justifyContent: "space-between", flexWrap: "wrap" }]}>
+        <Tag label={tr("approval.oneTapTag")} color={t.violet} tint={t.violetTint} icon="touch-app" />
+        <T size={12} muted>{tr("approval.oneTapWhy")}</T>
+      </View>
+      <T w={800} size={17}>{tr(`approval.tool.${action.tool_id}`)}</T>
+      <T size={14} muted>{action.spoken_summary}</T>
+      <PayloadLines action={action} />
+      <View style={[styles.row, { flexWrap: "wrap" }]}>
+        <View style={{ flexGrow: 1 }}>
+          <Button label={tr("approval.confirm")} icon="check" onPress={onApprove} busy={busy} block />
+        </View>
+        <Button label={tr("approval.notNow")} kind="ghost" onPress={onDecline} disabled={busy} />
+      </View>
+    </View>
+  );
+}
+
 /** An action SPIDY prepared and is holding until this device signs the approval. */
 export function ApprovalCard({ action, onApprove, onDecline, busy, deviceNote }: {
   action: PendingAction; onApprove: () => void; onDecline: () => void; busy?: boolean; deviceNote?: string;
 }) {
   const t = useTheme();
   const { t: tr } = useI18n();
-  const subject = actionSubject(action);
+  if (action.level <= 2) return <OneTapCard action={action} onApprove={onApprove} onDecline={onDecline} busy={busy} />;
+  const subject = action.tool_id === "prepare_renewal_pack" ? actionSubject(action) : undefined;
   const expires = parseTime(action.expires_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
   return (
     <View style={{ backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.accent, padding: 18, gap: 12 }}>
@@ -68,9 +130,9 @@ export function ApprovalCard({ action, onApprove, onDecline, busy, deviceNote }:
           <T size={13} muted>{tr("approval.expires", { time: expires })}</T>
         </View>
       </View>
-      <T w={800} size={19}>{subject ? tr("approval.packFor", { name: subject }) : action.tool_id}</T>
+      <T w={800} size={19}>{subject ? tr("approval.packFor", { name: subject }) : tr(`approval.tool.${action.tool_id}`)}</T>
       <T size={14} muted>{action.spoken_summary}</T>
-      {action.args.reminders ? <PackSummary args={action.args} /> : <T mono size={12} muted>{JSON.stringify(action.args)}</T>}
+      {action.args.reminders ? <PackSummary args={action.args} /> : <PayloadLines action={action} />}
       {action.payload_hash ? (
         <View style={{ gap: 8 }}>
           <VisualHash hash={action.payload_hash} />

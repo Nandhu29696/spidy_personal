@@ -1,0 +1,251 @@
+// P6 family members (roles, domestic worker, emergency contacts, birthdays),
+// P2 memory and privacy (consent per purpose, view / add / delete memories,
+// forget all at L3, export at L3), and settings. Honest about what is not
+// built yet.
+import React, { useState } from "react";
+import { Platform, Pressable, Switch, View } from "react-native";
+
+import { useI18n } from "../i18n";
+import type { ConsentState, FamilyMember, Memory, PendingAction, SpidyClient } from "../lib";
+import { Avatar, Button, Card, Chip, Icon, styles, T, Tag, useTheme } from "../ui";
+import { ConfirmInline, Empty, ErrorLine, Field, Row, Screen, useLoad, useToast, useUndo, useWide } from "./kit";
+import { Approvals, Desk } from "./Shell";
+
+const RELATIONSHIPS = ["spouse", "child", "parent", "domestic_worker", "other"];
+const PURPOSES = ["memory_long_term", "cross_border_model_calls", "scan_storage", "calendar_sync", "voice"];
+// Purposes whose feature is not built yet: the switch is shown but disabled.
+const NOT_BUILT = new Set(["scan_storage", "calendar_sync", "voice"]);
+
+function Members({ client, hid, changes }: { client: SpidyClient; hid: string; changes: number }) {
+  const t = useTheme();
+  const { t: tr, date } = useI18n();
+  const toast = useToast();
+  const members = useLoad(() => client.get<FamilyMember[]>(`/households/${hid}/members`), [client, hid, changes]);
+  const [name, setName] = useState("");
+  const [relationship, setRelationship] = useState("child");
+  const [sponsor, setSponsor] = useState<string | null>(null);
+  const [birth, setBirth] = useState("");
+  const [phone, setPhone] = useState("");
+  const [emergency, setEmergency] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const people = members.data ?? [];
+
+  const add = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await client.send("POST", `/households/${hid}/members`, {
+        full_name: name.trim(), relationship, sponsor_id: sponsor, birth_date: birth || null, phone: phone || null,
+        is_emergency_contact: emergency,
+      });
+      toast({ text: tr("members.added", { name: name.trim() }) });
+      setName(""); setBirth(""); setPhone(""); setEmergency(false); setConfirming(false);
+      members.reload();
+    } catch (e: any) {
+      setError(e?.message ?? tr("plan.failed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card title={tr("members.title")} icon="family-restroom">
+      <ErrorLine text={members.error} />
+      <View>
+        {people.map((m, k) => (
+          <Row key={m.id} first={k === 0} lead={<Avatar name={m.full_name} index={k} size={34} />} title={m.full_name}
+            sub={[tr(`members.rel.${m.relationship ?? "other"}`), m.birth_date ? tr("members.born", { date: date(m.birth_date) }) : null,
+                  m.phone].filter(Boolean).join(" · ")}
+            trail={m.is_emergency_contact ? <Tag label={tr("members.emergency")} color={t.expired} icon="emergency" /> : undefined} />
+        ))}
+      </View>
+      <T w={700} size={12} muted label style={{ marginTop: 6 }}>{tr("members.add")}</T>
+      <View style={styles.wrap}>
+        <Field label={tr("members.name")} value={name} onChange={setName} placeholder={tr("members.nameHint")} />
+        <Field label={tr("members.birth")} value={birth} onChange={setBirth} ltr placeholder="YYYY-MM-DD" />
+        <Field label={tr("members.phone")} value={phone} onChange={setPhone} ltr keyboard="phone-pad" placeholder="+971 …" />
+      </View>
+      <View style={styles.wrap}>
+        {RELATIONSHIPS.map((r) => <Chip key={r} label={tr(`members.rel.${r}`)} selected={relationship === r} onPress={() => setRelationship(r)} />)}
+      </View>
+      <T size={12} muted>{tr("members.sponsorQ")}</T>
+      <View style={styles.wrap}>
+        <Chip label={tr("members.noSponsor")} selected={!sponsor} onPress={() => setSponsor(null)} />
+        {people.map((m) => <Chip key={m.id} label={m.full_name.split(" ")[0]} selected={sponsor === m.id} onPress={() => setSponsor(m.id)} />)}
+      </View>
+      <View style={[styles.row, { gap: 10 }]}>
+        <Switch value={emergency} onValueChange={setEmergency} accessibilityLabel={tr("members.emergencyQ")} />
+        <T size={14} style={{ flex: 1 }}>{tr("members.emergencyQ")}</T>
+      </View>
+      {confirming ? (
+        <ConfirmInline busy={busy} onConfirm={add} onCancel={() => setConfirming(false)} text={tr("members.confirm", { name: name.trim() })} />
+      ) : (
+        <Button icon="person-add" label={tr("members.addButton")} disabled={!name.trim()} onPress={() => setConfirming(true)} />
+      )}
+      <T size={12} muted>{tr("members.note")}</T>
+      <ErrorLine text={error} />
+    </Card>
+  );
+}
+
+function Privacy({ client, hid, desk }: { client: SpidyClient; hid: string; desk: Desk }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const toast = useToast();
+  const consents = useLoad(() => client.get<ConsentState[]>("/me/consents"), [client]);
+  const memories = useLoad(() => client.get<{ enabled: boolean; items: Memory[] }>(`/households/${hid}/memories`), [client, hid, desk.changes]);
+  const exports = useLoad(() => client.get<PendingAction[]>("/compliance/actions?status=executed"), [client, desk.changes]);
+  const undo = useUndo(client, hid, memories.reload);
+  const [text, setText] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const enabled = !!memories.data?.enabled;
+  const readyExport = (exports.data ?? []).find((a) => a.tool_id === "data_export");
+
+  const setConsent = async (purpose: string, granted: boolean) => {
+    try {
+      await client.send("PUT", `/me/consents/${purpose}`, { granted });
+      consents.reload();
+      memories.reload();
+    } catch (e: any) {
+      setError(e?.message ?? tr("plan.failed"));
+    }
+  };
+  const remember = async () => {
+    setError(null);
+    try {
+      const made = await client.send<Memory>("POST", `/households/${hid}/memories`, { content: text.trim() });
+      setText("");
+      memories.reload();
+      undo(tr("privacy.saved"), { collection: "memories", id: made.id, action: "created" });
+    } catch (e: any) {
+      setError(e?.message ?? tr("plan.failed"));
+    }
+  };
+  const forget = async (m: Memory) => {
+    await client.send("DELETE", `/households/${hid}/memories/${m.id}`);
+    memories.reload();
+    undo(tr("privacy.forgotOne"), { collection: "memories", id: m.id, action: "deleted" });
+  };
+  const propose = async (path: string) => {
+    setError(null);
+    try {
+      await client.send("POST", path);
+      await desk.loadActions();
+      toast({ text: tr("privacy.approveAbove") });
+    } catch (e: any) {
+      setError(e?.message ?? tr("plan.failed"));
+    }
+  };
+  const download = async (action: PendingAction) => {
+    try {
+      const text = await client.downloadExport(action.id);
+      if (Platform.OS === "web") {
+        const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+        Object.assign(document.createElement("a"), { href: url, download: "spidy-export.json" }).click();
+        URL.revokeObjectURL(url);
+      }
+      toast({ text: tr("privacy.downloaded") });
+    } catch (e: any) {
+      setError(e?.message ?? tr("privacy.exportGone"));
+    }
+  };
+
+  return (
+    <View style={{ gap: 16 }}>
+      <Card title={tr("privacy.consents")} icon="verified-user">
+        <T size={13} muted>{tr("privacy.consentsNote")}</T>
+        {PURPOSES.map((p, k) => {
+          const c = (consents.data ?? []).find((x) => x.purpose === p);
+          const off = NOT_BUILT.has(p);
+          return (
+            <View key={p} style={[styles.row, { gap: 12, paddingVertical: 10, borderTopWidth: k ? 1 : 0, borderTopColor: t.line, alignItems: "flex-start" }]}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <T w={700} size={14}>{tr(`privacy.purpose.${p}.title`)}</T>
+                <T size={13} muted>{tr(`privacy.purpose.${p}.body`)}</T>
+                {off ? <T size={12} color={t.due}>{tr("privacy.notBuilt")}</T> : null}
+              </View>
+              <Switch value={!!c?.granted} disabled={off} onValueChange={(v) => setConsent(p, v)} accessibilityLabel={tr(`privacy.purpose.${p}.title`)} />
+            </View>
+          );
+        })}
+      </Card>
+      <Card title={tr("privacy.memoryTitle")} icon="psychology" right={<Tag label={enabled ? tr("privacy.on") : tr("privacy.off")} color={enabled ? t.ok : t.muted} />}>
+        <T size={13} muted>{enabled ? tr("privacy.memoryOn") : tr("privacy.memoryOff")}</T>
+        {!memories.loading && !(memories.data?.items ?? []).length ? <Empty icon="psychology" text={tr("privacy.noMemories")} /> : null}
+        <View>
+          {(memories.data?.items ?? []).map((m, k) => (
+            <Row key={m.id} first={k === 0} lead={<Icon name="bookmark" size={19} color={t.violet} />} title={m.content}
+              sub={`${tr(`privacy.kind.${m.kind}`)} · ${tr(`privacy.source.${m.source}`)}`}
+              trail={
+                <Pressable onPress={() => forget(m)} accessibilityRole="button" accessibilityLabel={tr("privacy.forget")} hitSlop={6}>
+                  <Icon name="close" size={19} color={t.muted} />
+                </Pressable>
+              } />
+          ))}
+        </View>
+        {enabled ? (
+          <>
+            <Field label={tr("privacy.rememberLabel")} value={text} onChange={setText} placeholder={tr("privacy.rememberHint")} onSubmit={remember} />
+            <Button small icon="bookmark-add" label={tr("privacy.remember")} disabled={!text.trim()} onPress={remember} />
+          </>
+        ) : null}
+        <View style={[styles.wrap, { marginTop: 4 }]}>
+          <Button small kind="danger" icon="delete-forever" label={tr("privacy.forgetAll")} onPress={() => propose(`/households/${hid}/memories/forget-all`)} />
+        </View>
+      </Card>
+      <Card title={tr("privacy.yourData")} icon="download">
+        <T size={13} muted>{tr("privacy.exportNote")}</T>
+        <View style={styles.wrap}>
+          <Button small kind="ghost" icon="download" label={tr("privacy.export")} onPress={() => propose("/me/export")} />
+          {readyExport ? <Button small icon="file-download" label={tr("privacy.download")} onPress={() => download(readyExport)} /> : null}
+        </View>
+        <T size={12} muted>{tr("privacy.deleteAccount")}</T>
+      </Card>
+      <ErrorLine text={error} />
+    </View>
+  );
+}
+
+export function MoreScreen({ client, desk, deviceNote, onSignOut }: {
+  client: SpidyClient; desk: Desk; deviceNote?: string; onSignOut: () => void;
+}) {
+  const t = useTheme();
+  const i18n = useI18n();
+  const { t: tr } = i18n;
+  const { wide } = useWide();
+  const hid = desk.overview?.household?.id;
+  const settings = (
+    <Card title={tr("more.settings")} icon="settings">
+      <View style={styles.wrap}>
+        <Button small kind="ghost" icon="translate" label={tr("lang.other")} onPress={i18n.toggle} />
+        <Button small kind="ghost" icon="logout" label={tr("home.signOut")} onPress={onSignOut} />
+      </View>
+      <T w={700} size={12} muted label style={{ marginTop: 4 }}>{tr("more.notYet")}</T>
+      {["voice", "calendarSync", "push", "scans", "beta"].map((k) => (
+        <View key={k} style={[styles.row, { alignItems: "flex-start" }]}>
+          <Icon name="hourglass-empty" size={16} color={t.due} />
+          <T size={13} muted style={{ flex: 1 }}>{tr(`more.blocked.${k}`)}</T>
+        </View>
+      ))}
+    </Card>
+  );
+  return (
+    <Screen title={tr("more.title")} subtitle={tr("more.subtitle")}>
+      <Approvals desk={desk} deviceNote={deviceNote} />
+      {!hid ? <Empty icon="family-restroom" text={tr("family.empty")} /> : wide ? (
+        <View style={{ flexDirection: "row", gap: 20, alignItems: "flex-start" }}>
+          <View style={{ flex: 1, gap: 16 }}><Members client={client} hid={hid} changes={desk.changes} />{settings}</View>
+          <View style={{ flex: 1, gap: 16 }}><Privacy client={client} hid={hid} desk={desk} /></View>
+        </View>
+      ) : (
+        <>
+          <Members client={client} hid={hid} changes={desk.changes} />
+          <Privacy client={client} hid={hid} desk={desk} />
+          {settings}
+        </>
+      )}
+    </Screen>
+  );
+}

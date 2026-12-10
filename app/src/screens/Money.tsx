@@ -1,0 +1,204 @@
+// P5 Personal finance: where the family's money went this month, budgets and
+// subscriptions. SPIDY records and sums; it never pays or moves money (N1),
+// and it never stores card numbers.
+import React, { useState } from "react";
+import { Pressable, View } from "react-native";
+
+import { useI18n } from "../i18n";
+import type { Expense, FinanceSummary, SpidyClient } from "../lib";
+import { Button, Card, Chip, Icon, IconButton, Metric, statusColor, styles, T, Tag, useTheme } from "../ui";
+import { Empty, ErrorLine, Field, money, Row, Screen, thisMonth, todayIso, useLoad, useUndo, useWide } from "./kit";
+import { Approvals, Desk } from "./Shell";
+
+const CATEGORIES = ["groceries", "dining", "transport", "fuel", "utilities", "rent", "school", "health", "shopping", "subscriptions", "travel", "household", "other"];
+
+function shiftMonth(period: string, by: number): string {
+  const [y, m] = period.split("-").map(Number);
+  const d = new Date(y, m - 1 + by, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function Bar({ value, max, color }: { value: number; max: number; color: string }) {
+  const t = useTheme();
+  const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
+  return (
+    <View style={{ height: 8, borderRadius: 4, backgroundColor: t.panel2, overflow: "hidden" }}>
+      <View style={{ width: `${pct}%`, height: 8, borderRadius: 4, backgroundColor: color }} />
+    </View>
+  );
+}
+
+export function MoneyScreen({ client, desk, deviceNote }: { client: SpidyClient; desk: Desk; deviceNote?: string }) {
+  const t = useTheme();
+  const { t: tr, date, rtl } = useI18n();
+  const { wide } = useWide();
+  const hid = desk.overview?.household?.id;
+  const [period, setPeriod] = useState(thisMonth());
+  const summary = useLoad(async () => (hid ? client.get<FinanceSummary>(`/households/${hid}/finance/summary?month=${period}`) : null),
+    [client, hid, period, desk.changes]);
+  const expenses = useLoad(async () => (hid ? client.get<Expense[]>(`/households/${hid}/expenses?month=${period}`) : []),
+    [client, hid, period, desk.changes]);
+  const reload = () => { summary.reload(); expenses.reload(); };
+  const undo = useUndo(client, hid, reload);
+  const [amount, setAmount] = useState("");
+  const [category, setCategory] = useState("groceries");
+  const [merchant, setMerchant] = useState("");
+  const [day, setDay] = useState(todayIso());
+  const [limit, setLimit] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const s = summary.data;
+  const max = Math.max(1, ...(s?.by_category ?? []).map((c) => Math.max(c.total, c.previous)));
+
+  const addExpense = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const made = await client.send<Expense>("POST", `/households/${hid}/expenses`, {
+        amount: Number(amount), category, merchant: merchant.trim() || null, spent_on: day,
+      });
+      setAmount("");
+      setMerchant("");
+      reload();
+      undo(tr("money.added", { amount: money(made.amount), category: tr(`cat.${made.category}`) }), { collection: "expenses", id: made.id, action: "created" });
+    } catch (e: any) {
+      setError(e?.message ?? tr("plan.failed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const setBudget = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await client.send("PUT", `/households/${hid}/budgets`, { period, category, limit_amount: Number(limit) });
+      setLimit("");
+      reload();
+    } catch (e: any) {
+      setError(e?.message ?? tr("plan.failed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = async (e: Expense) => {
+    await client.send("DELETE", `/households/${hid}/expenses/${e.id}`);
+    reload();
+    undo(tr("money.removed"), { collection: "expenses", id: e.id, action: "deleted" });
+  };
+
+  const change = s?.change_pct;
+  const overview = (
+    <Card title={tr("money.month")} icon="insights" right={
+      <View style={[styles.row, { gap: 4 }]}>
+        <IconButton icon={rtl ? "chevron-right" : "chevron-left"} label={tr("money.prev")} onPress={() => setPeriod(shiftMonth(period, -1))} />
+        <T w={700} size={14} style={{ minWidth: 76, textAlign: "center" }}>{date(`${period}-01`).split(" ").slice(-1)[0]} {period.slice(0, 4)}</T>
+        <IconButton icon={rtl ? "chevron-left" : "chevron-right"} label={tr("money.next")} onPress={() => setPeriod(shiftMonth(period, 1))} />
+      </View>}>
+      <ErrorLine text={summary.error} />
+      {s ? (
+        <>
+          <View style={styles.wrap}>
+            <Metric value={money(s.total)} label={tr("money.spent")} />
+            <Metric value={change == null ? "—" : `${change > 0 ? "+" : ""}${change}%`} label={tr("money.vsLast", { amount: money(s.previous_total) })} />
+            <Metric value={money(s.subscriptions.monthly_total)} label={tr("money.subs", { n: s.subscriptions.count })} />
+          </View>
+          <T w={700} size={12} muted label>{tr("money.byCategory")}</T>
+          {!s.by_category.length ? <Empty icon="savings" text={tr("money.noSpend")} /> : null}
+          {s.by_category.map((c) => (
+            <View key={c.category} style={{ gap: 4 }}>
+              <View style={styles.row}>
+                <T w={600} size={14} style={{ flex: 1 }}>{tr(`cat.${c.category}`)}</T>
+                <T w={700} size={14}>{money(c.total)}</T>
+                {c.change_pct != null ? (
+                  <T size={12} color={c.change_pct > 0 ? t.due : t.ok} style={{ minWidth: 54, textAlign: "right" }}>{`${c.change_pct > 0 ? "▲" : "▼"} ${Math.abs(c.change_pct)}%`}</T>
+                ) : <View style={{ minWidth: 54 }} />}
+              </View>
+              <Bar value={c.total} max={max} color={t.accent} />
+            </View>
+          ))}
+        </>
+      ) : null}
+    </Card>
+  );
+
+  const budgets = (
+    <Card title={tr("money.budgets")} icon="savings">
+      {s && !s.budgets.length ? <Empty icon="savings" text={tr("money.noBudgets")} /> : null}
+      {(s?.budgets ?? []).map((b) => {
+        const c = b.status === "over" ? statusColor(t, "expired") : b.status === "near" ? statusColor(t, "due") : t.ok;
+        return (
+          <View key={b.id} style={{ gap: 4 }}>
+            <View style={styles.row}>
+              <T w={600} size={14} style={{ flex: 1 }}>{tr(`cat.${b.category}`)}</T>
+              <T size={13} muted>{`${money(b.spent)} / ${money(b.limit)}`}</T>
+              <Tag label={tr(`money.budget.${b.status}`)} color={c} />
+            </View>
+            <Bar value={b.spent} max={b.limit} color={c} />
+          </View>
+        );
+      })}
+      <View style={styles.wrap}>
+        <Field label={tr("money.limitFor", { category: tr(`cat.${category}`) })} value={limit} onChange={setLimit} ltr keyboard="decimal-pad" placeholder="0" />
+      </View>
+      <Button small kind="ghost" icon="tune" label={tr("money.setBudget")} disabled={!(Number(limit) > 0)} busy={busy} onPress={setBudget} />
+    </Card>
+  );
+
+  const add = (
+    <Card title={tr("money.add")} icon="add-card">
+      <View style={styles.wrap}>
+        <Field label={tr("plan.amount")} value={amount} onChange={setAmount} ltr keyboard="decimal-pad" placeholder="0.00" />
+        <Field label={tr("money.where")} value={merchant} onChange={setMerchant} placeholder={tr("money.whereHint")} />
+        <Field label={tr("money.when")} value={day} onChange={setDay} ltr placeholder="YYYY-MM-DD" />
+      </View>
+      <View style={styles.wrap}>
+        {CATEGORIES.map((c) => <Chip key={c} label={tr(`cat.${c}`)} selected={category === c} onPress={() => setCategory(c)} />)}
+      </View>
+      <Button icon="add" label={tr("money.record")} disabled={!(Number(amount) > 0)} busy={busy} onPress={addExpense} />
+      <View style={[styles.row, { alignItems: "flex-start" }]}>
+        <Icon name="credit-card-off" size={16} />
+        <T size={12} muted style={{ flex: 1 }}>{tr("money.noCards")}</T>
+      </View>
+      <ErrorLine text={error} />
+    </Card>
+  );
+
+  const list = (
+    <Card title={tr("money.expenses")} icon="receipt-long">
+      {!expenses.loading && !(expenses.data ?? []).length ? <Empty icon="receipt-long" text={tr("money.noSpend")} /> : null}
+      <View>
+        {(expenses.data ?? []).map((e, k) => (
+          <Row key={e.id} first={k === 0} title={e.merchant ?? tr(`cat.${e.category}`)}
+            sub={`${tr(`cat.${e.category}`)} · ${date(e.spent_on)}${e.source === "synthetic" ? ` · ${tr("money.synthetic")}` : ""}`}
+            trail={
+              <View style={[styles.row, { gap: 8 }]}>
+                <T w={700} size={14}>{money(e.amount)}</T>
+                <Pressable onPress={() => remove(e)} accessibilityRole="button" accessibilityLabel={tr("money.remove")} hitSlop={6}>
+                  <Icon name="close" size={19} color={t.muted} />
+                </Pressable>
+              </View>
+            } />
+        ))}
+      </View>
+    </Card>
+  );
+
+  return (
+    <Screen title={tr("money.title")} subtitle={tr("money.subtitle")}>
+      <Approvals desk={desk} deviceNote={deviceNote} />
+      {!hid ? <Empty icon="family-restroom" text={tr("family.empty")} /> : wide ? (
+        <View style={{ flexDirection: "row", gap: 20, alignItems: "flex-start" }}>
+          <View style={{ flex: 1.1, gap: 16 }}>{overview}{list}</View>
+          <View style={{ flex: 1, gap: 16 }}>{add}{budgets}</View>
+        </View>
+      ) : (
+        <>
+          {overview}
+          {add}
+          {budgets}
+          {list}
+        </>
+      )}
+    </Screen>
+  );
+}

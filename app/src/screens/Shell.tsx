@@ -1,0 +1,91 @@
+// Navigation for the Phase 2 app: a rail on wide screens (web, tablets), a
+// bottom bar on phones. Approvals waiting for this device are shown above
+// every screen, so an L2 confirm or an L3 approval is never hidden.
+import React from "react";
+import { Pressable, View } from "react-native";
+
+import { useI18n } from "../i18n";
+import type { useDesk } from "../lib";
+import { ApprovalCard, Icon, IconName, Orb, styles, T, useTheme } from "../ui";
+import { useWide } from "./kit";
+
+export type Tab = "home" | "chat" | "docs" | "plan" | "money" | "more";
+export type Desk = ReturnType<typeof useDesk>;
+
+const TABS: { key: Tab; icon: IconName }[] = [
+  { key: "home", icon: "home" },
+  { key: "chat", icon: "forum" },
+  { key: "docs", icon: "folder-shared" },
+  { key: "plan", icon: "checklist" },
+  { key: "money", icon: "account-balance-wallet" },
+  { key: "more", icon: "tune" },
+];
+
+function NavItem({ tab, icon, on, rail, badge, onPress }: {
+  tab: Tab; icon: IconName; on: boolean; rail: boolean; badge?: number; onPress: () => void;
+}) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={tr(`nav.${tab}`)}
+      style={({ pressed }) => ({
+        alignItems: "center", justifyContent: "center", gap: 3, borderRadius: 16, opacity: pressed ? 0.8 : 1,
+        paddingVertical: rail ? 10 : 6, width: rail ? 76 : undefined, flex: rail ? undefined : 1,
+        backgroundColor: on && rail ? t.accentTint : "transparent",
+      })}>
+      <View>
+        <Icon name={icon} size={23} color={on ? t.accent : t.muted} />
+        {badge ? (
+          <View style={{ position: "absolute", top: -4, end: -8, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: t.expired, alignItems: "center", justifyContent: "center", paddingHorizontal: 3 }}>
+            <T w={800} size={10} color={t.bg} style={{ lineHeight: 13 }}>{badge}</T>
+          </View>
+        ) : null}
+      </View>
+      <T w={on ? 800 : 600} size={11} color={on ? t.accent : t.muted} numberOfLines={1}>{tr(`nav.${tab}`)}</T>
+    </Pressable>
+  );
+}
+
+export function Approvals({ desk, deviceNote }: { desk: Desk; deviceNote?: string }) {
+  const { t: tr } = useI18n();
+  if (!desk.pending.length) return null;
+  return (
+    <View style={{ gap: 12 }}>
+      <T w={800} size={12} muted label>{tr("approval.section")}</T>
+      {desk.pending.map((a) => (
+        <ApprovalCard key={a.id} action={a} busy={desk.busyAction === a.id} deviceNote={deviceNote}
+          onApprove={() => desk.decide(a, true)} onDecline={() => desk.decide(a, false)} />
+      ))}
+    </View>
+  );
+}
+
+export function Shell({ tab, setTab, pendingCount, children }: {
+  tab: Tab; setTab: (t: Tab) => void; pendingCount: number; children: React.ReactNode;
+}) {
+  const t = useTheme();
+  const { wide } = useWide();
+  // One tree for both layouts: the screen sits in the same slot whether the
+  // rail or the bottom bar is shown, so crossing 900 px (resizing a window,
+  // rotating a tablet) never remounts it or loses what the user typed.
+  const nav = TABS.map((x) => (
+    <NavItem key={x.key} tab={x.key} icon={x.icon} rail={wide} on={tab === x.key} onPress={() => setTab(x.key)}
+      badge={x.key === "home" ? pendingCount : undefined} />
+  ));
+  return (
+    <View style={{ flex: 1, flexDirection: wide ? "row" : "column", backgroundColor: t.bg }}>
+      {wide ? (
+        <View accessibilityRole="tablist" style={{ width: 96, alignItems: "center", paddingTop: 22, gap: 8, borderEndWidth: 1, borderEndColor: t.line, backgroundColor: t.panel }}>
+          <View style={{ marginBottom: 14 }}><Orb size={30} /></View>
+          {nav}
+        </View>
+      ) : null}
+      <View key="screen" style={{ flex: 1 }}>{children}</View>
+      {wide ? null : (
+        <View accessibilityRole="tablist" style={[styles.row, { borderTopWidth: 1, borderTopColor: t.line, backgroundColor: t.panel, paddingHorizontal: 4, paddingTop: 6, paddingBottom: 10, gap: 0 }]}>
+          {nav}
+        </View>
+      )}
+    </View>
+  );
+}

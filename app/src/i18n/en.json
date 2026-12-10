@@ -9,9 +9,18 @@
     "arabicNote": ""
   },
   "unit": {
-    "days": { "one": "{n} day", "other": "{n} days" },
-    "months": { "one": "{n} month", "other": "{n} months" },
-    "years": { "one": "{n} year", "other": "{n} years" }
+    "days": {
+      "one": "{n} day",
+      "other": "{n} days"
+    },
+    "months": {
+      "one": "{n} month",
+      "other": "{n} months"
+    },
+    "years": {
+      "one": "{n} year",
+      "other": "{n} years"
+    }
   },
   "when": {
     "expiredAgo": "expired {d} ago",
@@ -59,7 +68,9 @@
     "readAloudOff": "Read aloud: off",
     "signOut": "Sign out",
     "synthetic": "Synthetic demo family: invented names and dates.",
-    "trust": "SPIDY never pays, submits or sends anything on its own. Rules are SPIDY's planning policy, each with a link to the official source to check."
+    "trust": "SPIDY never pays, submits or sends anything on its own. Rules are SPIDY's planning policy, each with a link to the official source to check.",
+    "upNext": "Coming up this week",
+    "openPlan": "Open plan"
   },
   "brief": {
     "eyebrow": "Today's brief",
@@ -70,7 +81,10 @@
     "noHousehold": "No household is set up yet, so there is nothing to check.",
     "allClear": "Everything is on track. Nothing needs your attention today.",
     "nothingUrgent": "Nothing is urgent today. {n} coming up; SPIDY is watching.",
-    "attention": { "one": "{n} item needs attention.", "other": "{n} items need attention." },
+    "attention": {
+      "one": "{n} item needs attention.",
+      "other": "{n} items need attention."
+    },
     "mostUrgent": "Most urgent: {name}'s {doc} {when}.",
     "more": "{n} more coming up."
   },
@@ -88,7 +102,24 @@
     "deviceKey": "Signed with this device's key",
     "softKey": "(Interim software key on this phone.)",
     "approve": "Approve with this device",
-    "decline": "Decline"
+    "decline": "Decline",
+    "oneTapTag": "One tap · L2",
+    "oneTapWhy": "Touches other family members",
+    "confirm": "Confirm",
+    "notNow": "Not now",
+    "forMember": "For {name}",
+    "forgetCount": "{n} saved memories",
+    "exportWhat": "Family, documents, tasks, lists, money, memories and consents, as JSON",
+    "tool": {
+      "task_create": "Add a shared item",
+      "shopping_add": "Add to the shared list",
+      "calendar_add": "Add to the family calendar",
+      "document_delete": "Delete a document record",
+      "memory_forget_all": "Forget everything",
+      "data_export": "Export your data",
+      "reminder_delete": "Delete a reminder",
+      "prepare_renewal_pack": "Renewal pack"
+    }
   },
   "readiness": {
     "title": "Family documents",
@@ -132,7 +163,10 @@
     "next": "Next: {action}",
     "renew": "Renew {doc}",
     "startBy": "Start by {date}",
-    "moreSteps": { "one": "+ {n} more step in order", "other": "+ {n} more steps in order" },
+    "moreSteps": {
+      "one": "+ {n} more step in order",
+      "other": "+ {n} more steps in order"
+    },
     "allGood": "All good. Nothing to renew.",
     "why": "Why this order?",
     "prepare": "Prepare {name}'s renewals"
@@ -150,7 +184,7 @@
   },
   "scan": {
     "title": "Add a document",
-    "body": "Take a photo of a passport, visa or Emirates ID. SPIDY reads it, you check it, then it's saved. The photo isn't stored.",
+    "body": "Photograph a passport, visa, Emirates ID, insurance card, driving licence, car registration or tenancy contract. SPIDY reads it, you check it, then it's saved. The photo isn't stored.",
     "takePhoto": "Take photo",
     "upload": "Upload a document photo",
     "choose": "Choose photo",
@@ -180,6 +214,284 @@
     "reader": "Reader",
     "doer": "Doer",
     "watcher": "Watcher",
-    "gate": "Approval gate"
+    "gate": "Approval gate",
+    "memory": "Memory"
+  },
+  "nav": {
+    "home": "Home",
+    "chat": "Chat",
+    "docs": "Documents",
+    "plan": "Plan",
+    "money": "Money",
+    "more": "More"
+  },
+  "kind": {
+    "task": "Task",
+    "note": "Note",
+    "chore": "Chore",
+    "bill": "Bill",
+    "subscription": "Subscription",
+    "birthday": "Birthday",
+    "routine": "Routine",
+    "school": "School",
+    "event": "Event",
+    "renewal": "Renewal"
+  },
+  "undo": {
+    "undo": "Undo",
+    "done": "Undone."
+  },
+  "chat": {
+    "title": "Chat with SPIDY",
+    "subtitle": "Ask about documents, plans, lists or money. Steps appear as they happen.",
+    "helloTitle": "What can I take off your plate?",
+    "hello": "Try a task for yourself, something for the family list, a question about this month's spending, or ask me to remember a detail.",
+    "waitingConfirm": "Waiting for your confirm above",
+    "thinking": "SPIDY is working…",
+    "streamed": "Live steps (stream)",
+    "polled": "Live steps (polling)",
+    "noSteps": "Steps of the next request will appear here, one by one.",
+    "placeholder": "e.g. Add milk and eggs to the shopping list",
+    "suggestions": [
+      "What's coming up this week?",
+      "Add milk and eggs to the shopping list",
+      "How much did we spend on groceries this month?",
+      "Remind me to call the bank on Friday",
+      "Remember that Adam's school ends at 14:30"
+    ]
+  },
+  "vault": {
+    "title": "Documents",
+    "subtitle": "{n} records in the family vault",
+    "records": "Family vault",
+    "search": "Search",
+    "searchHint": "Name or document, e.g. Lina passport",
+    "filter": {
+      "all": "All",
+      "expired": "Expired",
+      "urgent": "Urgent",
+      "due": "Due soon",
+      "ok": "Valid"
+    },
+    "everyone": "Everyone",
+    "none": "No documents match.",
+    "addBody": "Photograph any of the 8 document types: passport, residence visa, Emirates ID, health insurance, driving licence, car insurance, car registration or tenancy contract. You check the fields before saving; the photo isn't stored.",
+    "privacy": "Numbers show only their last 4 characters in lists. Demo data is synthetic. Encryption of stored numbers arrives with the UAE hosting phase.",
+    "close": "Close",
+    "source": {
+      "manual": "Entered by you",
+      "scan": "Read from a photo",
+      "synthetic": "Synthetic demo"
+    },
+    "number": "Document number",
+    "expiry": "Expires",
+    "issued": "issued",
+    "correct": "Correct this record",
+    "expiryField": "Expiry date",
+    "numberField": "New number",
+    "numberHint": "Leave empty to keep",
+    "confirmEdit": "Change {name}'s record? This updates the family plan.",
+    "saveChanges": "Save changes",
+    "delete": "Delete record",
+    "deleteNote": "Deleting needs your approval with this device's key. It removes the record from SPIDY only, never the real document.",
+    "saved": "Record updated.",
+    "failed": "That didn't work. Nothing was changed.",
+    "deleteAsked": "Approve the deletion above to finish."
+  },
+  "plan": {
+    "title": "Plan",
+    "subtitle": "Tasks, bills, the shared list and the family calendar.",
+    "seg": {
+      "tasks": "Tasks",
+      "bills": "Bills",
+      "shopping": "Shopping",
+      "calendar": "Calendar"
+    },
+    "tasksTitle": "To do",
+    "billsTitle": "Bills and subscriptions",
+    "billsNote": "SPIDY reminds you; you pay in your bank, DEWA or DubaiNow app. SPIDY never pays.",
+    "none": "Nothing here yet.",
+    "markDone": "Mark {title} done",
+    "every": {
+      "none": "Once",
+      "daily": "Daily",
+      "weekly": "Weekly",
+      "monthly": "Monthly",
+      "yearly": "Yearly"
+    },
+    "remove": "Remove {title}",
+    "addBill": "Add a bill or subscription",
+    "addTask": "Add something",
+    "what": "What",
+    "billHint": "e.g. School bus fee",
+    "taskHint": "e.g. Book Adam's dentist",
+    "due": "Due date",
+    "amount": "Amount (AED)",
+    "forMe": "For me",
+    "confirmShared": "This is for {name}, so the family will see it. Add it?",
+    "add": "Add",
+    "levelL1": "Just for you: saved at once, and you can undo it for 24 hours.",
+    "levelL2": "For another family member: needs one tap to confirm.",
+    "added": "Added: {title}",
+    "removed": "Removed: {title}",
+    "failed": "That didn't work. Nothing was changed.",
+    "shoppingTitle": "Shopping",
+    "sharedList": "Shared",
+    "noList": "No list yet. Load the demo family first.",
+    "addItems": "Add items",
+    "itemsHint": "Separate items with commas: rice, lemons",
+    "confirmList": "Add {items} to {list}? Everyone in the family sees this list.",
+    "listNote": "The family list is shared, so additions need one tap to confirm.",
+    "calendarTitle": "Next 30 days",
+    "calendarNote": "Events, bills, birthdays and document expiry dates in one place. Google and Outlook sync is not connected yet.",
+    "noEvents": "Nothing in this period.",
+    "addEvent": "Add an event",
+    "eventHint": "e.g. Swimming gala",
+    "day": "Day",
+    "time": "Time",
+    "confirmEvent": "This event includes family members, so they will see it. Add it?"
+  },
+  "money": {
+    "title": "Money",
+    "subtitle": "Where the family's money went. SPIDY records and adds up; it never pays.",
+    "month": "This month",
+    "prev": "Previous month",
+    "next": "Next month",
+    "spent": "spent",
+    "vsLast": "vs last month ({amount})",
+    "subs": "subscriptions per month ({n})",
+    "byCategory": "By category",
+    "noSpend": "No spending recorded.",
+    "budgets": "Budgets",
+    "noBudgets": "No budgets for this month.",
+    "budget": {
+      "ok": "On track",
+      "near": "Near the limit",
+      "over": "Over"
+    },
+    "limitFor": "Monthly limit for {category}",
+    "setBudget": "Set budget",
+    "add": "Record a spend",
+    "where": "Where",
+    "whereHint": "e.g. Supermarket",
+    "when": "Date",
+    "record": "Record",
+    "noCards": "Never enter card numbers. SPIDY refuses them; a label like 'Visa ending 1234' is fine.",
+    "expenses": "Spending",
+    "synthetic": "synthetic",
+    "remove": "Remove this spend",
+    "added": "Recorded {amount} for {category}",
+    "removed": "Spend removed."
+  },
+  "cat": {
+    "groceries": "Groceries",
+    "dining": "Dining out",
+    "transport": "Transport",
+    "fuel": "Fuel",
+    "utilities": "Utilities",
+    "rent": "Rent",
+    "school": "School",
+    "health": "Health",
+    "shopping": "Shopping",
+    "subscriptions": "Subscriptions",
+    "travel": "Travel",
+    "household": "Household",
+    "other": "Other"
+  },
+  "members": {
+    "title": "Family members",
+    "rel": {
+      "self": "You",
+      "spouse": "Spouse",
+      "child": "Child",
+      "parent": "Parent",
+      "domestic_worker": "Domestic worker",
+      "other": "Other"
+    },
+    "born": "born {date}",
+    "emergency": "Emergency contact",
+    "add": "Add a person",
+    "name": "Full name",
+    "nameHint": "e.g. Sara Haddad",
+    "birth": "Birth date",
+    "phone": "Phone",
+    "sponsorQ": "Whose residence sponsors their visa?",
+    "noSponsor": "None",
+    "emergencyQ": "Emergency contact",
+    "confirm": "Add {name} to the family? Everyone in the household will see them.",
+    "addButton": "Add person",
+    "note": "Removing a person and their documents will need a stronger approval; it is not available yet.",
+    "added": "Added {name}."
+  },
+  "privacy": {
+    "consents": "Consents",
+    "consentsNote": "Each switch is recorded with the date and can be changed at any time.",
+    "purpose": {
+      "memory_long_term": {
+        "title": "Long-term memory",
+        "body": "SPIDY keeps details you ask it to remember and uses them in later answers."
+      },
+      "cross_border_model_calls": {
+        "title": "AI processing outside the UAE",
+        "body": "Chat and document reading use Google Gemini, which runs outside the UAE."
+      },
+      "scan_storage": {
+        "title": "Keep document photos",
+        "body": "Store photos in an encrypted vault, not only the fields."
+      },
+      "calendar_sync": {
+        "title": "Calendar sync",
+        "body": "Read and write your Google or Outlook calendar."
+      },
+      "voice": {
+        "title": "Voice in the cloud",
+        "body": "Send voice recordings for transcription."
+      }
+    },
+    "notBuilt": "Not available yet.",
+    "memoryTitle": "What SPIDY remembers",
+    "on": "On",
+    "off": "Off",
+    "memoryOn": "SPIDY uses these in its answers. Delete any one, or forget everything.",
+    "memoryOff": "Memory is off. SPIDY keeps nothing between chats except the last 10 messages.",
+    "noMemories": "Nothing saved.",
+    "kind": {
+      "preference": "Preference",
+      "fact": "Fact",
+      "routine": "Routine",
+      "episodic_summary": "Summary"
+    },
+    "source": {
+      "user_stated": "you told SPIDY",
+      "confirmed_suggestion": "you confirmed"
+    },
+    "forget": "Forget this",
+    "rememberLabel": "Remember something",
+    "rememberHint": "e.g. Lina prefers morning appointments",
+    "remember": "Remember",
+    "forgetAll": "Forget everything",
+    "yourData": "Your data",
+    "exportNote": "Download everything SPIDY holds about you and your family. It needs your approval first; the link works for 15 minutes.",
+    "export": "Request export",
+    "download": "Download export",
+    "deleteAccount": "Deleting your account will need a stronger approval; it is not available yet.",
+    "saved": "SPIDY will remember that.",
+    "forgotOne": "Forgotten.",
+    "approveAbove": "Approve it above to continue.",
+    "downloaded": "Export downloaded.",
+    "exportGone": "That export has expired. Request a new one."
+  },
+  "more": {
+    "title": "More",
+    "subtitle": "Family, memory and privacy, settings.",
+    "settings": "Settings",
+    "notYet": "Not available yet",
+    "blocked": {
+      "voice": "Voice transcription in the cloud (needs Azure speech in the UAE). The browser's own speech input works today.",
+      "calendarSync": "Google and Outlook calendar sync (needs app registration and Google verification).",
+      "push": "Push notifications (needs a push service set up).",
+      "scans": "Keeping document photos (needs the UAE storage vault).",
+      "beta": "Real family data and a closed beta: after UAE hosting and encryption are in place. Everything here is synthetic."
+    }
   }
 }

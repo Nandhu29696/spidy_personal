@@ -105,3 +105,88 @@ export interface Extraction {
 export function parseTime(value: string): Date {
   return new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(value) ? value : `${value}Z`);
 }
+
+// ---------------------------------------------------------------- Phase 2 household records
+
+export interface FamilyMember {
+  id: string;
+  full_name: string;
+  relationship: string | null;
+  role?: string | null;
+  nationality?: string | null;
+  sponsor_id: string | null;
+  birth_date: string | null;
+  phone: string | null;
+  is_emergency_contact: boolean;
+}
+
+export interface VaultDocument {
+  id: string;
+  member_id: string;
+  member: string;
+  doc_type: string;
+  label: string;
+  number_last4: string | null;
+  number?: string | null;
+  issue_date: string | null;
+  expiry_date: string;
+  days_left: number;
+  status: "expired" | "urgent" | "due" | "ok";
+  source: string;
+}
+
+export interface HouseholdTask {
+  id: string;
+  kind: string;
+  title: string;
+  notes: string | null;
+  due_at: string | null;
+  recurrence: string;
+  amount: number | null;
+  status: string;
+  visibility: "private" | "household";
+  member_id: string | null;
+  member: string | null;
+  source: string;
+}
+
+export interface ShoppingItem { id: string; title: string; quantity: string | null; done: boolean }
+export interface ShoppingListT { id: string; name: string; visibility: string; items: ShoppingItem[] }
+
+export interface CalendarItem {
+  type: string; // event | task | bill | subscription | birthday | school | chore | renewal
+  id: string;
+  title: string;
+  at: string;
+  members: string[];
+  location?: string | null;
+  amount?: number | null;
+  visibility?: string;
+}
+
+export interface Expense {
+  id: string;
+  amount: number;
+  currency: string;
+  category: string;
+  merchant: string | null;
+  spent_on: string;
+  visibility: string;
+  source: string;
+}
+
+export interface FinanceSummary {
+  period: string;
+  currency: string;
+  total: number;
+  previous_total: number;
+  change_pct: number | null;
+  by_category: { category: string; total: number; previous: number; change_pct: number | null }[];
+  largest: { id: string; amount: number; category: string; merchant: string | null; spent_on: string }[];
+  budgets: { id: string; category: string; limit: number; spent: number; remaining: number; used_pct: number; status: "ok" | "near" | "over" }[];
+  subscriptions: { count: number; monthly_total: number };
+}
+
+export interface Memory { id: string; kind: string; content: string; source: string; visibility: string; created_at: string | null }
+export interface ConsentState { purpose: string; granted: boolean; version: string | null; changed_at: string | null }
+export interface UndoRef { collection: string; id: string; action: "created" | "deleted" }

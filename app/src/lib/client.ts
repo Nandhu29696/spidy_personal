@@ -92,7 +92,58 @@ export class SpidyClient {
     this.request<TraceStep[]>("GET", `/compliance/activity?limit=${limit}${runId ? `&run_id=${runId}` : ""}`);
   actions = () => this.request<PendingAction[]>("GET", "/compliance/actions");
   seedDemo = () => this.request<any>("POST", "/compliance/demo/seed", {}, { signed: true });
-  ask = (text: string) => this.request<AgentReply>("POST", "/agent/message", { text }, { signed: true });
+  ask = (text: string, runId?: string) =>
+    this.request<AgentReply>("POST", "/agent/message", runId ? { text, run_id: runId } : { text }, { signed: true });
+
+  /** True where fetch exposes a readable body stream (web). Native falls back to polling. */
+  get canStream(): boolean {
+    return typeof ReadableStream !== "undefined" && typeof TextDecoder !== "undefined";
+  }
+
+  /**
+   * Server-Sent Events for one run (GET /agent/runs/{id}/events), read with
+   * fetch so the bearer token can be sent. Calls onStep for each step as it
+   * is committed; resolves when the run replies, times out or is aborted.
+   */
+  async streamRun(runId: string, onStep: (s: TraceStep) => void, signal?: AbortSignal): Promise<void> {
+    const r = await fetch(`${this.opts.baseUrl}/api/v1/agent/runs/${runId}/events`, {
+      headers: { Authorization: `Bearer ${this.access ?? ""}`, Accept: "text/event-stream" },
+      signal,
+    });
+    if (!r.ok || !r.body) throw new SpidyError(`HTTP ${r.status}`, r.status);
+    const reader = r.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) return;
+      buffer += decoder.decode(value, { stream: true });
+      let cut: number;
+      while ((cut = buffer.indexOf("\n\n")) >= 0) {
+        const block = buffer.slice(0, cut);
+        buffer = buffer.slice(cut + 2);
+        const lines = block.split("\n");
+        const event = lines.find((l) => l.startsWith("event: "))?.slice(7);
+        const data = lines.find((l) => l.startsWith("data: "))?.slice(6);
+        if (event === "step" && data) onStep(JSON.parse(data));
+        if (event === "end") {
+          reader.cancel().catch(() => {});
+          return;
+        }
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- household (Phase 2)
+  /** GET under /api/v1 (bearer only). */
+  get = <T = any>(path: string) => this.request<T>("GET", path);
+  /** Device-signed write under /api/v1. */
+  send = <T = any>(method: "POST" | "PATCH" | "PUT" | "DELETE", path: string, body?: unknown) =>
+    this.request<T>(method, path, body, { signed: true });
+  async downloadExport(actionId: string): Promise<string> {
+    const data = await this.get(`/me/export/${actionId}`);
+    return JSON.stringify(data, null, 2);
+  }
   approve = (id: string, payloadHash: string | null | undefined) =>
     this.request<ActionResult>("POST", `/actions/${id}/authorize`, { payload_hash: payloadHash ?? null }, { signed: true });
   decline = (id: string) => this.request<any>("POST", `/actions/${id}/cancel`, {}, { signed: true });

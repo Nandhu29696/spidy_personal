@@ -1,5 +1,6 @@
 import type { SpidyClient } from "./client";
 import { Briefing, Overview, parseTime, PendingAction, TraceStep } from "./types";
+import { randomBytes } from "@noble/hashes/utils";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useI18n } from "../i18n";
@@ -11,6 +12,23 @@ function merge(into: TraceStep[], more: TraceStep[]): TraceStep[] {
   const out = into.slice();
   for (const s of more) if (!seen.has(key(s))) { seen.add(key(s)); out.push(s); }
   return out;
+}
+
+/** RFC 4122 version 4 id for a run the client starts (so it can stream it). */
+export function newRunId(): string {
+  const b = randomBytes(16);
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+export interface ChatMessage {
+  role: "user" | "spidy";
+  text: string;
+  runId?: string;
+  actionId?: string | null;
+  failed?: boolean;
 }
 
 export type RunState = "idle" | "running" | "waiting" | "done" | "failed" | "declined" | "retake";
@@ -28,6 +46,11 @@ export function useDesk(client: SpidyClient) {
   const [reply, setReply] = useState<string>("");
   const [meta, setMeta] = useState<string>("");
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  /** "stream" when this run's steps arrived over SSE, "poll" when the fallback was used. */
+  const [transport, setTransport] = useState<"stream" | "poll" | null>(null);
+  /** Bumped whenever SPIDY or an approval may have changed household records: screens reload on it. */
+  const [changes, setChanges] = useState(0);
   const runStart = useRef<Date | null>(null);
   const running = useRef(false);
 
@@ -72,20 +95,42 @@ export function useDesk(client: SpidyClient) {
     if (running.current) return;
     startRun();
     const t0 = Date.now();
-    const poll = setInterval(pollLive, 700);
+    const runId = newRunId();
+    setMessages((m) => [...m, { role: "user", text, runId }]);
+    // Live steps: Server-Sent Events where the platform can read a stream
+    // (web), otherwise the activity poll. The final response always carries
+    // the whole trace, so either way nothing is lost.
+    let poll: ReturnType<typeof setInterval> | null = null;
+    const abort = typeof AbortController !== "undefined" ? new AbortController() : undefined;
+    const startPoll = () => {
+      if (!poll) poll = setInterval(pollLive, 700);
+      setTransport("poll");
+    };
+    if (client.canStream) {
+      setTransport("stream");
+      client.streamRun(runId, (s) => setSteps((cur) => merge(cur, [s])), abort?.signal).catch(() => {
+        if (running.current) startPoll();
+      });
+    } else {
+      startPoll();
+    }
     try {
-      const res = await client.ask(text);
-      clearInterval(poll);
+      const res = await client.ask(text, runId);
       setSteps((cur) => merge(cur, res.trace));
       setReply(res.reply);
+      setMessages((m) => [...m, { role: "spidy", text: res.reply, runId, actionId: res.pending_action?.id ?? null }]);
       setRunState(res.pending_action ? "waiting" : "done");
       setMeta(`${Date.now() - t0} ms end to end · run ${String(res.run_id).slice(0, 8)}`);
     } catch (e: any) {
-      clearInterval(poll);
-      setReply(e?.message ?? tr("ask.failed"));
+      const msg = e?.message ?? tr("ask.failed");
+      setReply(msg);
+      setMessages((m) => [...m, { role: "spidy", text: msg, runId, failed: true }]);
       setRunState("failed");
     } finally {
+      if (poll) clearInterval(poll);
+      setTimeout(() => abort?.abort(), 1500); // let the stream deliver its last step
       running.current = false;
+      setChanges((n) => n + 1);
       refreshAll();
     }
   }, [client, pollLive, refreshAll, tr]);
@@ -97,6 +142,7 @@ export function useDesk(client: SpidyClient) {
         const res = await client.approve(action.id, action.payload_hash);
         setSteps((cur) => merge(cur, res.trace ?? []));
         setReply(res.result_spoken_hint ?? tr("ask.done"));
+        setMessages((m) => [...m, { role: "spidy", text: res.result_spoken_hint ?? tr("ask.done") }]);
         setRunState("done");
       } else {
         await client.decline(action.id);
@@ -108,6 +154,7 @@ export function useDesk(client: SpidyClient) {
       setRunState("failed");
     } finally {
       setBusyAction(null);
+      setChanges((n) => n + 1);
       refreshAll();
     }
   }, [client, refreshAll, tr]);
@@ -125,7 +172,7 @@ export function useDesk(client: SpidyClient) {
 
   const now = new Date();
   const pending = actions.filter((a) => a.status === "pending" && parseTime(a.expires_at) > now);
-  const done = actions.filter((a) => a.status === "executed" && a.result).slice(0, 5);
+  const done = actions.filter((a) => a.status === "executed" && a.result && a.tool_id === "prepare_renewal_pack").slice(0, 5);
 
   const runs = new Set(audit.filter((e) => e.agent === "listener").map((e) => e.run_id)).size;
   const totals = audit.filter((e) => e.kind === "replied" && (e.detail as any)?.total_ms != null).map((e) => (e.detail as any).total_ms as number);
@@ -139,6 +186,6 @@ export function useDesk(client: SpidyClient) {
 
   return {
     overview, briefing, pending, done, audit, steps, runState, setRunState, reply, meta, busyAction, metrics,
-    run, decide, seed, refreshAll, showRun, setReply,
+    run, decide, seed, refreshAll, showRun, setReply, messages, transport, loadActions, changes, bump: () => setChanges((n) => n + 1),
   };
 }
