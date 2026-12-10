@@ -1,0 +1,108 @@
+SPIDY Personal - how to run the backend (BE) and the frontend (FE) locally
+==========================================================================
+
+Windows, PowerShell. Paths are from the repo root: D:\Suga S AI Tech\spidy_personal
+Everything installs to D: (npm cache D:\npm-cache). Demo data is synthetic only.
+
+Ports
+  8001  backend API (the app's default API address is http://127.0.0.1:8001)
+  8081  Expo dev server for the web app (option A only)
+
+
+One-time setup
+--------------
+Backend (Python 3.12):
+
+  cd backend
+  python -m venv .venv
+  .\.venv\Scripts\Activate.ps1
+  pip install -r requirements.txt -r requirements-dev.txt
+  Copy-Item .env.example .env        # only if backend\.env does not exist yet; then add GEMINI_API_KEY
+                                     # (never commit .env or print its contents)
+
+Frontend (Node 22):
+
+  cd app
+  $env:npm_config_cache = "D:/npm-cache"
+  npm install
+
+
+Database (each new local database)
+----------------------------------
+A local SQLite file is enough for the web app. Settings come from backend\.env;
+a variable set in the shell overrides it. *.db files are git-ignored.
+
+  cd backend
+  .\.venv\Scripts\Activate.ps1
+  $env:SPIDY_DATABASE_URL = "sqlite+aiosqlite:///./spidy_local.db"
+  alembic upgrade head
+
+
+Option A - backend and Expo dev server (live reload while editing the app)
+--------------------------------------------------------------------------
+Terminal 1, backend:
+
+  cd backend
+  .\.venv\Scripts\Activate.ps1
+  $env:SPIDY_DATABASE_URL  = "sqlite+aiosqlite:///./spidy_local.db"
+  $env:SPIDY_WORKER_MODE   = "inline"                  # background worker: expiry scans, notifications
+  $env:SPIDY_CORS_ORIGINS  = "http://localhost:8081"   # let the Expo web page call the API
+  uvicorn app.main:app --host 127.0.0.1 --port 8001
+
+Terminal 2, frontend:
+
+  cd app
+  $env:npm_config_cache = "D:/npm-cache"
+  npx expo start --web            # opens http://localhost:8081
+
+  The app calls http://127.0.0.1:8001 unless EXPO_PUBLIC_SPIDY_API_URL is set in app\.env.
+
+
+Option B - one server for both (the web app built and served by the backend)
+-----------------------------------------------------------------------------
+Build the web app (again after every app change):
+
+  cd app
+  $env:npm_config_cache = "D:/npm-cache"
+  npx expo export --platform web  # writes app\dist
+
+Run:
+
+  cd backend
+  .\.venv\Scripts\Activate.ps1
+  $env:SPIDY_DATABASE_URL  = "sqlite+aiosqlite:///./spidy_local.db"
+  $env:SPIDY_WEB_DIST      = "D:/Suga S AI Tech/spidy_personal/app/dist"
+  $env:SPIDY_WORKER_MODE   = "inline"
+  $env:SPIDY_CORS_ORIGINS  = "http://localhost:8001"
+  uvicorn app.main:app --host 127.0.0.1 --port 8001
+
+Open http://localhost:8001  (use "localhost", not 127.0.0.1: passkeys need a host name).
+
+
+Check it works
+--------------
+  http://127.0.0.1:8001/health     ->  {"status":"ok","product":"personal"}
+  In the app: Create account, then "Load the demo family" (synthetic Haddad family).
+  Chat and document reading call Gemini with GEMINI_API_KEY from backend\.env.
+
+
+Android (phone over USB, not an emulator)
+-----------------------------------------
+  cd app
+  npx expo start                  # run a development build on the phone (adb devices must list it)
+
+
+Tests
+-----
+  cd backend ; .\.venv\Scripts\Activate.ps1 ; pytest -q          # SQLite; the PostgreSQL tests skip
+  cd app ; npx tsc --noEmit                                       # app type check
+
+  PostgreSQL isolation tests (local cluster on 127.0.0.1:55432; see docs\decisions\0009-*.md):
+  $env:SPIDY_TEST_PG_ADMIN_URL = "postgresql+asyncpg://spidy@127.0.0.1:55432/spidy_test"
+  $env:SPIDY_TEST_PG_APP_URL   = "postgresql+asyncpg://spidy_app:local-test-only@127.0.0.1:55432/spidy_test"
+  pytest -q tests/test_isolation_pg.py
+
+
+Stop
+----
+  Ctrl+C in each terminal.

@@ -13,7 +13,10 @@ import { statusColor, useTheme } from "./theme";
 /** SPIDY's mark: a mint-violet-gold orb. */
 export function Orb({ size = 36 }: { size?: number }) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 36 36" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    // The hiding props sit on a View: react-native-svg hands its own props to the
+    // DOM on web, where importantForAccessibility is not a valid attribute.
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <Svg width={size} height={size} viewBox="0 0 36 36">
       <Defs>
         <LinearGradient id="orbRing" x1="0" y1="0" x2="1" y2="1">
           <Stop offset="0" stopColor="#3EE6B8" />
@@ -29,6 +32,7 @@ export function Orb({ size = 36 }: { size?: number }) {
       <Circle cx="18" cy="18" r="18" fill="url(#orbRing)" />
       <Circle cx="18" cy="18" r="9" fill="url(#orbCore)" opacity={0.92} />
     </Svg>
+    </View>
   );
 }
 
@@ -196,8 +200,10 @@ export function StarPattern({ width, height, color = "#CFE5DF" }: { width: numbe
     }
   }
   return (
-    <Svg width={width} height={height} style={{ position: "absolute", top: 0, left: 0 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {stars}
-    </Svg>
+    <View style={{ position: "absolute", top: 0, left: 0 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Svg width={width} height={height}>
+        {stars}
+      </Svg>
+    </View>
   );
 }
