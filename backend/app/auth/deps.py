@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.security import decode_access_token
 from app.db.models.user import User
 from app.db.session import get_db
+from app.db.tenancy import set_user_context
 
 _bearer = HTTPBearer(auto_error=False)
 
@@ -31,4 +32,6 @@ async def get_current_user(
     if user is None or user.status != "active":
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Account not active")
 
+    # RLS scope for the rest of the request (§12.7; no-op on SQLite).
+    await set_user_context(db, user.id)
     return user

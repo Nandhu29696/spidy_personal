@@ -70,12 +70,14 @@ async def run_events(
     run_id: uuid.UUID,
     request: Request,
     user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
     session_factory=Depends(get_session_factory),
 ) -> StreamingResponse:
     """Server-Sent Events: one `step` event per trace step of the caller's own
     run, as the steps are committed, then `end`. Steps of other accounts'
     runs are never returned (the query is scoped to the caller)."""
     user_id = user.id
+    scope = {k: v for k, v in db.info.items() if k.startswith("app.")}  # RLS scope (§12.7) for the poll sessions
     try:
         last_seq = int(request.headers.get("last-event-id", "0"))
     except ValueError:
@@ -88,6 +90,7 @@ async def run_events(
         yield ": stream open\n\n"
         while time.monotonic() - started < STREAM_MAX_SECONDS:
             async with session_factory() as session:
+                session.info.update(scope)
                 rows = (
                     await session.scalars(
                         select(AgentEvent)

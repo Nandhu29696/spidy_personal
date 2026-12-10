@@ -15,6 +15,7 @@ from app.compliance.planner import SEVERITY_RANK, DocInput, MemberPlan, SponsorI
 from app.compliance.rules import DOC_LABELS
 from app.db.models.compliance import AgentEvent, Company, Employee, EmployeeDocument
 from app.household.alarms import create_reminder_task
+from app.db.tenancy import set_context
 
 # Dates are UAE dates (UTC+4, no daylight saving) — a fixed offset,
 # so no tz database is needed on Windows hosts.
@@ -183,6 +184,7 @@ async def _seed_household(db: AsyncSession, user_id: uuid.UUID, today: date) -> 
     home = Company(owner_user_id=user_id, name=SYNTHETIC_HOUSEHOLD, emirate="Dubai", synthetic=True)
     db.add(home)
     await db.flush()
+    await set_context(db, user_id, home.id)  # the new household is now this session's RLS tenant
     ids: dict[str, uuid.UUID] = {}
     for i, (name, relation, sponsor, offsets) in enumerate(_SYNTHETIC_FAMILY):
         member = Employee(

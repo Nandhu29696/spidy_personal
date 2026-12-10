@@ -1,0 +1,232 @@
+"""Isolation suite on a real PostgreSQL with RLS forced (blueprint §12.7, §25.3;
+ADR 0009). SQLite has no RLS, so the rest of the suite cannot show this.
+
+Skipped unless both URLs are set, e.g. for the local cluster on D: (see
+docs/decisions/0009-phase-1-tenant-isolation-first.md):
+
+    SPIDY_TEST_PG_ADMIN_URL=postgresql+asyncpg://spidy@127.0.0.1:55432/spidy_test
+    SPIDY_TEST_PG_APP_URL=postgresql+asyncpg://spidy_app:local-test-only@127.0.0.1:55432/spidy_test
+
+The admin URL owns the schema and runs the migrations. The app URL must be a
+NOBYPASSRLS role that is not a superuser; the whole API runs as that role here.
+Synthetic data only.
+"""
+
+import asyncio
+import json
+import os
+import subprocess
+import sys
+import uuid
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+import pytest
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
+
+from app.db.session import get_db, get_session_factory
+from app.main import app
+from app.providers.gemini import get_llm_provider
+from app.providers.llm import LLMResponse, ToolCall
+from app.security.integrity import DevIntegrityVerifier, get_integrity_verifier
+from app.security.nonce_cache import InMemoryNonceCache, get_nonce_cache
+from tests.test_agent import ScriptedLLM, _post_signed, _signup_login_and_register_device
+from tests.test_household import Owner
+
+ADMIN_URL = os.environ.get("SPIDY_TEST_PG_ADMIN_URL")
+APP_URL = os.environ.get("SPIDY_TEST_PG_APP_URL")
+pytestmark = pytest.mark.skipif(not (ADMIN_URL and APP_URL), reason="needs SPIDY_TEST_PG_ADMIN_URL and SPIDY_TEST_PG_APP_URL")
+
+BACKEND = Path(__file__).resolve().parents[1]
+# Tables RLS must protect, and the identity tables a later slice covers (auth role, §12.7).
+PROTECTED = {"companies", "employees", "employee_documents", "tasks", "calendar_events", "shopping_lists",
+             "shopping_list_items", "expenses", "budgets", "memory_records", "reminders", "pending_actions",
+             "agent_events", "conversation_messages", "consents"}
+IDENTITY = {"users", "devices", "refresh_tokens", "oauth_accounts", "passkeys", "alembic_version"}
+HOUSEHOLD_COLUMN = {"employees": "company_id", "tasks": "household_id", "calendar_events": "household_id",
+                    "shopping_lists": "household_id", "shopping_list_items": "household_id",
+                    "expenses": "household_id", "budgets": "household_id", "memory_records": "household_id"}
+USER_COLUMN = {"reminders": "user_id", "pending_actions": "user_id", "agent_events": "user_id",
+               "conversation_messages": "user_id", "consents": "user_id", "companies": "owner_user_id"}
+
+
+@pytest.fixture(scope="module", autouse=True)
+def fresh_schema():
+    """Empty schema, migrations to head as the admin role, DML grants to the app role."""
+    app_role = APP_URL.split("//", 1)[1].split(":", 1)[0].split("@", 1)[0]
+
+    async def reset():
+        engine = create_async_engine(ADMIN_URL, poolclass=NullPool)
+        async with engine.begin() as conn:
+            await conn.execute(text("DROP SCHEMA public CASCADE"))
+            await conn.execute(text("CREATE SCHEMA public"))
+        await engine.dispose()
+
+    async def grant():
+        engine = create_async_engine(ADMIN_URL, poolclass=NullPool)
+        async with engine.begin() as conn:
+            await conn.execute(text(f"GRANT USAGE ON SCHEMA public TO {app_role}"))
+            await conn.execute(text(f"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO {app_role}"))
+        await engine.dispose()
+
+    asyncio.run(reset())
+    done = subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=BACKEND, capture_output=True,
+                          text=True, env={**os.environ, "SPIDY_DATABASE_URL": ADMIN_URL})
+    assert done.returncode == 0, done.stderr[-2000:]
+    asyncio.run(grant())
+    yield
+
+
+@pytest.fixture
+async def pg():
+    """The API, running as the app role against PostgreSQL. Yields (client, app engine, admin engine)."""
+    app_engine = create_async_engine(APP_URL, poolclass=NullPool)
+    admin_engine = create_async_engine(ADMIN_URL, poolclass=NullPool)
+    maker = async_sessionmaker(bind=app_engine, expire_on_commit=False, class_=AsyncSession)
+
+    async def _db():
+        async with maker() as session:
+            yield session
+
+    nonce = InMemoryNonceCache()
+    app.dependency_overrides[get_db] = _db
+    app.dependency_overrides[get_session_factory] = lambda: maker
+    app.dependency_overrides[get_nonce_cache] = lambda: nonce
+    app.dependency_overrides[get_integrity_verifier] = lambda: DevIntegrityVerifier()
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://pg") as client:
+        yield client, app_engine, admin_engine
+    app.dependency_overrides.clear()
+    await app_engine.dispose()
+    await admin_engine.dispose()
+
+
+async def _owner(client: AsyncClient, tag: str) -> Owner:
+    token, key, device_id = await _signup_login_and_register_device(client, f"iso-{tag}-{uuid.uuid4().hex[:8]}@example.com")
+    seeded = await _post_signed(client, "/api/v1/compliance/demo/seed", key, device_id, token, {})
+    assert seeded.status_code in (200, 201), seeded.text
+    return Owner(client, token, key, device_id, seeded.json()["household_id"])
+
+
+@asynccontextmanager
+async def _scoped(engine, user_id: str | None, tenant_id: str | None):
+    """A raw connection as the app role with the given RLS scope (or none)."""
+    async with engine.connect() as conn:
+        async with conn.begin():
+            await conn.execute(text("SELECT set_config('app.user_id', :u, true), set_config('app.tenant_id', :t, true)"),
+                               {"u": user_id or "", "t": tenant_id or ""})
+            yield conn
+
+
+async def _user_id(owner: Owner) -> str:
+    import jwt
+
+    return jwt.decode(owner.token, options={"verify_signature": False})["sub"]
+
+
+async def test_rls_is_enabled_and_forced_on_every_scoped_table(pg) -> None:
+    _client, _app, admin = pg
+    async with admin.connect() as conn:
+        rows = (await conn.execute(text(
+            "SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class "
+            "WHERE relkind = 'r' AND relnamespace = 'public'::regnamespace"))).all()
+    flags = {name: (on, forced) for name, on, forced in rows}
+    assert PROTECTED <= set(flags)
+    assert all(flags[t] == (True, True) for t in PROTECTED), {t: flags[t] for t in PROTECTED if flags[t] != (True, True)}
+    # Any new table must be either protected or a known identity table.
+    assert set(flags) - PROTECTED - IDENTITY == set()
+
+
+async def test_app_role_cannot_bypass_rls(pg) -> None:
+    _client, app_engine, _admin = pg
+    async with app_engine.connect() as conn:
+        role = (await conn.execute(text(
+            "SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user"))).one()
+    assert role == (False, False)
+
+
+async def test_two_households_cannot_see_or_touch_each_other(pg) -> None:
+    client, app_engine, admin = pg
+    a, b = await _owner(client, "a"), await _owner(client, "b")
+    a_user, b_user = await _user_id(a), await _user_id(b)
+
+    # A writes one of everything through the API, as the app role.
+    assert (await a.send("POST", a.h("/tasks"), {"title": "A secret task"})).status_code == 201
+    assert (await a.send("PUT", "/api/v1/me/consents/memory_long_term", {"granted": True})).status_code == 200
+    assert (await a.send("POST", a.h("/memories"), {"content": "A's private note"})).status_code == 201
+    assert (await a.send("POST", a.h("/expenses"), {"amount": 42, "merchant": "A shop", "category": "groceries"})).status_code == 201
+
+    # B's own views hold none of it, and A's household paths are 404 for B.
+    assert "A secret task" not in json.dumps((await b.get(b.h("/tasks"))).json())
+    for rest in ("/tasks", "/members", "/documents", "/calendar", "/expenses", "/memories", "/finance/summary"):
+        response = await b.get(f"/api/v1/households/{a.hid}{rest}")
+        assert response.status_code == 404, (rest, response.status_code)
+    assert (await b.send("POST", f"/api/v1/households/{a.hid}/tasks", {"title": "B was here"})).status_code == 404
+
+    # The data exists (the admin role sees it)...
+    async with admin.connect() as conn:
+        for table, column in HOUSEHOLD_COLUMN.items():
+            if table in ("calendar_events", "budgets"):
+                continue  # not every table gets rows from the seed
+            count = (await conn.execute(text(f"SELECT count(*) FROM {table} WHERE {column} = :h"), {"h": a.hid})).scalar()
+            assert count > 0, table
+
+    # ...but with no scope the app role sees nothing at all: RLS fails closed.
+    async with _scoped(app_engine, None, None) as conn:
+        for table in PROTECTED:
+            assert (await conn.execute(text(f"SELECT count(*) FROM {table}"))).scalar() == 0, table
+
+    # Scoped to B, nothing of A's is visible, in any table.
+    async with _scoped(app_engine, b_user, b.hid) as conn:
+        for table, column in HOUSEHOLD_COLUMN.items():
+            assert (await conn.execute(text(f"SELECT count(*) FROM {table} WHERE {column} = :h"), {"h": a.hid})).scalar() == 0, table
+        for table, column in USER_COLUMN.items():
+            assert (await conn.execute(text(f"SELECT count(*) FROM {table} WHERE {column} = :u"), {"u": a_user})).scalar() == 0, table
+        docs = (await conn.execute(text(
+            "SELECT count(*) FROM employee_documents d JOIN employees e ON e.id = d.employee_id"))).scalar()
+        own = (await conn.execute(text("SELECT count(*) FROM employees"))).scalar()
+        assert docs > 0 and own > 0  # B still sees B's own rows
+
+    # Scoped to B, a write into A's household is refused by WITH CHECK.
+    with pytest.raises(Exception) as refused:
+        async with _scoped(app_engine, b_user, b.hid) as conn:
+            await conn.execute(text(
+                "INSERT INTO tasks (id, household_id, created_by, kind, title, recurrence, status, priority, visibility, source) "
+                "VALUES (:id, :h, :u, 'task', 'cross-tenant', 'none', 'open', 0, 'private', 'app')"),
+                {"id": str(uuid.uuid4()), "h": a.hid, "u": b_user})
+    assert "row-level security" in str(refused.value).lower()
+
+    # A user scope without a tenant sees its own user rows but no household rows.
+    async with _scoped(app_engine, a_user, None) as conn:
+        assert (await conn.execute(text("SELECT count(*) FROM tasks"))).scalar() == 0
+        assert (await conn.execute(text("SELECT count(*) FROM consents"))).scalar() > 0
+
+
+async def test_agent_turn_approval_and_stream_work_under_rls(pg) -> None:
+    client, _app, _admin = pg
+    a = await _owner(client, "agent")
+    run_id = str(uuid.uuid4())
+    fake = ScriptedLLM([
+        LLMResponse(text=None, tool_calls=[ToolCall(call_id="c1", name="task_create",
+                                                    args={"title": "Pack Adam's swim bag", "member": "Adam"})]),
+        LLMResponse(text="Waiting for your confirm.", tool_calls=[]),
+    ])
+    app.dependency_overrides[get_llm_provider] = lambda: fake
+    turn = await a.send("POST", "/api/v1/agent/message", {"text": "Add a task for Adam", "run_id": run_id})
+    assert turn.status_code == 200, turn.text
+    pending = turn.json()["pending_action"]
+    assert pending["level"] == 2
+
+    stream = await client.get(f"/api/v1/agent/runs/{run_id}/events", headers=a.auth)
+    assert stream.status_code == 200 and "event: end" in stream.text and "event: step" in stream.text
+
+    approved = await a.approve(pending)
+    assert approved.status_code == 200 and approved.json()["action"]["status"] == "executed"
+    assert any(t["title"] == "Pack Adam's swim bag" for t in (await a.get(a.h("/tasks"))).json())
+
+    # Another account's stream for this run is empty (no step events).
+    b = await _owner(client, "agent-b")
+    other = await client.get(f"/api/v1/agent/runs/{run_id}/events", headers=b.auth)
+    assert "event: step" not in other.text

@@ -20,6 +20,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db.tenancy import set_user_context
 from app.agent.service import create_proposal
 from app.compliance.service import Trace
 from app.core.config import get_settings
@@ -62,6 +63,7 @@ async def _mcp_context(request: Request, db: AsyncSession) -> ToolContext:
     device = await db.get(Device, uuid.UUID(payload["device"]))
     if user is None or user.status != "active" or device is None or device.is_revoked or device.user_id != user.id:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "MCP token no longer valid")
+    await set_user_context(db, user.id)  # RLS scope (§12.7): MCP calls see only this user's household
     return ToolContext(user_id=user.id, device_id=device.id)
 
 

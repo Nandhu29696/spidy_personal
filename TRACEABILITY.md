@@ -218,17 +218,17 @@ Last updated: 10 Dec 2026, Phase 0 (branch `phase-0-competition`). **The user wa
 | AG-P9 | §20.12 | Health and Wellness Agent | 4 | Deferred | [Advanced]. Target Phase 4 |
 | AG-P10 | §20.13 | Shopping Agent | 5 | Deferred | [Future]: needs partners. Target Phase 5 |
 | AG-P11 | §20.14 | Proactive Agent | 4 | Deferred | [Advanced]. Target Phase 4 |
-| TBL-core.users | §12.3 | core.users | 0/1 | Built | Built users (backend/app/db/models/user.py); tenant_id and RLS in Phase 1 |
+| TBL-core.users | §12.3 | core.users | 0/1 | Built | Built users (backend/app/db/models/user.py); No RLS yet: sign-in and the device-signature check read this table before a user context exists, so it needs the separate auth role (§12.7), a later Phase 1 slice (ADR 0009) |
 | TBL-core.user_profiles | §12.3 | core.user_profiles | 1 | Not started | [MVP]. Phase 1 foundation (tenancy, consents, outbox, approvals). Phase assigned by this plan (Assumption) |
-| TBL-core.authentication_sessions | §12.3 | core.authentication_sessions | 0/1 | Built | Built as refresh_tokens (db/models/refresh_token.py); tenant_id and RLS in Phase 1 |
-| TBL-core.oauth_accounts | §12.3 | core.oauth_accounts | 0/1 | Built | Built oauth_accounts (db/models/oauth_account.py); tenant_id and RLS in Phase 1 |
-| TBL-core.passkeys | §12.3 | core.passkeys | 0/1 | Built | Built passkeys table only; ceremonies return 501 (db/models/passkey.py); tenant_id and RLS in Phase 1 |
-| TBL-core.devices | §12.3 | core.devices | 0/1 | Built | Built devices (db/models/device.py); tenant_id and RLS in Phase 1 |
+| TBL-core.authentication_sessions | §12.3 | core.authentication_sessions | 0/1 | Built | Built as refresh_tokens (db/models/refresh_token.py); No RLS yet: sign-in and the device-signature check read this table before a user context exists, so it needs the separate auth role (§12.7), a later Phase 1 slice (ADR 0009) |
+| TBL-core.oauth_accounts | §12.3 | core.oauth_accounts | 0/1 | Built | Built oauth_accounts (db/models/oauth_account.py); No RLS yet: sign-in and the device-signature check read this table before a user context exists, so it needs the separate auth role (§12.7), a later Phase 1 slice (ADR 0009) |
+| TBL-core.passkeys | §12.3 | core.passkeys | 0/1 | Built | Built passkeys table only; ceremonies return 501 (db/models/passkey.py); No RLS yet: sign-in and the device-signature check read this table before a user context exists, so it needs the separate auth role (§12.7), a later Phase 1 slice (ADR 0009) |
+| TBL-core.devices | §12.3 | core.devices | 0/1 | Built | Built devices (db/models/device.py); No RLS yet: sign-in and the device-signature check read this table before a user context exists, so it needs the separate auth role (§12.7), a later Phase 1 slice (ADR 0009) |
 | TBL-core.memberships | §12.3 | core.memberships | 1 | Not started | [MVP]. Phase 1 foundation (tenancy, consents, outbox, approvals). Phase assigned by this plan (Assumption) |
 | TBL-core.roles | §12.3 | core.roles | 1 | Not started | [MVP]. Phase 1 foundation (tenancy, consents, outbox, approvals). Phase assigned by this plan (Assumption) |
 | TBL-core.permissions | §12.3 | core.permissions | 1 | Not started | [MVP]. Phase 1 foundation (tenancy, consents, outbox, approvals). Phase assigned by this plan (Assumption) |
 | TBL-core.role_permissions | §12.3 | core.role_permissions | 1 | Not started | [MVP]. Phase 1 foundation (tenancy, consents, outbox, approvals). Phase assigned by this plan (Assumption) |
-| TBL-core.consents | §12.3 | core.consents | 1 | In progress | Built early as consents for memory and other purposes (backend/app/db/models/household.py, migration 0002; GET/PUT /me/consents). Phase 1 still owns the full consent model |
+| TBL-core.consents | §12.3 | core.consents | 1 | In progress | Built early as consents for memory and other purposes (backend/app/db/models/household.py, migration 0002; GET/PUT /me/consents). Phase 1 still owns the full consent model. RLS forced on PostgreSQL by user (migration 0004; tests/test_isolation_pg.py, 10 Dec 2026). Still to do in Phase 1: tenant_id column and schema move |
 | TBL-core.subscriptions | §12.3 | core.subscriptions | 3 | Not started | [MVP] billing. Phase assigned by this plan (Assumption) |
 | TBL-core.payments | §12.3 | core.payments | 3 | Not started | [MVP] billing. Phase assigned by this plan (Assumption) |
 | TBL-core.usage_records | §12.3 | core.usage_records | 3 | Not started | [MVP] billing. Phase assigned by this plan (Assumption) |
@@ -237,7 +237,7 @@ Last updated: 10 Dec 2026, Phase 0 (branch `phase-0-competition`). **The user wa
 | TBL-core.audit_logs | §12.3 | core.audit_logs | 1 | Not started | [MVP]. Phase 1 foundation (tenancy, consents, outbox, approvals). Phase assigned by this plan (Assumption) |
 | TBL-core.integrations | §12.3 | core.integrations | 2 | Not started | [MVP]. Phase assigned by this plan (Assumption) |
 | TBL-core.api_connections | §12.3 | core.api_connections | 2 | Not started | [MVP]. Phase assigned by this plan (Assumption) |
-| TBL-core.reminders | §12.3 | core.reminders | 0/1 | Built | Built reminders, user-scoped (db/models/reminder.py). Since ADR 0008 each reminder is the alarm of a task (reminders.task_id, migration 0003; test_reminder_is_a_task_in_plan_and_its_alarm_follows). tenant_id and RLS in Phase 1 |
+| TBL-core.reminders | §12.3 | core.reminders | 0/1 | Built | Built reminders, user-scoped (db/models/reminder.py). Since ADR 0008 each reminder is the alarm of a task (reminders.task_id, migration 0003; test_reminder_is_a_task_in_plan_and_its_alarm_follows). RLS forced on PostgreSQL by user (migration 0004; tests/test_isolation_pg.py, 10 Dec 2026). Still to do in Phase 1: tenant_id column and schema move |
 | TBL-core.jobs | §12.3 | core.jobs | 1 | Not started | [MVP]. Phase 1 foundation (tenancy, consents, outbox, approvals). Phase assigned by this plan (Assumption) |
 | TBL-core.schedules | §12.3 | core.schedules | 1 | Not started | [MVP]. Phase 1 foundation (tenancy, consents, outbox, approvals). Phase assigned by this plan (Assumption) |
 | TBL-core.domain_events | §12.3 | core.domain_events | 1 | Not started | [MVP]. Phase 1 foundation (tenancy, consents, outbox, approvals). Phase assigned by this plan (Assumption) |
@@ -248,29 +248,29 @@ Last updated: 10 Dec 2026, Phase 0 (branch `phase-0-competition`). **The user wa
 | TBL-ai.agent_tools | §12.4 | ai.agent_tools | 2 | Not started | [MVP]. Phase assigned by this plan (Assumption) |
 | TBL-ai.agent_permissions | §12.4 | ai.agent_permissions | 2 | Not started | [MVP]. Phase assigned by this plan (Assumption) |
 | TBL-ai.conversations | §12.4 | ai.conversations | 2 | Not started | [MVP]. Phase assigned by this plan (Assumption) |
-| TBL-ai.messages | §12.4 | ai.messages | 0/1 | Built | Built as conversation_messages (db/models/compliance.py); tenant_id and RLS in Phase 1 |
+| TBL-ai.messages | §12.4 | ai.messages | 0/1 | Built | Built as conversation_messages (db/models/compliance.py); RLS forced on PostgreSQL by user (migration 0004; tests/test_isolation_pg.py, 10 Dec 2026). Still to do in Phase 1: tenant_id column and schema move |
 | TBL-ai.agent_executions | §12.4 | ai.agent_executions | 1 | Not started | [MVP]. Phase 1 foundation (tenancy, consents, outbox, approvals). Phase assigned by this plan (Assumption) |
-| TBL-ai.agent_execution_steps | §12.4 | ai.agent_execution_steps | 0/1 | Built | Built as agent_events (db/models/compliance.py); tenant_id and RLS in Phase 1 |
-| TBL-ai.pending_actions | §12.4 | ai.pending_actions | 0/1 | Built | Built pending_actions, user-scoped (db/models/pending_action.py); tenant_id and RLS in Phase 1 |
+| TBL-ai.agent_execution_steps | §12.4 | ai.agent_execution_steps | 0/1 | Built | Built as agent_events (db/models/compliance.py); RLS forced on PostgreSQL by user (migration 0004; tests/test_isolation_pg.py, 10 Dec 2026). Still to do in Phase 1: tenant_id column and schema move |
+| TBL-ai.pending_actions | §12.4 | ai.pending_actions | 0/1 | Built | Built pending_actions, user-scoped (db/models/pending_action.py); RLS forced on PostgreSQL by user (migration 0004; tests/test_isolation_pg.py, 10 Dec 2026). Still to do in Phase 1: tenant_id column and schema move |
 | TBL-ai.approvals | §12.4 | ai.approvals | 1 | Not started | [MVP]. Phase 1 foundation (tenancy, consents, outbox, approvals). Phase assigned by this plan (Assumption) |
-| TBL-ai.memory_records | §12.4 | ai.memory_records | 2 | In progress | Built as memory_records (backend/app/db/models/household.py, migration 0002); tenant_id and RLS in Phase 1 |
+| TBL-ai.memory_records | §12.4 | ai.memory_records | 2 | In progress | Built as memory_records (backend/app/db/models/household.py, migration 0002); RLS forced on PostgreSQL by household (migration 0004; tests/test_isolation_pg.py, 10 Dec 2026). Still to do in Phase 1: rename the column to tenant_id and move the schema |
 | TBL-ai.memory_embeddings | §12.4 | ai.memory_embeddings | 2 | Not started | [MVP]. Phase assigned by this plan (Assumption) |
 | TBL-ai.knowledge_sources | §12.4 | ai.knowledge_sources | 2 | Not started | [MVP]. Phase assigned by this plan (Assumption) |
 | TBL-ai.document_chunks | §12.4 | ai.document_chunks | 2 | Not started | [MVP]. Phase assigned by this plan (Assumption) |
 | TBL-ai.prompt_templates | §12.4 | ai.prompt_templates | 2 | Not started | [MVP]. Phase assigned by this plan (Assumption) |
 | TBL-ai.evaluation_results | §12.4 | ai.evaluation_results | 2 | Not started | [MVP]. Phase assigned by this plan (Assumption) |
-| TBL-personal.family_groups | §12.5 | personal.family_groups | 0/1 | Built | Built as companies (db/models/compliance.py) — see DIS-01; tenant_id and RLS in Phase 1 |
-| TBL-personal.family_members | §12.5 | personal.family_members | 0/1 | Built | Built as employees (db/models/compliance.py) — see DIS-01; tenant_id and RLS in Phase 1 |
-| TBL-personal.documents | §12.5 | personal.documents | 0/1 | Built | Built as employee_documents, plaintext number (db/models/compliance.py) — see DIS-01; tenant_id and RLS in Phase 1 |
+| TBL-personal.family_groups | §12.5 | personal.family_groups | 0/1 | Built | Built as companies (db/models/compliance.py) — see DIS-01; RLS forced on PostgreSQL by household (migration 0004; tests/test_isolation_pg.py, 10 Dec 2026). Still to do in Phase 1: rename the column to tenant_id and move the schema |
+| TBL-personal.family_members | §12.5 | personal.family_members | 0/1 | Built | Built as employees (db/models/compliance.py) — see DIS-01; RLS forced on PostgreSQL by household (migration 0004; tests/test_isolation_pg.py, 10 Dec 2026). Still to do in Phase 1: rename the column to tenant_id and move the schema |
+| TBL-personal.documents | §12.5 | personal.documents | 0/1 | Built | Built as employee_documents, plaintext number (db/models/compliance.py) — see DIS-01; RLS forced on PostgreSQL by household (migration 0004; tests/test_isolation_pg.py, 10 Dec 2026). Still to do in Phase 1: rename the column to tenant_id and move the schema |
 | TBL-personal.personal_preferences | §12.5 | personal.personal_preferences | 2 | Not started | [MVP]. Phase assigned by this plan (Assumption) |
-| TBL-personal.tasks | §12.5 | personal.tasks | 2 | In progress | Built as tasks (backend/app/db/models/household.py, migration 0002); tenant_id and RLS in Phase 1 |
-| TBL-personal.calendar_events | §12.5 | personal.calendar_events | 2 | In progress | Built as calendar_events, stored in UTC (backend/app/db/models/household.py, migration 0002; test_calendar_times_are_uae_time); tenant_id and RLS in Phase 1 |
-| TBL-personal.expenses | §12.5 | personal.expenses | 2 | In progress | Built as expenses (backend/app/db/models/household.py, migration 0002); tenant_id and RLS in Phase 1 |
-| TBL-personal.budgets | §12.5 | personal.budgets | 2 | In progress | Built as budgets (backend/app/db/models/household.py, migration 0002); tenant_id and RLS in Phase 1 |
+| TBL-personal.tasks | §12.5 | personal.tasks | 2 | In progress | Built as tasks (backend/app/db/models/household.py, migration 0002); RLS forced on PostgreSQL by household (migration 0004; tests/test_isolation_pg.py, 10 Dec 2026). Still to do in Phase 1: rename the column to tenant_id and move the schema |
+| TBL-personal.calendar_events | §12.5 | personal.calendar_events | 2 | In progress | Built as calendar_events, stored in UTC (backend/app/db/models/household.py, migration 0002; test_calendar_times_are_uae_time); RLS forced on PostgreSQL by household (migration 0004; tests/test_isolation_pg.py, 10 Dec 2026). Still to do in Phase 1: rename the column to tenant_id and move the schema |
+| TBL-personal.expenses | §12.5 | personal.expenses | 2 | In progress | Built as expenses (backend/app/db/models/household.py, migration 0002); RLS forced on PostgreSQL by household (migration 0004; tests/test_isolation_pg.py, 10 Dec 2026). Still to do in Phase 1: rename the column to tenant_id and move the schema |
+| TBL-personal.budgets | §12.5 | personal.budgets | 2 | In progress | Built as budgets (backend/app/db/models/household.py, migration 0002); RLS forced on PostgreSQL by household (migration 0004; tests/test_isolation_pg.py, 10 Dec 2026). Still to do in Phase 1: rename the column to tenant_id and move the schema |
 | TBL-personal.health_activities | §12.5 | personal.health_activities | 4 | Deferred | [Advanced]. Target Phase 4 |
 | TBL-personal.travel_plans | §12.5 | personal.travel_plans | 4 | Deferred | [Advanced]. Target Phase 4 |
-| TBL-personal.shopping_lists | §12.5 | personal.shopping_lists | 2 | In progress | Built as shopping_lists (backend/app/db/models/household.py, migration 0002); tenant_id and RLS in Phase 1 |
-| TBL-personal.shopping_list_items | §12.5 | personal.shopping_list_items | 2 | In progress | Built as shopping_list_items (backend/app/db/models/household.py, migration 0002); tenant_id and RLS in Phase 1 |
+| TBL-personal.shopping_lists | §12.5 | personal.shopping_lists | 2 | In progress | Built as shopping_lists (backend/app/db/models/household.py, migration 0002); RLS forced on PostgreSQL by household (migration 0004; tests/test_isolation_pg.py, 10 Dec 2026). Still to do in Phase 1: rename the column to tenant_id and move the schema |
+| TBL-personal.shopping_list_items | §12.5 | personal.shopping_list_items | 2 | In progress | Built as shopping_list_items (backend/app/db/models/household.py, migration 0002); RLS forced on PostgreSQL by household (migration 0004; tests/test_isolation_pg.py, 10 Dec 2026). Still to do in Phase 1: rename the column to tenant_id and move the schema |
 | API-B:GET /health | §14.10 | GET /health | 0 | Built | backend/app/main.py; verified by route grep 10 Dec 2026 |
 | API-B:POST /auth/signup | §14.10 | POST /auth/signup | 0 | Built | backend/app/auth/router.py; verified by route grep 10 Dec 2026 |
 | API-B:POST /auth/login | §14.10 | POST /auth/login | 0 | Built | backend/app/auth/router.py; verified by route grep 10 Dec 2026 |
@@ -409,7 +409,7 @@ Last updated: 10 Dec 2026, Phase 0 (branch `phase-0-competition`). **The user wa
 | INT-Android Keystore | §15.2 | Android Keystore (Platform) | 1 | Not started | [MVP] Phase 1. Today: @noble/curves key in expo-secure-store, labelled not hardware-backed (app/src/lib/platform.ts) |
 | GATE-1 | §25.5 | Every merge | 1 | Not started | Applies from Phase 1 |
 | GATE-2 | §25.5 | Every release candidate | 1 | Not started | Applies from Phase 1 |
-| GATE-3 | §25.5 | Before any real user data | 1 | Not started | Applies from Phase 1 |
+| GATE-3 | §25.5 | Before any real user data | 1 | In progress | Isolation suite on PostgreSQL with RLS forced: passes on a local PostgreSQL 17 as a NOBYPASSRLS role (tests/test_isolation_pg.py, 4 tests, 10 Dec 2026; ADR 0009); identity tables not yet covered. DC2 encryption: not started. Render retired: not started (the user keeps Render and Neon for now) |
 | GATE-4 | §25.5 | Before a new model or provider serves users | 1 | Not started | Applies from Phase 1 |
 | GATE-5 | §25.5 | Before the closed beta | 2 | Not started | Applies from Phase 2 |
 | GATE-6 | §25.5 | Before charging money | 3 | Not started | Applies from Phase 3 |

@@ -44,6 +44,7 @@ from app.db.models.user import User
 from app.db.session import get_db
 from app.household import service as hs
 from app.household.alarms import follow_alarm, sync_alarms
+from app.db.tenancy import set_context
 from app.schemas.agent import PendingActionOut
 from app.security.signing import verify_device_signature
 from app.tools import ToolContext, ToolRegistry
@@ -62,6 +63,7 @@ async def owned_household(
     if household is None or household.owner_user_id != user.id:
         # 404, not 403: another household's id must not be confirmable.
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Household not found")
+    await set_context(db, user.id, household.id)  # RLS scope is the household in the path (§12.7)
     return household
 
 
