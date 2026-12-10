@@ -7,9 +7,9 @@ This is the running state of the engineering run. It is updated after each slice
 | | |
 |---|---|
 | Date | 10 Dec 2026 |
-| Branch | `phase-1-foundation`; slice 19 (W28) is the latest commit. Nothing is pushed |
+| Branch | `phase-1-foundation`; slice 20 (W27) is the latest commit. Nothing is pushed |
 | Stage | Engineering execution: Priority 1 under way |
-| Next slice | W27: Redis for the nonce cache, rate limits and idempotency (tested with fakeredis; no Redis server is added) |
+| Next slice | W26: Model Gateway budget caps and cost logging |
 | Waiting on you | Back up the Render `SPIDY_DATA_KEY` (runbook section 1); the items in `SPIDY_BLOCKERS_AND_PENDING_ITEMS.md` |
 
 ## Done in this run
@@ -39,7 +39,8 @@ These deliverables are written once the slices they describe are built, so that 
 | 16 | W32 (part): invitations | 34613a1 | 171 passed / 12 skipped; PostgreSQL 12 passed | 11/11 | Last slice before this run |
 | 17 | W29: `SPIDY_DATA_KEY` backup and rotation (ADR 0026) | 39e9d6d | 178 passed / 13 skipped; PostgreSQL 13 passed | Not needed (no UI) | The command-line smoke run was on a scratch copy of the dev database |
 | 18 | W30: notification preferences and quiet hours (ADR 0027) | 38bb237 | 182 passed / 14 skipped; PostgreSQL 14 passed | 13/13 | The choices take effect for delivery when push (W51) lands |
-| 19 | W28: the app sends `Idempotency-Key` and uses the household paths; RateLimit headers and the per-device write limit (ADR 0028) | see git log | 187 passed / 14 skipped; PostgreSQL 14 passed | 28/28 | The web check used a mock model. The counters are per process until W27 |
+| 19 | W28: the app sends `Idempotency-Key` and uses the household paths; RateLimit headers and the per-device write limit (ADR 0028) | 323a5f6 | 187 passed / 14 skipped; PostgreSQL 14 passed | 28/28 | The web check used a mock model. The counters are per process until W27 |
+| 20 | W27: shared state in Redis: nonces, rate limits, the live-feed signal; `/readyz` (ADR 0029) | see git log | 202 passed / 14 skipped; PostgreSQL 14 passed | Not needed (no app change) | Tested with fakeredis; Render stays on memory with one instance |
 
 ## Local environment notes for resuming
 

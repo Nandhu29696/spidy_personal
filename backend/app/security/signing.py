@@ -109,5 +109,5 @@ async def verify_device_signature(
     if not verify_signature(pubkey_pem=device.identity_pubkey, signature_b64=signature_b64, signing_string=signing_string):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid request signature")
 
-    signed_write_limit(request, str(device.id))  # §14.7, ADR 0028: counted only once the signature is valid
+    await signed_write_limit(request, str(device.id))  # §14.7, ADR 0028: counted only once the signature is valid
     return device

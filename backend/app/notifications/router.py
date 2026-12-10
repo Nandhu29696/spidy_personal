@@ -10,6 +10,8 @@ read" on Screen 16). Both are L1 writes, so device-signed like every other
 write. `GET /notifications/stream` is the live feed (Server-Sent Events): a
 `notification` event for each new one and an `unread` event whenever the count
 changes. The app keeps polling the list as the fallback when the stream drops.
+A stream looks again when it is woken (a new notification or a read, ADR 0029)
+and, failing that, on its own every few seconds.
 Push delivery is not built: it needs a push service and the phone (§18.5).
 
 Each item carries `category` (the Screen 16 filter: documents, family,
@@ -19,7 +21,6 @@ the user's language and counts the days from today, so "expires in 30 days"
 does not go stale; `title` and `body` stay as the English fallback.
 """
 
-import asyncio
 import base64
 import binascii
 import json
@@ -32,6 +33,8 @@ from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.deps import get_current_user
+from app.core import fanout, shared_state
+from app.core.config import get_settings
 from app.core.time import utcnow
 from app.db.membership import access_for
 from app.db.models.compliance import FamilyGroup
@@ -54,7 +57,11 @@ CATEGORY = {"renewal_due": "documents", "document_expired": "documents"}
 # has not seen, so one committed late with an earlier timestamp is still
 # caught while it is in the window (a timestamp cursor would skip it).
 STREAM_MAX_SECONDS = 300.0
+# How long a stream waits for a wake-up signal before it looks on its own
+# (ADR 0029). Signals reach it when they are shared (Redis) or come from this
+# process (the worker inline); otherwise only its own looks find a change.
 STREAM_POLL_SECONDS = 2.0
+STREAM_SIGNALLED_POLL_SECONDS = 15.0
 STREAM_RETRY_MS = 5000
 WINDOW = 50
 _HEARTBEAT_SECONDS = 15.0
@@ -164,7 +171,13 @@ async def notification_stream(
         return list(window), unread or 0
 
     async def stream():
+        async with fanout.subscribe(fanout.feed_channel(user_id)) as woken:
+            async for chunk in _stream(woken):
+                yield chunk
+
+    async def _stream(woken: fanout.Subscription):
         started = beat = time.monotonic()
+        wait = min(_poll_seconds(), _HEARTBEAT_SECONDS)
         yield f"retry: {STREAM_RETRY_MS}\n: stream open\n\n"
         window, unread = await poll()
         ids = [str(n.id) for n in window]
@@ -182,7 +195,9 @@ async def notification_stream(
             if time.monotonic() - beat > _HEARTBEAT_SECONDS:
                 beat = time.monotonic()
                 yield ": keep-alive\n\n"
-            await asyncio.sleep(STREAM_POLL_SECONDS)
+            left = STREAM_MAX_SECONDS - (time.monotonic() - started)
+            if not await woken.wait(min(wait, max(0.0, left))) and wait >= left:
+                break  # time is up with nothing new signalled: the app's next stream resumes from Last-Event-ID
             window, count = await poll()
             for n in reversed(window):
                 if str(n.id) not in seen:
@@ -198,6 +213,12 @@ async def notification_stream(
         media_type="text/event-stream",
         headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
     )
+
+
+def _poll_seconds() -> float:
+    if shared_state.backend() == "redis" or get_settings().worker_mode == "inline":
+        return max(STREAM_POLL_SECONDS, STREAM_SIGNALLED_POLL_SECONDS)
+    return STREAM_POLL_SECONDS
 
 
 def _own_device(user: User, device: Device) -> None:
@@ -219,6 +240,7 @@ async def mark_all_read(
         .values(read_at=utcnow())
         .execution_options(synchronize_session=False))
     await db.commit()
+    await fanout.publish(fanout.feed_channel(user.id))  # the user's other open streams update their count
     return {"marked": result.rowcount or 0, "unread": 0}
 
 
@@ -236,4 +258,5 @@ async def mark_read(
     if note.read_at is None:
         note.read_at = utcnow()
         await db.commit()
+        await fanout.publish(fanout.feed_channel(user.id))
     return notification_out(note)

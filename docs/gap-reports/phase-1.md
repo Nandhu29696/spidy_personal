@@ -2,8 +2,8 @@
 
 - **Date:** 10 Dec 2026
 - **Branch:** `phase-1-foundation`, branched from `phase-2-personal-mvp` (Phase 2 ran first, ADR 0007). Nothing has been pushed.
-- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI), ADR 0014 (identity-table RLS) ADR 0015 (the notification feed in the app) ADR 0016 (passkeys and L4 step-up), ADR 0017 (passkeys in the app, export at L4), ADR 0018 (the live notification feed over SSE) ADR 0019 (family tables and `tenant_id`), ADR 0020 (the separate sign-in role), ADR 0021 (the separate worker role), ADR 0022 (household roles and memberships), ADR 0023 (role permissions), ADR 0024 (household invitations), ADR 0026 (`SPIDY_DATA_KEY` backup and rotation), ADR 0027 (notification preferences and quiet hours) and ADR 0028 (the app's `Idempotency-Key`, household paths and RateLimit headers). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
-- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16); 8, passkeys and L4 step-up, server side; 9, passkeys in the web app and data export at L4; 10, the live notification feed over SSE; 11, the family tables and `tenant_id` (DIS-01); 12, the separate sign-in role `spidy_personal_auth`; 13, the separate worker role `spidy_personal_worker`; 14, household roles and memberships; 15, role permissions on the household routes; 16, household invitations at L4; 17, `SPIDY_DATA_KEY` backup and rotation (tracker W29); 18, notification preferences and quiet hours (W30); 19, the app sends `Idempotency-Key` and uses the household paths, with RateLimit headers and the per-device write limit (W28).
+- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI), ADR 0014 (identity-table RLS) ADR 0015 (the notification feed in the app) ADR 0016 (passkeys and L4 step-up), ADR 0017 (passkeys in the app, export at L4), ADR 0018 (the live notification feed over SSE) ADR 0019 (family tables and `tenant_id`), ADR 0020 (the separate sign-in role), ADR 0021 (the separate worker role), ADR 0022 (household roles and memberships), ADR 0023 (role permissions), ADR 0024 (household invitations), ADR 0026 (`SPIDY_DATA_KEY` backup and rotation), ADR 0027 (notification preferences and quiet hours) ADR 0028 (the app's `Idempotency-Key`, household paths and RateLimit headers) and ADR 0029 (shared state in Redis). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
+- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16); 8, passkeys and L4 step-up, server side; 9, passkeys in the web app and data export at L4; 10, the live notification feed over SSE; 11, the family tables and `tenant_id` (DIS-01); 12, the separate sign-in role `spidy_personal_auth`; 13, the separate worker role `spidy_personal_worker`; 14, household roles and memberships; 15, role permissions on the household routes; 16, household invitations at L4; 17, `SPIDY_DATA_KEY` backup and rotation (tracker W29); 18, notification preferences and quiet hours (W30); 19, the app sends `Idempotency-Key` and uses the household paths, with RateLimit headers and the per-device write limit (W28); 20, shared state in Redis: nonces, rate limits and the live-feed signal (W27).
 - **Verdict:** Phase 1 is **not finished**. The phase gate ("Before any real user data", §25.5) needs:
 
 | Gate item | State |
@@ -31,7 +31,7 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 | Problem Details errors, `Idempotency-Key`, tenant-scoped aliases | **In progress (server side done)** | `backend/app/core/problems.py`, `backend/app/core/idempotency.py`, migration `0006`, `backend/app/household/aliases.py`, `backend/tests/test_api_contract.py` (ADR 0011). Since slice 19 the app sends `Idempotency-Key` on every signed write and calls the household paths, and responses carry `RateLimit-*` headers (ADR 0028). Still open: cursor pagination, Redis caching of keys |
 | Transactional outbox, job table, worker, expiry scans | **In progress (bar met in tests)** | `backend/app/worker/` (runner, handlers, cron), `backend/app/core/outbox.py`, `backend/app/notifications/router.py`, migration `0007`, `backend/tests/test_worker.py`, PostgreSQL test with two workers (ADR 0012). The roadmap bar, "a job survives a worker restart; an expiry scan produces exactly one notification per due item", is tested. The app shows the feed since slice 7 (ADR 0015), live over SSE on web since slice 10 (ADR 0018). Since slice 13 the worker can run as its own role, `spidy_personal_worker` (migration `0012`, ADR 0021), not yet on in the Render demo. Still open: push, Redis fan-out for the stream, quiet hours and preferences, and a separate worker service |
 | GitHub Actions: tests, build, deploy | **In progress (tests, scans and image build; no deploy)** | `.github/workflows/ci.yml` (ADR 0013). Not run on GitHub yet, because nothing is pushed. No registry push or staging deploy: Render deploys stay manual. Merges are blocked only once branch protection is turned on for `main` |
-| Redis nonce cache, rate limits, idempotency across replicas | Not started | The `redis` client is installed; no Redis server here yet. The AI cap and, since slice 19, the per-device write limit count in process memory (ADR 0028); W27 moves them |
+| Redis nonce cache, rate limits, idempotency across replicas | **In progress (built and tested with fakeredis; no Redis server)** | Since slice 20, `SPIDY_STATE_BACKEND=redis` puts nonces, rate-limit counters and the live-feed signal in Redis (ADR 0029); idempotency already holds across processes in its table (DIS-11). The two-replica exit check passes with two clients on one fakeredis server. Still open: a real Redis (a new service on Render, the user's call) and a run with two API processes; Render stays on memory with one instance |
 | Model Gateway with the Stable `claude-haiku-5-5` fallback, budget caps, cost logging | **Blocked** | No Anthropic API key is configured. Budget caps and cost logging can be built without it |
 | Android Keystore key, biometric confirm key | **Blocked** | Needs the phone and an Expo dev build with a native module |
 | Passkeys for sign-in and L4 step-up | **In progress (server side done)** | `backend/app/auth/passkeys.py`, `backend/app/auth/passkey_router.py`, migration `0009`, `backend/tests/test_passkeys.py`, PostgreSQL test, and a real-Chrome check with the virtual authenticator (ADR 0016). The web app has the buttons and export is L4 since slice 9 (ADR 0017). Household invitations are L4 with the step-up since slice 16 (ADR 0024). Still open: native Android passkeys and origin, member removal and account deletion at L4, and the phone check |
@@ -85,6 +85,25 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 
   Each checks the household first. The old paths stay, and the app still uses them.
 - **App:** the client's `SpidyError` now keeps `code` and `trace_id`. It sends no keys yet.
+
+## What slice 20 changed
+
+- **Tracker W27, ADR 0029** (§9.4, §9.7, §14.5, §14.7, §14.8).
+- **One switch, `SPIDY_STATE_BACKEND`** (`redis` or `memory`; unset follows `SPIDY_NONCE_CACHE_BACKEND`, so Render keeps memory). Every Redis key starts `spidy:personal:`, and Redis holds no personal data values.
+- **Nonces in Redis** are shared by every API process. If Redis is down, signed requests get 503 (fail closed).
+- **Rate limits in Redis:**
+  - a sorted-set window per user or device, exact across processes (`WATCH`/`MULTI`), giving the same answers as the in-memory window;
+  - if Redis is down, requests pass uncounted and a warning is logged (fail open).
+- **The live feed is woken, not polled:**
+  - the worker signals the owner after new notifications, and marking read signals too;
+  - streams look on their own every 15 s when signals can reach them, otherwise every 2 s as before;
+  - the signal carries no content: the stream still reads under its own RLS scope.
+- **`GET /readyz`** checks the database and, when used, Redis.
+- **Idempotency stays in its table** (DIS-11): the unique claim already holds across processes.
+- **Not yet:**
+  - a real Redis server and a run with two API processes (tested with fakeredis);
+  - Render needs a Redis service before a second instance;
+  - the agent run stream still polls during a run.
 
 ## What slice 19 changed
 
@@ -364,6 +383,21 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 
 ## Tests as run on 10 Dec 2026
 
+- **After slice 20:**
+  - **Backend (SQLite):** 202 passed, 14 skipped (the 14 PostgreSQL tests). The new `tests/test_shared_state.py` has 15 tests, using fakeredis with two clients on one server as two API processes:
+    - a nonce used on one process is refused on the other, directly and through the API (401 `nonce_replayed`); 503 when Redis is down;
+    - the Redis window answers like the in-memory one while requests alternate between processes;
+    - a count made by another process in the middle of a check is not lost: the test forces the race, and the `WATCH` retry is seen;
+    - the AI cap and the signed-write limit are shared; with Redis down, requests pass and the miss is logged;
+    - signals in memory, from another process, and with Redis down;
+    - a stream woken by another process's signal;
+    - one process with the worker inline: the scan's notifications reach an open stream at once. Its control, with the signal off, sees nothing before the stream ends;
+    - readiness with and without Redis.
+  - **PostgreSQL 17:** 14 passed.
+  - **Lint:** ruff is clean.
+  - **Not run:**
+    - a real Redis server (none is installed here; the blueprint's two-replica check is met only in the fakeredis simulation);
+    - a web check, because the app did not change.
 - **After slice 19:**
   - **Backend (SQLite):** 187 passed, 14 skipped (the 14 PostgreSQL tests).
     - The new `tests/test_households_and_rate_limits.py` has 5 tests: the sliding window; the households list; a document save on the household path, with another household refused; the AI cap's headers and its 429 with `Retry-After`; and the per-device write limit, with another device unaffected.

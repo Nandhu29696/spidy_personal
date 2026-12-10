@@ -79,6 +79,15 @@ class Settings(BaseSettings):
     # $0 stack fallback when Docker/Redis isn't installed yet — explicit, not
     # auto-detected, so replay protection never silently weakens).
     nonce_cache_backend: Literal["redis", "memory"] = "redis"
+    # Where shared short-lived state lives (ADR 0029): device nonces, rate-limit
+    # counters and the live-feed wake-up signal. "redis" for more than one API
+    # process; "memory" for one process. Unset follows SPIDY_NONCE_CACHE_BACKEND,
+    # so existing deployments keep their behaviour.
+    state_backend: Literal["redis", "memory"] | None = None
+
+    @property
+    def shared_state_backend(self) -> Literal["redis", "memory"]:
+        return self.state_backend or self.nonce_cache_backend
 
     jwt_secret: str = "change-me-dev-only-not-a-real-secret"
     # Master secret for field-level envelope encryption of DC2 data (ADR 0010).

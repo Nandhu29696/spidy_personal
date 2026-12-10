@@ -24,6 +24,7 @@ from contextlib import asynccontextmanager
 
 import pytest
 
+from app.core import shared_state
 from app.core.rate_limit import reset_rate_limits
 from app.db.session import get_db, get_session_factory
 from app.main import app
@@ -77,7 +78,10 @@ async def client(db_session: AsyncSession) -> AsyncGenerator[AsyncClient, None]:
 
 @pytest.fixture(autouse=True)
 def _fresh_rate_limits():
-    """The limits are process-wide counters (ADR 0028): start every test at zero."""
+    """The limits are process-wide counters (ADR 0028): start every test at zero,
+    with shared state in memory whatever the local settings say (ADR 0029)."""
+    shared_state.use("memory")
     reset_rate_limits()
     yield
     reset_rate_limits()
+    shared_state.use(None)

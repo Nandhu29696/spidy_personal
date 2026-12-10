@@ -1,20 +1,30 @@
 import asyncio
+import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.api.v1 import api_router
-from app.core import problems
+from app.core import problems, shared_state
 from app.core.config import check_data_key, check_production_settings, get_settings
 from app.core.idempotency import IdempotencyMiddleware
 from app.core.rate_limit import RateLimitHeaders
+from app.db.session import get_db
 from app.mcp.server import router as mcp_router
 
 check_production_settings(get_settings())
 check_data_key(get_settings())
+if get_settings().environment == "production" and get_settings().shared_state_backend == "memory":
+    # Correct for one process only (ADR 0029): a second API process would not
+    # share nonces, rate limits or live-feed signals.
+    logging.getLogger("spidy.startup").warning(
+        "SPIDY_STATE_BACKEND is memory: run one API process only, or set it to redis")
 
 
 
@@ -63,6 +73,24 @@ app.include_router(mcp_router)
 @app.get("/health")
 async def health() -> dict:
     return {"status": "ok", "product": "personal"}
+
+
+@app.get("/readyz")
+async def readyz(db: AsyncSession = Depends(get_db)) -> JSONResponse:
+    """Ready to serve (§9.7): the database answers and, when shared state is in
+    Redis, Redis answers. 503 otherwise. No error detail is returned."""
+    checks = {}
+    try:
+        await db.execute(text("SELECT 1"))
+        checks["database"] = "ok"
+    except Exception:  # noqa: BLE001 - reported as not ready, never as detail
+        checks["database"] = "unavailable"
+    try:
+        checks["redis"] = await shared_state.ready()
+    except Exception:  # noqa: BLE001
+        checks["redis"] = "unavailable"
+    ready = "unavailable" not in checks.values()
+    return JSONResponse({"status": "ready" if ready else "not ready", **checks}, status_code=200 if ready else 503)
 
 
 # The entry's React Native web app (Expo export), when built into the image:

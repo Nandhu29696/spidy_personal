@@ -1,5 +1,8 @@
-"""Rate limits (blueprint §14.7; ADR 0028). In process memory, so one API
-process; Redis takes over in W27.
+"""Rate limits (blueprint §14.7; ADR 0028, ADR 0029). The counters live where
+`SPIDY_STATE_BACKEND` says: in Redis, shared by every API process, or in
+process memory for one process. If Redis cannot be reached, the request goes
+through without a count and the miss is logged (fail open, §9.7): a limit is
+a guard against abuse, not a security check.
 
 | Limit | Key | Default |
 |---|---|---|
@@ -16,7 +19,9 @@ A hosted demo URL is public; without the AI cap anyone with an account could
 exhaust the model quota for everyone else.
 """
 
+import logging
 import time
+import uuid
 from collections import defaultdict, deque
 from dataclasses import dataclass
 
@@ -25,11 +30,15 @@ from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.auth.deps import get_current_user
+from redis.exceptions import RedisError, WatchError
+
+from app.core import shared_state
 from app.core.config import get_settings
 from app.core.problems import ProblemException
 from app.db.models.user import User
 
 STATE_KEY = "rate_limit"
+logger = logging.getLogger("spidy.rate_limit")
 
 
 @dataclass(frozen=True)
@@ -60,8 +69,49 @@ class SlidingWindow:
         self._hits.clear()
 
 
+class RedisSlidingWindow:
+    """The same window in Redis: one sorted set per key, scored by the time of
+    each counted request. WATCH makes check-and-add exact across processes; a
+    refused request is not counted. Times are wall-clock seconds."""
+
+    def __init__(self, name: str, seconds: int) -> None:
+        self.name = name
+        self.seconds = seconds
+
+    async def hit(self, key: str, limit: int, now: float | None = None) -> tuple[bool, Window]:
+        now = time.time() if now is None else now
+        name = shared_state.key("rl", self.name, key)
+        client = shared_state.redis_client()
+        for _ in range(8):
+            async with client.pipeline(transaction=True) as pipe:
+                try:
+                    await pipe.watch(name)
+                    # Read only before MULTI: our own change to a watched key would abort the EXEC.
+                    inside = f"({now - self.seconds}"  # a hit exactly `seconds` old has left the window
+                    count = await pipe.zcount(name, inside, "+inf")
+                    oldest = await pipe.zrangebyscore(name, inside, "+inf", start=0, num=1, withscores=True)
+                    allowed = count < limit
+                    pipe.multi()
+                    pipe.zremrangebyscore(name, "-inf", now - self.seconds)
+                    if allowed:
+                        pipe.zadd(name, {f"{now:.6f}:{uuid.uuid4().hex[:8]}": now})
+                        count += 1
+                        if not oldest:
+                            oldest = [(b"", now)]
+                    pipe.expire(name, self.seconds + 1)
+                    await pipe.execute()
+                except WatchError:  # another process counted in between: look again
+                    continue
+            first = oldest[0][1] if oldest else now
+            reset = max(1, int(self.seconds - (now - first)) + 1)
+            return allowed, Window(limit, max(0, limit - count), reset)
+        raise RedisError("rate-limit window kept changing")
+
+
 _ai = SlidingWindow(3600)
 _writes = SlidingWindow(60)
+_ai_shared = RedisSlidingWindow("ai", 3600)
+_writes_shared = RedisSlidingWindow("writes", 60)
 
 
 def _note(request: Request, window: Window) -> None:
@@ -71,30 +121,39 @@ def _note(request: Request, window: Window) -> None:
         setattr(request.state, STATE_KEY, window)
 
 
-def _check(request: Request, store: SlidingWindow, key: str, limit: int, message: str) -> None:
+async def _check(request: Request, local: SlidingWindow, shared: RedisSlidingWindow,
+                 key: str, limit: int, message: str) -> None:
     if limit <= 0:
         return
-    allowed, window = store.hit(key, limit)
+    if shared_state.backend() == "redis":
+        try:
+            allowed, window = await shared.hit(key, limit)
+        except RedisError as exc:
+            logger.warning("rate limit %s not counted, Redis unavailable: %s", shared.name, type(exc).__name__)
+            return
+    else:
+        allowed, window = local.hit(key, limit)
     _note(request, window)
     if not allowed:
         raise ProblemException(429, message, code="rate_limited", headers={"Retry-After": str(window.reset)})
 
 
-def ai_rate_limit(request: Request, user: User = Depends(get_current_user)) -> None:
+async def ai_rate_limit(request: Request, user: User = Depends(get_current_user)) -> None:
     limit = get_settings().ai_requests_per_hour
-    _check(request, _ai, str(user.id), limit,
+    await _check(request, _ai, _ai_shared, str(user.id), limit,
            f"Limit of {limit} AI requests per hour reached. Please try again later.")
 
 
-def signed_write_limit(request: Request, device_id: str) -> None:
+async def signed_write_limit(request: Request, device_id: str) -> None:
     """Called by the device-signature check once the signature is valid, so a
     request that fails the signature cannot use up a device's allowance."""
     limit = get_settings().signed_writes_per_minute
-    _check(request, _writes, device_id, limit,
+    await _check(request, _writes, _writes_shared, device_id, limit,
            f"Too many changes from this device: the limit is {limit} a minute. Please wait a moment.")
 
 
 def reset_rate_limits() -> None:
+    """Clears the in-memory counters (tests). Redis counters expire on their own."""
     _ai.clear()
     _writes.clear()
 

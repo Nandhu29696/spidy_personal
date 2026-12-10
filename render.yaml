@@ -27,6 +27,10 @@ services:
         value: gemini-3.5-flash-lite
       - key: GEMINI_FALLBACK_MODEL
         value: gemini-3-flash-preview
+      # ADR 0029: device nonces, rate-limit counters and live-feed signals live
+      # in this process's memory, which is right for one instance. Before a
+      # second instance, add a Redis (Render Key Value) and set
+      # SPIDY_STATE_BACKEND=redis and SPIDY_REDIS_URL.
       - key: SPIDY_NONCE_CACHE_BACKEND
         value: memory
       - key: SPIDY_INTEGRITY_VERIFIER

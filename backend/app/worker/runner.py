@@ -37,6 +37,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import fanout
 from app.core.time import as_aware_utc, utcnow
 from app.db.models.jobs import DomainEvent, Job, Schedule
 from app.db.tenancy import set_context
@@ -174,6 +175,8 @@ class Worker:
                 job.locked_by = job.locked_at = None
                 job.payload = {**job.payload, "result": result}
                 await db.commit()  # the handler's writes and "done" together
+                if user_id is not None and result.get("new_notifications"):
+                    await fanout.publish(fanout.feed_channel(user_id))  # wake the owner's open feeds (ADR 0029)
                 return "done"
             except Exception as exc:  # noqa: BLE001 - recorded on the job, retried with back-off
                 await db.rollback()

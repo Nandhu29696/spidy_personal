@@ -35,16 +35,16 @@ def _request():
     return SimpleNamespace(state=SimpleNamespace())
 
 
-def test_ai_rate_limit_caps_per_user(monkeypatch):
+async def test_ai_rate_limit_caps_per_user(monkeypatch):
     rate_limit.reset_rate_limits()
     monkeypatch.setattr(rate_limit, "get_settings", lambda: Settings(ai_requests_per_hour=2, _env_file=None))
-    rate_limit.ai_rate_limit(_request(), _User("a"))
-    rate_limit.ai_rate_limit(_request(), _User("a"))
+    await rate_limit.ai_rate_limit(_request(), _User("a"))
+    await rate_limit.ai_rate_limit(_request(), _User("a"))
     with pytest.raises(HTTPException) as exc:
-        rate_limit.ai_rate_limit(_request(), _User("a"))
+        await rate_limit.ai_rate_limit(_request(), _User("a"))
     assert exc.value.status_code == 429
     assert exc.value.headers["Retry-After"]
-    rate_limit.ai_rate_limit(_request(), _User("b"))  # other users unaffected
+    await rate_limit.ai_rate_limit(_request(), _User("b"))  # other users unaffected
     rate_limit.reset_rate_limits()
 
 
