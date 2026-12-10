@@ -2,6 +2,7 @@ import { sha256 } from "@noble/hashes/sha256";
 import { bytesToHex, randomBytes, utf8ToBytes } from "@noble/hashes/utils";
 
 import { base64, DeviceKey, KeyValueStore } from "./keys";
+import { createPasskey, getPasskey, stepUpHeader } from "./passkey";
 import type { ActionResult, AgentReply, Briefing, Extraction, NotificationPage, Overview, PendingAction, TraceStep } from "./types";
 
 export class SpidyError extends Error {
@@ -68,6 +69,35 @@ export class SpidyClient {
     r = await this.post("/auth/login", { email, password });
     if (!r.ok) throw new SpidyError("Email or password is wrong", r.status);
     this.access = (await r.json()).access_token;
+    await this.registerThisDevice();
+  }
+
+  /**
+   * Sign in with a passkey (ADR 0016, 0017). The server's options name no
+   * account; the browser offers this site's passkeys. A known device gets a
+   * device-bound session at once; otherwise this device is registered next,
+   * exactly as after a password sign-in.
+   */
+  async signInWithPasskey(): Promise<void> {
+    const o = await this.post("/auth/passkey/login/options", {});
+    if (!o.ok) throw new SpidyError(await detail(o, "Passkey sign-in is not available"), o.status);
+    const { challenge_id, options } = await o.json();
+    const credential = await getPasskey(options);
+    this.deviceId = await this.opts.store.get(K_DEVICE);
+    const r = await this.post("/auth/passkey/login/verify", { challenge_id, credential, ...(this.deviceId ? { device_id: this.deviceId } : {}) });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      throw new SpidyError(typeof data.detail === "string" ? data.detail : "Passkey sign-in failed", r.status, data.code);
+    }
+    if (data.refresh_token) {
+      await this.setTokens(data.access_token, data.refresh_token);
+      return;
+    }
+    this.access = data.access_token;
+    await this.registerThisDevice();
+  }
+
+  private async registerThisDevice(): Promise<void> {
     const d = await this.request<any>("POST", "/devices", {
       name: this.opts.deviceName,
       platform: this.opts.key.platform,
@@ -145,8 +175,9 @@ export class SpidyClient {
     const data = await this.get(`/me/export/${actionId}`);
     return JSON.stringify(data, null, 2);
   }
-  approve = (id: string, payloadHash: string | null | undefined) =>
-    this.request<ActionResult>("POST", `/actions/${id}/authorize`, { payload_hash: payloadHash ?? null }, { signed: true });
+  approve = (id: string, payloadHash: string | null | undefined, stepUp?: string) =>
+    this.request<ActionResult>("POST", `/actions/${id}/authorize`, { payload_hash: payloadHash ?? null },
+      { signed: true, headers: stepUp ? { "X-Spidy-StepUp": stepUp } : undefined });
   decline = (id: string) => this.request<any>("POST", `/actions/${id}/cancel`, {}, { signed: true });
   extractDocument = (imageBase64: string, mimeType = "image/jpeg") =>
     this.request<Extraction>("POST", "/compliance/documents/extract", { image_base64: imageBase64, mime_type: mimeType }, { signed: true });
@@ -157,6 +188,19 @@ export class SpidyClient {
     this.get<NotificationPage>(`/households/${hid}/notifications?limit=${o.limit ?? 30}${o.cursor ? `&cursor=${encodeURIComponent(o.cursor)}` : ""}`);
   markNotificationRead = (id: string) => this.send<any>("POST", `/notifications/${id}/read`);
   markAllNotificationsRead = (hid: string) => this.send<{ marked: number; unread: number }>("POST", `/households/${hid}/notifications/read-all`);
+  // Passkeys (ADR 0016, 0017): add one to this account, list, remove.
+  passkeys = () => this.get<{ id: string; name: string | null; created_at: string | null; last_used_at: string | null }[]>("/auth/passkeys");
+  async addPasskey(name: string): Promise<void> {
+    const { challenge_id, options } = await this.request<any>("POST", "/auth/passkey/register/options", {});
+    const credential = await createPasskey(options);
+    await this.send("POST", "/auth/passkey/register/verify", { challenge_id, credential, name });
+  }
+  removePasskey = (id: string) => this.send("DELETE", `/auth/passkeys/${id}`);
+  /** L4 step-up: a passkey check bound to this action; returns the X-Spidy-StepUp value. */
+  async stepUp(actionId: string): Promise<string> {
+    const { challenge_id, options } = await this.request<any>("POST", `/actions/${actionId}/step-up/options`, {});
+    return stepUpHeader(challenge_id, await getPasskey(options));
+  }
   calendarUrl = (actionId: string) => `${this.opts.baseUrl}/api/v1/compliance/actions/${actionId}/calendar.ics`;
   async calendarText(actionId: string): Promise<string> {
     const r = await this.raw("GET", `/compliance/actions/${actionId}/calendar.ics`);
@@ -164,20 +208,21 @@ export class SpidyClient {
   }
 
   // ---------------------------------------------------------------- HTTP
-  async request<T>(method: string, path: string, body?: unknown, o: { signed?: boolean } = {}): Promise<T> {
+  async request<T>(method: string, path: string, body?: unknown, o: { signed?: boolean; headers?: Record<string, string> } = {}): Promise<T> {
     const r = await this.raw(method, path, body, o);
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new SpidyError(typeof data.detail === "string" ? data.detail : `HTTP ${r.status}`, r.status, data.code, data.trace_id);
     return data as T;
   }
 
-  private async raw(method: string, path: string, body?: unknown, o: { signed?: boolean } = {}, retried = false): Promise<Response> {
+  private async raw(method: string, path: string, body?: unknown, o: { signed?: boolean; headers?: Record<string, string> } = {}, retried = false): Promise<Response> {
     const fullPath = `/api/v1${path}`;
     const text = body === undefined ? "" : JSON.stringify(body);
     const headers: Record<string, string> = {};
     if (this.access) headers.Authorization = `Bearer ${this.access}`;
     if (body !== undefined) headers["Content-Type"] = "application/json";
     if (o.signed) Object.assign(headers, await this.signedHeaders(method, fullPath.split("?")[0], text));
+    if (o.headers) Object.assign(headers, o.headers);
     const r = await fetch(this.opts.baseUrl + fullPath, { method, headers, body: body === undefined ? undefined : text });
     if (r.status === 401 && !retried && (await this.refreshTokens())) return this.raw(method, path, body, o, true);
     if (r.status === 401) {

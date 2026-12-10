@@ -2,8 +2,8 @@
 
 - **Date:** 10 Dec 2026
 - **Branch:** `phase-1-foundation`, branched from `phase-2-personal-mvp` (Phase 2 ran first, ADR 0007). Nothing has been pushed.
-- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI), ADR 0014 (identity-table RLS) ADR 0015 (the notification feed in the app) and ADR 0016 (passkeys and L4 step-up). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
-- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16); 8, passkeys and L4 step-up, server side.
+- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI), ADR 0014 (identity-table RLS) ADR 0015 (the notification feed in the app) ADR 0016 (passkeys and L4 step-up) and ADR 0017 (passkeys in the app, export at L4). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
+- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16); 8, passkeys and L4 step-up, server side; 9, passkeys in the web app and data export at L4.
 - **Verdict:** Phase 1 is **not finished**. The phase gate ("Before any real user data", §25.5) needs:
 
 | Gate item | State |
@@ -34,7 +34,7 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 | Redis nonce cache, rate limits, idempotency across replicas | Not started | The `redis` client is installed; no Redis server here yet |
 | Model Gateway with the Stable `claude-haiku-5-5` fallback, budget caps, cost logging | **Blocked** | No Anthropic API key is configured. Budget caps and cost logging can be built without it |
 | Android Keystore key, biometric confirm key | **Blocked** | Needs the phone and an Expo dev build with a native module |
-| Passkeys for sign-in and L4 step-up | **In progress (server side done)** | `backend/app/auth/passkeys.py`, `backend/app/auth/passkey_router.py`, migration `0009`, `backend/tests/test_passkeys.py`, PostgreSQL test, and a real-Chrome check with the virtual authenticator (ADR 0016). Still open: the app buttons, moving export and deletions to L4, the Android origin and the phone check |
+| Passkeys for sign-in and L4 step-up | **In progress (server side done)** | `backend/app/auth/passkeys.py`, `backend/app/auth/passkey_router.py`, migration `0009`, `backend/tests/test_passkeys.py`, PostgreSQL test, and a real-Chrome check with the virtual authenticator (ADR 0016). The web app has the buttons and export is L4 since slice 9 (ADR 0017). Still open: native Android passkeys and origin, member removal and account deletion at L4, and the phone check |
 | `spidy_engine` package shared with Business | **Blocked** | Needs the SPIDY Business repository |
 | Azure UAE North staging via Terraform | **Not planned** | The user decided to stay on Render and Neon (10 Dec 2026) |
 | Render and Neon retired | **Not planned** | Same decision. The gate item "Render retired" stays open, so no real user data |
@@ -85,6 +85,20 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 
   Each checks the household first. The old paths stay, and the app still uses them.
 - **App:** the client's `SpidyError` now keeps `code` and `trace_id`. It sends no keys yet.
+
+## What slice 9 changed
+
+- **The web app uses passkeys** (ADR 0017):
+  - **Sign-in:** "Use a passkey" on the sign-in card.
+  - **Settings:** a Passkeys card in More, to list, add and remove.
+  - **Approvals:** L4 approval cards say "Approve with a passkey" and run the step-up first. Their errors show on the card itself: no passkey yet, a cancelled prompt, or a failed check.
+  - **Implementation:** `app/src/lib/passkey.ts` does the WebAuthn conversions by hand. It is off on native Android, which needs the phone build.
+- **Data export is L4**, as the blueprint says. A device signature alone gets 403; approving it needs a passkey.
+- **Server:** passkey sign-in now ignores an unknown or revoked device id instead of refusing it. Such a device still gets no refresh token, and the app registers its own device next, so no second prompt is needed.
+- **Not yet:**
+  - native Android passkeys and the Keystore key, so the Android app cannot approve an export yet;
+  - member removal and account deletion at L4;
+  - the full-screen `ApprovalSheet`.
 
 ## What slice 8 changed
 
@@ -174,6 +188,23 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 
 ## Tests as run on 10 Dec 2026
 
+- **After slice 9:**
+  - **Backend (SQLite):** 149 passed, 7 skipped. The 7 skipped are the PostgreSQL tests.
+    - The export test now expects 403 without a step-up, then approves with a passkey.
+    - The passkey test now checks that another account's device id earns no refresh token.
+  - **PostgreSQL 17:** 7 passed.
+  - **Lint and typecheck:** ruff is clean; `npx tsc --noEmit` is clean.
+  - **Web check:** Chrome with the virtual authenticator, the real app UI, synthetic data. The page ran on `http://localhost:8001`, because an IP address cannot be a relying party; CORS allowed that origin for the local build. 9 of 9 checks passed:
+    - "Use a passkey" is offered;
+    - an export proposed without a passkey shows L4 and "add a passkey first", and nothing runs;
+    - a passkey is added and listed;
+    - the export is approved with the passkey and the download appears;
+    - signing out, then back in with the passkey alone, works;
+    - the passkey shows when it was last used;
+    - no page errors.
+
+    Screenshots were taken at 1440 px and 412 px.
+  - **Phone check:** not run.
 - **After slice 8:**
   - **Backend (SQLite):** 149 passed, 7 skipped. The 7 skipped are the PostgreSQL tests. The new `tests/test_passkeys.py` has 5 tests, using a software authenticator (P-256, `none` attestation). They cover:
     - register, then sign in with and without a device;

@@ -6,6 +6,7 @@ import React, { useState } from "react";
 import { Platform, Pressable, Switch, View } from "react-native";
 
 import { useI18n } from "../i18n";
+import { isPasskeyCancel, passkeysAvailable } from "../lib";
 import type { ConsentState, FamilyMember, Memory, PendingAction, SpidyClient } from "../lib";
 import { Avatar, Button, Card, Chip, Icon, styles, T, Tag, useTheme } from "../ui";
 import { ConfirmInline, Empty, ErrorLine, Field, Row, Screen, useLoad, useToast, useUndo, useWide } from "./kit";
@@ -208,6 +209,74 @@ function Privacy({ client, hid, desk }: { client: SpidyClient; hid: string; desk
   );
 }
 
+/** Passkeys on this account (ADR 0016, 0017): sign in without a password, and
+ * the check that L4 approvals such as data export need. */
+function Passkeys({ client }: { client: SpidyClient }) {
+  const t = useTheme();
+  const { t: tr, date } = useI18n();
+  const toast = useToast();
+  const keys = useLoad(() => client.passkeys(), [client]);
+  const [name, setName] = useState(tr("passkey.defaultName"));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const can = passkeysAvailable();
+  const add = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await client.addPasskey(name.trim() || tr("passkey.defaultName"));
+      toast({ text: tr("passkey.added") });
+      keys.reload();
+    } catch (e: any) {
+      setError(isPasskeyCancel(e) ? tr("passkey.cancelled") : e?.code === "passkey_exists" ? tr("passkey.exists") : e?.message ?? tr("plan.failed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = async (id: string) => {
+    setError(null);
+    try {
+      await client.removePasskey(id);
+      toast({ text: tr("passkey.removed") });
+      keys.reload();
+    } catch (e: any) {
+      setError(e?.message ?? tr("plan.failed"));
+    }
+  };
+  const list = keys.data ?? [];
+  return (
+    <Card title={tr("passkey.title")} icon="fingerprint">
+      <T size={13} muted>{tr("passkey.note")}</T>
+      <ErrorLine text={keys.error} />
+      {!keys.loading && !list.length ? <Empty icon="key-off" text={tr("passkey.none")} /> : null}
+      <View>
+        {list.map((k, i) => (
+          <Row key={k.id} first={i === 0} lead={<Icon name="key" size={19} color={t.accent} />} title={k.name ?? tr("passkey.defaultName")}
+            sub={[k.created_at ? tr("passkey.addedOn", { date: date(k.created_at.slice(0, 10)) }) : null,
+                  k.last_used_at ? tr("passkey.usedOn", { date: date(k.last_used_at.slice(0, 10)) }) : tr("passkey.neverUsed")].filter(Boolean).join(" · ")}
+            trail={
+              <Pressable onPress={() => remove(k.id)} accessibilityRole="button" accessibilityLabel={tr("passkey.remove", { name: k.name ?? "" })} hitSlop={6}>
+                <Icon name="close" size={19} color={t.muted} />
+              </Pressable>
+            } />
+        ))}
+      </View>
+      {can ? (
+        <>
+          <Field label={tr("passkey.nameLabel")} value={name} onChange={setName} />
+          <Button small icon="add" label={tr("passkey.add")} busy={busy} onPress={add} />
+        </>
+      ) : (
+        <View style={[styles.row, { alignItems: "flex-start" }]}>
+          <Icon name="hourglass-empty" size={16} color={t.due} />
+          <T size={13} muted style={{ flex: 1 }}>{tr("passkey.needBrowser")}</T>
+        </View>
+      )}
+      <ErrorLine text={error} />
+    </Card>
+  );
+}
+
 export function MoreScreen({ client, desk, deviceNote, onSignOut }: {
   client: SpidyClient; desk: Desk; deviceNote?: string; onSignOut: () => void;
 }) {
@@ -236,7 +305,7 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut }: {
       <Approvals desk={desk} deviceNote={deviceNote} />
       {!hid ? <Empty icon="family-restroom" text={tr("family.empty")} /> : wide ? (
         <View style={{ flexDirection: "row", gap: 20, alignItems: "flex-start" }}>
-          <View style={{ flex: 1, gap: 16 }}><Members client={client} hid={hid} changes={desk.changes} />{settings}</View>
+          <View style={{ flex: 1, gap: 16 }}><Members client={client} hid={hid} changes={desk.changes} />{settings}<Passkeys client={client} /></View>
           <View style={{ flex: 1, gap: 16 }}><Privacy client={client} hid={hid} desk={desk} /></View>
         </View>
       ) : (
@@ -244,6 +313,7 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut }: {
           <Members client={client} hid={hid} changes={desk.changes} />
           <Privacy client={client} hid={hid} desk={desk} />
           {settings}
+          <Passkeys client={client} />
         </>
       )}
     </Screen>

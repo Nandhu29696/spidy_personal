@@ -113,13 +113,15 @@ function OneTapCard({ action, onApprove, onDecline, busy }: {
 }
 
 /** An action SPIDY prepared and is holding until this device signs the approval. */
-export function ApprovalCard({ action, onApprove, onDecline, busy, deviceNote }: {
-  action: PendingAction; onApprove: () => void; onDecline: () => void; busy?: boolean; deviceNote?: string;
+export function ApprovalCard({ action, onApprove, onDecline, busy, deviceNote, error }: {
+  action: PendingAction; onApprove: () => void; onDecline: () => void; busy?: boolean; deviceNote?: string; error?: string;
 }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   if (action.level <= 2) return <OneTapCard action={action} onApprove={onApprove} onDecline={onDecline} busy={busy} />;
   const subject = action.tool_id === "prepare_renewal_pack" ? actionSubject(action) : undefined;
+  // L4 (§10.5): approving also needs a passkey check bound to this action (ADR 0016, 0017).
+  const stepUp = action.level >= 4;
   const expires = parseTime(action.expires_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
   return (
     <View style={{ backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.accent, padding: 18, gap: 12 }}>
@@ -147,14 +149,16 @@ export function ApprovalCard({ action, onApprove, onDecline, busy, deviceNote }:
         <Guarantee icon="timer" label={tr("approval.expires", { time: expires })} />
         <Guarantee icon="looks-one" label={tr("approval.once")} />
         <Guarantee icon="vpn-key" label={tr("approval.deviceKey")} />
+        {stepUp ? <Guarantee icon="fingerprint" label={tr("approval.passkeyCheck")} /> : null}
       </View>
       {deviceNote ? <T size={12} muted>{deviceNote}</T> : null}
       <View style={[styles.row, { flexWrap: "wrap" }]}>
         <View style={{ flexGrow: 1 }}>
-          <Button label={tr("approval.approve")} icon="fingerprint" onPress={onApprove} busy={busy} block />
+          <Button label={stepUp ? tr("approval.approvePasskey") : tr("approval.approve")} icon="fingerprint" onPress={onApprove} busy={busy} block />
         </View>
         <Button label={tr("approval.decline")} kind="ghost" onPress={onDecline} disabled={busy} />
       </View>
+      {error ? <T size={13} color={t.expired} accessibilityLiveRegion="polite">{error}</T> : null}
     </View>
   );
 }

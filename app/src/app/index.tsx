@@ -36,7 +36,7 @@ export default function Home() {
     );
   }
   if (!session.signedIn) {
-    return <SignInCard title={tr("app.name")} subtitle={tr("signin.subtitle")} footnote={tr("signin.footnote")} onSignIn={session.signIn} />;
+    return <SignInCard title={tr("app.name")} subtitle={tr("signin.subtitle")} footnote={tr("signin.footnote")} onSignIn={session.signIn} onPasskey={session.signInWithPasskey} />;
   }
   return <SignedIn />;
 }
@@ -232,7 +232,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
   const approvals = desk.pending.length ? (
     <View style={{ gap: 12 }}>
       {desk.pending.map((a) => (
-        <ApprovalCard key={a.id} action={a} busy={desk.busyAction === a.id} onApprove={() => desk.decide(a, true)} onDecline={() => desk.decide(a, false)}
+        <ApprovalCard key={a.id} action={a} busy={desk.busyAction === a.id} error={desk.errorFor(a.id)} onApprove={() => desk.decide(a, true)} onDecline={() => desk.decide(a, false)}
           deviceNote={client.keyIsHardwareBacked ? undefined : tr("approval.softKey")} />
       ))}
     </View>

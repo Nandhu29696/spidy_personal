@@ -706,9 +706,9 @@ DATA_EXPORT_TOOL = SimpleToolSpec(
     tool_id="data_export",
     description="Export all of the user's data (app only).",
     input_schema={"type": "object", "properties": {}},
-    # Blueprint level is L4 (biometric step-up). Step-up is not built, so this
-    # runs at L3 and the gap report says so (ADR 0007, point 9).
-    risk_level=3,
+    # L4 (§10.5): a device-signed approval plus a passkey step-up bound to
+    # this action (ADR 0016, ADR 0017).
+    risk_level=4,
     handler=_export,
     agent="guardian",
     prepare=_prepare_export,

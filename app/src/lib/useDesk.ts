@@ -1,4 +1,5 @@
-import type { SpidyClient } from "./client";
+import { SpidyError, type SpidyClient } from "./client";
+import { isPasskeyCancel, passkeysAvailable } from "./passkey";
 import { Briefing, Overview, parseTime, PendingAction, TraceStep } from "./types";
 import { randomBytes } from "@noble/hashes/utils";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -46,6 +47,8 @@ export function useDesk(client: SpidyClient) {
   const [reply, setReply] = useState<string>("");
   const [meta, setMeta] = useState<string>("");
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  /** Why the last approval of an action did not go through, shown on its card. */
+  const [approvalError, setApprovalError] = useState<{ id: string; text: string } | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   /** "stream" when this run's steps arrived over SSE, "poll" when the fallback was used. */
   const [transport, setTransport] = useState<"stream" | "poll" | null>(null);
@@ -137,9 +140,16 @@ export function useDesk(client: SpidyClient) {
 
   const decide = useCallback(async (action: PendingAction, approve: boolean) => {
     setBusyAction(action.id);
+    setApprovalError(null);
     try {
       if (approve) {
-        const res = await client.approve(action.id, action.payload_hash);
+        // L4: a passkey check bound to this action comes first (ADR 0016, 0017).
+        let stepUp: string | undefined;
+        if (action.level >= 4) {
+          if (!passkeysAvailable()) throw new SpidyError(tr("passkey.needBrowser"), 0, "passkey_unavailable");
+          stepUp = await client.stepUp(action.id);
+        }
+        const res = await client.approve(action.id, action.payload_hash, stepUp);
         setSteps((cur) => merge(cur, res.trace ?? []));
         setReply(res.result_spoken_hint ?? tr("ask.done"));
         setMessages((m) => [...m, { role: "spidy", text: res.result_spoken_hint ?? tr("ask.done") }]);
@@ -150,8 +160,15 @@ export function useDesk(client: SpidyClient) {
         setRunState("declined");
       }
     } catch (e: any) {
-      setReply(e?.message ?? tr("ask.approvalFailed"));
-      setRunState("failed");
+      const text = isPasskeyCancel(e) ? tr("passkey.cancelled")
+        : e?.code === "passkey_required" ? tr("passkey.addFirst")
+        : e?.code === "step_up_invalid" ? tr("passkey.stepUpFailed")
+        : e?.message ?? tr("ask.approvalFailed");
+      setApprovalError({ id: action.id, text });
+      if (!isPasskeyCancel(e)) {
+        setReply(text);
+        setRunState("failed");
+      }
     } finally {
       setBusyAction(null);
       setChanges((n) => n + 1);
@@ -190,6 +207,6 @@ export function useDesk(client: SpidyClient) {
 
   return {
     overview, briefing, pending, expired, done, audit, steps, runState, setRunState, reply, meta, busyAction, metrics,
-    run, decide, seed, refreshAll, showRun, setReply, messages, transport, loadActions, changes, bump: () => setChanges((n) => n + 1),
+    run, decide, seed, errorFor: (id: string) => (approvalError?.id === id ? approvalError.text : undefined), refreshAll, showRun, setReply, messages, transport, loadActions, changes, bump: () => setChanges((n) => n + 1),
   };
 }

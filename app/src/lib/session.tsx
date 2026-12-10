@@ -9,6 +9,7 @@ interface Session {
   ready: boolean;
   signedIn: boolean;
   signIn: (email: string, password: string, create: boolean) => Promise<void>;
+  signInWithPasskey: () => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -34,6 +35,10 @@ export function SessionProvider({ baseUrl, namespace, deviceName, children }: { 
     signedIn,
     signIn: async (email, password, create) => {
       await client.signIn(email, password, create);
+      setSignedIn(true);
+    },
+    signInWithPasskey: async () => {
+      await client.signInWithPasskey();
       setSignedIn(true);
     },
     signOut: () => client.signOut(),

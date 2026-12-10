@@ -879,8 +879,8 @@ async def request_export(
     user: User = Depends(get_current_user), device: Device = Depends(verify_device_signature),
     db: AsyncSession = Depends(get_db), tools: ToolRegistry = Depends(get_tool_registry),
 ) -> PendingActionOut:
-    """Export is approved like an L3 action first (blueprint: L4; step-up is
-    not built yet, ADR 0007). The file is then fetched with GET below."""
+    """Export is L4 (§10.5; ADR 0017): approved on a signed device with a
+    passkey step-up first. The file is then fetched with GET below."""
     _same_owner(device, user)
     return await _propose("data_export", {}, user, device, db, tools)
 

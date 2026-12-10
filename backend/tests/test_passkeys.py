@@ -121,6 +121,10 @@ async def test_register_then_sign_in_with_a_passkey(client: AsyncClient) -> None
     # Without a device: a short access token only, as with a password.
     resp, _ = await _login(client, authn)
     assert resp.status_code == 200 and resp.json()["refresh_token"] is None
+    # Someone else's device id earns no refresh token either (and no second prompt).
+    other = await _owner(client, "pk1b@example.com")
+    resp, _ = await _login(client, authn, device_id=other.device_id)
+    assert resp.status_code == 200 and resp.json()["refresh_token"] is None
 
 
 async def test_registration_is_signed_verified_and_single_use(client: AsyncClient) -> None:
@@ -215,10 +219,12 @@ async def _step_up(me, action: dict, authn: SoftAuthenticator) -> str:
 
 async def test_an_l4_approval_needs_a_passkey_step_up(client: AsyncClient, maker) -> None:
     me = await _owner(client, "pk7@example.com")
-    l3 = (await send(me, "POST", "/api/v1/me/export")).json()
+    l3 = (await send(me, "POST", me.h("/memories/forget-all"))).json()
+    assert l3["level"] == 3
     assert_problem(await client.post(f"/api/v1/actions/{l3['id']}/step-up/options", headers=me.auth), 409, "step_up_not_needed")
 
     action = await _l4_export(me, maker)
+    assert action["level"] == 4  # export is L4 itself now (ADR 0017)
     assert_problem(await client.post(f"/api/v1/actions/{action['id']}/step-up/options", headers=me.auth), 409, "passkey_required")
     assert_problem(await _authorize(me, action), 403, "step_up_required")
 

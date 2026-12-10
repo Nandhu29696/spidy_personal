@@ -84,7 +84,16 @@ async def passkey_login_options(db: AsyncSession = Depends(get_auth_db)) -> dict
 @router.post("/passkey/login/verify", response_model=TokenPair)
 async def passkey_login_verify(payload: LoginVerifyIn, db: AsyncSession = Depends(get_auth_db)) -> TokenPair:
     user = await passkeys.login(db, challenge_id=payload.challenge_id, credential=payload.credential)
-    return await _tokens_for_login(db, user=user, device_id=payload.device_id)
+    # The user has just passed the passkey check: a device this account no
+    # longer knows (revoked, or from another account) is ignored rather than
+    # refused, so the app registers this device next instead of asking for a
+    # second passkey prompt. Only a valid device gets a refresh token.
+    device_id = payload.device_id
+    if device_id is not None:
+        device = await db.get(Device, device_id)
+        if device is None or device.user_id != user.id or device.is_revoked:
+            device_id = None
+    return await _tokens_for_login(db, user=user, device_id=device_id)
 
 
 @router.get("/passkeys")

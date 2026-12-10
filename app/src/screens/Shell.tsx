@@ -53,7 +53,7 @@ export function Approvals({ desk, deviceNote }: { desk: Desk; deviceNote?: strin
     <View style={{ gap: 12 }}>
       <T w={800} size={12} muted label>{tr("approval.section")}</T>
       {desk.pending.map((a) => (
-        <ApprovalCard key={a.id} action={a} busy={desk.busyAction === a.id} deviceNote={deviceNote}
+        <ApprovalCard key={a.id} action={a} busy={desk.busyAction === a.id} error={desk.errorFor(a.id)} deviceNote={deviceNote}
           onApprove={() => desk.decide(a, true)} onDecline={() => desk.decide(a, false)} />
       ))}
     </View>

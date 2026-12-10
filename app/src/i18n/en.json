@@ -57,7 +57,8 @@
     "password": "Password",
     "signIn": "Sign in",
     "create": "Create account",
-    "failed": "Sign-in failed"
+    "failed": "Sign-in failed",
+    "passkey": "Use a passkey"
   },
   "home": {
     "morning": "Good morning",
@@ -119,7 +120,9 @@
       "data_export": "Export your data",
       "reminder_delete": "Delete a reminder",
       "prepare_renewal_pack": "Renewal pack"
-    }
+    },
+    "approvePasskey": "Approve with a passkey",
+    "passkeyCheck": "Passkey check on this device"
   },
   "readiness": {
     "title": "Family documents",
@@ -471,7 +474,7 @@
     "remember": "Remember",
     "forgetAll": "Forget everything",
     "yourData": "Your data",
-    "exportNote": "Download everything SPIDY holds about you and your family. It needs your approval first; the link works for 15 minutes.",
+    "exportNote": "Download everything SPIDY holds about you and your family. It needs your approval and a passkey check first; the link works for 15 minutes.",
     "export": "Request export",
     "download": "Download export",
     "deleteAccount": "Deleting your account will need a stronger approval; it is not available yet.",
@@ -538,5 +541,24 @@
         "other": "{n} days ago"
       }
     }
+  },
+  "passkey": {
+    "title": "Passkeys",
+    "note": "Sign in without a password, and approve the biggest actions (such as exporting your data) with your fingerprint, face or screen lock.",
+    "none": "No passkeys yet.",
+    "defaultName": "This browser",
+    "nameLabel": "Name for this passkey",
+    "add": "Add a passkey",
+    "added": "Passkey added.",
+    "removed": "Passkey removed.",
+    "remove": "Remove passkey {name}",
+    "exists": "This passkey is already registered.",
+    "addedOn": "Added {date}",
+    "usedOn": "Last used {date}",
+    "neverUsed": "Not used yet",
+    "cancelled": "Passkey check cancelled. Nothing was changed.",
+    "addFirst": "This needs a passkey check. Add a passkey in More, then approve again.",
+    "stepUpFailed": "The passkey check did not match. Nothing was run; try again.",
+    "needBrowser": "Passkeys work in the web app for now. The Android app needs the phone build first."
   }
 }

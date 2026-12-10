@@ -1,4 +1,5 @@
 import { useI18n } from "../i18n";
+import { isPasskeyCancel, passkeysAvailable } from "../lib/passkey";
 import React, { useState } from "react";
 import { TextInput, View } from "react-native";
 
@@ -7,16 +8,18 @@ import { T, useFont } from "./text";
 import { useTheme } from "./theme";
 import { Orb, Wordmark } from "./visual";
 
-export function SignInCard({ title, subtitle, onSignIn, footnote }: {
+export function SignInCard({ title, subtitle, onSignIn, onPasskey, footnote }: {
   title: string; subtitle: string; footnote?: string;
   onSignIn: (email: string, password: string, create: boolean) => Promise<void>;
+  /** Sign in with a passkey (ADR 0017); shown only where the platform can do it. */
+  onPasskey?: () => Promise<void>;
 }) {
   const t = useTheme();
   const font = useFont();
   const { t: tr, rtl, toggle } = useI18n();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState<"in" | "up" | null>(null);
+  const [busy, setBusy] = useState<"in" | "up" | "key" | null>(null);
   const [error, setError] = useState("");
   const go = async (create: boolean) => {
     setBusy(create ? "up" : "in");
@@ -25,6 +28,18 @@ export function SignInCard({ title, subtitle, onSignIn, footnote }: {
       await onSignIn(email.trim(), password, create);
     } catch (e: any) {
       setError(e?.message ?? tr("signin.failed"));
+    } finally {
+      setBusy(null);
+    }
+  };
+  const passkey = async () => {
+    if (!onPasskey) return;
+    setBusy("key");
+    setError("");
+    try {
+      await onPasskey();
+    } catch (e: any) {
+      setError(isPasskeyCancel(e) ? tr("passkey.cancelled") : e?.message ?? tr("signin.failed"));
     } finally {
       setBusy(null);
     }
@@ -53,6 +68,9 @@ export function SignInCard({ title, subtitle, onSignIn, footnote }: {
           <Button label={tr("signin.signIn")} onPress={() => go(false)} busy={busy === "in"} disabled={!email || !password} />
           <Button label={tr("signin.create")} kind="ghost" onPress={() => go(true)} busy={busy === "up"} disabled={!email || password.length < 8} />
         </View>
+        {onPasskey && passkeysAvailable() ? (
+          <Button label={tr("signin.passkey")} icon="fingerprint" kind="ghost" onPress={passkey} busy={busy === "key"} />
+        ) : null}
         {footnote ? <T size={12} muted>{footnote}</T> : null}
       </Card>
     </View>

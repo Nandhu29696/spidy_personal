@@ -216,10 +216,16 @@ async def test_forget_all_runs_only_after_approval(client: AsyncClient) -> None:
 
 
 async def test_export_is_approved_first_then_downloadable(client: AsyncClient) -> None:
+    from tests.test_passkeys import SoftAuthenticator, _authorize, _register, _step_up
+
     me = await _owner(client, "hh13@example.com")
     action = (await me.send("POST", "/api/v1/me/export")).json()
+    assert action["level"] == 4  # §10.5: export needs a passkey step-up (ADR 0017)
     assert (await me.get(f"/api/v1/me/export/{action['id']}")).status_code == 404
-    await me.approve(action)
+    assert (await me.approve(action)).status_code == 403  # a signed device alone is not enough
+    authn = SoftAuthenticator()
+    assert (await _register(me, authn)).status_code == 201
+    assert (await _authorize(me, action, await _step_up(me, action, authn))).status_code == 200
     data = (await me.get(f"/api/v1/me/export/{action['id']}")).json()
     assert data["format"] == "spidy-export/1" and data["household"]["synthetic"] is True
     assert len(data["members"]) == 3 and data["tasks"] and data["expenses"] and data["shopping_lists"]
