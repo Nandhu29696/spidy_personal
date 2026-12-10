@@ -223,6 +223,16 @@
     "gate": "Approval gate",
     "memory": "Memory"
   },
+  "grounding": {
+    "all": {
+      "one": "Checked 1 fact in the answer: found in SPIDY's records",
+      "other": "Checked {n} facts in the answer: all found in SPIDY's records"
+    },
+    "missing": {
+      "one": "Checked 1 fact in the answer: not found in SPIDY's records",
+      "other": "Checked {n} facts in the answer: {m} not found in SPIDY's records"
+    }
+  },
   "nav": {
     "home": "Home",
     "chat": "Chat",

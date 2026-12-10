@@ -43,7 +43,7 @@ _RETAKE_TIPS = {
     "blur": "Hold the phone steady and let it focus.",
     "cropped": "Fit the whole document inside the frame.",
     "too_dark": "Move somewhere brighter.",
-    "not_a_document": "That doesn't look like a passport, visa or Emirates ID.",
+    "not_a_document": "That doesn't look like a document SPIDY can read: a passport, visa, Emirates ID, insurance, licence, car registration or tenancy contract.",
 }
 
 

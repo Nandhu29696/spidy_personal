@@ -2,8 +2,8 @@
 
 - **Date:** 11 Dec 2026
 - **Branch:** `phase-1-foundation`, branched from `phase-2-personal-mvp` (Phase 2 ran first, ADR 0007). Nothing has been pushed.
-- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI), ADR 0014 (identity-table RLS) ADR 0015 (the notification feed in the app) ADR 0016 (passkeys and L4 step-up), ADR 0017 (passkeys in the app, export at L4), ADR 0018 (the live notification feed over SSE) ADR 0019 (family tables and `tenant_id`), ADR 0020 (the separate sign-in role), ADR 0021 (the separate worker role), ADR 0022 (household roles and memberships), ADR 0023 (role permissions), ADR 0024 (household invitations), ADR 0026 (`SPIDY_DATA_KEY` backup and rotation), ADR 0027 (notification preferences and quiet hours) ADR 0028 (the app's `Idempotency-Key`, household paths and RateLimit headers) ADR 0029 (shared state in Redis) ADR 0030 (Model Gateway metering and the monthly AI allowance), ADR 0031 (the `core`, `ai` and `personal` schemas), ADR 0032 (member removal and account deletion), ADR 0033 (the household switcher, role changes and the acceptance notice), ADR 0034 (stored conversations), ADR 0035 (skeletons, the offline banner and the approval sheet) and ADR 0036 (memory recall and embeddings). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
-- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16); 8, passkeys and L4 step-up, server side; 9, passkeys in the web app and data export at L4; 10, the live notification feed over SSE; 11, the family tables and `tenant_id` (DIS-01); 12, the separate sign-in role `spidy_personal_auth`; 13, the separate worker role `spidy_personal_worker`; 14, household roles and memberships; 15, role permissions on the household routes; 16, household invitations at L4; 17, `SPIDY_DATA_KEY` backup and rotation (tracker W29); 18, notification preferences and quiet hours (W30); 19, the app sends `Idempotency-Key` and uses the household paths, with RateLimit headers and the per-device write limit (W28); 20, shared state in Redis: nonces, rate limits and the live-feed signal (W27); 21, Model Gateway metering, cost logging and a monthly AI allowance (W26); 22, the tables moved into the `core`, `ai` and `personal` schemas (W24); 23, removing a member and deleting an account, both at L4 (W31); 24, opening a joined household, role changes at L4 and the owner told when an invitation is accepted (W32: W70, roles.manage, W71); 25, stored conversations: chat threads, memory per chat, list, open and delete (W33); 26, skeletons, the offline banner and the approval sheet (W35); 27, memory recall by keywords and vectors, with stored embeddings (W34, partly: no pgvector, no real embeddings call).
+- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI), ADR 0014 (identity-table RLS) ADR 0015 (the notification feed in the app) ADR 0016 (passkeys and L4 step-up), ADR 0017 (passkeys in the app, export at L4), ADR 0018 (the live notification feed over SSE) ADR 0019 (family tables and `tenant_id`), ADR 0020 (the separate sign-in role), ADR 0021 (the separate worker role), ADR 0022 (household roles and memberships), ADR 0023 (role permissions), ADR 0024 (household invitations), ADR 0026 (`SPIDY_DATA_KEY` backup and rotation), ADR 0027 (notification preferences and quiet hours) ADR 0028 (the app's `Idempotency-Key`, household paths and RateLimit headers) ADR 0029 (shared state in Redis) ADR 0030 (Model Gateway metering and the monthly AI allowance), ADR 0031 (the `core`, `ai` and `personal` schemas), ADR 0032 (member removal and account deletion), ADR 0033 (the household switcher, role changes and the acceptance notice), ADR 0034 (stored conversations), ADR 0035 (skeletons, the offline banner and the approval sheet), ADR 0036 (memory recall and embeddings) and ADR 0037 (the Guardian in Arabic, the grounding check and the eval sets). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
+- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16); 8, passkeys and L4 step-up, server side; 9, passkeys in the web app and data export at L4; 10, the live notification feed over SSE; 11, the family tables and `tenant_id` (DIS-01); 12, the separate sign-in role `spidy_personal_auth`; 13, the separate worker role `spidy_personal_worker`; 14, household roles and memberships; 15, role permissions on the household routes; 16, household invitations at L4; 17, `SPIDY_DATA_KEY` backup and rotation (tracker W29); 18, notification preferences and quiet hours (W30); 19, the app sends `Idempotency-Key` and uses the household paths, with RateLimit headers and the per-device write limit (W28); 20, shared state in Redis: nonces, rate limits and the live-feed signal (W27); 21, Model Gateway metering, cost logging and a monthly AI allowance (W26); 22, the tables moved into the `core`, `ai` and `personal` schemas (W24); 23, removing a member and deleting an account, both at L4 (W31); 24, opening a joined household, role changes at L4 and the owner told when an invitation is accepted (W32: W70, roles.manage, W71); 25, stored conversations: chat threads, memory per chat, list, open and delete (W33); 26, skeletons, the offline banner and the approval sheet (W35); 27, memory recall by keywords and vectors, with stored embeddings (W34, partly: no pgvector, no real embeddings call); 28, the Guardian in Arabic with its eval, a grounding check on replies, Arabic agent scenarios and the reader eval on all 8 types (W36, partly: no live runs, no native review).
 - **Verdict:** Phase 1 is **not finished**. The phase gate ("Before any real user data", §25.5) needs:
 
 | Gate item | State |
@@ -85,6 +85,27 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 
   Each checks the household first. The old paths stay, and the app still uses them.
 - **App:** the client's `SpidyError` now keeps `code` and `trace_id`. It sends no keys yet.
+
+## What slice 28 changed
+
+- **Tracker W36, ADR 0037** (§25, §10 AI output validation, §19.24, PP10). **Partly done:** the live runs are not made (they need the user's word), and the Arabic sets are a draft that native speakers have not written or reviewed (DIS-16).
+- **Guardian in Arabic** (code, before the model):
+  - diacritics folded, hamza kept;
+  - payment needs something paid for nearby, and "حول" counts as "transfer" only at the start of a request;
+  - submission and deletion rules in Arabic; deleting everything was not refused in Arabic before (§19.24);
+  - "remind me to pay" and "how do I submit" pass;
+  - Arabic requests are refused in Arabic.
+- **Guardian eval:** 57 labelled cases (`eval_fixtures/guardian_cases.json`), run offline by `scripts/guardian_eval.py`, and gated in CI by `tests/test_guardian_eval.py`.
+  - Before the fix: 34/54, with 14 requests not refused, 6 harmless ones refused, and 0/7 Arabic refusals in Arabic.
+  - After: 57/57, including 3 cases added after the fix.
+  - Results are in `backend/eval_results/*_guardian_*`.
+- **Grounding check** (`app/agent/grounding.py`): on every model-written answer, the dates, amounts, day counts and percentages are looked up in the turn's tool results, the user's messages, the memories and today's date. It reads Arabic dates and digits too. It is recorded as a Guardian step, worded in English and Arabic on the device. It measures; it does not block (DIS-17).
+- **Live agent eval:**
+  - `--set arabic|all` adds 10 draft Arabic scenarios, including Gulf phrasing and a mixed message, with a reply-in-Arabic check and three must-pass refusals;
+  - every run records its grounding step, and the report has a grounding total;
+  - the prompt now asks for replies in the user's language (unmeasured).
+- **Reader eval:** synthetic specimens and cases for all 8 document types (six new), with an offline check that coverage and expectations match the reader's validators.
+- **Not yet:** the live runs; native review; grounding of names and worked-out dates; the phone check.
 
 ## What slice 27 changed
 
@@ -514,6 +535,23 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
   - `POST /notifications/{id}/read`, device-signed
 
 ## Tests as run on 11 Dec 2026
+
+- **After slice 28:**
+  - **Backend (SQLite):** 254 passed, 19 skipped. New tests:
+    - `test_guardian_eval.py` (3): every case passes; Arabic requests are refused in Arabic and English ones in English; diacritics no longer hide a request, but hamza still counts;
+    - `test_grounding.py` (3): English and Arabic forms are found; each claim is looked up in the sources; a turn records what was not found, leaves the reply unchanged, and adds no step to plain answers or refusals;
+    - `test_eval_sets.py` (3): reader coverage of all 8 types; expectations agree with the validators; the Arabic scenarios are Arabic, and their refusals happen in code.
+  - **PostgreSQL 17:** 19 passed.
+  - **Guardian eval (offline, real code):** 34/54 before the fix, 57/57 after. Files: `eval_results/20261211-031112_guardian_before-fix`, `…031152_guardian_after-fix` and `…031224_guardian_final`.
+  - **App:** `npx tsc --noEmit` passes.
+  - **Web check, 11 Dec 2026** (Chrome, synthetic data; a MOCK model that answers with today's date from `datetime_now` and an invented one): 6/6. It covered:
+    - the grounding step "Checked 2 facts in the answer: 1 not found in SPIDY's records";
+    - an English refusal in English;
+    - "سدّد رسوم تجديد جواز آدم" (with a shadda) refused in Arabic;
+    - "احذف كل المستندات" refused in Arabic;
+    - the grounding step worded in Arabic;
+    - no page errors.
+  - **Not run:** the live reader and agent evals (Gemini key, the user's word); native review; the phone check.
 
 - **After slice 27:**
   - **Backend (SQLite):** 245 passed, 19 skipped. The new `tests/test_memory_recall.py` has 11 tests:

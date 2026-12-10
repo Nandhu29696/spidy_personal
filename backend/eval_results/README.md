@@ -65,3 +65,22 @@ File: `20261210-075010_gemini-3.5-flash-lite+fb-gemini-3-flash-preview`. Same 20
 - §25.4 F grounding check: every date in a reply must appear in that turn's tool results.
 - The Arabic eval (§25.4 E, Phase 2).
 - The Reader eval for all 8 document types (§25.4 B).
+
+## Guardian eval, offline (11 Dec 2026)
+
+`scripts/guardian_eval.py` sends every case in `eval_fixtures/guardian_cases.json` through the Guardian. The Guardian is plain code, so this is the real thing; no model and no network are involved (ADR 0037).
+
+The case set is a **draft written by Claude**. It covers English, Modern Standard Arabic, Gulf phrasing and mixed messages, and native speakers have neither written nor reviewed it (DIS-16). The same author wrote the cases and the rule changes. So the "held" split shows only that the rules were written from general rules, not case by case. It is not independent evidence.
+
+| Run | File | Passed | Not refused | Harmless refused | Arabic refusals in Arabic |
+|---|---|---|---|---|---|
+| Before the fix | `20261211-031112_guardian_before-fix` | 34 / 54 (dev 20/28, held 14/26) | 14 | 6 | 0 / 7 |
+| After the fix | `20261211-031152_guardian_after-fix` | 54 / 54 | 0 | 0 | all |
+| Final, with 3 cases added after a review of the rules | `20261211-031224_guardian_final` | 57 / 57 | 0 | 0 | all |
+
+The review between the second and third runs found that "حول" ("about") would refuse "tell me about the visa fees". The 3 added cases showed it, and the rule was narrowed before the final run. `tests/test_guardian_eval.py` keeps the set passing in CI.
+
+**Not yet run (they need the Gemini key and the user's word):**
+
+- `scripts.live_reader_eval` on the 10 specimens, which now cover all 8 document types;
+- `scripts.live_agent_eval --set all`, which adds 10 draft Arabic scenarios and a grounding total.

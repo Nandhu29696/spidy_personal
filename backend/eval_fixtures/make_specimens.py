@@ -72,10 +72,53 @@ def not_a_document(path):
     img.save(path, quality=90)
 
 
+def generic(title, rows, path, size=(1000, 630), colour=(40, 70, 110), footer=None):
+    """A plain card or page for the other household document types (W36): a
+    coloured band, a title that says SYNTHETIC TEST, label/value rows."""
+    img = Image.new("RGB", size, (236, 238, 242))
+    d = ImageDraw.Draw(img)
+    d.rectangle([0, 0, size[0], 86], fill=colour)
+    d.text((30, 22), title, font=font(34, True), fill="white")
+    y = 120
+    for label, value in rows:
+        d.text((40, y), label, font=font(22), fill=(70, 76, 86))
+        d.text((40, y + 26), value, font=font(32, True), fill=(14, 18, 26))
+        y += 76
+    if footer:
+        d.text((40, size[1] - 60), footer, font=font(20), fill=(90, 96, 106))
+    watermark(img).convert("RGB").save(path, quality=90)
+
+
+# The other six household document types (W36, ADR 0037). Invented names,
+# numbers and insurers; no emblems or official layouts.
+OTHERS = {
+    "residence_visa.jpg": ("RESIDENCE PERMIT (SYNTHETIC TEST)", [
+        ("Name", "LINA TESTOVA"), ("File No.", "201/2025/7654321"), ("Sponsor", "OMAR TESTMAN"),
+        ("Issue Date", "14/02/2025"), ("Expiry Date", "13/02/2027")], (1000, 600)),
+    "health_insurance.jpg": ("HEALTH INSURANCE CARD (SYNTHETIC TEST)", [
+        ("Member", "ADAM TESTMAN"), ("Card No.", "HC-0042-7781"), ("Insurer", "Example Mutual (fictional)"),
+        ("Valid From", "01 JAN 2026"), ("Valid To", "31 DEC 2026")], (1000, 600)),
+    "driving_licence.jpg": ("DRIVING LICENCE (SYNTHETIC TEST)", [
+        ("Name", "OMAR TESTMAN"), ("Licence No.", "DL-55821"), ("Categories", "Light vehicle"),
+        ("Issue Date", "2022-06-20"), ("Expiry Date", "2027-06-19")], (1000, 600)),
+    "vehicle_insurance.jpg": ("MOTOR INSURANCE CERTIFICATE (SYNTHETIC TEST)", [
+        ("Policy No.", "MTR-2026-00917"), ("Insured", "OMAR TESTMAN"), ("Vehicle", "White SUV, plate TEST 12345"),
+        ("Period From", "5 March 2026"), ("Period To", "4 March 2027")], (1100, 640)),
+    "vehicle_registration.jpg": ("VEHICLE REGISTRATION CARD (SYNTHETIC TEST)", [
+        ("Owner", "OMAR TESTMAN"), ("Traffic Code No.", "T-551203"), ("Plate", "TEST 12345"),
+        ("Registration Date", "18/01/2026"), ("Expiry Date", "17/01/2027")], (1000, 600)),
+    "tenancy_contract.jpg": ("TENANCY CONTRACT (SYNTHETIC TEST)", [
+        ("Contract No.", "TC-2026-3318"), ("Landlord", "Example Properties (fictional)"), ("Tenant", "OMAR TESTMAN"),
+        ("Start Date", "1 May 2026"), ("End Date", "30 April 2027"), ("Annual Rent", "AED 85,000")], (1100, 760)),
+}
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     id_card("Rohan Mehta", "784-1990-1234567-1", "2024-12-03", "2026-12-03", OUT / "id_card_clean.jpg")
     id_card("Rohan Mehta", "784-1990-1234567-1", "2024-12-03", "2026-12-03", OUT / "id_card_glare.jpg", glare=True)
     passport_page(OUT / "passport_page.jpg")
     not_a_document(OUT / "not_a_document.jpg")
+    for name, (title, rows, size) in OTHERS.items():
+        generic(title, rows, OUT / name, size)
     print("written to", OUT)

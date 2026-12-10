@@ -27,6 +27,7 @@ from app.compliance.guard import check_request
 from app.compliance.service import Trace, payload_hash, uae_today
 from app.core.time import is_past, utcnow
 from app.agent import conversations
+from app.agent.grounding import check as check_grounding
 from app.agent.recall import recall
 from app.db.models.compliance import Conversation, ConversationMessage
 from app.db.models.pending_action import PendingAction
@@ -62,7 +63,8 @@ _SYSTEM_PROMPT = (
     "you never pay them. When a tool result says it is waiting for a one-tap confirm, say the user can confirm "
     "it in the app. Call memory_save only when the user explicitly asks you to remember something; if memory "
     "is off, say they can turn it on in Memory and privacy. Never save card numbers, passwords or health details. "
-    "Today's date in the UAE is {today}."
+    "Reply in the language the user writes in, Arabic or English; keep names and document numbers as the tools "
+    "give them. Today's date in the UAE is {today}."
 )
 
 _MEMORY_HEADER = (
@@ -96,6 +98,24 @@ async def _memory_block(db: AsyncSession, user_id: uuid.UUID, user_text: str, tr
     trace.add("memory", "recalled",
               f"Used {len(found.records)} saved memories, {found.relevant} matching this message", detail)
     return _MEMORY_HEADER + "\n".join(f"- [{r.kind}] {r.content}" for r in found.records)
+
+def _check_grounding(trace: Trace, reply: str, history: list[ConversationTurn], memories: str) -> None:
+    """Records whether the dates, amounts and counts in the model's reply came
+    from this turn's tool results, the user's messages or memories (ADR 0037).
+    A measurement: the reply is sent as written."""
+    sources: list = [memories]
+    for turn in history:
+        if turn.role == "user" and turn.text:
+            sources.append(turn.text)
+        elif turn.role == "tool" and turn.tool_response is not None:
+            sources.append(turn.tool_response)
+    found = check_grounding(reply, sources, uae_today())
+    if not found.claims:
+        return
+    title = (f"Checked {len(found.claims)} facts in the answer: all found in SPIDY's records" if not found.ungrounded
+             else f"Checked {len(found.claims)} facts in the answer: {len(found.ungrounded)} not found in SPIDY's records")
+    trace.add("guardian", "grounding", title, found.detail())
+
 
 _MAX_TOOL_ROUNDS = 6
 _MEMORY_TURNS = 10
@@ -262,8 +282,8 @@ async def run_agent_turn(
     ]
     history: list[ConversationTurn] = await _load_memory(db, conversation)
     history.append(ConversationTurn(role="user", text=user_text))
-    system_prompt = _SYSTEM_PROMPT.format(today=uae_today().isoformat()) + await _memory_block(
-        db, context.user_id, user_text, trace, embedder)
+    memories = await _memory_block(db, context.user_id, user_text, trace, embedder)
+    system_prompt = _SYSTEM_PROMPT.format(today=uae_today().isoformat()) + memories
 
     for _ in range(_MAX_TOOL_ROUNDS):
         started = time.perf_counter()
@@ -279,6 +299,8 @@ async def run_agent_turn(
 
         if not response.tool_calls:
             trace.add("spidy", "thought", "Composed the answer", {"usage": response.usage}, duration_ms=think_ms)
+            if response.text:
+                _check_grounding(trace, response.text, history, memories)
             result = finish(response.text or "I don't have a response for that.")
             await db.commit()
             return result
