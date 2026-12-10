@@ -40,7 +40,8 @@ export interface ClientOptions {
   store: KeyValueStore;
   deviceName: string;
   /** Called when the session can no longer be refreshed. */
-  onSignedOut?: () => void;
+  /** `notice`: shown on the sign-in screen, e.g. after the account was deleted (ADR 0032). */
+  onSignedOut?: (notice?: string) => void;
 }
 
 const K_REFRESH = "spidy.refresh";
@@ -95,7 +96,11 @@ export class SpidyClient {
       return;
     }
     r = await this.post("/auth/login", { email, password });
-    if (!r.ok) throw new SpidyError("Email or password is wrong", r.status);
+    if (!r.ok) {
+      // The server checks the password before it says an account is closed (ADR 0032).
+      const closed = r.status === 401 && (await detail(r, "")) === "Account not active";
+      throw new SpidyError(closed ? "This account is closed." : "Email or password is wrong", r.status);
+    }
     this.access = (await r.json()).access_token;
     await this.registerThisDevice();
   }
@@ -138,12 +143,12 @@ export class SpidyClient {
     await this.setTokens(d.access_token, d.refresh_token);
   }
 
-  async signOut(): Promise<void> {
+  async signOut(notice?: string): Promise<void> {
     this.forgetHousehold();
     this.access = null;
     this.refresh = null;
     await this.opts.store.remove(K_REFRESH);
-    this.opts.onSignedOut?.();
+    this.opts.onSignedOut?.(notice);
   }
 
   // ---------------------------------------------------------------- domain calls

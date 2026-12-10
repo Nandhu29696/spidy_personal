@@ -22,6 +22,7 @@ from app.compliance.rules import DOC_LABELS
 from app.compliance.service import UAE_TZ, find_employee, uae_today
 from app.core.time import as_aware_utc, utcnow
 from app.db.models.compliance import FamilyGroup, FamilyMember, Document
+from app.db.models.user import User
 from app.db.models.household import (
     RECURRENCES,
     TASK_KINDS,
@@ -35,6 +36,7 @@ from app.db.models.household import (
 from app.db.membership import access_for
 from app.db.tenancy import set_context
 from app.household import invites
+from app.household import removal
 from app.household import service as hs
 from app.household.alarms import sync_alarms
 from app.tools.base import Proposal, SimpleToolSpec, ToolContext, ToolResult
@@ -782,8 +784,123 @@ HOUSEHOLD_INVITE_TOOL = SimpleToolSpec(
     exposed_to_model=False,
 )
 
+# --------------------------------------------------------------------------- L4: remove a member, delete the account
+
+
+def _plural(n: int, one: str, many: str) -> str:
+    return f"{n} {one if n == 1 else many}"
+
+
+async def _members_scope(args: dict, context: ToolContext, db: AsyncSession) -> uuid.UUID | None:
+    """The household in the args, put in scope, if this user may manage its members."""
+    try:
+        household_id = uuid.UUID(str(args.get("household_id")))
+    except ValueError:
+        return None
+    access = await access_for(db, context.user_id, household_id)
+    if access is None or not access.can("members.manage"):
+        return None
+    await set_context(db, context.user_id, household_id)
+    return household_id
+
+
+async def _prepare_member_remove(args: dict, context: ToolContext, db: AsyncSession) -> Proposal:
+    household_id = await _members_scope(args, context, db)
+    if household_id is None:
+        return Proposal(args=None, error={"error": "no_household"})
+    try:
+        plan = await removal.plan_member_removal(db, household_id, uuid.UUID(str(args.get("member_id"))), context.user_id)
+    except ValueError:
+        return Proposal(args=None, error={"error": "member_not_found"})
+    except removal.RemovalError as e:
+        return Proposal(args=None, error={"error": e.code, "message": e.message})
+    name = plan.member.full_name
+    access = (f" {_plural(plan.linked_accounts, 'account', 'accounts')} that {'is' if plan.linked_accounts == 1 else 'are'} "
+              f"{name} will lose access to the household." if plan.linked_accounts else "")
+    return Proposal(
+        args={"household_id": str(household_id), "member_id": str(plan.member.id), "member": name,
+              "documents": plan.documents},
+        summary=(f"Remove {name} and {_plural(plan.documents, 'document record', 'document records')} from the household?"
+                 f"{access} This cannot be undone. Export your data first if you want a copy."),
+    )
+
+
+async def _member_remove(args: dict, context: ToolContext, db: AsyncSession) -> ToolResult:
+    household_id = await _members_scope(args, context, db)
+    if household_id is None:
+        return _fail("no_household", "You can no longer manage that household's members.")
+    try:
+        data = await removal.remove_member(db, household_id, uuid.UUID(args["member_id"]), context.user_id, utcnow())
+    except removal.RemovalError as e:
+        return _fail(e.code, e.message)
+    await db.commit()
+    return ToolResult(ok=True, data=data, spoken_hint=f"Removed {args['member']} and their document records.")
+
+
+MEMBER_REMOVE_TOOL = SimpleToolSpec(
+    tool_id="member_remove",
+    description="Remove a family member and their documents (app only).",
+    input_schema={"type": "object", "properties": {"household_id": {"type": "string"}, "member_id": {"type": "string"}},
+                  "required": ["household_id", "member_id"]},
+    # L4 (§5.13.1 PM-15): removes official-document data for good, so the
+    # owner approves it on a signed device with a passkey step-up (ADR 0032).
+    risk_level=4,
+    handler=_member_remove,
+    agent="guardian",
+    prepare=_prepare_member_remove,
+    approval_ttl_seconds=300,
+    exposed_to_model=False,
+)
+
+
+async def _prepare_account_delete(args: dict, context: ToolContext, db: AsyncSession) -> Proposal:
+    plan = await removal.plan_account_deletion(db, context.user_id)
+    when = removal.erase_on(utcnow())
+    parts = [f"Delete your SPIDY account? You are signed out on every device at once and cannot sign in again. "
+             f"Everything is erased for good on {when.day} {when:%B %Y}."]
+    if plan.owned:
+        parts.append(f"The {'household' if len(plan.owned) == 1 else 'households'} you own "
+                     f"{'is' if len(plan.owned) == 1 else 'are'} deleted with it"
+                     + (f", and {_plural(plan.others_shut_out, 'other account loses', 'other accounts lose')} access now."
+                        if plan.others_shut_out else "."))
+    if plan.joined:
+        parts.append(f"You leave {_plural(len(plan.joined), 'household', 'households')} you were invited into.")
+    parts.append("Export your data first if you want a copy.")
+    return Proposal(args={"user_id": str(context.user_id), "erase_on": when.isoformat(),
+                          "households_owned": len(plan.owned), "accounts_shut_out": plan.others_shut_out},
+                    summary=" ".join(parts))
+
+
+async def _account_delete(args: dict, context: ToolContext, db: AsyncSession) -> ToolResult:
+    if args.get("user_id") != str(context.user_id):
+        return _fail("forbidden", "That request belongs to another account.")
+    user = await db.get(User, context.user_id)
+    if user is None or user.status != "active":
+        return _fail("not_active", "This account is already closed.")
+    data = await removal.close_account(db, user, utcnow())
+    await db.commit()
+    when = date.fromisoformat(data["erase_on"])
+    return ToolResult(ok=True, data=data,
+                      spoken_hint=f"Your account is closed. Everything is erased on {when.day} {when:%B %Y}.")
+
+
+ACCOUNT_DELETE_TOOL = SimpleToolSpec(
+    tool_id="account_delete",
+    description="Delete the user's account (app only).",
+    input_schema={"type": "object", "properties": {}},
+    # L4 (§5.13.1 PM-19, §10.9): approved on a signed device with a passkey
+    # step-up; closed at once, erased 30 days later (ADR 0032).
+    risk_level=4,
+    handler=_account_delete,
+    agent="guardian",
+    prepare=_prepare_account_delete,
+    approval_ttl_seconds=300,
+    exposed_to_model=False,
+)
+
 AGENT_TOOLS = (
     TASK_CREATE_TOOL, TASK_LIST_TOOL, TASK_COMPLETE_TOOL, SHOPPING_ADD_TOOL, SHOPPING_LIST_TOOL,
     CALENDAR_ADD_TOOL, CALENDAR_LIST_TOOL, EXPENSE_ADD_TOOL, FINANCE_SUMMARY_TOOL, MEMORY_SAVE_TOOL,
 )
-APP_ONLY_TOOLS = (DOCUMENT_DELETE_TOOL, MEMORY_FORGET_ALL_TOOL, DATA_EXPORT_TOOL, HOUSEHOLD_INVITE_TOOL)
+APP_ONLY_TOOLS = (DOCUMENT_DELETE_TOOL, MEMORY_FORGET_ALL_TOOL, DATA_EXPORT_TOOL, HOUSEHOLD_INVITE_TOOL,
+                  MEMBER_REMOVE_TOOL, ACCOUNT_DELETE_TOOL)

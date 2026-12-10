@@ -8,8 +8,10 @@ import { T, useFont } from "./text";
 import { useTheme } from "./theme";
 import { Orb, Wordmark } from "./visual";
 
-export function SignInCard({ title, subtitle, onSignIn, onPasskey, footnote }: {
+export function SignInCard({ title, subtitle, onSignIn, onPasskey, footnote, notice }: {
   title: string; subtitle: string; footnote?: string;
+  /** Why the user is here, e.g. their account was just closed (ADR 0032). */
+  notice?: string | null;
   onSignIn: (email: string, password: string, create: boolean) => Promise<void>;
   /** Sign in with a passkey (ADR 0017); shown only where the platform can do it. */
   onPasskey?: () => Promise<void>;
@@ -59,6 +61,11 @@ export function SignInCard({ title, subtitle, onSignIn, onPasskey, footnote }: {
         </View>
         <T w={800} size={26} accessibilityRole="header">{title}</T>
         <T size={15} muted>{subtitle}</T>
+        {notice ? (
+          <View accessibilityRole="alert" style={{ borderRadius: t.radiusControl, borderWidth: 1, borderColor: t.lineStrong, backgroundColor: t.panel2, padding: 12 }}>
+            <T size={14}>{notice}</T>
+          </View>
+        ) : null}
         <TextInput style={input} placeholder={tr("signin.email")} placeholderTextColor={t.muted} autoCapitalize="none" keyboardType="email-address"
           value={email} onChangeText={setEmail} accessibilityLabel={tr("signin.email")} />
         <TextInput style={input} placeholder={tr("signin.password")} placeholderTextColor={t.muted} secureTextEntry value={password}

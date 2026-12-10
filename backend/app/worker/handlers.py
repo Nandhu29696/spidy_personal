@@ -19,6 +19,7 @@ from app.compliance import service
 from app.db.models.compliance import FamilyGroup
 from app.db.models.idempotency import IdempotencyKey
 from app.db.models.jobs import Job, Notification
+from app.household import removal
 
 logger = logging.getLogger("spidy.worker")
 
@@ -84,7 +85,13 @@ async def idempotency_sweep(db: AsyncSession, job: Job, now: datetime) -> dict:
     return {"deleted": result.rowcount or 0}
 
 
-HANDLERS: dict[str, Handler] = {"expiry_scan": expiry_scan, "idempotency_sweep": idempotency_sweep}
+async def account_purge(db: AsyncSession, job: Job, now: datetime) -> dict:
+    """Erase accounts deleted 30 days ago or more (ADR 0032). System job, worker scope."""
+    return {"purged": await removal.purge_due(db, now)}
+
+
+HANDLERS: dict[str, Handler] = {"expiry_scan": expiry_scan, "idempotency_sweep": idempotency_sweep,
+                                "account_purge": account_purge}
 # Kinds that run in one household's RLS scope (tenant and owner from the job).
 HOUSEHOLD_KINDS = {"expiry_scan"}
 

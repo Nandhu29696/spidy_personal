@@ -619,14 +619,14 @@ async def test_separate_worker_role(pg) -> None:
             kinds = set((await conn.execute(text(
                 "SELECT kind FROM jobs WHERE status = 'done' AND finished_at >= :t AND payload::jsonb ? 'result'"),
                 {"t": started})).scalars())
-            assert {"expiry_scan", "idempotency_sweep"} <= kinds
+            assert {"expiry_scan", "idempotency_sweep", "account_purge"} <= kinds
             assert (await conn.execute(text("SELECT count(*) FROM domain_events WHERE dispatched_at IS NULL"))).scalar() == 0
         for owner in (a, b):
             assert len((await owner.get(owner.h("/notifications"))).json()["items"]) > 0
 
         # What the worker role itself cannot do, even with the flag and a household scope.
         a_user = await _user_id(a)
-        for denied in ("SELECT count(*) FROM users", "SELECT count(*) FROM devices", "SELECT count(*) FROM refresh_tokens",
+        for denied in ("SELECT email FROM users", "SELECT count(*) FROM devices", "SELECT count(*) FROM refresh_tokens",
                        "SELECT count(*) FROM tasks", "SELECT count(*) FROM expenses", "SELECT count(*) FROM memory_records",
                        "SELECT count(*) FROM conversation_messages", "SELECT response_body FROM idempotency_keys",
                        "UPDATE documents SET expiry_date = expiry_date", "UPDATE family_groups SET name = name",
@@ -831,6 +831,58 @@ async def test_usage_records_under_rls(pg) -> None:
         await conn.execute(text(insert), {"id": str(uuid.uuid4()), "h": None, "u": b_user})
     async with _scoped(app_engine, a_user, None) as conn:
         assert (await conn.execute(text("SELECT count(*) FROM usage_records WHERE tenant_id IS NULL"))).scalar() == 0
+
+
+async def test_account_purge_under_rls(pg) -> None:
+    """ADR 0032: with the worker flag only deleted accounts are visible, and the
+    purge erases one 30 days on, its household going with it by the cascade."""
+    from app.core.time import utcnow
+    from app.db.tenancy import set_context
+    from app.worker.runner import Worker, enqueue
+    from tests.test_passkeys import SoftAuthenticator, _authorize, _register, _step_up
+
+    client, app_engine, admin = pg
+    gone, kept = await _owner(client, "purge-gone"), await _owner(client, "purge-kept")
+    authn = SoftAuthenticator()
+    assert (await _register(gone, authn)).status_code == 201
+    action = (await gone.send("POST", "/api/v1/me/delete")).json()
+    done = await _authorize(gone, action, await _step_up(gone, action, authn))
+    assert done.status_code == 200 and done.json()["action"]["status"] == "executed", done.text
+    gone_id, kept_id = await _user_id(gone), await _user_id(kept)
+
+    async with _as_worker(app_engine) as conn:
+        visible = {str(u) for u in (await conn.execute(text("SELECT id FROM users"))).scalars()}
+        assert gone_id in visible and kept_id not in visible
+        assert (await conn.execute(text("DELETE FROM users WHERE id = :k"), {"k": kept_id})).rowcount == 0
+    async with _scoped(app_engine, None, None) as conn:  # no flag: nothing
+        assert (await conn.execute(text("SELECT count(*) FROM users"))).scalar() == 0
+
+    maker = async_sessionmaker(bind=app_engine, expire_on_commit=False, class_=AsyncSession)
+
+    async def purge() -> dict:
+        async with maker() as db:
+            await set_context(db, None, worker=True)
+            await enqueue(db, kind="account_purge", tenant_id=None, payload={}, now=utcnow())
+            await db.commit()
+        result = await Worker(maker, worker_id="purge").run_once()
+        assert result["failed"] == 0 and result["retried"] == 0, result
+        return result
+
+    await purge()  # too early: nothing erased
+    async with admin.connect() as conn:
+        assert (await conn.execute(text("SELECT count(*) FROM users WHERE id = :u"), {"u": gone_id})).scalar() == 1
+        await conn.execute(text("UPDATE users SET deleted_at = now() - interval '31 days' WHERE id = :u"), {"u": gone_id})
+        await conn.commit()
+    await purge()
+    async with admin.connect() as conn:
+        for sql, args in (("SELECT count(*) FROM users WHERE id = :u", {"u": gone_id}),
+                          ("SELECT count(*) FROM family_groups WHERE id = :h", {"h": gone.hid}),
+                          ("SELECT count(*) FROM family_members WHERE tenant_id = :h", {"h": gone.hid}),
+                          ("SELECT count(*) FROM documents WHERE tenant_id = :h", {"h": gone.hid}),
+                          ("SELECT count(*) FROM devices WHERE user_id = :u", {"u": gone_id})):
+            assert (await conn.execute(text(sql), args)).scalar() == 0, sql
+        assert (await conn.execute(text("SELECT count(*) FROM documents WHERE tenant_id = :h"), {"h": kept.hid})).scalar() > 0
+    assert len((await kept.get(kept.h("/documents"))).json()) > 0
 
 
 async def test_data_key_rotation_under_forced_rls(pg, monkeypatch) -> None:

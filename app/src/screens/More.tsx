@@ -21,11 +21,11 @@ const PURPOSES = ["memory_long_term", "cross_border_model_calls", "scan_storage"
 // Purposes whose feature is not built yet: the switch is shown but disabled.
 const NOT_BUILT = new Set(["scan_storage", "calendar_sync", "voice"]);
 
-function Members({ client, hid, changes }: { client: SpidyClient; hid: string; changes: number }) {
+function Members({ client, hid, desk }: { client: SpidyClient; hid: string; desk: Desk }) {
   const t = useTheme();
   const { t: tr, date } = useI18n();
   const toast = useToast();
-  const members = useLoad(() => client.get<FamilyMember[]>(`/households/${hid}/members`), [client, hid, changes]);
+  const members = useLoad(() => client.get<FamilyMember[]>(`/households/${hid}/members`), [client, hid, desk.changes]);
   const [name, setName] = useState("");
   const [relationship, setRelationship] = useState("child");
   const [sponsor, setSponsor] = useState<string | null>(null);
@@ -36,6 +36,18 @@ function Members({ client, hid, changes }: { client: SpidyClient; hid: string; c
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const people = members.data ?? [];
+
+  // L4 (ADR 0032): this only asks; the owner approves above with a passkey.
+  const remove = async (m: FamilyMember) => {
+    setError(null);
+    try {
+      await client.send("DELETE", `/households/${hid}/members/${m.id}`);
+      await desk.loadActions();
+      toast({ text: tr("members.removeAsked", { name: m.full_name }) });
+    } catch (e: any) {
+      setError(e?.message ?? tr("plan.failed"));
+    }
+  };
 
   const add = async () => {
     setBusy(true);
@@ -63,7 +75,17 @@ function Members({ client, hid, changes }: { client: SpidyClient; hid: string; c
           <Row key={m.id} first={k === 0} lead={<Avatar name={m.full_name} index={k} size={34} />} title={m.full_name}
             sub={[tr(`members.rel.${m.relationship ?? "other"}`), m.birth_date ? tr("members.born", { date: date(m.birth_date) }) : null,
                   m.phone].filter(Boolean).join(" · ")}
-            trail={m.is_emergency_contact ? <Tag label={tr("members.emergency")} color={t.expired} icon="emergency" /> : undefined} />
+            trail={
+              <View style={[styles.row, { gap: 8 }]}>
+                {m.is_emergency_contact ? <Tag label={tr("members.emergency")} color={t.expired} icon="emergency" /> : null}
+                {m.relationship !== "self" ? (
+                  <Pressable onPress={() => remove(m)} accessibilityRole="button" hitSlop={6}
+                    accessibilityLabel={tr("members.remove", { name: m.full_name })}>
+                    <Icon name="person-remove" size={19} color={t.muted} />
+                  </Pressable>
+                ) : null}
+              </View>
+            } />
         ))}
       </View>
       <T w={700} size={12} muted label style={{ marginTop: 6 }}>{tr("members.add")}</T>
@@ -280,12 +302,11 @@ function Privacy({ client, hid, desk }: { client: SpidyClient; hid: string; desk
   const toast = useToast();
   const consents = useLoad(() => client.get<ConsentState[]>("/me/consents"), [client]);
   const memories = useLoad(() => client.get<{ enabled: boolean; items: Memory[] }>(`/households/${hid}/memories`), [client, hid, desk.changes]);
-  const exports = useLoad(() => client.actions("executed"), [client, desk.changes]);
   const undo = useUndo(client, hid, memories.reload);
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const exported = useExport(client, desk, setError);
   const enabled = !!memories.data?.enabled;
-  const readyExport = (exports.data ?? []).find((a) => a.tool_id === "data_export");
 
   const setConsent = async (purpose: string, granted: boolean) => {
     try {
@@ -320,19 +341,6 @@ function Privacy({ client, hid, desk }: { client: SpidyClient; hid: string; desk
       toast({ text: tr("privacy.approveAbove") });
     } catch (e: any) {
       setError(e?.message ?? tr("plan.failed"));
-    }
-  };
-  const download = async (action: PendingAction) => {
-    try {
-      const text = await client.downloadExport(action.id);
-      if (Platform.OS === "web") {
-        const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
-        Object.assign(document.createElement("a"), { href: url, download: "spidy-export.json" }).click();
-        URL.revokeObjectURL(url);
-      }
-      toast({ text: tr("privacy.downloaded") });
-    } catch (e: any) {
-      setError(e?.message ?? tr("privacy.exportGone"));
     }
   };
 
@@ -383,12 +391,64 @@ function Privacy({ client, hid, desk }: { client: SpidyClient; hid: string; desk
         <T size={13} muted>{tr("privacy.exportNote")}</T>
         <View style={styles.wrap}>
           <Button small kind="ghost" icon="download" label={tr("privacy.export")} onPress={() => propose("/me/export")} />
-          {readyExport ? <Button small icon="file-download" label={tr("privacy.download")} onPress={() => download(readyExport)} /> : null}
+          {exported.ready ? <Button small icon="file-download" label={tr("privacy.download")} onPress={exported.download} /> : null}
         </View>
-        <T size={12} muted>{tr("privacy.deleteAccount")}</T>
       </Card>
       <ErrorLine text={error} />
     </View>
+  );
+}
+
+/** The export approved in the last 15 minutes, if any, and its download (ADR 0017). */
+function useExport(client: SpidyClient, desk: Desk, onError: (text: string) => void) {
+  const { t: tr } = useI18n();
+  const toast = useToast();
+  const exports = useLoad(() => client.actions("executed"), [client, desk.changes]);
+  const ready = (exports.data ?? []).find((a) => a.tool_id === "data_export") as PendingAction | undefined;
+  const download = async () => {
+    if (!ready) return;
+    try {
+      const text = await client.downloadExport(ready.id);
+      if (Platform.OS === "web") {
+        const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+        Object.assign(document.createElement("a"), { href: url, download: "spidy-export.json" }).click();
+        URL.revokeObjectURL(url);
+      }
+      toast({ text: tr("privacy.downloaded") });
+    } catch (e: any) {
+      onError(e?.message ?? tr("privacy.exportGone"));
+    }
+  };
+  return { ready, download };
+}
+
+/** Delete the account (L4, ADR 0032): export first, then ask; approved above with a
+ * passkey. Shown with or without a household. */
+function DeleteAccount({ client, desk }: { client: SpidyClient; desk: Desk }) {
+  const { t: tr } = useI18n();
+  const toast = useToast();
+  const [error, setError] = useState<string | null>(null);
+  const exported = useExport(client, desk, setError);
+  const propose = async (path: string) => {
+    setError(null);
+    try {
+      await client.send("POST", path);
+      await desk.loadActions();
+      toast({ text: tr("privacy.approveAbove") });
+    } catch (e: any) {
+      setError(e?.message ?? tr("plan.failed"));
+    }
+  };
+  return (
+    <Card title={tr("privacy.deleteTitle")} icon="person-off">
+      <T size={13} muted>{tr("privacy.deleteNote")}</T>
+      <View style={styles.wrap}>
+        {exported.ready ? <Button small icon="file-download" label={tr("privacy.download")} onPress={exported.download} />
+          : <Button small kind="ghost" icon="download" label={tr("privacy.exportFirst")} onPress={() => propose("/me/export")} />}
+        <Button small kind="danger" icon="delete-forever" label={tr("privacy.deleteButton")} onPress={() => propose("/me/delete")} />
+      </View>
+      <ErrorLine text={error} />
+    </Card>
   );
 }
 
@@ -486,19 +546,20 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut }: {
   return (
     <Screen title={tr("more.title")} subtitle={tr("more.subtitle")}>
       <Approvals desk={desk} deviceNote={deviceNote} />
-      {!hid ? <><Empty icon="family-restroom" text={tr("family.empty")} /><JoinHousehold client={client} /><NotificationSettings client={client} /></> : wide ? (
+      {!hid ? <><Empty icon="family-restroom" text={tr("family.empty")} /><JoinHousehold client={client} /><NotificationSettings client={client} /><DeleteAccount client={client} desk={desk} /></> : wide ? (
         <View style={{ flexDirection: "row", gap: 20, alignItems: "flex-start" }}>
-          <View style={{ flex: 1, gap: 16 }}><Members client={client} hid={hid} changes={desk.changes} /><NotificationSettings client={client} />{settings}<Passkeys client={client} /></View>
+          <View style={{ flex: 1, gap: 16 }}><Members client={client} hid={hid} desk={desk} /><NotificationSettings client={client} />{settings}<Passkeys client={client} /></View>
           <View style={{ flex: 1, gap: 16 }}>
             <HouseholdAccess client={client} hid={hid} desk={desk} />
             <JoinHousehold client={client} />
             <Privacy client={client} hid={hid} desk={desk} />
             <AiUsage client={client} changes={desk.changes} />
+            <DeleteAccount client={client} desk={desk} />
           </View>
         </View>
       ) : (
         <>
-          <Members client={client} hid={hid} changes={desk.changes} />
+          <Members client={client} hid={hid} desk={desk} />
           <HouseholdAccess client={client} hid={hid} desk={desk} />
           <JoinHousehold client={client} />
           <Privacy client={client} hid={hid} desk={desk} />
@@ -506,6 +567,7 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut }: {
           <NotificationSettings client={client} />
           {settings}
           <Passkeys client={client} />
+          <DeleteAccount client={client} desk={desk} />
         </>
       )}
     </Screen>

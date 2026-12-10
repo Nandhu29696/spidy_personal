@@ -144,6 +144,12 @@ export function useDesk(client: SpidyClient) {
           stepUp = await client.stepUp(action.id);
         }
         const res = await client.approve(action.id, action.payload_hash, stepUp);
+        const erase = action.tool_id === "account_delete" && res.action?.status === "executed" ? res.action.result?.erase_on : null;
+        if (erase) {
+          // Closed at once on the server (ADR 0032): leave, and say when it is erased.
+          await client.signOut(tr("account.closed", { date: `${date(erase, false)} ${String(erase).slice(0, 4)}` }));
+          return;
+        }
         setSteps((cur) => merge(cur, res.trace ?? []));
         setReply(res.result_spoken_hint ?? tr("ask.done"));
         setMessages((m) => [...m, { role: "spidy", text: res.result_spoken_hint ?? tr("ask.done") }]);

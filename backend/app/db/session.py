@@ -1,13 +1,29 @@
 from collections.abc import AsyncGenerator, Callable
 from contextlib import AbstractAsyncContextManager
 
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy import event
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 
 from app.core.config import get_settings
 
 _settings = get_settings()
 
-engine = create_async_engine(_settings.database_url, pool_pre_ping=True)
+
+def enforce_sqlite_foreign_keys(engine: AsyncEngine) -> AsyncEngine:
+    """SQLite ignores foreign keys unless each connection turns them on. On,
+    `ON DELETE CASCADE` works as on PostgreSQL: purging an account removes its
+    rows on both (ADR 0032). Not for Alembic's engine: SQLite table rebuilds in
+    old migrations need them off."""
+    if engine.dialect.name == "sqlite":
+        @event.listens_for(engine.sync_engine, "connect")
+        def _on(dbapi_connection, _record) -> None:
+            cursor = dbapi_connection.cursor()
+            cursor.execute("PRAGMA foreign_keys=ON")
+            cursor.close()
+    return engine
+
+
+engine = enforce_sqlite_foreign_keys(create_async_engine(_settings.database_url, pool_pre_ping=True))
 SessionLocal = async_sessionmaker(bind=engine, expire_on_commit=False, class_=AsyncSession)
 
 # The sign-in role's own small pool (§12.7; ADR 0020), only when configured.

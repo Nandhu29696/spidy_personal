@@ -3,7 +3,7 @@
 - **Date:** 11 Dec 2026
 - **Branch:** `phase-1-foundation`, branched from `phase-2-personal-mvp` (Phase 2 ran first, ADR 0007). Nothing has been pushed.
 - **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI), ADR 0014 (identity-table RLS) ADR 0015 (the notification feed in the app) ADR 0016 (passkeys and L4 step-up), ADR 0017 (passkeys in the app, export at L4), ADR 0018 (the live notification feed over SSE) ADR 0019 (family tables and `tenant_id`), ADR 0020 (the separate sign-in role), ADR 0021 (the separate worker role), ADR 0022 (household roles and memberships), ADR 0023 (role permissions), ADR 0024 (household invitations), ADR 0026 (`SPIDY_DATA_KEY` backup and rotation), ADR 0027 (notification preferences and quiet hours) ADR 0028 (the app's `Idempotency-Key`, household paths and RateLimit headers) ADR 0029 (shared state in Redis) ADR 0030 (Model Gateway metering and the monthly AI allowance) and ADR 0031 (the `core`, `ai` and `personal` schemas). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
-- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16); 8, passkeys and L4 step-up, server side; 9, passkeys in the web app and data export at L4; 10, the live notification feed over SSE; 11, the family tables and `tenant_id` (DIS-01); 12, the separate sign-in role `spidy_personal_auth`; 13, the separate worker role `spidy_personal_worker`; 14, household roles and memberships; 15, role permissions on the household routes; 16, household invitations at L4; 17, `SPIDY_DATA_KEY` backup and rotation (tracker W29); 18, notification preferences and quiet hours (W30); 19, the app sends `Idempotency-Key` and uses the household paths, with RateLimit headers and the per-device write limit (W28); 20, shared state in Redis: nonces, rate limits and the live-feed signal (W27); 21, Model Gateway metering, cost logging and a monthly AI allowance (W26); 22, the tables moved into the `core`, `ai` and `personal` schemas (W24).
+- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16); 8, passkeys and L4 step-up, server side; 9, passkeys in the web app and data export at L4; 10, the live notification feed over SSE; 11, the family tables and `tenant_id` (DIS-01); 12, the separate sign-in role `spidy_personal_auth`; 13, the separate worker role `spidy_personal_worker`; 14, household roles and memberships; 15, role permissions on the household routes; 16, household invitations at L4; 17, `SPIDY_DATA_KEY` backup and rotation (tracker W29); 18, notification preferences and quiet hours (W30); 19, the app sends `Idempotency-Key` and uses the household paths, with RateLimit headers and the per-device write limit (W28); 20, shared state in Redis: nonces, rate limits and the live-feed signal (W27); 21, Model Gateway metering, cost logging and a monthly AI allowance (W26); 22, the tables moved into the `core`, `ai` and `personal` schemas (W24); 23, removing a member and deleting an account, both at L4 (W31).
 - **Verdict:** Phase 1 is **not finished**. The phase gate ("Before any real user data", §25.5) needs:
 
 | Gate item | State |
@@ -17,7 +17,7 @@
 Command: `python docs/scripts/trace_check.py`
 
 ```
-By status: Done 15, In progress 194, Built 63, Not started 80, Deferred 38, N/A 235
+By status: Done 15, In progress 198, Built 63, Not started 76, Deferred 38, N/A 235
 Missing: 0
 No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is justified.
 ```
@@ -85,6 +85,24 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 
   Each checks the household first. The old paths stay, and the app still uses them.
 - **App:** the client's `SpidyError` now keeps `code` and `trace_id`. It sends no keys yet.
+
+## What slice 23 changed
+
+- **Tracker W31, ADR 0032** (§5.13.1 PM-15 and PM-19, §10.9, §12.9 DC1, §14.10). The first Priority 2 item.
+- **Removing a member** (`DELETE /households/{hid}/members/{mid}`, owner only):
+  - it proposes `member_remove` at L4, approved with a passkey; the summary names the person, their document records and any account that loses access;
+  - on approval the person and their document records are deleted at once, a linked account loses access and open invitations are revoked;
+  - it refuses yourself and the owner (409).
+- **Deleting an account** (`POST /me/delete`):
+  - it proposes `account_delete` at L4; the summary gives the erase date and what goes with the account;
+  - on approval the account is closed at once: status `deleted`, every token and device revoked, pending actions cancelled, other accounts in its households shut out, joined households left;
+  - the daily `account_purge` job (03:45 Dubai) erases it 30 days later; foreign-key cascades remove what it owns.
+- **Migration `0019`:** `users.deleted_at`, the `account_purge` schedule, a users policy that lets the worker see and delete only deleted accounts, and the worker role's grants for that.
+- **SQLite now enforces foreign keys** on the app and test engines, so cascades behave as on PostgreSQL.
+- **App (More):** a remove control on each member; a **Delete your account** card with export first, shown with or without a household; after the approval the app signs out and the sign-in screen says when everything is erased; signing in again says "This account is closed.".
+- **The plan said a 7-day grace period.** The blueprint says 30 days in §10.9, §12.9 and §14.10, so 30 days is built.
+- **Deviation DIS-13:** a removed member is deleted at once, not soft-deleted for 30 days; there is no self-service restore; no crypto-shredding, so database backups keep deleted data until they age out.
+- **Not yet:** restore by an operator has no tool; closing open live-feed streams at deletion (a stream ends within 5 minutes and is refused when the app reopens it); the phone check.
 
 ## What slice 22 changed
 
@@ -415,6 +433,21 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
   - `POST /notifications/{id}/read`, device-signed
 
 ## Tests as run on 11 Dec 2026
+
+- **After slice 23:**
+  - **Backend (SQLite, foreign keys now enforced):** 221 passed, 18 skipped. The new `tests/test_account_deletion.py` has 6 tests:
+    - the erase date is the first purge run at least 30 days later;
+    - member removal is L4, needs the step-up, and removes the person and their records while the rest stays;
+    - what removal refuses: yourself (409), an unknown member (404), an adult without `members.manage` (403), another household (404);
+    - account deletion closes the account at once: the access token, the password and the devices stop working, the invited adult is shut out, the data is kept;
+    - an invited adult who deletes their account leaves the household;
+    - the purge keeps the account at 29 days and erases it, with everything it owns, after 30; another account is untouched.
+  - **PostgreSQL 17:** 18 passed. New: `test_account_purge_under_rls` (the worker sees only deleted accounts and cannot delete an active one; without the flag it sees none; the purge cascades). `test_separate_worker_role` now also runs `account_purge` as the worker role.
+  - **Migration 0019 by hand:** up, down and up with `alembic check` clean on `spidy_mig` and on a scratch copy of a SQLite database.
+  - **App:** `npx tsc --noEmit` passes.
+  - **Web check, 11 Dec 2026** (Chrome, synthetic data, Chrome's virtual authenticator, a mock model): 19/19. Member removal end to end with the database checked; export first, then account deletion; the closing notice with its date; sign-in refused with "This account is closed."; the Arabic card; no page errors.
+  - **Lint:** ruff is clean.
+  - **Not run:** the phone check; the migration has not run on Neon.
 
 - **After slice 22:**
   - **Backend (SQLite):** 214 passed, 17 skipped. `tests/test_schema_names.py` adds a check that every model has a schema and that migration 0018 moves exactly those tables.

@@ -425,8 +425,10 @@
     "emergencyQ": "Emergency contact",
     "confirm": "Add {name} to the family? Everyone in the household will see them.",
     "addButton": "Add person",
-    "note": "Removing a person and their documents will need a stronger approval; it is not available yet.",
-    "added": "Added {name}."
+    "note": "Removing a person deletes their document records for good, and ends any access their own account has. It is L4: you approve it with your passkey.",
+    "added": "Added {name}.",
+    "remove": "Remove {name}",
+    "removeAsked": "Approve removing {name} above, with your passkey."
   },
   "access": {
     "title": "Who can open this household",
@@ -474,6 +476,9 @@
     "synthetic": "Demo data",
     "joined": "You joined “{household}”.",
     "later": "Opening a shared household in this app comes in a later step."
+  },
+  "account": {
+    "closed": "Your account is closed. Everything is erased for good on {date}."
   },
   "privacy": {
     "consents": "Consents",
@@ -526,7 +531,10 @@
     "exportNote": "Download everything SPIDY holds about you and your family. It needs your approval and a passkey check first; the link works for 15 minutes.",
     "export": "Request export",
     "download": "Download export",
-    "deleteAccount": "Deleting your account will need a stronger approval; it is not available yet.",
+    "deleteTitle": "Delete your account",
+    "deleteNote": "Your account closes at once and you are signed out on every device. Everything is erased for good 30 days later, and households you own are deleted with it. It is L4: you approve it with your passkey. Export your data first if you want a copy.",
+    "exportFirst": "Export first",
+    "deleteButton": "Delete my account",
     "saved": "SPIDY will remember that.",
     "forgotOne": "Forgotten.",
     "approveAbove": "Approve it above to continue.",

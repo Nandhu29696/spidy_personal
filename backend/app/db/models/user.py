@@ -26,7 +26,9 @@ class User(Base):
     # Nullable: passkey-only or social-login-only accounts may never set a password
     # (§35.1 "email + passkey; password fallback").
     password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    status: Mapped[str] = mapped_column(String(32), nullable=False, default="active")
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="active")  # active | deleted
+    # When the account was deleted (L4; ADR 0032). The account_purge job erases it 30 days later.
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     locale: Mapped[str] = mapped_column(String(16), nullable=False, default="en")
     tier: Mapped[str] = mapped_column(String(32), nullable=False, default="free")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

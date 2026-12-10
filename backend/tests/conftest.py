@@ -26,7 +26,7 @@ import pytest
 
 from app.core import shared_state
 from app.core.rate_limit import reset_rate_limits
-from app.db.session import get_db, get_session_factory
+from app.db.session import enforce_sqlite_foreign_keys, get_db, get_session_factory
 from app.main import app
 from app.security.integrity import DevIntegrityVerifier, get_integrity_verifier
 from app.security.nonce_cache import InMemoryNonceCache, get_nonce_cache
@@ -34,11 +34,11 @@ from app.security.nonce_cache import InMemoryNonceCache, get_nonce_cache
 
 @pytest_asyncio.fixture
 async def db_session() -> AsyncGenerator[AsyncSession, None]:
-    engine = create_async_engine(
+    engine = enforce_sqlite_foreign_keys(create_async_engine(
         "sqlite+aiosqlite:///:memory:",
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
-    )
+    ))
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 

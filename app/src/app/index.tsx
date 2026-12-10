@@ -36,7 +36,8 @@ export default function Home() {
     );
   }
   if (!session.signedIn) {
-    return <SignInCard title={tr("app.name")} subtitle={tr("signin.subtitle")} footnote={tr("signin.footnote")} onSignIn={session.signIn} onPasskey={session.signInWithPasskey} />;
+    return <SignInCard title={tr("app.name")} subtitle={tr("signin.subtitle")} footnote={tr("signin.footnote")} notice={session.notice}
+      onSignIn={session.signIn} onPasskey={session.signInWithPasskey} />;
   }
   return <SignedIn />;
 }

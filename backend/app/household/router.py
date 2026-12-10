@@ -22,6 +22,7 @@ from app.agent.service import create_proposal
 from app.auth.deps import get_current_user
 from app.compliance.service import UAE_TZ, Trace, uae_today
 from app.core.outbox import emit
+from app.core.problems import ProblemException
 from app.core.time import as_aware_utc, utcnow
 from app.db.membership import Access, first_household_id
 from app.db.models.membership import Membership, Role
@@ -104,13 +105,17 @@ def _same_owner(device: Device, user: User) -> None:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Device does not belong to the authenticated account")
 
 
-async def _propose(tool_id: str, args: dict, user: User, device: Device, db: AsyncSession, tools: ToolRegistry) -> PendingActionOut:
-    """Creates the PendingAction for an app-only L3 action. Nothing runs yet."""
+async def _propose(tool_id: str, args: dict, user: User, device: Device, db: AsyncSession, tools: ToolRegistry,
+                   conflicts: frozenset[str] = frozenset()) -> PendingActionOut:
+    """Creates the PendingAction for an app-only L3 or L4 action. Nothing runs yet.
+    A refusal whose code is in `conflicts` is a 409 with its message; others are 404."""
     spec = tools.get(tool_id)
     trace = Trace(db, user.id)
     trace.add("listener", "heard", f"App asked for {tool_id.replace('_', ' ')}", {"via": "app"})
     pending, _, error = await create_proposal(spec, tool_id, args, ToolContext(user_id=user.id, device_id=device.id), db, trace)
     await db.commit()
+    if error is not None and error.get("error") in conflicts:
+        raise ProblemException(409, error.get("message") or error["error"], code=error["error"])
     if error is not None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, error.get("error", "not_found"))
     await db.refresh(pending)
@@ -204,6 +209,19 @@ async def add_member(
            {"member_id": str(member.id), "relationship": member.relationship, "level": 2})
     await db.commit()
     return await _member_out(db, member)
+
+
+@router.delete(H + "/members/{member_id}", status_code=202, response_model=PendingActionOut)
+async def remove_member(
+    member_id: uuid.UUID, household: FamilyGroup = Depends(need("members.manage")), user: User = Depends(get_current_user),
+    device: Device = Depends(verify_device_signature), db: AsyncSession = Depends(get_db),
+    tools: ToolRegistry = Depends(get_tool_registry),
+) -> PendingActionOut:
+    """L4 (PM-15; ADR 0032): never removes here. Returns the PendingAction the
+    owner approves on a signed device with a passkey step-up."""
+    _same_owner(device, user)
+    return await _propose("member_remove", {"household_id": str(household.id), "member_id": str(member_id)},
+                          user, device, db, tools, conflicts=frozenset({"cannot_remove_yourself", "cannot_remove_owner"}))
 
 
 @router.patch(H + "/members/{member_id}")
@@ -968,6 +986,17 @@ async def request_export(
     passkey step-up first. The file is then fetched with GET below."""
     _same_owner(device, user)
     return await _propose("data_export", {}, user, device, db, tools)
+
+
+@router.post("/me/delete", status_code=202, response_model=PendingActionOut)
+async def request_account_deletion(
+    user: User = Depends(get_current_user), device: Device = Depends(verify_device_signature),
+    db: AsyncSession = Depends(get_db), tools: ToolRegistry = Depends(get_tool_registry),
+) -> PendingActionOut:
+    """L4 (PM-19, §10.9; ADR 0032): approved on a signed device with a passkey
+    step-up. The account is closed at once and erased 30 days later."""
+    _same_owner(device, user)
+    return await _propose("account_delete", {}, user, device, db, tools)
 
 
 @router.get("/me/export/{action_id}")
