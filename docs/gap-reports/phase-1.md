@@ -2,8 +2,8 @@
 
 - **Date:** 10 Dec 2026
 - **Branch:** `phase-1-foundation`, branched from `phase-2-personal-mvp` (Phase 2 ran first, ADR 0007). Nothing has been pushed.
-- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI), ADR 0014 (identity-table RLS) ADR 0015 (the notification feed in the app) ADR 0016 (passkeys and L4 step-up) and ADR 0017 (passkeys in the app, export at L4). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
-- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16); 8, passkeys and L4 step-up, server side; 9, passkeys in the web app and data export at L4.
+- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI), ADR 0014 (identity-table RLS) ADR 0015 (the notification feed in the app) ADR 0016 (passkeys and L4 step-up), ADR 0017 (passkeys in the app, export at L4) and ADR 0018 (the live notification feed over SSE). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
+- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16); 8, passkeys and L4 step-up, server side; 9, passkeys in the web app and data export at L4; 10, the live notification feed over SSE.
 - **Verdict:** Phase 1 is **not finished**. The phase gate ("Before any real user data", §25.5) needs:
 
 | Gate item | State |
@@ -17,7 +17,7 @@
 Command: `python docs/scripts/trace_check.py`
 
 ```
-By status: Done 15, In progress 181, Built 63, Not started 93, Deferred 38, N/A 235
+By status: Done 15, In progress 182, Built 63, Not started 92, Deferred 38, N/A 235
 Missing: 0
 No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is justified.
 ```
@@ -29,7 +29,7 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 | Table renames, `tenant_id`, RLS forced; isolation suite on PostgreSQL | **In progress (RLS done)** | Migration `0004`, `backend/app/db/tenancy.py`, `backend/tests/test_isolation_pg.py`. Still to do: rename the household column to `tenant_id`, move tables into the `core`, `ai` and `personal` schemas (§12.10, DIS-01), and the separate `spidy_personal_auth` role with column grants. The identity tables have RLS since slice 6, with an auth flag (ADR 0014) |
 | Field-level envelope encryption for DC2 | **In progress (numbers and phones done)** | `backend/app/security/fieldcrypt.py`, `backend/app/household/sensitive.py`, migration `0005`, `backend/tests/test_fieldcrypt.py` (ADR 0010). Still open: key backup and rotation procedure; whether dates must be encrypted too |
 | Problem Details errors, `Idempotency-Key`, tenant-scoped aliases | **In progress (server side done)** | `backend/app/core/problems.py`, `backend/app/core/idempotency.py`, migration `0006`, `backend/app/household/aliases.py`, `backend/tests/test_api_contract.py` (ADR 0011). Still open: the app sending `Idempotency-Key` and calling the new paths, `RateLimit-*` headers, cursor pagination, Redis caching of keys |
-| Transactional outbox, job table, worker, expiry scans | **In progress (bar met in tests)** | `backend/app/worker/` (runner, handlers, cron), `backend/app/core/outbox.py`, `backend/app/notifications/router.py`, migration `0007`, `backend/tests/test_worker.py`, PostgreSQL test with two workers (ADR 0012). The roadmap bar, "a job survives a worker restart; an expiry scan produces exactly one notification per due item", is tested. The app shows the feed since slice 7 (ADR 0015). Still open: push, the SSE stream, quiet hours and preferences, and a separate worker service and DB role |
+| Transactional outbox, job table, worker, expiry scans | **In progress (bar met in tests)** | `backend/app/worker/` (runner, handlers, cron), `backend/app/core/outbox.py`, `backend/app/notifications/router.py`, migration `0007`, `backend/tests/test_worker.py`, PostgreSQL test with two workers (ADR 0012). The roadmap bar, "a job survives a worker restart; an expiry scan produces exactly one notification per due item", is tested. The app shows the feed since slice 7 (ADR 0015), live over SSE on web since slice 10 (ADR 0018). Still open: push, Redis fan-out for the stream, quiet hours and preferences, and a separate worker service and DB role |
 | GitHub Actions: tests, build, deploy | **In progress (tests, scans and image build; no deploy)** | `.github/workflows/ci.yml` (ADR 0013). Not run on GitHub yet, because nothing is pushed. No registry push or staging deploy: Render deploys stay manual. Merges are blocked only once branch protection is turned on for `main` |
 | Redis nonce cache, rate limits, idempotency across replicas | Not started | The `redis` client is installed; no Redis server here yet |
 | Model Gateway with the Stable `claude-haiku-5-5` fallback, budget caps, cost logging | **Blocked** | No Anthropic API key is configured. Budget caps and cost logging can be built without it |
@@ -85,6 +85,27 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 
   Each checks the household first. The old paths stay, and the app still uses them.
 - **App:** the client's `SpidyError` now keeps `code` and `trace_id`. It sends no keys yet.
+
+## What slice 10 changed
+
+- **The live feed** (`GET /api/v1/notifications/stream`, ADR 0018):
+  - **Events:**
+    - `unread` when the stream opens and whenever the count changes;
+    - `notification` for each new one, oldest first, with its id as the event id;
+    - `reset` when a `Last-Event-ID` cannot be resumed from;
+    - `end` after 5 minutes, when the app opens a new stream.
+  - **How it reads:** every 2 seconds it reads the newest 50 rows under the request's RLS scope and sends the unseen ones, so a row committed late with an earlier timestamp is not skipped.
+  - **Household:** an optional `household_id`; another household gets 404.
+- **App** (`useInbox`):
+  - On the web the feed is live, and the 30-second poll pauses while the stream is open.
+  - When the stream drops, the poll takes over with no message, and the stream retries after 2 to 60 seconds with the last event id.
+  - The panel says whether the feed is live or polled.
+  - `SpidyClient.readEvents` now reads both streams, refreshing the token on a 401.
+- **Not yet:**
+  - Redis pub/sub fan-out (needed before more than one API instance);
+  - the stream on Android (needs a native SSE module and the phone build);
+  - push, preferences and quiet hours;
+  - the household path naming (DIS-05).
 
 ## What slice 9 changed
 
@@ -188,6 +209,22 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 
 ## Tests as run on 10 Dec 2026
 
+- **After slice 10:**
+  - **Backend (SQLite):** 153 passed, 7 skipped. The 7 skipped are the PostgreSQL tests. The new `tests/test_notification_stream.py` has 4 tests:
+    - the stream opens with the count and ends;
+    - new rows arrive once, oldest first, with live counts, including after read-all;
+    - `Last-Event-ID` replays the newer rows, and an unknown id gets `reset`;
+    - another household gets 404, and another account's stream never carries this household's rows.
+  - **PostgreSQL 17:** 7 passed. The worker test now resumes a stream over the worker's same-instant rows as the app role, and checks that another account gets `reset` and none of them.
+  - **Lint and typecheck:** ruff is clean; `npx tsc --noEmit` is clean.
+  - **Web check** (headless Chrome against the Expo web export, served by the backend with the inline worker, synthetic data): 11 of 11 checks passed:
+    - the panel said the feed was live;
+    - the scheduled scan's reminders appeared in 3.7 seconds with the panel open, against up to 30 seconds by polling in slice 7, and the bell count followed;
+    - a new row appeared in 0.3 seconds, at the top;
+    - with the stream URL blocked and the server restarted, the panel switched to "Checked every 30 seconds" with no error, and a new row still came by polling (18.7 seconds);
+    - unblocked, the stream came back (28.6 seconds, inside the back-off) and a new row came live in 1.9 seconds;
+    - no page errors.
+  - **Phone check:** not run. Android keeps polling until there is a native SSE module.
 - **After slice 9:**
   - **Backend (SQLite):** 149 passed, 7 skipped. The 7 skipped are the PostgreSQL tests.
     - The export test now expects 403 without a step-up, then approves with a passkey.

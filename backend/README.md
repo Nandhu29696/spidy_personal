@@ -11,10 +11,11 @@ FastAPI app. Start with the [root README](../README.md) for how to run it, and [
 | `app/security`, `app/devices`, `app/auth` | Device-signed requests, device registry, accounts |
 | `app/mcp` | MCP server (propose-only) |
 | `alembic` | Migrations (`0001` is the initial schema) |
-| `tests` | `pytest -q` (60 tests, in-memory SQLite) |
+| `tests` | `pytest -q` (in-memory SQLite; the PostgreSQL isolation suite runs when `SPIDY_TEST_PG_ADMIN_URL` and `SPIDY_TEST_PG_APP_URL` are set) |
 | `scripts` | Live evals against the real Gemini API (needs `GEMINI_API_KEY`) |
 
 Known gaps:
-- Play Integrity is not implemented (`SPIDY_INTEGRITY_VERIFIER=dev`). Passkeys work on the server (ADR 0016); the app has no passkey buttons yet, and Android passkeys need the phone.
-- Stored fields are plaintext.
+- Play Integrity is not implemented (`SPIDY_INTEGRITY_VERIFIER=dev`). Passkeys work on the server and in the web app (ADR 0016, ADR 0017); Android passkeys need the phone.
+- Document numbers and member phones are envelope-encrypted (ADR 0010); other stored fields, expiry dates included, are plaintext.
+- The live notification feed (`GET /api/v1/notifications/stream`, ADR 0018) polls the database from each open stream; there is no Redis fan-out, so it suits one API instance.
 - The Android device key is not hardware-backed yet.

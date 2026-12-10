@@ -206,3 +206,8 @@ export interface AppNotification {
   created_at: string | null;
 }
 export interface NotificationPage { items: AppNotification[]; unread: number; next_cursor: string | null }
+/** One event of the live feed, GET /notifications/stream (ADR 0018). */
+export type NotificationStreamEvent =
+  | { type: "unread"; data: { household_id: string; unread: number } }
+  | { type: "notification"; data: AppNotification & { household_id: string } }
+  | { type: "reset"; data: { household_id: string } };

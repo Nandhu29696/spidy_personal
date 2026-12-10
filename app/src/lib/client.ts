@@ -3,7 +3,7 @@ import { bytesToHex, randomBytes, utf8ToBytes } from "@noble/hashes/utils";
 
 import { base64, DeviceKey, KeyValueStore } from "./keys";
 import { createPasskey, getPasskey, stepUpHeader } from "./passkey";
-import type { ActionResult, AgentReply, Briefing, Extraction, NotificationPage, Overview, PendingAction, TraceStep } from "./types";
+import type { ActionResult, AgentReply, Briefing, Extraction, NotificationPage, NotificationStreamEvent, Overview, PendingAction, TraceStep } from "./types";
 
 export class SpidyError extends Error {
   /** `code` and `traceId` come from the API's Problem Details body (ADR 0011), when present. */
@@ -132,36 +132,57 @@ export class SpidyClient {
   }
 
   /**
-   * Server-Sent Events for one run (GET /agent/runs/{id}/events), read with
-   * fetch so the bearer token can be sent. Calls onStep for each step as it
-   * is committed; resolves when the run replies, times out or is aborted.
+   * Server-Sent Events for one run (GET /agent/runs/{id}/events). Calls onStep
+   * for each step as it is committed; resolves when the run replies, times
+   * out or is aborted.
    */
-  async streamRun(runId: string, onStep: (s: TraceStep) => void, signal?: AbortSignal): Promise<void> {
-    const r = await fetch(`${this.opts.baseUrl}/api/v1/agent/runs/${runId}/events`, {
-      headers: { Authorization: `Bearer ${this.access ?? ""}`, Accept: "text/event-stream" },
-      signal,
-    });
-    if (!r.ok || !r.body) throw new SpidyError(`HTTP ${r.status}`, r.status);
+  streamRun(runId: string, onStep: (s: TraceStep) => void, signal?: AbortSignal): Promise<void> {
+    return this.readEvents(`/agent/runs/${runId}/events`, (event, data) => {
+      if (event === "step") onStep(data);
+      return event !== "end";
+    }, signal);
+  }
+
+  /**
+   * The live notification feed (GET /notifications/stream; ADR 0018). Calls
+   * onEvent for `unread`, `notification` and `reset`; resolves when the
+   * server ends the stream (its time limit) or it is aborted, and rejects
+   * when it drops. `lastEventId` replays what arrived after that notification.
+   */
+  streamNotifications(hid: string, onEvent: (e: NotificationStreamEvent, id?: string) => void, signal?: AbortSignal, lastEventId?: string): Promise<void> {
+    return this.readEvents(`/notifications/stream?household_id=${hid}`, (event, data, id) => {
+      if (event === "unread" || event === "notification" || event === "reset") onEvent({ type: event, data } as NotificationStreamEvent, id);
+      return event !== "end";
+    }, signal, lastEventId ? { "Last-Event-ID": lastEventId } : undefined);
+  }
+
+  /** Reads a text/event-stream with fetch, so the bearer token can be sent
+   * (and refreshed once on a 401). onEvent returns false to stop reading. */
+  private async readEvents(path: string, onEvent: (event: string, data: any, id?: string) => boolean,
+    signal?: AbortSignal, headers?: Record<string, string>): Promise<void> {
+    const r = await this.raw("GET", path, undefined, { signal, headers: { Accept: "text/event-stream", ...headers } });
+    if (!r.ok) throw new SpidyError(await detail(r, `HTTP ${r.status}`), r.status);
+    if (!r.body || !this.canStream) throw new SpidyError("Streaming is not available here", r.status, "stream_unsupported");
     const reader = r.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) return;
-      buffer += decoder.decode(value, { stream: true });
-      let cut: number;
-      while ((cut = buffer.indexOf("\n\n")) >= 0) {
-        const block = buffer.slice(0, cut);
-        buffer = buffer.slice(cut + 2);
-        const lines = block.split("\n");
-        const event = lines.find((l) => l.startsWith("event: "))?.slice(7);
-        const data = lines.find((l) => l.startsWith("data: "))?.slice(6);
-        if (event === "step" && data) onStep(JSON.parse(data));
-        if (event === "end") {
-          reader.cancel().catch(() => {});
-          return;
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) return;
+        buffer += decoder.decode(value, { stream: true });
+        let cut: number;
+        while ((cut = buffer.indexOf("\n\n")) >= 0) {
+          const lines = buffer.slice(0, cut).split("\n");
+          buffer = buffer.slice(cut + 2);
+          const event = lines.find((l) => l.startsWith("event: "))?.slice(7);
+          const id = lines.find((l) => l.startsWith("id: "))?.slice(4);
+          const data = lines.filter((l) => l.startsWith("data: ")).map((l) => l.slice(6)).join("\n");
+          if (event && data && onEvent(event, JSON.parse(data), id) === false) return;
         }
       }
+    } finally {
+      reader.cancel().catch(() => {});
     }
   }
 
@@ -215,7 +236,8 @@ export class SpidyClient {
     return data as T;
   }
 
-  private async raw(method: string, path: string, body?: unknown, o: { signed?: boolean; headers?: Record<string, string> } = {}, retried = false): Promise<Response> {
+  private async raw(method: string, path: string, body?: unknown,
+    o: { signed?: boolean; headers?: Record<string, string>; signal?: AbortSignal } = {}, retried = false): Promise<Response> {
     const fullPath = `/api/v1${path}`;
     const text = body === undefined ? "" : JSON.stringify(body);
     const headers: Record<string, string> = {};
@@ -223,7 +245,7 @@ export class SpidyClient {
     if (body !== undefined) headers["Content-Type"] = "application/json";
     if (o.signed) Object.assign(headers, await this.signedHeaders(method, fullPath.split("?")[0], text));
     if (o.headers) Object.assign(headers, o.headers);
-    const r = await fetch(this.opts.baseUrl + fullPath, { method, headers, body: body === undefined ? undefined : text });
+    const r = await fetch(this.opts.baseUrl + fullPath, { method, headers, body: body === undefined ? undefined : text, signal: o.signal });
     if (r.status === 401 && !retried && (await this.refreshTokens())) return this.raw(method, path, body, o, true);
     if (r.status === 401) {
       await this.signOut();

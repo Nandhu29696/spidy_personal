@@ -526,6 +526,7 @@
     },
     "body": "{name}'s {doc} {when}.",
     "polling": "Checked every 30 seconds while the app is open. Push notifications are not set up yet.",
+    "live": "Live: new notifications appear here as they arrive, while the app is open. Push notifications are not set up yet.",
     "ago": {
       "now": "Just now",
       "minutes": {

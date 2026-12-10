@@ -1,4 +1,5 @@
-"""In-app notifications (blueprint §11.12, §14.10, §19.19; ADR 0012, ADR 0015).
+"""In-app notifications (blueprint §11.12, §14.10, §19.19; ADR 0012, ADR 0015,
+ADR 0018).
 
 `GET /households/{hid}/notifications` lists the household's notifications,
 newest first, a page at a time (`cursor` from the previous page's
@@ -6,8 +7,10 @@ newest first, a page at a time (`cursor` from the previous page's
 `POST /notifications/{id}/read` marks one read and
 `POST /households/{hid}/notifications/read-all` marks them all ("Mark all as
 read" on Screen 16). Both are L1 writes, so device-signed like every other
-write. Push delivery and the SSE stream are not built: push needs a push
-service and the phone (§18.5); the app polls this feed.
+write. `GET /notifications/stream` is the live feed (Server-Sent Events): a
+`notification` event for each new one and an `unread` event whenever the count
+changes. The app keeps polling the list as the fallback when the stream drops.
+Push delivery is not built: it needs a push service and the phone (§18.5).
 
 Each item carries `category` (the Screen 16 filter: documents, family,
 finance, system) and, for document reminders, `subject` (member, document
@@ -16,11 +19,15 @@ the user's language and counts the days from today, so "expires in 30 days"
 does not go stale; `title` and `body` stay as the English fallback.
 """
 
+import asyncio
 import base64
 import binascii
+import json
+import time
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -30,7 +37,8 @@ from app.db.models.compliance import Company
 from app.db.models.device import Device
 from app.db.models.jobs import Notification
 from app.db.models.user import User
-from app.db.session import get_db
+from app.db.session import get_db, get_session_factory
+from app.db.tenancy import copy_context, set_context
 from app.household.router import owned_household
 from app.security.signing import verify_device_signature
 
@@ -38,6 +46,17 @@ router = APIRouter(tags=["notifications"])
 
 # Screen 16 filters. Kinds not listed here fall under "system".
 CATEGORY = {"renewal_due": "documents", "document_expired": "documents"}
+
+# Live feed limits (ADR 0018). A stream ends after STREAM_MAX_SECONDS and the
+# app opens a new one, so the bearer token is checked again at least that
+# often. Each poll reads the newest WINDOW notifications and sends the ones it
+# has not seen, so one committed late with an earlier timestamp is still
+# caught while it is in the window (a timestamp cursor would skip it).
+STREAM_MAX_SECONDS = 300.0
+STREAM_POLL_SECONDS = 2.0
+STREAM_RETRY_MS = 5000
+WINDOW = 50
+_HEARTBEAT_SECONDS = 15.0
 
 
 def subject_of(n: Notification) -> dict | None:
@@ -95,6 +114,87 @@ async def list_notifications(
                              .where(mine, Notification.read_at.is_(None)))
     return {"items": [notification_out(n) for n in page], "unread": unread or 0,
             "next_cursor": _encode_cursor(page[-1]) if more else None}
+
+
+def _sse(event: str, data: dict, event_id: str | None = None) -> str:
+    head = f"id: {event_id}\n" if event_id is not None else ""
+    return f"{head}event: {event}\ndata: {json.dumps(data, ensure_ascii=False, default=str)}\n\n"
+
+
+@router.get("/notifications/stream")
+async def notification_stream(
+    request: Request,
+    household_id: uuid.UUID | None = None,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    session_factory=Depends(get_session_factory),
+) -> StreamingResponse:
+    """Server-Sent Events for the caller's notification feed in one household
+    (`household_id`, or the account's first household).
+
+    Events: `unread` (`{household_id, unread}`) when the stream opens and each
+    time the count changes; `notification` (one item, as in the list, with its
+    id as the event id) for each new notification, oldest first; `reset` when
+    a `Last-Event-ID` cannot be resumed from (the app reloads the list); `end`
+    when the stream reaches its time limit. A `Last-Event-ID` naming one of
+    the newest notifications replays the ones after it."""
+    if household_id is not None:
+        household = await db.get(Company, household_id)
+        if household is None or household.owner_user_id != user.id:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Household not found")
+        await set_context(db, user.id, household.id)
+    tenant = db.info.get("app.tenant_id") or ""
+    if not tenant:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Household not found")
+    hid, user_id = uuid.UUID(tenant), user.id
+    mine = and_(Notification.tenant_id == hid, Notification.user_id == user_id)
+    resume = request.headers.get("last-event-id")
+
+    async def poll() -> tuple[list[Notification], int]:
+        async with session_factory() as session:
+            copy_context(db, session)  # the same RLS scope (§12.7), applied on the session's first begin
+            window = (await session.scalars(select(Notification).where(mine)
+                                            .order_by(Notification.created_at.desc(), Notification.id.desc())
+                                            .limit(WINDOW))).all()
+            unread = await session.scalar(select(func.count()).select_from(Notification)
+                                          .where(mine, Notification.read_at.is_(None)))
+        return list(window), unread or 0
+
+    async def stream():
+        started = beat = time.monotonic()
+        yield f"retry: {STREAM_RETRY_MS}\n: stream open\n\n"
+        window, unread = await poll()
+        ids = [str(n.id) for n in window]
+        seen = set(ids)
+        if resume:
+            if resume in seen:
+                for n in reversed(window[:ids.index(resume)]):
+                    yield _sse("notification", {**notification_out(n), "household_id": str(hid)}, str(n.id))
+            else:
+                yield _sse("reset", {"household_id": str(hid)})
+        yield _sse("unread", {"household_id": str(hid), "unread": unread})
+        while time.monotonic() - started < STREAM_MAX_SECONDS:
+            if await request.is_disconnected():
+                return
+            if time.monotonic() - beat > _HEARTBEAT_SECONDS:
+                beat = time.monotonic()
+                yield ": keep-alive\n\n"
+            await asyncio.sleep(STREAM_POLL_SECONDS)
+            window, count = await poll()
+            for n in reversed(window):
+                if str(n.id) not in seen:
+                    seen.add(str(n.id))
+                    yield _sse("notification", {**notification_out(n), "household_id": str(hid)}, str(n.id))
+            if count != unread:
+                unread = count
+                yield _sse("unread", {"household_id": str(hid), "unread": unread})
+        yield _sse("end", {"reason": "timeout"})
+
+    return StreamingResponse(
+        stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+    )
 
 
 def _own_device(user: User, device: Device) -> None:

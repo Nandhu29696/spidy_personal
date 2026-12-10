@@ -252,7 +252,7 @@ async def test_agent_turn_approval_and_stream_work_under_rls(pg) -> None:
     assert "event: step" not in other.text
 
 
-async def test_worker_runs_under_rls_and_notifies_once(pg) -> None:
+async def test_worker_runs_under_rls_and_notifies_once(pg, monkeypatch) -> None:
     """ADR 0012: two workers at once, as the app role; one notification per due
     item; jobs are invisible to the API's scope; nothing crosses households."""
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -291,6 +291,20 @@ async def test_worker_runs_under_rls_and_notifies_once(pg) -> None:
         if not cursor:
             break
     assert paged == whole
+    # ADR 0018: the live feed polls in its own sessions, which must carry the
+    # request's RLS scope. Resuming from A's oldest row replays the rest under
+    # it; B resuming from A's row gets a reset and none of A's rows.
+    from app.notifications import router as notif_router
+
+    monkeypatch.setattr(notif_router, "STREAM_MAX_SECONDS", 0.2)
+    monkeypatch.setattr(notif_router, "STREAM_POLL_SECONDS", 0.05)
+    live = await client.get("/api/v1/notifications/stream", headers={**a.auth, "Last-Event-ID": whole[-1]})
+    assert live.status_code == 200
+    assert live.text.count("event: notification") == len(whole) - 1
+    assert f'"unread": {len(whole)}' in live.text
+    theirs = await client.get("/api/v1/notifications/stream", headers={**b.auth, "Last-Event-ID": whole[-1]})
+    assert "event: reset" in theirs.text and "event: notification" not in theirs.text
+    assert not any(n in theirs.text for n in whole)
     # Mark all as read, under RLS, touches A's rows only.
     assert (await a.send("POST", a.h("/notifications/read-all"))).json()["marked"] == len(whole)
     assert (await a.get(a.h("/notifications"))).json()["unread"] == 0

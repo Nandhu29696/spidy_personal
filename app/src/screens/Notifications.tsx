@@ -2,19 +2,22 @@
 // (approvals waiting, with the time they run out; approvals that expired in
 // the last day, greyed) and "Activity" (the notification feed, newest first,
 // with filters). Document reminders are worded here from their structured
-// subject, in the UI language, with the days counted from today. Push and the
-// SSE stream are not built: the feed is polled every 30 seconds while the app
-// is open, which is the fallback the spec names for a dropped stream.
+// subject, in the UI language, with the days counted from today. New
+// notifications arrive live over the SSE stream where fetch can stream (web;
+// ADR 0018); while the stream is down, and on Android, the feed is polled
+// every 30 seconds instead, as the spec says. Push is not built.
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
 import { I18n, useI18n } from "../i18n";
-import type { AppNotification, MemberOverview, SpidyClient } from "../lib";
+import { SpidyError, type AppNotification, type MemberOverview, type SpidyClient } from "../lib";
 import { ApprovalCard, Button, Icon, IconButton, IconName, styles, T, useTheme } from "../ui";
 import { Empty, ErrorLine, Segments, useToast, useWide } from "./kit";
 import type { Desk, Tab } from "./Shell";
 
 const POLL_MS = 30000;
+/** Waits before opening the stream again after it drops (the poll covers the gap). */
+const RETRY_MS = [2000, 5000, 15000, 30000, 60000];
 type Filter = "all" | AppNotification["category"];
 const FILTERS: { key: Filter; icon: IconName }[] = [
   { key: "all", icon: "notifications" },
@@ -28,14 +31,18 @@ const LINK_TAB: Record<string, Tab> = { "/plan": "plan", "/documents": "docs", "
 
 // ---------------------------------------------------------------- feed
 
-/** The household's notification feed: first page polled, older pages on demand. */
+/** The household's notification feed: first page loaded, then kept current by
+ * the live stream (or the poll while it is down); older pages on demand. */
 export function useInbox(client: SpidyClient, hid: string | undefined, changes: number) {
   const [items, setItems] = useState<AppNotification[]>([]);
   const [unread, setUnread] = useState(0);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [live, setLive] = useState(false);
   const older = useRef(false); // once older pages are loaded, a refresh keeps them
+  const streaming = useRef(false); // the poll pauses while the stream is open
+  const lastId = useRef<string | undefined>(undefined); // Last-Event-ID for the next stream
 
   const refresh = useCallback(async () => {
     if (!hid) return;
@@ -59,9 +66,67 @@ export function useInbox(client: SpidyClient, hid: string | undefined, changes: 
   useEffect(() => {
     older.current = false;
     refresh();
-    const timer = setInterval(refresh, POLL_MS);
+    const timer = setInterval(() => { if (!streaming.current) refresh(); }, POLL_MS);
     return () => clearInterval(timer);
   }, [refresh]);
+
+  // The live stream (ADR 0018). It ends itself every few minutes and is opened
+  // again at once; a drop is retried with back-off, and the poll above covers
+  // the gap without a message. A stream opened with no Last-Event-ID reloads
+  // the first page, so nothing that arrived between the two is missed.
+  useEffect(() => {
+    if (!hid || !client.canStream) return;
+    let stopped = false;
+    let tries = 0;
+    let abort: AbortController | null = null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    lastId.current = undefined;
+    const open = async () => {
+      abort = new AbortController();
+      const resume = lastId.current;
+      let first = true;
+      try {
+        await client.streamNotifications(hid, (e, id) => {
+          if (first) {
+            first = false;
+            tries = 0;
+            streaming.current = true;
+            setLive(true);
+            if (!resume) refresh();
+          }
+          if (id) lastId.current = id;
+          if (e.type === "unread") setUnread(e.data.unread);
+          else if (e.type === "reset") refresh();
+          else if (e.type === "notification") {
+            const { household_id: _, ...n } = e.data;
+            setItems((cur) => (cur.some((c) => c.id === n.id) ? cur : [n, ...cur]));
+          }
+        }, abort.signal, resume);
+      } catch (e) {
+        if (stopped) return;
+        tries += 1;
+        const code = e instanceof SpidyError ? e.code : undefined;
+        const status = e instanceof SpidyError ? e.status : 0;
+        if (code === "stream_unsupported" || status === 401 || status === 403 || status === 404) {
+          streaming.current = false;
+          setLive(false);
+          return; // the poll carries on alone
+        }
+      }
+      streaming.current = false;
+      setLive(false);
+      if (stopped) return;
+      timer = setTimeout(open, tries ? RETRY_MS[Math.min(tries, RETRY_MS.length) - 1] : 0);
+    };
+    open();
+    return () => {
+      stopped = true;
+      abort?.abort();
+      clearTimeout(timer);
+      streaming.current = false;
+      setLive(false);
+    };
+  }, [client, hid, refresh]);
 
   // A saved document queues a fresh scan through the outbox (ADR 0012); look
   // again now and once more after the worker has had a moment to run it.
@@ -104,7 +169,7 @@ export function useInbox(client: SpidyClient, hid: string | undefined, changes: 
     setUnread(0);
   }, [client, hid]);
 
-  return { items, unread, hasOlder: !!cursor, loading, error, refresh, loadOlder, markRead, markAll };
+  return { items, unread, live, hasOlder: !!cursor, loading, error, refresh, loadOlder, markRead, markAll };
 }
 
 export type Inbox = ReturnType<typeof useInbox>;
@@ -264,7 +329,7 @@ export function NotificationsPanel({ desk, inbox, deviceNote, onClose, go }: {
           {inbox.hasOlder ? <Button small kind="ghost" icon="expand-more" label={tr("notif.older")} onPress={inbox.loadOlder} /> : null}
         </View>
         <Button small kind="quiet" icon="account-tree" label={tr("notif.log")} onPress={() => { go("chat"); onClose(); }} />
-        <T size={12} muted>{tr("notif.polling")}</T>
+        <T size={12} muted>{tr(inbox.live ? "notif.live" : "notif.polling")}</T>
       </ScrollView>
     </DeskCtx.Provider>
   );
