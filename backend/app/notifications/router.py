@@ -33,6 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.deps import get_current_user
 from app.core.time import utcnow
+from app.db.membership import is_admitted
 from app.db.models.compliance import FamilyGroup
 from app.db.models.device import Device
 from app.db.models.jobs import Notification
@@ -139,10 +140,9 @@ async def notification_stream(
     when the stream reaches its time limit. A `Last-Event-ID` naming one of
     the newest notifications replays the ones after it."""
     if household_id is not None:
-        household = await db.get(FamilyGroup, household_id)
-        if household is None or household.owner_user_id != user.id:
+        if not await is_admitted(db, user.id, household_id):  # ADR 0022
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Household not found")
-        await set_context(db, user.id, household.id)
+        await set_context(db, user.id, household_id)
     tenant = db.info.get("app.tenant_id") or ""
     if not tenant:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Household not found")

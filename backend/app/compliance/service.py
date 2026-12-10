@@ -15,6 +15,7 @@ from app.compliance.planner import SEVERITY_RANK, DocInput, MemberPlan, SponsorI
 from app.compliance.rules import DOC_LABELS
 from app.db.models.compliance import AgentEvent, FamilyGroup, FamilyMember, Document
 from app.household.alarms import create_reminder_task
+from app.db.membership import first_household, owner_membership
 from app.db.tenancy import set_context
 from app.core.outbox import ensure_household_schedules
 from app.household.sensitive import set_document_number
@@ -70,7 +71,8 @@ class Trace:
 
 
 async def get_company(db: AsyncSession, user_id: uuid.UUID) -> FamilyGroup | None:
-    return await db.scalar(select(FamilyGroup).where(FamilyGroup.owner_user_id == user_id).order_by(FamilyGroup.created_at))
+    """The user's household: the first one they are admitted to (ADR 0022)."""
+    return await first_household(db, user_id)
 
 
 async def list_employees_with_docs(
@@ -207,6 +209,7 @@ async def _seed_household(db: AsyncSession, user_id: uuid.UUID, today: date) -> 
                            expiry_date=today + timedelta(days=offset), source="synthetic")
             await set_document_number(db, doc, home.id, f"DEMO-{doc_type[:2].upper()}-{2000 + i}")
             db.add(doc)
+    db.add(owner_membership(home, member_id=ids.get(_SYNTHETIC_FAMILY[0][0])))  # the owner is the "self" member
     await db.commit()
     return home
 

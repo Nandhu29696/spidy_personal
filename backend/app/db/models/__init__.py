@@ -12,6 +12,7 @@ from app.db.models.household import (
 )
 from app.db.models.idempotency import IdempotencyKey
 from app.db.models.jobs import DomainEvent, Job, Notification, Schedule
+from app.db.models.membership import Membership, Role
 from app.db.models.oauth_account import OAuthAccount
 from app.db.models.passkey import Passkey, WebAuthnChallenge
 from app.db.models.pending_action import PendingAction
@@ -26,4 +27,4 @@ __all__ = [
     "FamilyMember",
     "Document",
     "Budget", "CalendarEvent", "Consent", "Expense", "MemoryRecord", "ShoppingList", "ShoppingListItem", "Task",
-    "Device", "DomainEvent", "IdempotencyKey", "Job", "Notification", "Schedule", "OAuthAccount", "Passkey", "PendingAction", "RefreshToken", "Reminder", "User", "WebAuthnChallenge"]
+    "Device", "DomainEvent", "IdempotencyKey", "Job", "Membership", "Role", "Notification", "Schedule", "OAuthAccount", "Passkey", "PendingAction", "RefreshToken", "Reminder", "User", "WebAuthnChallenge"]

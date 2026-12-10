@@ -10,7 +10,7 @@ the start of every later transaction, because `set_config(..., true)` ends
 with each commit and request handlers commit more than once.
 
 Today a household's tenant id is the household's own id (`family_groups.id`), and
-membership is ownership (`family_groups.owner_user_id`). On SQLite (tests and the
+a user reaches it through an active membership (`app/db/membership.py`, ADR 0022). On SQLite (tests and the
 local demo) this module does nothing: SQLite has no RLS, and the repository
 filters remain the first isolation layer.
 """
@@ -18,12 +18,12 @@ filters remain the first isolation layer.
 import uuid
 from contextlib import asynccontextmanager
 
-from sqlalchemy import event, select, text
+from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
 from app.db import session as db_session
-from app.db.models.compliance import FamilyGroup
+from app.db.membership import first_household_id
 
 _SET = text(
     "SELECT set_config('app.user_id', :user_id, true), set_config('app.tenant_id', :tenant_id, true), "
@@ -114,9 +114,7 @@ async def auth_scope(db: AsyncSession):
 async def set_user_context(db: AsyncSession, user_id: uuid.UUID) -> uuid.UUID | None:
     """Set the user, then the user's first household as the tenant. Returns the tenant id."""
     await set_context(db, user_id)
-    tenant_id = await db.scalar(
-        select(FamilyGroup.id).where(FamilyGroup.owner_user_id == user_id).order_by(FamilyGroup.created_at).limit(1)
-    )
+    tenant_id = await first_household_id(db, user_id)
     await set_context(db, user_id, tenant_id)
     return tenant_id
 

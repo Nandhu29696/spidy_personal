@@ -23,6 +23,7 @@ from app.auth.deps import get_current_user
 from app.compliance.service import UAE_TZ, Trace, uae_today
 from app.core.outbox import emit
 from app.core.time import as_aware_utc, utcnow
+from app.db.membership import is_admitted
 from app.db.models.compliance import FamilyGroup, FamilyMember, Document
 from app.db.models.device import Device
 from app.db.models.household import (
@@ -60,11 +61,14 @@ H = "/households/{household_id}"
 async def owned_household(
     household_id: uuid.UUID, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
 ) -> FamilyGroup:
-    household = await db.get(FamilyGroup, household_id)
-    if household is None or household.owner_user_id != user.id:
-        # 404, not 403: another household's id must not be confirmable.
+    # An active membership in an admitted role (ADR 0022). 404, not 403:
+    # another household's id must not be confirmable.
+    if not await is_admitted(db, user.id, household_id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Household not found")
-    await set_context(db, user.id, household.id)  # RLS scope is the household in the path (§12.7)
+    await set_context(db, user.id, household_id)  # RLS scope is the household in the path (§12.7)
+    household = await db.get(FamilyGroup, household_id)
+    if household is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Household not found")
     return household
 
 

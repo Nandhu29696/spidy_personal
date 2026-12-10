@@ -51,12 +51,13 @@ PROTECTED = {"family_groups", "family_members", "documents", "tasks", "calendar_
              "agent_events", "conversation_messages", "consents", "idempotency_keys",
              "jobs", "schedules", "domain_events", "notifications",
              "users", "devices", "refresh_tokens", "oauth_accounts", "passkeys",  # identity tables: ADR 0014
-             "webauthn_challenges"}  # ADR 0016
-IDENTITY = {"alembic_version"}  # tables RLS does not cover; the identity tables joined PROTECTED in 0008
+             "webauthn_challenges",  # ADR 0016
+             "memberships"}  # ADR 0022
+IDENTITY = {"alembic_version", "roles"}  # tables RLS does not cover (roles: global, fixed rows; ADR 0022)
 # Every household table keys the household as tenant_id since ADR 0019 (documents included).
 HOUSEHOLD_COLUMN = {t: "tenant_id" for t in ("family_members", "documents", "tasks", "calendar_events", "shopping_lists",
                                              "shopping_list_items", "expenses", "budgets", "memory_records",
-                                             "schedules")}
+                                             "schedules", "memberships")}
 USER_COLUMN = {"reminders": "user_id", "pending_actions": "user_id", "agent_events": "user_id",
                "conversation_messages": "user_id", "consents": "user_id", "family_groups": "owner_user_id",
                "idempotency_keys": "user_id", "notifications": "user_id",
@@ -579,3 +580,32 @@ async def test_separate_worker_role(pg) -> None:
         await worker_engine.dispose()
     async with _as_worker(app_engine) as conn:  # switched off again: the flag path is back
         assert (await conn.execute(text("SELECT count(*) FROM jobs"))).scalar() > 0
+
+
+async def test_memberships_under_rls(pg) -> None:
+    """ADR 0022: a user reads their own memberships before any household is in
+    scope; nobody reads or writes another household's memberships."""
+    client, app_engine, _admin = pg
+    a, b = await _owner(client, "ma"), await _owner(client, "mb")
+    a_user, b_user = await _user_id(a), await _user_id(b)
+    async with _scoped(app_engine, a_user, None) as conn:  # user scope only, as at sign-in
+        rows = (await conn.execute(text("SELECT tenant_id::text, status FROM memberships"))).all()
+        assert rows == [(a.hid, "active")]
+        assert (await conn.execute(text(
+            "SELECT count(*) FROM memberships m JOIN roles r ON r.id = m.role_id WHERE r.code = 'owner'"))).scalar() == 1
+    async with _scoped(app_engine, b_user, b.hid) as conn:
+        assert (await conn.execute(text("SELECT count(*) FROM memberships WHERE tenant_id = :h"), {"h": a.hid})).scalar() == 0
+        assert (await conn.execute(text("SELECT count(*) FROM memberships"))).scalar() == 1  # B's own
+    # B cannot add itself to A's household, even naming A's id.
+    with pytest.raises(Exception) as refused:
+        async with _scoped(app_engine, b_user, b.hid) as conn:
+            await conn.execute(text(
+                "INSERT INTO memberships (id, tenant_id, user_id, role_id, status) "
+                "SELECT :id, :h, :u, id, 'active' FROM roles WHERE code = 'owner'"),
+                {"id": str(uuid.uuid4()), "h": a.hid, "u": b_user})
+    assert "row-level security" in str(refused.value).lower()
+    # Nor change A's membership from its own scope (the row is invisible, so nothing updates).
+    async with _scoped(app_engine, b_user, b.hid) as conn:
+        changed = await conn.execute(text("UPDATE memberships SET status = 'removed' WHERE tenant_id = :h"), {"h": a.hid})
+        assert changed.rowcount == 0
+    assert (await a.get(a.h("/tasks"))).status_code == 200

@@ -2,13 +2,13 @@
 
 - **Date:** 10 Dec 2026
 - **Branch:** `phase-1-foundation`, branched from `phase-2-personal-mvp` (Phase 2 ran first, ADR 0007). Nothing has been pushed.
-- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI), ADR 0014 (identity-table RLS) ADR 0015 (the notification feed in the app) ADR 0016 (passkeys and L4 step-up), ADR 0017 (passkeys in the app, export at L4), ADR 0018 (the live notification feed over SSE) ADR 0019 (family tables and `tenant_id`), ADR 0020 (the separate sign-in role) and ADR 0021 (the separate worker role). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
-- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16); 8, passkeys and L4 step-up, server side; 9, passkeys in the web app and data export at L4; 10, the live notification feed over SSE; 11, the family tables and `tenant_id` (DIS-01); 12, the separate sign-in role `spidy_personal_auth`; 13, the separate worker role `spidy_personal_worker`.
+- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI), ADR 0014 (identity-table RLS) ADR 0015 (the notification feed in the app) ADR 0016 (passkeys and L4 step-up), ADR 0017 (passkeys in the app, export at L4), ADR 0018 (the live notification feed over SSE) ADR 0019 (family tables and `tenant_id`), ADR 0020 (the separate sign-in role), ADR 0021 (the separate worker role) and ADR 0022 (household roles and memberships). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
+- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16); 8, passkeys and L4 step-up, server side; 9, passkeys in the web app and data export at L4; 10, the live notification feed over SSE; 11, the family tables and `tenant_id` (DIS-01); 12, the separate sign-in role `spidy_personal_auth`; 13, the separate worker role `spidy_personal_worker`; 14, household roles and memberships.
 - **Verdict:** Phase 1 is **not finished**. The phase gate ("Before any real user data", §25.5) needs:
 
 | Gate item | State |
 |---|---|
-| Isolation suite on PostgreSQL with RLS forced | **Passes** on a local PostgreSQL 17, as a NOBYPASSRLS app role (9 tests), now including the identity tables (ADR 0014) and the separate sign-in and worker roles (ADR 0020, ADR 0021) |
+| Isolation suite on PostgreSQL with RLS forced | **Passes** on a local PostgreSQL 17, as a NOBYPASSRLS app role (10 tests), now including the identity tables (ADR 0014) and the separate sign-in and worker roles (ADR 0020, ADR 0021) |
 | DC2 fields encrypted | **Done for numbers and phones**. Document numbers and member phones are envelope-encrypted, and a `pg_dump` holds no plaintext. Expiry dates stay plain, as in the blueprint's target table (§12.6). The key is a Render secret, not Key Vault |
 | Render retired | **No, by the user's decision** (10 Dec 2026). The gate stays open, so no real user data is allowed |
 
@@ -17,7 +17,7 @@
 Command: `python docs/scripts/trace_check.py`
 
 ```
-By status: Done 15, In progress 182, Built 63, Not started 92, Deferred 38, N/A 235
+By status: Done 15, In progress 184, Built 63, Not started 90, Deferred 38, N/A 235
 Missing: 0
 No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is justified.
 ```
@@ -26,7 +26,7 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 
 | Deliverable | Status | Evidence or blocker |
 |---|---|---|
-| Table renames, `tenant_id`, RLS forced; isolation suite on PostgreSQL | **In progress (RLS and renames done)** | Migrations `0004` and `0010`, `backend/app/db/tenancy.py`, `backend/tests/test_isolation_pg.py`, `backend/tests/test_schema_names.py`. Since slice 11 the household tables are `family_groups`, `family_members` and `documents`, and every household key is `tenant_id` (ADR 0019). Still to do: move tables into the `core`, `ai` and `personal` schemas with the engine and product migration branches (§12.10), The identity tables have RLS since slice 6, with an auth flag (ADR 0014). Since slice 12 sign-in can run as the separate `spidy_personal_auth` role with column grants (migration `0011`, ADR 0020); it is not yet turned on in the Render demo |
+| Table renames, `tenant_id`, RLS forced; isolation suite on PostgreSQL | **In progress (RLS and renames done)** | Migrations `0004` and `0010`, `backend/app/db/tenancy.py`, `backend/tests/test_isolation_pg.py`, `backend/tests/test_schema_names.py`. Since slice 11 the household tables are `family_groups`, `family_members` and `documents`, and every household key is `tenant_id` (ADR 0019). Still to do: move tables into the `core`, `ai` and `personal` schemas with the engine and product migration branches (§12.10), The identity tables have RLS since slice 6, with an auth flag (ADR 0014). Since slice 12 sign-in can run as the separate `spidy_personal_auth` role with column grants (migration `0011`, ADR 0020); it is not yet turned on in the Render demo. Since slice 14 households are reached through `memberships` (migration `0013`, ADR 0022), owner role only |
 | Field-level envelope encryption for DC2 | **In progress (numbers and phones done)** | `backend/app/security/fieldcrypt.py`, `backend/app/household/sensitive.py`, migration `0005`, `backend/tests/test_fieldcrypt.py` (ADR 0010). Still open: key backup and rotation procedure; whether dates must be encrypted too |
 | Problem Details errors, `Idempotency-Key`, tenant-scoped aliases | **In progress (server side done)** | `backend/app/core/problems.py`, `backend/app/core/idempotency.py`, migration `0006`, `backend/app/household/aliases.py`, `backend/tests/test_api_contract.py` (ADR 0011). Still open: the app sending `Idempotency-Key` and calling the new paths, `RateLimit-*` headers, cursor pagination, Redis caching of keys |
 | Transactional outbox, job table, worker, expiry scans | **In progress (bar met in tests)** | `backend/app/worker/` (runner, handlers, cron), `backend/app/core/outbox.py`, `backend/app/notifications/router.py`, migration `0007`, `backend/tests/test_worker.py`, PostgreSQL test with two workers (ADR 0012). The roadmap bar, "a job survives a worker restart; an expiry scan produces exactly one notification per due item", is tested. The app shows the feed since slice 7 (ADR 0015), live over SSE on web since slice 10 (ADR 0018). Since slice 13 the worker can run as its own role, `spidy_personal_worker` (migration `0012`, ADR 0021), not yet on in the Render demo. Still open: push, Redis fan-out for the stream, quiet hours and preferences, and a separate worker service |
@@ -38,7 +38,7 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 | `spidy_engine` package shared with Business | **Blocked** | Needs the SPIDY Business repository |
 | Azure UAE North staging via Terraform | **Not planned** | The user decided to stay on Render and Neon (10 Dec 2026) |
 | Render and Neon retired | **Not planned** | Same decision. The gate item "Render retired" stays open, so no real user data |
-| Product strings in configuration, no Business wording | Done in Phase 0 for user-visible text | `backend/tests/test_personal_wording.py`. Table names still use Business words until the renames |
+| Product strings in configuration, no Business wording | Done in Phase 0 for user-visible text | `backend/tests/test_personal_wording.py`. Table names follow the family wording since slice 11 (ADR 0019) |
 
 ## What slice 1 changed
 
@@ -85,6 +85,17 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 
   Each checks the household first. The old paths stay, and the app still uses them.
 - **App:** the client's `SpidyError` now keeps `code` and `trace_id`. It sends no keys yet.
+
+## What slice 14 changed
+
+- **Migration `0013`** (ADR 0022; §10.7, §12.3, §14.3):
+  - `roles` holds the four §10.7 roles, with ids derived from the code;
+  - `memberships` holds `tenant_id`, `user_id`, `role_id`, `member_id`, `status` and `invited_by`, unique per household and user;
+  - every existing household gets an active `owner` membership, linked to its `self` member;
+  - forced RLS: a user reads their own memberships; everything else needs the household in scope.
+- **Code:** `app/db/membership.py`. The account's household and the `/households/{household_id}` path check now go through an active membership, not `owner_user_id`. So does the notification stream. The demo seed adds the owner's membership.
+- **Only `owner` is admitted for now:** adult, viewer and platform-admin memberships open nothing until route permissions exist, so no route is looser than before. The API and the app do not change.
+- **Not yet:** `permissions` and `role_permissions`, invitations, adult and viewer access, member removal at L4, the `family_groups` self policy, the `core` schema.
 
 ## What slice 13 changed
 
@@ -258,6 +269,21 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 
 ## Tests as run on 10 Dec 2026
 
+- **After slice 14:**
+  - **Backend (SQLite):** 159 passed, 10 skipped. The 10 skipped are the PostgreSQL tests. The new `tests/test_memberships.py` has 4 tests.
+  - **PostgreSQL 17:** 10 passed. The new `test_memberships_under_rls` checks four things:
+    - a user reads their own membership with no household in scope;
+    - other households see none of it;
+    - an insert into another household fails RLS;
+    - an update from another household's scope changes nothing.
+
+    `memberships` joined the protected household tables.
+  - **Migrations:**
+    - **SQLite:** the demo household at 0012 got one active owner membership linked to its `self` member. The foreign-key check is clean, and downgrade, upgrade and `alembic check` are clean.
+    - **PostgreSQL, as the non-superuser owner:** the same backfill, with forced RLS on all three tables. Downgrade, re-upgrade and `alembic check` are clean.
+  - **Lint:** ruff is clean. There were no app changes.
+  - **Web check:** the local database from the earlier app run, which held a demo household at 0012, was upgraded to 0013 and served with the inline worker. The existing account still reaches its backfilled household: the overview works, its household path returns 200, and an unknown household id returns 404. A new account in headless Chrome signed up, loaded the demo family (its owner membership was created), got 11 scan notifications live, and opened Home, Documents, Plan, Money and More with no page errors.
+  - **Phone check:** not run.
 - **After slice 13:**
   - **Backend (SQLite):** 155 passed, 9 skipped. The 9 skipped are the PostgreSQL tests.
   - **PostgreSQL 17:** 9 passed. The new `test_separate_worker_role` turns the role on and checks five things:
