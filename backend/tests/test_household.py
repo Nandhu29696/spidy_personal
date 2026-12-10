@@ -316,3 +316,13 @@ async def test_agent_finance_summary_sends_aggregates_only(client: AsyncClient, 
     device = await db_session.get(Device, uuid.UUID(me.device_id))
     out = await FINANCE_SUMMARY_TOOL.handler({}, ToolContext(user_id=device.user_id, device_id=device.id), db_session)
     assert out.ok and all(set(x) == {"amount", "category"} for x in out.data["largest"])
+
+
+async def test_calendar_times_are_uae_time(client: AsyncClient) -> None:
+    me = await _owner(client, "hh20@example.com")
+    day = (uae_today() + timedelta(days=2)).isoformat()
+    made = await me.send("POST", me.h("/calendar/events"), {"title": "Swim gala", "starts_at": f"{day}T16:30:00+04:00"})
+    assert made.json()["starts_at"].startswith(f"{day}T16:30:00+04:00")
+    items = (await me.get(me.h("/calendar"))).json()["items"]
+    gala = next(i for i in items if i["title"] == "Swim gala")
+    assert gala["at"] == f"{day}T16:30:00+04:00"

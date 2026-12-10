@@ -290,14 +290,17 @@ async def finance_summary(db: AsyncSession, household: Company, user_id: uuid.UU
 
 
 def _at(value: datetime | date) -> str:
+    """Dates as they are; times in UAE time, with the offset."""
+    if isinstance(value, datetime):
+        return as_aware_utc(value).astimezone(UAE_TZ).isoformat()
     return value.isoformat()
 
 
 async def calendar_view(db: AsyncSession, household: Company, user_id: uuid.UUID, start: date, end: date) -> list[dict]:
     """The family calendar: SPIDY events, dated tasks, birthdays and document
     expiry dates between start and end (inclusive), in time order."""
-    start_dt = datetime.combine(start, time.min, UAE_TZ)
-    end_dt = datetime.combine(end + timedelta(days=1), time.min, UAE_TZ)
+    start_dt = as_aware_utc(datetime.combine(start, time.min, UAE_TZ))
+    end_dt = as_aware_utc(datetime.combine(end + timedelta(days=1), time.min, UAE_TZ))
     people = {m.id: m for m in await members(db, household.id)}
     items: list[dict] = []
 
@@ -309,8 +312,8 @@ async def calendar_view(db: AsyncSession, household: Company, user_id: uuid.UUID
     )).all()
     for e in events:
         names = [people[uuid.UUID(m)].full_name for m in e.member_ids if uuid.UUID(m) in people]
-        items.append({"type": "event", "id": str(e.id), "title": e.title, "at": _at(as_aware_utc(e.starts_at)),
-                      "ends_at": _at(as_aware_utc(e.ends_at)) if e.ends_at else None, "location": e.location,
+        items.append({"type": "event", "id": str(e.id), "title": e.title, "at": _at(e.starts_at),
+                      "ends_at": _at(e.ends_at) if e.ends_at else None, "location": e.location,
                       "members": names, "visibility": e.visibility})
 
     tasks = (await db.scalars(
@@ -322,7 +325,7 @@ async def calendar_view(db: AsyncSession, household: Company, user_id: uuid.UUID
     for t in tasks:
         who = people.get(t.assignee_member_id)
         items.append({"type": t.kind if t.kind in ("bill", "subscription", "birthday", "school", "chore") else "task",
-                      "id": str(t.id), "title": t.title, "at": _at(as_aware_utc(t.due_at)),
+                      "id": str(t.id), "title": t.title, "at": _at(t.due_at),
                       "members": [who.full_name] if who else [], "visibility": t.visibility,
                       "amount": money(t.amount)})
 

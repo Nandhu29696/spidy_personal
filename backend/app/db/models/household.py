@@ -31,9 +31,9 @@ from sqlalchemy import (
     Uuid,
     func,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, validates
 
-from app.core.time import utcnow
+from app.core.time import as_aware_utc, utcnow
 from app.db.base import Base
 
 TASK_KINDS = ("task", "note", "chore", "bill", "subscription", "birthday", "routine", "school")
@@ -41,6 +41,12 @@ RECURRENCES = ("none", "daily", "weekly", "monthly", "yearly")
 VISIBILITIES = ("private", "household")
 CONSENT_PURPOSES = ("memory_long_term", "cross_border_model_calls", "scan_storage", "calendar_sync", "voice")
 MEMORY_KINDS = ("preference", "fact", "routine", "episodic_summary")
+
+
+def _utc(value: datetime | None) -> datetime | None:
+    """Times are stored in UTC. Postgres keeps the offset anyway; SQLite
+    (local checks) drops it, so a UAE wall-clock time must be converted first."""
+    return as_aware_utc(value) if value is not None else None
 
 
 def _household_fk() -> Mapped[uuid.UUID]:
@@ -82,6 +88,10 @@ class Task(Base):
     done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
+    @validates("due_at")
+    def _due_utc(self, _key, value):
+        return _utc(value)
+
 
 class CalendarEvent(Base):
     """SPIDY's own calendar (local only). Google / Microsoft sync needs app
@@ -103,6 +113,10 @@ class CalendarEvent(Base):
     source: Mapped[str] = mapped_column(String(16), nullable=False, default="app")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    @validates("starts_at", "ends_at")
+    def _times_utc(self, _key, value):
+        return _utc(value)
 
 
 class ShoppingList(Base):
