@@ -5,7 +5,7 @@ import { Pressable, ScrollView, TextInput, useWindowDimensions, View } from "rea
 
 import { useI18n } from "../i18n";
 import type { SpidyClient, UndoRef } from "../lib";
-import { Button, Icon, IconName, styles, T, useFont, useTheme } from "../ui";
+import { Button, Icon, IconButton, IconName, styles, T, useFont, useTheme } from "../ui";
 
 // ---------------------------------------------------------------- data
 
@@ -109,6 +109,25 @@ export function useUndo(client: SpidyClient, hid: string | undefined, after: () 
   }, [client, hid, after, toast, tr]);
 }
 
+// ---------------------------------------------------------------- bell
+
+interface BellState { unread: number; pending: number; open: () => void }
+const BellCtx = createContext<BellState | null>(null);
+export const BellProvider = BellCtx.Provider;
+
+/** The bell in each screen's header (opens Screen 16). The badge counts unread
+ * notifications and approvals waiting, since both live on that screen. */
+export function Bell() {
+  const bell = useContext(BellCtx);
+  const { t: tr } = useI18n();
+  if (!bell) return null;
+  const count = bell.unread + bell.pending;
+  return (
+    <IconButton icon={count ? "notifications-active" : "notifications-none"} badge={count || undefined} onPress={bell.open}
+      label={count ? tr("notif.bellUnread", { n: count }) : tr("notif.bell")} />
+  );
+}
+
 // ---------------------------------------------------------------- layout
 
 export function useWide() {
@@ -130,6 +149,7 @@ export function Screen({ title, subtitle, right, children }: {
           {subtitle ? <T size={14} muted>{subtitle}</T> : null}
         </View>
         {right}
+        <Bell />
       </View>
       {children}
     </ScrollView>

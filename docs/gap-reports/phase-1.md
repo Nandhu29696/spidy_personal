@@ -2,8 +2,8 @@
 
 - **Date:** 10 Dec 2026
 - **Branch:** `phase-1-foundation`, branched from `phase-2-personal-mvp` (Phase 2 ran first, ADR 0007). Nothing has been pushed.
-- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI) and ADR 0014 (identity-table RLS). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
-- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables.
+- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI), ADR 0014 (identity-table RLS) and ADR 0015 (the notification feed in the app). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
+- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16).
 - **Verdict:** Phase 1 is **not finished**. The phase gate ("Before any real user data", §25.5) needs:
 
 | Gate item | State |
@@ -17,7 +17,7 @@
 Command: `python docs/scripts/trace_check.py`
 
 ```
-By status: Done 15, In progress 175, Built 68, Not started 94, Deferred 38, N/A 235
+By status: Done 15, In progress 176, Built 68, Not started 93, Deferred 38, N/A 235
 Missing: 0
 No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is justified.
 ```
@@ -29,7 +29,7 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 | Table renames, `tenant_id`, RLS forced; isolation suite on PostgreSQL | **In progress (RLS done)** | Migration `0004`, `backend/app/db/tenancy.py`, `backend/tests/test_isolation_pg.py`. Still to do: rename the household column to `tenant_id`, move tables into the `core`, `ai` and `personal` schemas (§12.10, DIS-01), and the separate `spidy_personal_auth` role with column grants. The identity tables have RLS since slice 6, with an auth flag (ADR 0014) |
 | Field-level envelope encryption for DC2 | **In progress (numbers and phones done)** | `backend/app/security/fieldcrypt.py`, `backend/app/household/sensitive.py`, migration `0005`, `backend/tests/test_fieldcrypt.py` (ADR 0010). Still open: key backup and rotation procedure; whether dates must be encrypted too |
 | Problem Details errors, `Idempotency-Key`, tenant-scoped aliases | **In progress (server side done)** | `backend/app/core/problems.py`, `backend/app/core/idempotency.py`, migration `0006`, `backend/app/household/aliases.py`, `backend/tests/test_api_contract.py` (ADR 0011). Still open: the app sending `Idempotency-Key` and calling the new paths, `RateLimit-*` headers, cursor pagination, Redis caching of keys |
-| Transactional outbox, job table, worker, expiry scans | **In progress (bar met in tests)** | `backend/app/worker/` (runner, handlers, cron), `backend/app/core/outbox.py`, `backend/app/notifications/router.py`, migration `0007`, `backend/tests/test_worker.py`, PostgreSQL test with two workers (ADR 0012). The roadmap bar, "a job survives a worker restart; an expiry scan produces exactly one notification per due item", is tested. Still open: push, quiet hours, the app's notification feed, and a separate worker service and DB role |
+| Transactional outbox, job table, worker, expiry scans | **In progress (bar met in tests)** | `backend/app/worker/` (runner, handlers, cron), `backend/app/core/outbox.py`, `backend/app/notifications/router.py`, migration `0007`, `backend/tests/test_worker.py`, PostgreSQL test with two workers (ADR 0012). The roadmap bar, "a job survives a worker restart; an expiry scan produces exactly one notification per due item", is tested. The app shows the feed since slice 7 (ADR 0015). Still open: push, the SSE stream, quiet hours and preferences, and a separate worker service and DB role |
 | GitHub Actions: tests, build, deploy | **In progress (tests, scans and image build; no deploy)** | `.github/workflows/ci.yml` (ADR 0013). Not run on GitHub yet, because nothing is pushed. No registry push or staging deploy: Render deploys stay manual. Merges are blocked only once branch protection is turned on for `main` |
 | Redis nonce cache, rate limits, idempotency across replicas | Not started | The `redis` client is installed; no Redis server here yet |
 | Model Gateway with the Stable `claude-haiku-5-5` fallback, budget caps, cost logging | **Blocked** | No Anthropic API key is configured. Budget caps and cost logging can be built without it |
@@ -86,6 +86,22 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
   Each checks the household first. The old paths stay, and the app still uses them.
 - **App:** the client's `SpidyError` now keeps `code` and `trace_id`. It sends no keys yet.
 
+## What slice 7 changed
+
+- **The notification feed** (`backend/app/notifications/router.py`, ADR 0015):
+  - cursor paging on (`created_at`, `id`), with the reference time read in SQL, so rows from one scan that share `now()` page correctly;
+  - `unread` counts the whole feed, not the page;
+  - each item has a `category` (the Screen 16 filter) and, for document reminders, a structured `subject`: member, document type, expiry date and stage. There is never a document number;
+  - a new endpoint, `POST /households/{hid}/notifications/read-all`, device-signed.
+- **Screen 16 in the app** (`app/src/screens/Notifications.tsx`):
+  - a bell in each screen header, whose badge counts unread notifications plus approvals waiting;
+  - **Needs your OK**, which shows approvals and greys out the ones that expired in the last day;
+  - **Activity**, which has the filters, "Mark all as read" and "Show older". Opening an item marks it read and goes to its tab;
+  - full screen on phones, and a panel from the end side on wide screens.
+- **Wording:** reminders are worded on the device in English or Arabic, with the days counted from today, so "expires in 30 days" does not go stale.
+- **Polling:** the feed is polled every 30 seconds.
+- **Not yet:** the SSE stream, push, preferences and quiet hours, the `OfflineBanner` and the `ApprovalSheet`.
+
 ## What slice 6 changed
 
 - **Migration `0008`:** forced RLS on `users`, `devices`, `refresh_tokens`, `oauth_accounts` and `passkeys`. A user sees and writes only their own rows.
@@ -137,6 +153,24 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 
 ## Tests as run on 10 Dec 2026
 
+- **After slice 7:**
+  - **Backend (SQLite):** 144 passed, 6 skipped. The 6 skipped are the PostgreSQL tests. The new `tests/test_notifications.py` has 4 tests:
+    - paging with ties;
+    - a foreign or bad cursor;
+    - the subject;
+    - read-all, signed and household-only.
+  - **PostgreSQL 17:** 6 passed. The worker test now also pages through same-instant rows and runs read-all under RLS.
+  - **Lint and typecheck:** ruff is clean; `npx tsc --noEmit` is clean.
+  - **Web check** (headless Chrome against the Expo web export, served by the backend with the inline worker, synthetic data): 11 of 11 checks passed:
+    - the scheduled scan raised the badge to 11 unread within 30 seconds;
+    - the feed and the wording, the filters and the empty filter;
+    - opening an item went to Plan and marked it read;
+    - "Mark all as read" cleared the badge;
+    - the Arabic wording;
+    - no page errors.
+
+    Screenshots were taken at 1440 px and 412 px, in English and Arabic.
+  - **Phone check:** not run (deferred).
 - **After slice 6:**
   - **Backend (SQLite):** 140 passed, 6 skipped. The 6 skipped are the PostgreSQL tests.
   - **PostgreSQL 17:** `tests/test_isolation_pg.py` gives **6 passed**. Every table except `alembic_version` is now in the protected set. The new test covers:

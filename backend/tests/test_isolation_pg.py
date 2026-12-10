@@ -277,6 +277,23 @@ async def test_worker_runs_under_rls_and_notifies_once(pg) -> None:
     for owner in (a, b):
         feed = (await owner.get(owner.h("/notifications"))).json()
         assert len(feed["items"]) == await due(owner) > 0
+
+    # ADR 0015: one scan writes its rows in one transaction, so they share
+    # now(); paging must break the tie on id and still see every row once.
+    whole = [n["id"] for n in (await a.get(a.h("/notifications"))).json()["items"]]
+    paged, cursor = [], None
+    while True:
+        page = (await a.get(a.h("/notifications"), limit="2", **({"cursor": cursor} if cursor else {}))).json()
+        paged += [n["id"] for n in page["items"]]
+        cursor = page["next_cursor"]
+        if not cursor:
+            break
+    assert paged == whole
+    # Mark all as read, under RLS, touches A's rows only.
+    assert (await a.send("POST", a.h("/notifications/read-all"))).json()["marked"] == len(whole)
+    assert (await a.get(a.h("/notifications"))).json()["unread"] == 0
+    b_feed = (await b.get(b.h("/notifications"))).json()
+    assert b_feed["unread"] == len(b_feed["items"]) > 0
     async with admin.connect() as conn:
         dupes = (await conn.execute(text(
             "SELECT count(*) FROM (SELECT tenant_id, dedupe_key FROM notifications GROUP BY 1, 2 HAVING count(*) > 1) d"

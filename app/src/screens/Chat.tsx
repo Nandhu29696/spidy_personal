@@ -7,7 +7,7 @@ import { ScrollView, View } from "react-native";
 import { useI18n } from "../i18n";
 import { Button, CommandBar, Icon, Orb, styles, T, Tag, TraceTimeline, useTheme, WorkflowGraph } from "../ui";
 import { canListen, listenOnce } from "../home/voice";
-import { useWide } from "./kit";
+import { Bell, useWide } from "./kit";
 import { Approvals, Desk } from "./Shell";
 
 export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: string }) {
@@ -103,9 +103,12 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
     <View style={{ flex: 1 }}>
       <ScrollView ref={scroller} style={{ flex: 1 }}
         contentContainerStyle={{ padding: wide ? 32 : 16, paddingTop: wide ? 28 : 20, gap: 16, maxWidth: 1240, width: "100%", alignSelf: "center" }}>
-        <View style={{ gap: 2 }}>
-          <T w={800} size={wide ? 30 : 26} accessibilityRole="header">{tr("chat.title")}</T>
-          <T size={14} muted>{tr("chat.subtitle")}</T>
+        <View style={[styles.row, { gap: 12 }]}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <T w={800} size={wide ? 30 : 26} accessibilityRole="header">{tr("chat.title")}</T>
+            <T size={14} muted>{tr("chat.subtitle")}</T>
+          </View>
+          <Bell />
         </View>
         <Approvals desk={desk} deviceNote={deviceNote} />
         {wide ? (

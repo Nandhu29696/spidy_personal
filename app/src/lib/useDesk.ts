@@ -172,6 +172,10 @@ export function useDesk(client: SpidyClient) {
 
   const now = new Date();
   const pending = actions.filter((a) => a.status === "pending" && parseTime(a.expires_at) > now);
+  /** Approvals that ran out in the last 24 hours, shown greyed on Screen 16 (§19.19). */
+  const dayAgo = new Date(now.getTime() - 86400000);
+  const expired = actions.filter((a) => (a.status === "pending" || a.status === "expired")
+    && parseTime(a.expires_at) <= now && parseTime(a.expires_at) > dayAgo).slice(0, 3);
   const done = actions.filter((a) => a.status === "executed" && a.result && a.tool_id === "prepare_renewal_pack").slice(0, 5);
 
   const runs = new Set(audit.filter((e) => e.agent === "listener").map((e) => e.run_id)).size;
@@ -185,7 +189,7 @@ export function useDesk(client: SpidyClient) {
   };
 
   return {
-    overview, briefing, pending, done, audit, steps, runState, setRunState, reply, meta, busyAction, metrics,
+    overview, briefing, pending, expired, done, audit, steps, runState, setRunState, reply, meta, busyAction, metrics,
     run, decide, seed, refreshAll, showRun, setReply, messages, transport, loadActions, changes, bump: () => setChanges((n) => n + 1),
   };
 }

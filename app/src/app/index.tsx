@@ -11,9 +11,10 @@ import { ActivityIndicator, Linking, Platform, ScrollView, useWindowDimensions, 
 import { FamilyWallet, sortMembers } from "../home/Family";
 import { canListen, listenOnce, speak } from "../home/voice";
 import { ChatScreen } from "../screens/Chat";
-import { Empty, money, Row, ToastHost, useLoad } from "../screens/kit";
+import { Bell, BellProvider, Empty, money, Row, ToastHost, useLoad, useWide } from "../screens/kit";
 import { MoneyScreen } from "../screens/Money";
 import { MoreScreen } from "../screens/More";
+import { NotificationsPanel, useInbox } from "../screens/Notifications";
 import { PlanScreen } from "../screens/Plan";
 import { Desk, Shell, Tab } from "../screens/Shell";
 import { VaultScreen } from "../screens/Vault";
@@ -48,17 +49,37 @@ function SignedIn() {
   const [tab, setTab] = useState<Tab>("home");
   const deviceNote = client.keyIsHardwareBacked ? undefined : tr("approval.softKey");
   const props = { client, desk, deviceNote };
+  // Screen 16: full screen on phones (the tab underneath stays mounted, so
+  // nothing typed is lost); a panel over the end side on wide screens.
+  const inbox = useInbox(client, desk.overview?.household?.id, desk.changes);
+  const [inboxOpen, setInboxOpen] = useState(false);
+  const { wide } = useWide();
+  const go = (next: Tab) => {
+    setTab(next);
+    setInboxOpen(false);
+  };
+  const panel = inboxOpen ? (
+    <NotificationsPanel desk={desk} inbox={inbox} deviceNote={deviceNote} onClose={() => setInboxOpen(false)} go={go} />
+  ) : null;
   return (
-    <ToastHost>
-      <Shell tab={tab} setTab={setTab} pendingCount={desk.pending.length}>
-        {tab === "home" ? <HomeScreen desk={desk} go={setTab} /> : null}
-        {tab === "chat" ? <ChatScreen desk={desk} deviceNote={deviceNote} /> : null}
-        {tab === "docs" ? <VaultScreen {...props} /> : null}
-        {tab === "plan" ? <PlanScreen {...props} /> : null}
-        {tab === "money" ? <MoneyScreen {...props} /> : null}
-        {tab === "more" ? <MoreScreen {...props} onSignOut={signOut} /> : null}
-      </Shell>
-    </ToastHost>
+    <BellProvider value={{ unread: inbox.unread, pending: desk.pending.length, open: () => setInboxOpen(true) }}>
+      <ToastHost>
+        <View style={{ flex: 1 }}>
+          <Shell tab={tab} setTab={go} pendingCount={desk.pending.length}>
+            <View style={{ flex: 1, display: inboxOpen && !wide ? "none" : "flex" }}>
+              {tab === "home" ? <HomeScreen desk={desk} go={setTab} /> : null}
+              {tab === "chat" ? <ChatScreen desk={desk} deviceNote={deviceNote} /> : null}
+              {tab === "docs" ? <VaultScreen {...props} /> : null}
+              {tab === "plan" ? <PlanScreen {...props} /> : null}
+              {tab === "money" ? <MoneyScreen {...props} /> : null}
+              {tab === "more" ? <MoreScreen {...props} onSignOut={signOut} /> : null}
+            </View>
+            {!wide ? panel : null}
+          </Shell>
+          {wide ? panel : null}
+        </View>
+      </ToastHost>
+    </BellProvider>
   );
 }
 
@@ -160,6 +181,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
         <Orb size={26} />
         <Wordmark />
         <View style={{ flex: 1 }} />
+        <Bell />
         <Button small kind="ghost" label={tr("lang.other")} onPress={i18n.toggle} />
         <IconButton icon={readAloud ? "volume-up" : "volume-off"} label={readAloud ? tr("home.readAloudOn") : tr("home.readAloudOff")}
           active={readAloud} onPress={() => setReadAloud(!readAloud)} />

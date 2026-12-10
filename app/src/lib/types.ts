@@ -190,3 +190,19 @@ export interface FinanceSummary {
 export interface Memory { id: string; kind: string; content: string; source: string; visibility: string; created_at: string | null }
 export interface ConsentState { purpose: string; granted: boolean; version: string | null; changed_at: string | null }
 export interface UndoRef { collection: string; id: string; action: "created" | "deleted" }
+
+/** A notification in the in-app feed (Screen 16; ADR 0015). `subject` is set
+ * for document reminders so the app can word them in the user's language. */
+export interface AppNotification {
+  id: string;
+  kind: string;
+  category: "documents" | "family" | "finance" | "system";
+  severity: "info" | "high" | "critical" | string;
+  title: string;
+  body: string;
+  link: string | null;
+  subject: { member_id: string; doc_type: string; expiry_date: string; status: string } | null;
+  read: boolean;
+  created_at: string | null;
+}
+export interface NotificationPage { items: AppNotification[]; unread: number; next_cursor: string | null }

@@ -2,7 +2,7 @@ import { sha256 } from "@noble/hashes/sha256";
 import { bytesToHex, randomBytes, utf8ToBytes } from "@noble/hashes/utils";
 
 import { base64, DeviceKey, KeyValueStore } from "./keys";
-import type { ActionResult, AgentReply, Briefing, Extraction, Overview, PendingAction, TraceStep } from "./types";
+import type { ActionResult, AgentReply, Briefing, Extraction, NotificationPage, Overview, PendingAction, TraceStep } from "./types";
 
 export class SpidyError extends Error {
   /** `code` and `traceId` come from the API's Problem Details body (ADR 0011), when present. */
@@ -152,6 +152,11 @@ export class SpidyClient {
     this.request<Extraction>("POST", "/compliance/documents/extract", { image_base64: imageBase64, mime_type: mimeType }, { signed: true });
   saveDocument = (doc: { member_name?: string; member_id?: string; doc_type: string; number?: string | null; expiry_date: string; issue_date?: string | null; source?: "manual" | "scan" }) =>
     this.request<any>("POST", "/compliance/documents", doc, { signed: true });
+  // Notification feed (Screen 16; ADR 0015). Reads are bearer-only; marking read is a signed L1 write.
+  notifications = (hid: string, o: { cursor?: string | null; limit?: number } = {}) =>
+    this.get<NotificationPage>(`/households/${hid}/notifications?limit=${o.limit ?? 30}${o.cursor ? `&cursor=${encodeURIComponent(o.cursor)}` : ""}`);
+  markNotificationRead = (id: string) => this.send<any>("POST", `/notifications/${id}/read`);
+  markAllNotificationsRead = (hid: string) => this.send<{ marked: number; unread: number }>("POST", `/households/${hid}/notifications/read-all`);
   calendarUrl = (actionId: string) => `${this.opts.baseUrl}/api/v1/compliance/actions/${actionId}/calendar.ics`;
   async calendarText(actionId: string): Promise<string> {
     const r = await this.raw("GET", `/compliance/actions/${actionId}/calendar.ics`);
