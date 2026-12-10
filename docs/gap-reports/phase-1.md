@@ -2,8 +2,8 @@
 
 - **Date:** 10 Dec 2026
 - **Branch:** `phase-1-foundation`, branched from `phase-2-personal-mvp` (Phase 2 ran first, ADR 0007). Nothing has been pushed.
-- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI), ADR 0014 (identity-table RLS) ADR 0015 (the notification feed in the app) ADR 0016 (passkeys and L4 step-up), ADR 0017 (passkeys in the app, export at L4), ADR 0018 (the live notification feed over SSE) ADR 0019 (family tables and `tenant_id`), ADR 0020 (the separate sign-in role), ADR 0021 (the separate worker role), ADR 0022 (household roles and memberships), ADR 0023 (role permissions), ADR 0024 (household invitations) and ADR 0026 (`SPIDY_DATA_KEY` backup and rotation). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
-- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16); 8, passkeys and L4 step-up, server side; 9, passkeys in the web app and data export at L4; 10, the live notification feed over SSE; 11, the family tables and `tenant_id` (DIS-01); 12, the separate sign-in role `spidy_personal_auth`; 13, the separate worker role `spidy_personal_worker`; 14, household roles and memberships; 15, role permissions on the household routes; 16, household invitations at L4; 17, `SPIDY_DATA_KEY` backup and rotation (tracker W29).
+- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI), ADR 0014 (identity-table RLS) ADR 0015 (the notification feed in the app) ADR 0016 (passkeys and L4 step-up), ADR 0017 (passkeys in the app, export at L4), ADR 0018 (the live notification feed over SSE) ADR 0019 (family tables and `tenant_id`), ADR 0020 (the separate sign-in role), ADR 0021 (the separate worker role), ADR 0022 (household roles and memberships), ADR 0023 (role permissions), ADR 0024 (household invitations), ADR 0026 (`SPIDY_DATA_KEY` backup and rotation) and ADR 0027 (notification preferences and quiet hours). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
+- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16); 8, passkeys and L4 step-up, server side; 9, passkeys in the web app and data export at L4; 10, the live notification feed over SSE; 11, the family tables and `tenant_id` (DIS-01); 12, the separate sign-in role `spidy_personal_auth`; 13, the separate worker role `spidy_personal_worker`; 14, household roles and memberships; 15, role permissions on the household routes; 16, household invitations at L4; 17, `SPIDY_DATA_KEY` backup and rotation (tracker W29); 18, notification preferences and quiet hours (W30).
 - **Verdict:** Phase 1 is **not finished**. The phase gate ("Before any real user data", §25.5) needs:
 
 | Gate item | State |
@@ -85,6 +85,31 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 
   Each checks the household first. The old paths stay, and the app still uses them.
 - **App:** the client's `SpidyError` now keeps `code` and `trace_id`. It sends no keys yet.
+
+## What slice 18 changed
+
+- **Migration `0016`** (ADR 0027; tracker W30; §12.3, §14.10, §18.5): the `notification_preferences` table, one row per user and channel (`in_app`, `push`, `digest`). Quiet hours are stored as Asia/Dubai times. RLS is forced on the user's own rows. A missing row means the default.
+- **The API:**
+  - `GET /me/notification-preferences` returns the three channels and the quiet hours (default 22:00 to 07:00), and whether it is quiet now and until when.
+  - `PATCH` is a device-signed L1 write. The in-app feed cannot be turned off, times are 24-hour, an empty window is refused, and `quiet_hours: null` turns quiet hours off.
+- **The delivery rule for push (W51)**, `push_send_at`, gives one of three answers:
+  - now;
+  - when quiet hours end;
+  - not at all (push off, or the daily summary on).
+
+  An approval that would expire before quiet hours end is sent at once. The in-app feed is never held.
+- **App:** a Notifications card in More, in English and Arabic, with four rows:
+  - the feed, marked always on;
+  - phone alerts;
+  - quiet hours, with checked time fields;
+  - the daily summary.
+
+  It says plainly that phone alerts and the summary start once push notifications are set up.
+- **Not yet:**
+  - push itself (W51), so the choices do not yet change any delivery;
+  - a time zone from the user's profile;
+  - the worker's grant on the table;
+  - per-category opt-ins (`/me/preferences`).
 
 ## What slice 17 changed
 
@@ -319,6 +344,25 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 
 ## Tests as run on 10 Dec 2026
 
+- **After slice 18:**
+  - **Backend (SQLite):** 182 passed, 14 skipped (the 14 PostgreSQL tests). The new `tests/test_notification_preferences.py` has 4 tests: quiet hours across midnight and within a day; when a phone alert goes out (including the approval exception and the summary); defaults, changes and read-back; and what cannot be set (the in-app feed off, bad or empty times, unknown fields, an unsigned write).
+  - **PostgreSQL 17:** 14 passed. The new `test_notification_preferences_under_rls` sets preferences through the API as the app role. Another user sees none of them and cannot insert one for the first user (WITH CHECK). The table joined the forced-RLS list.
+  - **Migrations:**
+    - **SQLite:** a scratch copy of the dev database went 0014 to 0016; downgrade, upgrade and `alembic check` are clean, and the foreign-key check is clean.
+    - **PostgreSQL, as the non-superuser owner:** RLS is on and forced, with the own-rows policy; the downgrade drops the table, and re-upgrade and `alembic check` are clean.
+  - **Lint and types:** ruff is clean; `npx tsc --noEmit` passes.
+  - **Web check (headless Chrome, its own server on port 8002, a fresh database):** 13 of 13 checks passed:
+    - the card and its wording;
+    - the defaults, with nothing stored before a change;
+    - a wrong time shows the hint and cannot be saved;
+    - saving 23:30 to 06:15;
+    - the summary turned on;
+    - phone alerts turned off with the quiet hours kept;
+    - the choices kept after a reload;
+    - quiet hours turned off clears both times;
+    - the card in Arabic;
+    - no page errors.
+  - **Phone check:** not run.
 - **After slice 17:**
   - **Backend (SQLite):** 178 passed, 13 skipped (the 13 PostgreSQL tests). The new `tests/test_data_key_rotation.py` has 6 tests:
     - the key ids;

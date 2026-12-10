@@ -7,12 +7,15 @@ RLS (migration 0007):
 - `schedules`, `domain_events`: the worker, or the household in scope (the API
   writes them in the same transaction as the change).
 - `notifications`: the household and its owner, like the rest of the data.
+- `notification_preferences` (migration 0016, ADR 0027): the user's own rows only.
 """
 
 import uuid
-from datetime import datetime
+from datetime import datetime, time
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, Uuid, func
+from sqlalchemy import (
+    JSON, Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Text, Time, UniqueConstraint, Uuid, func,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -98,3 +101,26 @@ class Notification(Base):
     source_job_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+NOTIFICATION_CHANNELS = ("in_app", "push", "digest")
+
+
+class NotificationPreference(Base):
+    """One row per user and channel (§12.3 `core.notification_preferences`;
+    ADR 0027). A missing row means the channel's default
+    (app/notifications/preferences.py). Quiet hours are local Asia/Dubai times;
+    the window may cross midnight."""
+
+    __tablename__ = "notification_preferences"
+    __table_args__ = (
+        CheckConstraint("channel IN ('in_app', 'push', 'digest')", name="ck_notification_preferences__channel"),
+        CheckConstraint("(quiet_from IS NULL) = (quiet_to IS NULL)", name="ck_notification_preferences__quiet_pair"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    channel: Mapped[str] = mapped_column(String(16), primary_key=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    quiet_from: Mapped[time | None] = mapped_column(Time, nullable=True)
+    quiet_to: Mapped[time | None] = mapped_column(Time, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)

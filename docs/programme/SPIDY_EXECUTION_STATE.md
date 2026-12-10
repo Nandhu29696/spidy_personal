@@ -7,9 +7,9 @@ This is the running state of the engineering run. It is updated after each slice
 | | |
 |---|---|
 | Date | 10 Dec 2026 |
-| Branch | `phase-1-foundation`; slice 17 (W29) is the latest commit. Nothing is pushed |
+| Branch | `phase-1-foundation`; slice 18 (W30) is the latest commit. Nothing is pushed |
 | Stage | Engineering execution: Priority 1 under way |
-| Next slice | W30: notification preferences and quiet hours |
+| Next slice | W28: the app sends `Idempotency-Key`, uses the household paths; `RateLimit` headers |
 | Waiting on you | Back up the Render `SPIDY_DATA_KEY` (runbook section 1); the items in `SPIDY_BLOCKERS_AND_PENDING_ITEMS.md` |
 
 ## Done in this run
@@ -37,10 +37,11 @@ These deliverables are written once the slices they describe are built, so that 
 | Slice | Item | Commit | Tests | Web check | Notes |
 |---|---|---|---|---|---|
 | 16 | W32 (part): invitations | 34613a1 | 171 passed / 12 skipped; PostgreSQL 12 passed | 11/11 | Last slice before this run |
-| 17 | W29: `SPIDY_DATA_KEY` backup and rotation (ADR 0026) | see git log | 178 passed / 13 skipped; PostgreSQL 13 passed | Not needed (no UI) | The command-line smoke run was on a scratch copy of the dev database |
+| 17 | W29: `SPIDY_DATA_KEY` backup and rotation (ADR 0026) | 39e9d6d | 178 passed / 13 skipped; PostgreSQL 13 passed | Not needed (no UI) | The command-line smoke run was on a scratch copy of the dev database |
+| 18 | W30: notification preferences and quiet hours (ADR 0027) | see git log | 182 passed / 14 skipped; PostgreSQL 14 passed | 13/13 | The choices take effect for delivery when push (W51) lands |
 
 ## Local environment notes for resuming
 
 - **Local PostgreSQL 17:** the cluster is at `D:/spidy-pg/data`, port 55432. Start it with `"C:/Program Files/PostgreSQL/17/bin/pg_ctl.exe" -D D:/spidy-pg/data -l D:/spidy-pg/server.log start`. The test URLs are in `runapp.txt`.
 - **Your servers:** port 8001 (backend) and port 8081 (Expo) are yours; Claude uses port 8002 for web checks. Port 8010 belongs to another project.
-- **Your dev database** `backend/spidy_personal_dev.db` is at revision 0014. Run `alembic upgrade head` to reach 0015 (invitations).
+- **Your dev database** `backend/spidy_personal_dev.db` is at revision 0014. Run `alembic upgrade head` to reach 0016 (invitations, notification preferences).

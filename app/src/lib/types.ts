@@ -189,6 +189,13 @@ export interface FinanceSummary {
 
 export interface Memory { id: string; kind: string; content: string; source: string; visibility: string; created_at: string | null }
 export interface ConsentState { purpose: string; granted: boolean; version: string | null; changed_at: string | null }
+/** GET /me/notification-preferences (ADR 0027). Times are 24-hour Asia/Dubai. */
+export interface NotificationPreferences {
+  timezone: string;
+  in_app: { enabled: true; can_turn_off: false };
+  push: { enabled: boolean; available: boolean; quiet_hours: { from: string; to: string } | null; quiet_now: boolean; quiet_until: string | null };
+  digest: { enabled: boolean; available: boolean };
+}
 export interface UndoRef { collection: string; id: string; action: "created" | "deleted" }
 
 /** A notification in the in-app feed (Screen 16; ADR 0015). `subject` is set

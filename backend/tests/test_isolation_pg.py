@@ -53,7 +53,8 @@ PROTECTED = {"family_groups", "family_members", "documents", "tasks", "calendar_
              "users", "devices", "refresh_tokens", "oauth_accounts", "passkeys",  # identity tables: ADR 0014
              "webauthn_challenges",  # ADR 0016
              "memberships",  # ADR 0022
-             "invitations"}  # ADR 0024
+             "invitations",  # ADR 0024
+             "notification_preferences"}  # ADR 0027
 IDENTITY = {"alembic_version", "roles", "permissions", "role_permissions"}  # outside RLS: global, fixed rows (ADR 0022, 0023)
 # Every household table keys the household as tenant_id since ADR 0019 (documents included).
 HOUSEHOLD_COLUMN = {t: "tenant_id" for t in ("family_members", "documents", "tasks", "calendar_events", "shopping_lists",
@@ -63,7 +64,7 @@ USER_COLUMN = {"reminders": "user_id", "pending_actions": "user_id", "agent_even
                "conversation_messages": "user_id", "consents": "user_id", "family_groups": "owner_user_id",
                "idempotency_keys": "user_id", "notifications": "user_id",
                "users": "id", "devices": "user_id", "refresh_tokens": "user_id", "passkeys": "user_id",
-               "webauthn_challenges": "user_id"}
+               "webauthn_challenges": "user_id", "notification_preferences": "user_id"}
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -699,6 +700,30 @@ async def test_invitations_under_rls(pg) -> None:
             "WHERE m.tenant_id = :h AND m.user_id = :u"), {"h": a.hid, "u": b_user})).all()
         assert rows == [("adult", "active")]
         assert (await conn.execute(text("SELECT status FROM invitations WHERE id = :i"), {"i": str(inv_id)})).scalar() == "accepted"
+
+
+async def test_notification_preferences_under_rls(pg) -> None:
+    """ADR 0027: a user's own rows only. Set and read through the API as the app
+    role; another user sees and writes none of them."""
+    client, app_engine, admin = pg
+    a, b = await _owner(client, "npa"), await _owner(client, "npb")
+    a_user, b_user = await _user_id(a), await _user_id(b)
+    path = "/api/v1/me/notification-preferences"
+    changed = await a.send("PATCH", path, {"push": {"quiet_hours": {"from": "23:00", "to": "06:00"}},
+                                           "digest": {"enabled": True}})
+    assert changed.status_code == 200, changed.text
+    assert (await a.get(path)).json()["push"]["quiet_hours"] == {"from": "23:00", "to": "06:00"}
+    assert (await b.get(path)).json()["push"]["quiet_hours"] == {"from": "22:00", "to": "07:00"}
+    async with admin.connect() as conn:
+        assert (await conn.execute(text("SELECT count(*) FROM notification_preferences WHERE user_id = :u"),
+                                   {"u": a_user})).scalar() == 2
+    async with _scoped(app_engine, b_user, b.hid) as conn:
+        assert (await conn.execute(text("SELECT count(*) FROM notification_preferences"))).scalar() == 0
+    with pytest.raises(Exception) as refused:
+        async with _scoped(app_engine, b_user, b.hid) as conn:
+            await conn.execute(text("INSERT INTO notification_preferences (user_id, channel, enabled) "
+                                    "VALUES (:u, 'in_app', true)"), {"u": a_user})
+    assert "row-level security" in str(refused.value).lower()
 
 
 async def test_data_key_rotation_under_forced_rls(pg, monkeypatch) -> None:

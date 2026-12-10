@@ -12,6 +12,7 @@ import { isPasskeyCancel, passkeysAvailable } from "../lib";
 import type { ConsentState, FamilyMember, Invitation, InvitationPreview, Memory, PendingAction, SpidyClient } from "../lib";
 import { Avatar, Button, Card, Chip, Icon, styles, T, Tag, useTheme } from "../ui";
 import { ConfirmInline, Empty, ErrorLine, Field, Row, Screen, useLoad, useToast, useUndo, useWide } from "./kit";
+import { NotificationSettings } from "./NotificationSettings";
 import { Approvals, Desk } from "./Shell";
 
 const RELATIONSHIPS = ["spouse", "child", "parent", "domestic_worker", "other"];
@@ -483,9 +484,9 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut }: {
   return (
     <Screen title={tr("more.title")} subtitle={tr("more.subtitle")}>
       <Approvals desk={desk} deviceNote={deviceNote} />
-      {!hid ? <><Empty icon="family-restroom" text={tr("family.empty")} /><JoinHousehold client={client} /></> : wide ? (
+      {!hid ? <><Empty icon="family-restroom" text={tr("family.empty")} /><JoinHousehold client={client} /><NotificationSettings client={client} /></> : wide ? (
         <View style={{ flexDirection: "row", gap: 20, alignItems: "flex-start" }}>
-          <View style={{ flex: 1, gap: 16 }}><Members client={client} hid={hid} changes={desk.changes} />{settings}<Passkeys client={client} /></View>
+          <View style={{ flex: 1, gap: 16 }}><Members client={client} hid={hid} changes={desk.changes} /><NotificationSettings client={client} />{settings}<Passkeys client={client} /></View>
           <View style={{ flex: 1, gap: 16 }}>
             <HouseholdAccess client={client} hid={hid} desk={desk} />
             <JoinHousehold client={client} />
@@ -498,6 +499,7 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut }: {
           <HouseholdAccess client={client} hid={hid} desk={desk} />
           <JoinHousehold client={client} />
           <Privacy client={client} hid={hid} desk={desk} />
+          <NotificationSettings client={client} />
           {settings}
           <Passkeys client={client} />
         </>

@@ -9,6 +9,7 @@ from app.devices.router import router as devices_router
 from app.household.aliases import router as household_aliases_router
 from app.household.invitations import router as invitations_router
 from app.household.router import router as household_router
+from app.notifications.preferences import router as notification_preferences_router
 from app.notifications.router import router as notifications_router
 
 api_router = APIRouter(prefix="/api/v1")
@@ -22,3 +23,4 @@ api_router.include_router(household_router)
 api_router.include_router(household_aliases_router)
 api_router.include_router(invitations_router)
 api_router.include_router(notifications_router)
+api_router.include_router(notification_preferences_router)

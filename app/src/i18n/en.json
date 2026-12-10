@@ -590,6 +590,23 @@
       }
     }
   },
+  "notifPrefs": {
+    "title": "Notifications",
+    "inApp": "In the app",
+    "inAppSub": "Always on: approvals and reminders arrive here.",
+    "push": "Phone alerts",
+    "later": "They start once push notifications are set up. Your choice is kept until then.",
+    "quiet": "Quiet hours",
+    "quietSub": "UAE time. Phone alerts wait until quiet hours end. An approval that would expire first still arrives.",
+    "from": "From (24-hour)",
+    "to": "Until",
+    "timeHint": "Use 24-hour time, like 22:00, with two different times.",
+    "saveQuiet": "Save quiet hours",
+    "saved": "Quiet hours saved.",
+    "quietNow": "Quiet hours now, until {to}.",
+    "digest": "Daily summary",
+    "digestSub": "One summary a day instead of single alerts. Approvals still come one by one."
+  },
   "passkey": {
     "title": "Passkeys",
     "note": "Sign in without a password, and approve the biggest actions (such as exporting your data) with your fingerprint, face or screen lock.",
