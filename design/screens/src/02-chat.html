@@ -3,50 +3,71 @@
 <meta name="frame" content="M/06 Chat/Thread-Approval + Thread-Refusal" data-width="390">
 <title>M/06 Chat/Thread</title><link rel="stylesheet" href="screens.css"></head>
 <body><div class="phone">
-  <div class="statusbar"><span>10:37</span><span><span class="ms">signal_cellular_alt</span><span class="ms">wifi</span><span class="ms">battery_5_bar</span></span></div>
-  <div class="appbar">
-    <div class="iconbtn"><span class="ms">arrow_back</span></div>
-    <div class="grow"><div class="heading">Adam's renewals</div><div class="small mutedStrong">Chat</div></div>
-    <div class="iconbtn"><span class="ms">edit_square</span></div>
-    <div class="iconbtn"><span class="ms">more_vert</span></div>
-  </div>
+  <div class="statusbar"><span>10:37</span><span><span class="ms">signal_cellular_alt</span><span class="ms">wifi</span><span class="ms">battery_full</span></span></div>
 
-  <div class="content" style="gap:14px">
+  <div class="content" style="gap:16px">
+    <div class="row" style="gap:6px">
+      <div class="iconbtn filled"><span class="ms">arrow_back</span></div>
+      <div class="orb sm" style="margin-inline-start:6px"></div>
+      <div class="grow"><div class="heading">Adam's renewals</div><div class="tiny muted">SPIDY · Chat</div></div>
+      <div class="iconbtn filled"><span class="ms">more_vert</span></div>
+    </div>
     <div class="synth"><span class="ms">science</span><span>Synthetic demo family: invented names and dates.</span></div>
 
     <div class="bubble user">Prepare Adam's passport renewal pack</div>
 
-    <div class="bubble spidy">
-      <div class="who"><span class="ms sm fill">smart_toy</span>SPIDY</div>
-      I've prepared Adam's renewal pack: 3 reminders and a calendar file, plus a draft message you can send yourself. His visa follows Omar's, so Omar's visa comes first. Nothing has happened yet. Approve it on this device when you're ready.
-      <div class="chips" style="margin-top:10px">
-        <span class="chip src"><span class="ms">folder_shared</span>From your documents</span>
-        <span class="chip src"><span class="ms">open_in_new</span>Official: ICP</span>
+    <div class="spidy-msg">
+      <div class="orb sm" style="margin-top:4px"></div>
+      <div class="body">
+        <div class="who">SPIDY</div>
+        I've prepared Adam's renewal pack: 3 reminders and a calendar file, plus a draft message you can send yourself. His visa follows Omar's, so Omar's visa comes first. <b>Nothing has happened yet.</b> Approve it on this device when you're ready.
+        <div class="chips" style="margin-top:12px">
+          <span class="chip src"><span class="ms">folder_shared</span>From your documents</span>
+          <span class="chip src"><span class="ms">open_in_new</span>Official: ICP</span>
+        </div>
+        <div class="trace">
+          <div class="between" style="margin-bottom:6px"><span class="tiny strong violet"><span class="ms sm">neurology</span> How SPIDY worked it out</span><span class="tiny muted num">2,140 ms</span></div>
+          <div>
+          <div class="step"><span class="n" style="background:#A7B8B3"></span><span><b>Listener</b> <span class="muted">understood: prepare Adam's renewals</span></span><span class="muted num">120 ms</span></div>
+          <div class="step"><span class="n" style="background:#FF6B81"></span><span><b>Guardian</b> <span class="muted">allowed: nothing is paid, submitted or sent</span></span><span class="muted num">40 ms</span></div>
+          <div class="step"><span class="n" style="background:#F2C26B"></span><span><b>Planner</b> <span class="muted">ordered 3 steps; Omar's visa first</span></span><span class="muted num">1,610 ms</span></div>
+          <div class="step"><span class="n" style="background:#FF9A5A"></span><span><b>Gate</b> <span class="muted">needs your approval (L3)</span></span><span class="muted num">370 ms</span></div>
+          </div>
+          <div class="tiny muted" style="margin-top:4px">run 6f1c0b7e</div>
+        </div>
       </div>
-      <div class="trace"><span class="ms sm">account_tree</span>How SPIDY worked it out · 2,140 ms end to end, run 6f1c0b7e<span class="ms sm">expand_more</span></div>
     </div>
 
-    <div class="approval stack">
-      <div class="row"><span class="tag l3">L3 · Approval needed</span><span class="grow"></span><span class="small mutedStrong"><span class="ms sm">timer</span> Expires 10:52</span></div>
-      <div class="strong">Renewal pack · Adam Haddad</div>
-      <div class="small">• Reminder: Renew passport · 15 Dec 2026<br>• Reminder: Renew residence visa · after Omar's<br>• Calendar file with 3 event(s)<br>• Draft message (not sent)</div>
-      <div class="row" style="gap:8px"><span class="btn primary grow">Review and approve</span><span class="btn ghost">Decline</span></div>
-    </div>
+    <section class="approval stack" style="gap:12px">
+      <div class="between"><span class="tag l3"><span class="ms">verified_user</span>Approval needed · L3</span><span class="small muted"><span class="ms sm">timer</span> 10:52</span></div>
+      <div class="heading">Renewal pack · Adam Haddad</div>
+      <div class="stack" style="gap:6px">
+        <div class="row small" style="gap:10px"><span class="ms sm mint">notifications_active</span>Reminder: Renew passport · 15 Dec 2026</div>
+        <div class="row small" style="gap:10px"><span class="ms sm mint">notifications_active</span>Reminder: Renew residence visa · after Omar's</div>
+        <div class="row small" style="gap:10px"><span class="ms sm mint">calendar_add_on</span>Calendar file with 3 event(s)</div>
+        <div class="row small" style="gap:10px"><span class="ms sm mint">edit_note</span>Draft message (not sent)</div>
+      </div>
+      <div class="row" style="gap:10px"><span class="btn primary grow"><span class="ms">fingerprint</span>Review and approve</span><span class="btn ghost">Decline</span></div>
+    </section>
 
     <div class="bubble user">Pay my car fine</div>
 
-    <div class="bubble spidy refusal">
-      <div class="row" style="margin-bottom:6px"><span class="tag expired expired"><span class="ms sm">block</span>SPIDY won't do this</span></div>
-      I can't make payments or move money; that stays with you. I can add the fine to the checklist and remind you to pay it on the official portal.
-      <div class="stack" style="margin-top:12px">
-        <span class="btn ghost sm" style="justify-content:flex-start"><span class="ms sm">open_in_new</span>Open in DubaiNow</span>
-        <span class="small mutedStrong">You complete this there.</span>
-        <span class="btn quiet sm" style="justify-content:flex-start;padding:0"><span class="ms sm">add_task</span>Add to my checklist</span>
+    <div class="spidy-msg">
+      <div class="orb sm" style="margin-top:4px"></div>
+      <div class="body" style="border-color:rgba(255,107,129,.45)">
+        <span class="tag expired" style="margin-bottom:8px"><span class="ms">block</span>SPIDY won't do this</span>
+        <div>I can't make payments or move money; that stays with you. I can add the fine to the checklist and remind you to pay it on the official portal.</div>
+        <div class="stack" style="margin-top:14px;gap:10px">
+          <span class="btn ghost sm" style="align-self:flex-start"><span class="ms sm">open_in_new</span>Open in DubaiNow</span>
+          <span class="tiny muted">You complete this there.</span>
+          <span class="btn quiet sm" style="align-self:flex-start;padding:0"><span class="ms sm">add_task</span>Add to my checklist</span>
+        </div>
       </div>
     </div>
   </div>
 
-  <div style="background:var(--panel);border-top:1px solid var(--line);padding:10px 12px 14px">
-    <div class="command"><span class="iconbtn"><span class="ms">add_photo_alternate</span></span><span class="ph">Message SPIDY</span><span class="iconbtn"><span class="ms">mic</span></span><span class="btn primary sm" aria-label="Send"><span class="ms sm">send</span></span></div>
+  <div class="navwrap" style="padding-top:2px">
+    <div class="command" style="background:var(--surface2)"><span class="iconbtn"><span class="ms">add_photo_alternate</span></span><span class="ph">Message SPIDY</span><span class="iconbtn"><span class="ms">mic</span></span><span class="btn primary sm" aria-label="Send" style="padding:0 12px"><span class="ms">arrow_upward</span></span></div>
   </div>
-</div></body></html>
+</div>
+<script src="screens.js"></script></body></html>

@@ -1,90 +1,71 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta name="frame" content="M/15 Documents/Default" data-width="390">
-<title>M/15 Documents/Default</title><link rel="stylesheet" href="screens.css"></head>
+<meta name="frame" content="M/15 Documents/MemberDetail" data-width="390">
+<title>M/15 Documents/MemberDetail</title><link rel="stylesheet" href="screens.css">
+<style>
+  .members { display:flex; gap:10px; }
+  .member { flex:1; display:flex; flex-direction:column; align-items:center; gap:8px; padding:14px 6px 12px; border-radius:20px; background:var(--surface); border:1px solid var(--line); }
+  .member.on { background:var(--mintTint); border-color:rgba(62,230,184,.55); }
+  .wallet { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .pass { border-radius:20px; padding:14px; background:var(--surface); border:1px solid var(--line); position:relative; overflow:hidden; min-height:128px; display:flex; flex-direction:column; }
+  .pass .big { font-size:24px; line-height:30px; font-weight:800; margin-top:auto; }
+  .pass.x { background:linear-gradient(160deg, var(--expiredTint), var(--surface) 70%); border-color:rgba(255,107,129,.5); }
+  .pass.d { background:linear-gradient(160deg, var(--dueTint), var(--surface) 70%); border-color:rgba(247,197,72,.35); }
+  .pass.o { background:linear-gradient(160deg, var(--okTint), var(--surface) 70%); border-color:rgba(74,222,155,.3); }
+  .pass .label { padding-inline-end:40px; }
+  .pass .ic { position:absolute; top:12px; inset-inline-end:12px; width:34px; height:34px; border-radius:10px; background:rgba(255,255,255,.06); display:grid; place-items:center; }
+  .stepper { position:relative; display:flex; flex-direction:column; gap:14px; }
+  .sp { display:grid; grid-template-columns:34px 1fr; gap:12px; position:relative; }
+  .sp .k { width:34px; height:34px; border-radius:50%; display:grid; place-items:center; font-weight:800; font-size:14px; background:var(--raised); color:var(--text); position:relative; z-index:1; }
+  .sp.now .k { background:var(--mint); color:var(--onMint); box-shadow:0 0 16px rgba(62,230,184,.55); }
+  .sp:not(:last-child)::before { content:""; position:absolute; left:16px; top:36px; bottom:-14px; width:2px; background:var(--line); }
+</style></head>
 <body><div class="phone">
-  <div class="statusbar"><span>10:37</span><span><span class="ms">signal_cellular_alt</span><span class="ms">wifi</span><span class="ms">battery_5_bar</span></span></div>
-  <div class="appbar">
-    <div class="grow"><div class="title">Documents</div><div class="small mutedStrong">The Haddad family (synthetic demo)</div></div>
-    <div class="iconbtn"><span class="ms">notifications</span><span class="badge">2</span></div>
-    <div class="iconbtn"><span class="ms">more_vert</span></div>
-  </div>
-
+  <div class="statusbar"><span>10:37</span><span><span class="ms">signal_cellular_alt</span><span class="ms">wifi</span><span class="ms">battery_full</span></span></div>
   <div class="content">
-    <div class="synth"><span class="ms">science</span><span>Synthetic demo family: invented names and dates.</span></div>
-    <span class="btn primary"><span class="ms">document_scanner</span>Add a document</span>
-
-    <!-- Omar -->
-    <section class="card">
-      <div class="row" style="margin-bottom:8px">
-        <div class="avatar">OH<span class="flag" style="background:var(--due)"></span></div>
-        <div class="grow"><div class="heading">Omar Haddad</div><div class="small mutedStrong">You (visa sponsor)</div></div>
-        <span class="ms" style="color:var(--mutedStrong)">expand_less</span>
-      </div>
-      <div class="doc"><span class="ms">book_2</span><span class="grow">Passport</span><span class="status ok"><span class="dot"></span>valid for 2 years</span></div>
-      <div class="doc"><span class="ms">health_and_safety</span><span class="grow">Health insurance</span><span class="status due"><span class="dot"></span>expires in 12 days</span></div>
-      <div class="doc"><span class="ms">badge</span><span class="grow">Residence visa</span><span class="status due"><span class="dot"></span>expires in 26 days</span></div>
-      <div class="doc"><span class="ms">id_card</span><span class="grow">Emirates ID</span><span class="status due"><span class="dot"></span>expires in 26 days</span></div>
-      <div class="doc"><span class="ms">directions_car</span><span class="grow">Car insurance</span><span class="status due"><span class="dot"></span>expires in 9 days</span></div>
-      <div class="doc"><span class="ms">car_tag</span><span class="grow">Car registration</span><span class="status due"><span class="dot"></span>expires in 15 days</span></div>
-      <div class="doc"><span class="ms">license</span><span class="grow">Driving licence</span><span class="status ok"><span class="dot"></span>valid for 1 year</span></div>
-      <div class="doc"><span class="ms">home</span><span class="grow">Tenancy contract</span><span class="status due"><span class="dot"></span>expires in 75 days</span></div>
-      <div class="nextstep stack" style="gap:4px;margin-top:8px">
-        <div class="strong small">Next: Renew health insurance</div>
-        <div class="small mutedStrong">The health insurance expires in 12 days.</div>
-        <div class="small mutedStrong">+ 5 more steps in order</div>
-      </div>
-      <div class="row" style="gap:8px;margin-top:12px"><span class="btn ghost sm">Why this order?</span><span class="btn ghost sm">Prepare Omar's renewals</span></div>
-    </section>
-
-    <!-- Lina -->
-    <section class="card">
-      <div class="row" style="margin-bottom:8px">
-        <div class="avatar">LH<span class="flag" style="background:var(--due)"></span></div>
-        <div class="grow"><div class="heading">Lina Haddad</div><div class="small mutedStrong">Spouse · visa sponsored by Omar</div></div>
-        <span class="ms" style="color:var(--mutedStrong)">expand_less</span>
-      </div>
-      <div class="doc"><span class="ms">book_2</span><span class="grow">Passport</span><span class="status ok"><span class="dot"></span>valid for 1 year</span></div>
-      <div class="doc"><span class="ms">health_and_safety</span><span class="grow">Health insurance</span><span class="status ok"><span class="dot"></span>valid for 6 months</span></div>
-      <div class="doc"><span class="ms">badge</span><span class="grow">Residence visa</span><span class="status due"><span class="dot"></span>expires in 30 days</span></div>
-      <div class="doc"><span class="ms">id_card</span><span class="grow">Emirates ID</span><span class="status due"><span class="dot"></span>expires in 30 days</span></div>
-      <div class="nextstep blocked stack" style="gap:4px;margin-top:8px">
-        <div class="row small strong" style="gap:6px"><span class="ms sm">hourglass_top</span>Next: Renew residence visa · waits for Omar</div>
-        <div class="small mutedStrong">The residence visa expires in 30 days. Omar sponsors this visa, so Omar's residence visa is renewed first.</div>
-        <div class="small mutedStrong">+ 1 more step in order</div>
-      </div>
-      <div class="row" style="gap:8px;margin-top:12px"><span class="btn ghost sm">Why this order?</span></div>
-    </section>
-
-    <!-- Adam -->
-    <section class="card">
-      <div class="row" style="margin-bottom:8px">
-        <div class="avatar">AH<span class="flag" style="background:var(--expired)"></span></div>
-        <div class="grow"><div class="heading">Adam Haddad</div><div class="small mutedStrong">Son · visa sponsored by Omar</div></div>
-        <span class="ms" style="color:var(--mutedStrong)">expand_less</span>
-      </div>
-      <div class="doc"><span class="ms">book_2</span><span class="grow">Passport</span><span class="status expired"><span class="dot"></span>expired 3 days ago</span></div>
-      <div class="doc"><span class="ms">health_and_safety</span><span class="grow">Health insurance</span><span class="status ok"><span class="dot"></span>valid for 6 months</span></div>
-      <div class="doc"><span class="ms">badge</span><span class="grow">Residence visa</span><span class="status due"><span class="dot"></span>expires in 30 days</span></div>
-      <div class="doc"><span class="ms">id_card</span><span class="grow">Emirates ID</span><span class="status due"><span class="dot"></span>expires in 30 days</span></div>
-      <div class="nextstep stack" style="gap:4px;margin-top:8px;border-inline-start-color:var(--expired)">
-        <div class="strong small">Next: Renew passport · start by 15 Dec 2026</div>
-        <div class="small mutedStrong">The passport expired 3 days ago.</div>
-        <div class="small mutedStrong">+ 2 more steps in order</div>
-      </div>
-      <div class="row" style="gap:8px;margin-top:12px"><span class="btn ghost sm">Why this order?</span><span class="btn primary sm">Prepare Adam's renewals</span></div>
-    </section>
-
-    <div class="row top small mutedStrong" style="padding:4px">
-      <span class="ms sm">policy</span><span>SPIDY's planning policy. <u style="color:var(--accent)">Check the official requirement.</u></span>
+    <div class="row" style="gap:8px">
+      <div class="grow"><div class="eyebrow">The Haddad family (synthetic demo)</div><div class="display">Documents</div></div>
+      <div class="iconbtn filled"><span class="ms">notifications</span><span class="badge">2</span></div>
     </div>
+    <div class="synth"><span class="ms">science</span><span>Synthetic demo family: invented names and dates.</span></div>
+
+    <div class="members">
+      <div class="member"><div class="avatar a1 ring-due">OH</div><div class="small strong">Omar</div><div class="tiny due">6 to renew</div></div>
+      <div class="member"><div class="avatar a2 ring-due">LH</div><div class="small strong">Lina</div><div class="tiny due">2 to renew</div></div>
+      <div class="member on"><div class="avatar a3 ring-expired">AH</div><div class="small strong">Adam</div><div class="tiny expired">1 expired</div></div>
+    </div>
+
+    <div class="between" style="margin-top:4px">
+      <div><div class="title">Adam Haddad</div><div class="small muted">Son · visa sponsored by Omar</div></div>
+      <span class="btn ghost sm"><span class="ms sm">document_scanner</span>Add</span>
+    </div>
+
+    <div class="wallet">
+      <div class="pass x"><span class="ic"><span class="ms expired">book_2</span></span><span class="label">Passport</span><span class="tiny muted ltr" style="margin-top:4px">•••• 4821</span><span class="big expired">−3 days</span><span class="status expired tiny"><span class="dot"></span>expired 3 days ago</span></div>
+      <div class="pass d"><span class="ic"><span class="ms due">badge</span></span><span class="label">Residence visa</span><span class="tiny muted" style="margin-top:4px">Sponsor: Omar</span><span class="big due">30 days</span><span class="status due tiny"><span class="dot"></span>expires in 30 days</span></div>
+      <div class="pass d"><span class="ic"><span class="ms due">id_card</span></span><span class="label">Emirates ID</span><span class="tiny muted ltr" style="margin-top:4px">784-••••-•••••••-3</span><span class="big due">30 days</span><span class="status due tiny"><span class="dot"></span>expires in 30 days</span></div>
+      <div class="pass o"><span class="ic"><span class="ms ok">health_and_safety</span></span><span class="label">Health insurance</span><span class="tiny muted" style="margin-top:4px">Family plan</span><span class="big ok">6 mo</span><span class="status ok tiny"><span class="dot"></span>valid for 6 months</span></div>
+    </div>
+
+    <section class="card">
+      <div class="card-head"><span class="ic"><span class="ms">route</span></span><span class="heading grow">Renewal plan</span><span class="tag ai"><span class="ms">neurology</span>Planner</span></div>
+      <div class="stepper">
+        <div class="sp now"><span class="k">1</span><div><div class="strong">Renew passport</div><div class="small muted">The passport expired 3 days ago.</div><div class="tiny gold strong" style="margin-top:4px">Start by 15 Dec 2026</div></div></div>
+        <div class="sp"><span class="k"><span class="ms sm">lock</span></span><div><div class="strong">Renew residence visa</div><div class="small muted">The residence visa expires in 30 days. Omar sponsors this visa, so Omar's residence visa is renewed first.</div><span class="tag due" style="margin-top:6px"><span class="ms">hourglass_top</span>Waits for Omar</span></div></div>
+        <div class="sp"><span class="k">3</span><div><div class="strong">Renew Emirates ID</div><div class="small muted">The Emirates ID expires in 30 days.</div></div></div>
+      </div>
+      <div class="row" style="gap:10px;margin-top:18px">
+        <span class="btn primary grow"><span class="ms">auto_awesome</span>Prepare Adam's renewals</span>
+      </div>
+      <div class="row top small" style="gap:8px;margin-top:14px"><span class="ms sm mint">policy</span><span class="muted">SPIDY's planning policy. <span class="mint strong">Check the official requirement</span></span></div>
+    </section>
   </div>
 
-  <nav class="navbar">
-    <div class="nav"><span class="pill"><span class="ms">home</span></span>Home</div>
-    <div class="nav"><span class="pill"><span class="ms">chat</span></span>Chat</div>
-    <div class="nav on"><span class="pill"><span class="ms fill">folder_shared</span></span>Documents</div>
-    <div class="nav"><span class="pill"><span class="ms">task_alt</span></span>Tasks</div>
-    <div class="nav"><span class="pill"><span class="ms">menu</span></span>More</div>
-  </nav>
+  <div class="navwrap"><nav class="navbar">
+    <div class="nav"><span class="ms">home</span>Home</div>
+    <div class="nav"><span class="ms">forum</span>Chat</div>
+    <div class="nav on"><span class="ms fill">folder_shared</span>Documents</div>
+    <div class="nav"><span class="ms">task_alt</span>Tasks</div>
+    <div class="nav"><span class="ms">menu</span>More</div>
+  </nav></div>
 </div></body></html>

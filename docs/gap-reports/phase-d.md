@@ -3,6 +3,7 @@
 - **Date:** 10 Dec 2026
 - **Branch:** `phase-d-figma`
 - **Verdict:** Phase D is **not finished**: it waits only on the user approving the sample screens.
+- **Update 2, 10 Dec 2026:** at the user's request ("we should win the competition") the screens were restyled to the new **SPIDY Night** theme (ADR 0004, DD-29 to DD-31). Contrast check: 58 `core` pairs and 66 `brand` pairs pass.
 - **Update, 10 Dec 2026:** the user waived the Figma file ("No need figma, just create some sample screens img"). D3 is now 8 sample screen images in `design/screens/`, rendered from HTML that uses the tokens and the spec copy. The rest of the 240 frames are no longer drawn; those states are built in code from `FIGMA_SPEC.md`.
 
 ## Gap check output
@@ -24,7 +25,7 @@ Every blueprint item has a row, so nothing is missing from the matrix. "Missing"
 |---|---|---|
 | D1 Design tokens | Done | `design/tokens.json`, `design/contrast-pairs.json`. `python design/scripts/check_contrast.py` reports 54 of 54 allowed pairs pass, 7 forbidden pairs confirmed failing, 24 blueprint ratios recomputed within ±0.02. A negative test (adding `muted` on `panel2`) exits 1 |
 | D2 Figma build spec | Done (draft for review) | `design/FIGMA_SPEC.md`: 7 pages, 29 components, 18 screens, 240 named frames, 9 flows |
-| D3 Create the Figma file | **Replaced** by sample screens (user waiver, 10 Dec 2026) | `design/screens/01-home.png` to `08-home-web.png`, from `design/screens/src/*.html` via `python design/scripts/render_screens.py`. Covers `M/05 Home/Default`, `M/06 Chat/Thread-Approval` and `Thread-Refusal`, `M/15 Documents/Default`, `M/16 Approval/L3-Review`, `M/11 Tasks/Default`, `M/12 Finance/Default`, `AR/05 Home/Default`, `W/05 Home/Default` |
+| D3 Create the Figma file | **Replaced** by sample screens (user waiver, 10 Dec 2026) | `design/screens/01-home.png` to `08-home-web.png`, from `design/screens/src/*.html` via `python design/scripts/render_screens.py`. Covers `M/05 Home/Default`, `M/06 Chat/Thread-Approval` and `Thread-Refusal`, `M/15 Documents/MemberDetail`, `M/16 Approval/L3-Review`, `M/11 Tasks/Default`, `M/12 Finance/Default`, `AR/05 Home/Default`, `W/05 Home/Default` |
 | D4 Design review and approval | **Waiting for the user** | Each image was rendered and checked by eye; fixes made: Arabic frame clipped in RTL, the L3 tag wrapping, a floating button covering text, a faded done-task below contrast, and two invented dates removed. Approval is recorded in `design/README.md` |
 
 ## 1. Missing items (Phase D cannot finish until these exist)

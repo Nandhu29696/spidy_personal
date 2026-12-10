@@ -2,7 +2,9 @@
 
 Usage:  python design/scripts/check_contrast.py [--markdown]
 
-- Reads design/tokens.json (Tokens Studio format) and design/contrast-pairs.json.
+- Reads design/tokens.json (Tokens Studio format) and two pair lists:
+  design/contrast-pairs.json for the blueprint palette (token set `core`) and
+  design/contrast-pairs-brand.json for the SPIDY Night palette (token set `brand`).
 - Text pairs must reach 4.5:1 (SC 1.4.3). Non-text pairs must reach 3:1 (SC 1.4.11).
 - Pairs listed as "forbidden" must really fail; if one passes, the rule is stale.
 - The §19.2 ratios quoted in the blueprint are recomputed as a cross-check.
@@ -33,7 +35,7 @@ BLUEPRINT_QUOTES = [
 ]
 
 
-def load_colors() -> dict[str, str]:
+def load_colors(token_set: str = "core") -> dict[str, str]:
     tokens = json.loads((DESIGN / "tokens.json").read_text(encoding="utf-8"))
     flat: dict[str, str] = {}
 
@@ -44,8 +46,8 @@ def load_colors() -> dict[str, str]:
             elif isinstance(val, dict):
                 walk(val, path + [key])
 
-    walk(tokens["core"]["color"], [])
-    ref = re.compile(r"^\{core\.color\.(.+)\}$")
+    walk(tokens[token_set]["color"], [])
+    ref = re.compile(r"^\{" + token_set + r"\.color\.(.+)\}$")
     for _ in range(5):  # resolve aliases such as {core.color.status.ok}
         for k, v in flat.items():
             m = ref.match(v)
@@ -81,10 +83,28 @@ def ratio(fg: str, bg: str, colors: dict[str, str]) -> float:
     return (hi + 0.05) / (lo + 0.05)
 
 
+PALETTES = [("core", "contrast-pairs.json", BLUEPRINT_QUOTES), ("brand", "contrast-pairs-brand.json", [])]
+
+
 def main() -> int:
     md = "--markdown" in sys.argv
-    colors = load_colors()
-    spec = json.loads((DESIGN / "contrast-pairs.json").read_text(encoding="utf-8"))
+    bad = 0
+    for token_set, pairs_file, quotes in PALETTES:
+        if not (DESIGN / pairs_file).exists():
+            continue
+        if not md:
+            print(f"== Palette `{token_set}` ({pairs_file})")
+        bad += check(token_set, pairs_file, quotes, md)
+    if bad:
+        return 1
+    if not md:
+        print("All contrast checks pass.")
+    return 0
+
+
+def check(token_set: str, pairs_file: str, quotes: list, md: bool) -> int:
+    colors = load_colors(token_set)
+    spec = json.loads((DESIGN / pairs_file).read_text(encoding="utf-8"))
     failures: list[str] = []
     rows: list[tuple[str, str, str, float, float, str]] = []
 
@@ -102,26 +122,25 @@ def main() -> int:
         if r >= TEXT_MIN:
             failures.append(f"FAIL stale rule: forbidden {rule['fg']} on {rule['bg']} actually passes at {r:.2f}:1")
 
-    for fg, bg, quoted in BLUEPRINT_QUOTES:
+    for fg, bg, quoted in quotes:
         r = ratio(fg, bg, colors)
         if abs(r - quoted) > 0.02:
             failures.append(f"FAIL blueprint §19.2 quotes {fg} on {bg} as {quoted}, recomputed {r:.3f}")
 
     if md:
+        print(f"\n**Palette `{token_set}`**\n")
         print("| Foreground | Background | Kind | Ratio | Needs | Result |\n|---|---|---|---|---|---|")
         for fg, bg, kind, r, need, res in rows:
             print(f"| `{fg}` | `{bg}` | {kind} | {r:.2f}:1 | {need}:1 | {res} |")
     else:
         for fg, bg, kind, r, need, res in rows:
             print(f"{res:4}  {kind:7}  {fg:22} on {bg:15} {r:6.2f}:1  (needs {need})")
-        print(f"\n{len(rows)} allowed pairs, {len(spec['forbidden'])} forbidden pairs, {len(BLUEPRINT_QUOTES)} blueprint ratios cross-checked.")
+        print(f"\n{len(rows)} allowed pairs, {len(spec['forbidden'])} forbidden pairs, {len(quotes)} blueprint ratios cross-checked.\n")
 
     if failures:
         print("\n" + "\n".join(failures), file=sys.stderr)
-        print(f"\n{len(failures)} contrast problem(s). Fix the tokens or the pair list.", file=sys.stderr)
+        print(f"\n{len(failures)} contrast problem(s) in `{token_set}`. Fix the tokens or the pair list.", file=sys.stderr)
         return 1
-    if not md:
-        print("All contrast checks pass.")
     return 0
 
 

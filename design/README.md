@@ -6,6 +6,7 @@
 |---|---|
 | Figma file | **Waived by the user on 10 Dec 2026** ("No need figma, just create some sample screens img"). No Figma file exists |
 | Stand-in for the Figma file | 8 sample screen images in `design/screens/` (see below), rendered from HTML that uses `tokens.json` and the copy in `FIGMA_SPEC.md` |
+| Theme | **SPIDY Night** (token set `brand`), chosen 10 Dec 2026 after the user asked for a theme and style that can win the competition (ADR 0004). The blueprint palette stays in token set `core` |
 | Sample screens approved by | not approved yet |
 | Approval date | not approved yet |
 | Arabic copy reviewed by a native speaker | no |
@@ -16,18 +17,20 @@
 
 | Image | Frame in `FIGMA_SPEC.md` | What it shows |
 |---|---|---|
-| `screens/01-home.png` | `M/05 Home/Default` | Brief, today strip, budget glance, L3 approval card, Ask SPIDY, family documents, trust note, bottom NavBar |
-| `screens/02-chat.png` | `M/06 Chat/Thread-Approval` and `Thread-Refusal` | A renewal proposal with an inline L3 card, then a payment refusal with a DubaiNow hand-off |
-| `screens/03-documents.png` | `M/15 Documents/Default` | All three members' documents with planner status, the next step, and Lina's sponsor block |
-| `screens/04-approval.png` | `M/16 Approval/L3-Review` | The ApprovalSheet: payload, SHA-256 fingerprint, expiry, device signing |
-| `screens/05-tasks.png` | `M/11 Tasks/Default` | My tasks, SPIDY-added tasks, shopping list |
-| `screens/06-finance.png` | `M/12 Finance/Default` | Month totals, category bars, insight, DEWA hand-off (no pay button) |
+| `screens/01-home.png` | `M/05 Home/Default` | Patterned brief card, next event and budget tiles, L3 approval card with visual fingerprint, document readiness ring, 90-day renewal timeline, Ask SPIDY, quick actions, trust note |
+| `screens/02-chat.png` | `M/06 Chat/Thread-Approval` and `Thread-Refusal` | A renewal proposal with the agent trace open, an inline L3 card, then a payment refusal with a DubaiNow hand-off |
+| `screens/03-documents.png` | `M/15 Documents/MemberDetail` | Member switcher, Adam's documents as wallet passes, and the planner's renewal plan as a stepper with the sponsor block |
+| `screens/04-approval.png` | `M/16 Approval/L3-Review` | The ApprovalSheet: payload, SHA-256 fingerprint with its colour strip, and the four guarantees (bound to content, expires, runs once, device-signed) |
+| `screens/05-tasks.png` | `M/11 Tasks/Default` | Today's progress ring, my tasks, SPIDY-added tasks, shopping list |
+| `screens/06-finance.png` | `M/12 Finance/Default` | Spend ring, category bars, AI insight, DEWA hand-off (no pay button), recent expenses |
 | `screens/07-home-arabic.png` | `AR/05 Home/Default` | The Home screen in Arabic, right to left. **The Arabic is a draft and needs a native speaker's review** |
-| `screens/08-home-web.png` | `W/05 Home/Default` | The web layout: side rail, two columns, live trace |
+| `screens/08-home-web.png` | `W/05 Home/Default` | The web layout at 1440 px: side rail, brief, readiness and timeline, agent trace, approval, family |
 
 - **Regenerate the images** after changing the HTML in `screens/src/`: `python design/scripts/render_screens.py`. It needs Pillow and an installed Chrome or Edge, and loads fonts and icons from Google Fonts.
 - **All data is synthetic.** Document statuses come from the built planner's output for the Haddad seed. Finance, tasks, calendar and the fingerprint are illustrative.
-- **The approval card's fingerprint is made up** (64 hex characters). It is not the hash of a real payload.
+- **The approval card's fingerprint is made up** (64 hex characters). It is not the hash of a real payload. The colour strip above it is drawn from the hex by `screens/src/screens.js` (8 chunks, one hue each); it is decorative and always sits next to the hex.
+- **Readiness and timeline numbers are derived from the planner output**: 16 documents, of which 1 expired, 10 due within 90 days and 5 valid; timeline markers sit at −3, 9, 12, 15, 26, 30 and 75 days.
+- **Fonts** (Plus Jakarta Sans, IBM Plex Sans Arabic, JetBrains Mono) are SIL OFL 1.1. The app will bundle them; the mock-ups load them from Google Fonts.
 
 ## What is here
 

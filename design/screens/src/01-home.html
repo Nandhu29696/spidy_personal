@@ -3,119 +3,126 @@
 <meta name="frame" content="M/05 Home/Default" data-width="390">
 <title>M/05 Home/Default</title><link rel="stylesheet" href="screens.css"></head>
 <body><div class="phone">
-  <div class="statusbar"><span>08:30</span><span><span class="ms">signal_cellular_alt</span><span class="ms">wifi</span><span class="ms">battery_5_bar</span></span></div>
-
-  <div class="appbar">
-    <div class="grow">
-      <div class="eyebrow">SPIDY PERSONAL</div>
-      <div class="title">Good morning, Omar</div>
-      <div class="small mutedStrong">The Haddad family (synthetic demo)</div>
-    </div>
-    <div class="iconbtn" aria-label="Read aloud: off"><span class="ms">volume_off</span></div>
-    <div class="iconbtn" aria-label="Notifications, 2 unread"><span class="ms">notifications</span><span class="badge">2</span></div>
-  </div>
+  <div class="statusbar"><span>08:30</span><span><span class="ms">signal_cellular_alt</span><span class="ms">wifi</span><span class="ms">battery_full</span></span></div>
 
   <div class="content">
+    <!-- Top bar -->
+    <div class="row" style="gap:10px">
+      <div class="orb sm"></div><div class="wordmark grow">SPIDY<span>.</span></div>
+      <div class="iconbtn filled" aria-label="Read aloud: off"><span class="ms">volume_off</span></div>
+      <div class="iconbtn filled" aria-label="Notifications, 2 unread"><span class="ms">notifications</span><span class="badge">2</span></div>
+    </div>
+
+    <div style="margin-top:6px">
+      <div class="eyebrow">Tuesday 15 December</div>
+      <div class="display">Good morning, Omar</div>
+      <div class="small muted">The Haddad family (synthetic demo)</div>
+    </div>
     <div class="synth"><span class="ms">science</span><span>Synthetic demo family: invented names and dates.</span></div>
 
-    <section class="brief">
-      <div class="label">Today</div>
+    <!-- Brief -->
+    <section class="hero">
+      <div class="orb"></div>
+      <div class="eyebrow">Today's brief</div>
       <p>1 item needs attention. Most urgent: Adam Haddad's passport expired 3 days ago. 10 more are coming up.</p>
-      <span class="btn onaccent"><span class="ms">record_voice_over</span>Read my brief</span>
-    </section>
-
-    <div class="card stack" style="gap:10px">
-      <div class="row small"><span class="ms sm" style="color:var(--accent)">event</span><span class="grow"><b>Next:</b> Adam: swimming class · Sat 10:00</span></div>
-      <div class="divider"></div>
-      <div class="small"><span class="ms sm" style="color:var(--accent)">account_balance_wallet</span> Budget: AED 3,720 of AED 6,000 (62%)</div>
-      <div class="meter"><i style="width:62%"></i></div>
-    </div>
-
-    <div class="chips">
-      <span class="chip"><span class="ms sm">document_scanner</span>Scan</span>
-      <span class="chip"><span class="ms sm">add_task</span>Add task</span>
-      <span class="chip"><span class="ms sm">receipt_long</span>Add expense</span>
-    </div>
-
-    <section class="card">
-      <div class="label"><span class="ms sm" style="color:var(--accent)">verified_user</span>Needs your OK</div>
-      <div class="approval stack">
-        <div class="row"><span class="tag l3">L3 · Approval needed</span><span class="grow"></span><span class="small mutedStrong"><span class="ms sm">timer</span> Expires 10:52</span></div>
-        <div class="heading">Renewal pack · Adam Haddad</div>
-        <div class="small">3 reminders, a calendar file and a draft message you send yourself. Nothing happens until you approve.</div>
-        <div class="row" style="gap:8px"><span class="btn primary grow">Review and approve</span><span class="btn ghost">Decline</span></div>
+      <div class="row" style="gap:10px">
+        <span class="btn primary sm"><span class="ms fill">play_arrow</span>Read my brief</span>
+        <span class="btn ghost sm" style="border-color:var(--heroMuted)">Why this order?</span>
       </div>
     </section>
 
-    <section class="card stack">
-      <div class="label" style="margin:0">Ask SPIDY</div>
+    <!-- Glance tiles -->
+    <div class="grid2">
+      <div class="card" style="padding:14px 16px">
+        <div class="row" style="gap:8px"><span class="ms sm gold">event</span><span class="label">Next</span></div>
+        <div class="strong" style="margin-top:8px;line-height:22px">Adam: swimming class</div>
+        <div class="small muted">Sat 10:00</div>
+      </div>
+      <div class="card" style="padding:14px 16px">
+        <div class="row" style="gap:8px"><span class="ms sm gold">savings</span><span class="label">Budget</span></div>
+        <div style="margin-top:8px"><span class="title num">62%</span> <span class="small muted">used</span></div>
+        <div class="meter" style="margin:6px 0 6px"><i style="width:62%"></i></div>
+        <div class="tiny muted num">AED 3,720 of AED 6,000</div>
+      </div>
+    </div>
+
+    <!-- Approval -->
+    <section class="approval stack" style="gap:12px">
+      <div class="between"><span class="tag l3"><span class="ms">verified_user</span>Needs your OK · L3</span><span class="small muted"><span class="ms sm">timer</span> Expires 10:52</span></div>
+      <div class="title">Renewal pack · Adam Haddad</div>
+      <div class="small muted">3 reminders, a calendar file and a draft message you send yourself. Nothing happens until you approve.</div>
+      <div class="vhash" data-h="9f2c4e1a7b3d58e0c6a1f47b92de3c815a07bb4e6f2d91c38e5a7d04b6f1c29e"></div>
+      <div class="row" style="gap:10px"><span class="btn primary grow"><span class="ms">fingerprint</span>Review and approve</span><span class="btn ghost">Decline</span></div>
+    </section>
+
+    <!-- Readiness -->
+    <section class="card">
+      <div class="card-head"><span class="ic"><span class="ms">shield_with_heart</span></span><span class="heading grow">Family documents</span><span class="btn quiet sm">See all</span></div>
+      <div class="row" style="gap:18px">
+        <div class="ring">
+          <svg width="112" height="112" viewBox="0 0 112 112">
+            <circle cx="56" cy="56" r="46" fill="none" stroke="#1B2D2B" stroke-width="12"/>
+            <circle cx="56" cy="56" r="46" fill="none" stroke="#FF6B81" stroke-width="12" stroke-linecap="round" stroke-dasharray="12.06 276.97" stroke-dashoffset="-1.5"/>
+            <circle cx="56" cy="56" r="46" fill="none" stroke="#F7C548" stroke-width="12" stroke-linecap="round" stroke-dasharray="172.6 116.43" stroke-dashoffset="-21.56"/>
+            <circle cx="56" cy="56" r="46" fill="none" stroke="#4ADE9B" stroke-width="12" stroke-linecap="round" stroke-dasharray="82.3 206.73" stroke-dashoffset="-203.16"/>
+          </svg>
+          <div class="c"><b class="num">11</b><span class="tiny muted">of 16</span><span class="tiny muted">to renew</span></div>
+        </div>
+        <div class="legend grow">
+          <div class="status expired"><span class="dot"></span><span class="n">1</span>expired</div>
+          <div class="status due"><span class="dot"></span><span class="n">10</span>due within 90 days</div>
+          <div class="status ok"><span class="dot"></span><span class="n">5</span>valid</div>
+        </div>
+      </div>
+
+      <div class="label" style="margin:18px 0 2px">Next 90 days</div>
+      <div class="tl">
+        <div class="track"></div>
+        <div class="today" style="left:7.2%"></div>
+        <div class="m" style="left:4.1%;background:var(--expired)"><b>1</b></div>
+        <div class="m" style="left:19.6%;background:var(--due)"><b>3</b></div>
+        <div class="m" style="left:34%;background:var(--due)"><b>2</b></div>
+        <div class="m" style="left:38.1%;background:var(--due)"><b>4</b></div>
+        <div class="m" style="left:84.5%;background:var(--muted)"><b>1</b></div>
+        <div class="ticks"><span style="left:7.2%;color:var(--gold);font-weight:800">Today</span><span style="left:38.1%">30 d</span><span style="left:69.1%">60 d</span><span style="left:100%;transform:translateX(-100%)">90 d</span></div>
+      </div>
+      <div class="stack" style="gap:0;margin-top:6px">
+        <div class="item"><div class="avatar sm a3">AH</div><span class="grow small">Adam · Passport</span><span class="status expired small"><span class="dot"></span>expired 3 days ago</span></div>
+        <div class="item"><div class="avatar sm a1">OH</div><span class="grow small">Omar · Car insurance</span><span class="status due small"><span class="dot"></span>in 9 days</span></div>
+        <div class="item"><div class="avatar sm a1">OH</div><span class="grow small">Omar · Health insurance</span><span class="status due small"><span class="dot"></span>in 12 days</span></div>
+      </div>
+    </section>
+
+    <!-- Ask -->
+    <section class="stack" style="gap:12px">
+      <div class="row" style="gap:10px;padding:4px 4px 0"><div class="orb sm"></div><span class="heading grow">Ask SPIDY</span></div>
       <div class="command"><span class="ph">e.g. Sort out my renewals</span><span class="iconbtn"><span class="ms">mic</span></span><span class="btn primary sm">Run</span></div>
-      <div class="chips">
+      <div class="chips scroll">
         <span class="chip">What does my family need to renew?</span>
-        <span class="chip">Sort out my renewals</span>
         <span class="chip">Why does Lina's visa have to wait?</span>
-        <span class="chip">Pay my car fine</span>
+        <span class="chip">Sort out my renewals</span>
       </div>
     </section>
 
-    <section class="card">
-      <div class="label">Family documents</div>
-      <div class="stack" style="gap:12px">
-        <div class="row top">
-          <div class="avatar">AH<span class="flag" style="background:var(--expired)"></span></div>
-          <div class="grow">
-            <div class="strong">Adam Haddad</div>
-            <div class="small mutedStrong">Son · visa sponsored by Omar</div>
-            <div class="status expired"><span class="dot"></span>Passport expired 3 days ago</div>
-            <div class="small mutedStrong">+ 2 more steps in order</div>
-          </div>
-        </div>
-        <div class="divider"></div>
-        <div class="row top">
-          <div class="avatar">OH<span class="flag" style="background:var(--due)"></span></div>
-          <div class="grow">
-            <div class="strong">Omar Haddad</div>
-            <div class="small mutedStrong">You (visa sponsor)</div>
-            <div class="status due"><span class="dot"></span>Health insurance expires in 12 days</div>
-            <div class="small mutedStrong">+ 5 more steps in order</div>
-          </div>
-        </div>
-        <div class="divider"></div>
-        <div class="row top">
-          <div class="avatar">LH<span class="flag" style="background:var(--due)"></span></div>
-          <div class="grow">
-            <div class="strong">Lina Haddad</div>
-            <div class="small mutedStrong">Spouse · visa sponsored by Omar</div>
-            <div class="status due"><span class="dot"></span>Residence visa expires in 30 days</div>
-            <div class="small mutedStrong">Waits for Omar's residence visa</div>
-          </div>
-        </div>
-        <span class="btn ghost block">See all documents</span>
-      </div>
-    </section>
+    <!-- Quick actions -->
+    <div class="grid2" style="grid-template-columns:1fr 1fr 1fr">
+      <div class="card stack" style="align-items:center;padding:14px 8px;gap:6px"><span class="ms mint">document_scanner</span><span class="small strong">Scan</span></div>
+      <div class="card stack" style="align-items:center;padding:14px 8px;gap:6px"><span class="ms mint">add_task</span><span class="small strong">Add task</span></div>
+      <div class="card stack" style="align-items:center;padding:14px 8px;gap:6px"><span class="ms mint">receipt_long</span><span class="small strong">Add expense</span></div>
+    </div>
 
-    <section class="card">
-      <div class="label">Done</div>
-      <div class="row small"><span class="ms sm" style="color:var(--okText)">check_circle</span><span class="grow">Calendar file downloaded · 3 events</span><span class="mutedStrong">Yesterday</span></div>
-    </section>
-
-    <section class="card stack">
-      <div class="label" style="margin:0">Add a document</div>
-      <div class="small">Take a photo of a passport, visa or Emirates ID. SPIDY reads it, you check it, then it's saved. The photo isn't stored.</div>
-      <span class="btn ghost"><span class="ms">photo_camera</span>Take photo</span>
-    </section>
-
-    <div class="row top small mutedStrong" style="padding:4px 4px 8px">
-      <span class="ms sm">shield</span>
+    <div class="row top small muted" style="padding:2px 6px 0">
+      <span class="ms sm mint">shield</span>
       <span>SPIDY never pays, submits or sends anything on its own. Rules are SPIDY's planning policy, each with a link to the official source to check.</span>
     </div>
   </div>
 
-  <nav class="navbar">
-    <div class="nav on"><span class="pill"><span class="ms fill">home</span></span>Home</div>
-    <div class="nav"><span class="pill"><span class="ms">chat</span></span>Chat</div>
-    <div class="nav"><span class="pill"><span class="ms">folder_shared</span></span>Documents</div>
-    <div class="nav"><span class="pill"><span class="ms">task_alt</span></span>Tasks</div>
-    <div class="nav"><span class="pill"><span class="ms">menu</span></span>More</div>
-  </nav>
-</div></body></html>
+  <div class="navwrap"><nav class="navbar">
+    <div class="nav on"><span class="ms fill">home</span>Home</div>
+    <div class="nav"><span class="ms">forum</span>Chat</div>
+    <div class="nav"><span class="ms">folder_shared</span>Documents</div>
+    <div class="nav"><span class="ms">task_alt</span>Tasks</div>
+    <div class="nav"><span class="ms">menu</span>More</div>
+  </nav></div>
+</div>
+<script src="screens.js"></script></body></html>
