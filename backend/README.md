@@ -20,3 +20,4 @@ Known gaps:
 - The live notification feed (`GET /api/v1/notifications/stream`, ADR 0018) polls the database from each open stream; there is no Redis fan-out, so it suits one API instance.
 - The Android device key is not hardware-backed yet.
 - Sign-in runs as the separate role `spidy_personal_auth` only when `SPIDY_AUTH_DATABASE_URL` is set and the role can log in (ADR 0020); until then it uses the main role with the `app.auth` flag (ADR 0014). Likewise the worker runs as `spidy_personal_worker` only when `SPIDY_WORKER_DATABASE_URL` is set and that role can log in (ADR 0021).
+- `SPIDY_DATA_KEY` encrypts document numbers and phones (ADR 0010). Back it up, check it and rotate it with `python -m app.ops.data_key` (ADR 0026); the steps are in `docs/ops/DATA_KEY_RUNBOOK.md`. Losing the key loses those values.

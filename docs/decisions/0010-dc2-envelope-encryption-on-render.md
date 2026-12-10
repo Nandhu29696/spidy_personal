@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (Phase 1, 10 Dec 2026). On 10 Dec 2026 the user said "stay on Render and Neon, continue with encryption".
 - **Phase:** 1
+- **Follow-up:** the key backup and rotation procedure named under Consequences is ADR 0026.
 
 ## Context
 

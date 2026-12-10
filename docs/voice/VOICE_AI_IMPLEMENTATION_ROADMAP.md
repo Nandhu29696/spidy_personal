@@ -4,7 +4,9 @@
 - **Companion documents:** the architecture, API and database documents in this folder.
 - **Rule for every phase:** synthetic voices only until the production data gate (W59) clears. The one exception is a decision under D-V2.
 
-## Decisions this roadmap waits on
+## Decisions this roadmap waited on
+
+**Approved on 10 Dec 2026**, as recommended; see ADR 0025. What is still needed: a provider account for V3, and the data gate before any real voice.
 
 | Id | Decision | Blocks |
 |---|---|---|

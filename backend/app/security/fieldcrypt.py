@@ -16,6 +16,14 @@
   replace `LocalKeyProvider` behind the same two methods later.
 - Crypto-shredding: deleting a household's wrapped DEK makes all of its
   encrypted fields unreadable.
+- Rotation (ADR 0026): the app holds a key ring, the current master secret
+  plus an optional previous one (`SPIDY_DATA_KEY_PREVIOUS`). Each master has a
+  key id (`local-` + 12 hex characters derived with HKDF; it reveals nothing
+  about the secret), stored as `family_groups.dek_key_version`. New data keys
+  are wrapped under the current master; a data key wrapped under the previous
+  one still opens. `python -m app.ops.data_key rotate` re-wraps them.
+  Rows written before key ids existed carry `local-v1`: any key in the ring
+  may have wrapped them, so each is tried.
 
 The model never sees these values: document numbers and phones are not in any
 tool result (DC4 aggregates only).
@@ -28,6 +36,7 @@ import re
 import uuid
 from functools import lru_cache
 
+from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
@@ -37,18 +46,24 @@ from app.core.config import check_data_key, get_settings
 from app.db.models.compliance import FamilyGroup
 
 _VERSION = b"\x01"
-KEY_VERSION = "local-v1"
+# The key version stored before key ids existed (ADR 0010). It does not say
+# which master wrapped the data key, so every key in the ring is tried.
+LEGACY_KEY_VERSION = "local-v1"
+
+
+class DataKeyUnavailable(Exception):
+    """No key in the ring opens a household's wrapped data key."""
 
 
 class LocalKeyProvider:
     """KEK and HMAC key derived from one master secret held in the environment."""
 
-    key_version = KEY_VERSION
-
     def __init__(self, master: str) -> None:
         def derive(label: bytes) -> bytes:
             return HKDF(algorithm=hashes.SHA256(), length=32, salt=b"spidy-personal", info=label).derive(master.encode())
 
+        # A label for this master, safe to show and store: a one-way derivation, 48 bits.
+        self.key_version = "local-" + derive(b"key-id/v1")[:6].hex()
         self._kek = AESGCM(derive(b"kek/v1"))
         self._hmac_key = derive(b"lookup-hmac/v1")
         self._records = AESGCM(derive(b"idempotency-records/v1"))
@@ -76,11 +91,48 @@ class LocalKeyProvider:
         return self._records.decrypt(blob[1:13], blob[13:], aad)
 
 
+class KeyRing:
+    """The current master secret, which wraps and seals, and any previous one,
+    which only opens what it wrapped or sealed before a rotation (ADR 0026)."""
+
+    def __init__(self, current: LocalKeyProvider, previous: tuple[LocalKeyProvider, ...] = ()) -> None:
+        self.current = current
+        self.previous = tuple(p for p in previous if p.key_version != current.key_version)
+        self.providers = (current, *self.previous)
+
+    def unwrap(self, wrapped: bytes, household_id: uuid.UUID, key_version: str | None) -> tuple[bytes, LocalKeyProvider]:
+        """The household's data key and the provider that opened it."""
+        known = [p for p in self.providers if p.key_version == key_version]
+        candidates = known or list(self.providers)  # legacy `local-v1`, or a version this ring lacks
+        for provider in candidates:
+            try:
+                return provider.unwrap(wrapped, household_id), provider
+            except InvalidTag:
+                continue
+        raise DataKeyUnavailable(
+            f"no configured SPIDY_DATA_KEY opens the data key of household {household_id} "
+            f"(stored key version {key_version!r})")
+
+    def open_record(self, blob: bytes, aad: bytes) -> bytes:
+        for provider in self.providers:
+            try:
+                return provider.open_record(blob, aad)
+            except InvalidTag:
+                continue
+        raise InvalidTag()
+
+
 @lru_cache
-def key_provider() -> LocalKeyProvider:
+def key_ring() -> KeyRing:
     settings = get_settings()
     check_data_key(settings)  # also guards migrations, which do not import app.main
-    return LocalKeyProvider(settings.data_key)
+    previous = (LocalKeyProvider(settings.data_key_previous),) if settings.data_key_previous else ()
+    return KeyRing(LocalKeyProvider(settings.data_key), previous)
+
+
+def key_provider() -> LocalKeyProvider:
+    """The current master: it wraps new data keys, makes lookup hashes and seals records."""
+    return key_ring().current
 
 
 def _aad(household_id: uuid.UUID, field: str) -> bytes:
@@ -103,8 +155,9 @@ def normalise(value: str) -> str:
     return re.sub(r"[\s\-]", "", value).upper()
 
 
-def lookup_hash(household_id: uuid.UUID, value: str) -> bytes:
-    return hmac.new(key_provider().hmac_key(), household_id.bytes + normalise(value).encode(), hashlib.sha256).digest()
+def lookup_hash(household_id: uuid.UUID, value: str, provider: LocalKeyProvider | None = None) -> bytes:
+    key = (provider or key_provider()).hmac_key()
+    return hmac.new(key, household_id.bytes + normalise(value).encode(), hashlib.sha256).digest()
 
 
 def last4(value: str) -> str:
@@ -128,7 +181,7 @@ async def household_dek(db: AsyncSession, household_id: uuid.UUID) -> bytes:
         household.dek_key_version = provider.key_version
         await db.flush()
     else:
-        dek = provider.unwrap(household.dek_wrapped, household_id)
+        dek, _ = key_ring().unwrap(household.dek_wrapped, household_id, household.dek_key_version)
     cache[household_id] = dek
     return dek
 

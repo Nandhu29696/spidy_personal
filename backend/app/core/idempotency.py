@@ -44,7 +44,7 @@ from app.core.time import utcnow
 from app.db.models.idempotency import IdempotencyKey
 from app.db.session import get_session_factory
 from app.db.tenancy import set_context
-from app.security.fieldcrypt import key_provider
+from app.security import fieldcrypt
 
 logger = logging.getLogger("spidy.idempotency")
 
@@ -212,7 +212,7 @@ class IdempotencyMiddleware:
                                 "A request with this Idempotency-Key is still running", headers={"Retry-After": "1"})
             return
         user_id, key, method, path = pk
-        body = key_provider().open_record(row.response_body, _aad(user_id, key, method, path))
+        body = fieldcrypt.key_ring().open_record(row.response_body, _aad(user_id, key, method, path))
         await send({
             "type": "http.response.start",
             "status": row.response_status,
@@ -228,7 +228,7 @@ class IdempotencyMiddleware:
     @staticmethod
     async def _store(session_factory, pk, status_code: int, content_type: str, body: bytes) -> None:
         user_id, key, method, path = pk
-        sealed = key_provider().seal_record(body, _aad(user_id, key, method, path))
+        sealed = fieldcrypt.key_provider().seal_record(body, _aad(user_id, key, method, path))
         async with session_factory() as db:
             await set_context(db, user_id)
             row = await db.scalar(select(IdempotencyKey).where(

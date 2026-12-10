@@ -699,3 +699,71 @@ async def test_invitations_under_rls(pg) -> None:
             "WHERE m.tenant_id = :h AND m.user_id = :u"), {"h": a.hid, "u": b_user})).all()
         assert rows == [("adult", "active")]
         assert (await conn.execute(text("SELECT status FROM invitations WHERE id = :i"), {"i": str(inv_id)})).scalar() == "accepted"
+
+
+async def test_data_key_rotation_under_forced_rls(pg, monkeypatch) -> None:
+    """ADR 0026. The rotation tool needs the table owner: the app role is refused and
+    nothing changes. A non-superuser owner, which FORCE RLS would otherwise blind,
+    re-wraps every household's data key, and FORCE is on again afterwards."""
+    from app.ops.data_key import run
+    from app.security import fieldcrypt
+    from app.security.fieldcrypt import KeyRing, LocalKeyProvider
+
+    client, app_engine, admin = pg
+    a, b = await _owner(client, "rota"), await _owner(client, "rotb")
+    before = {o.hid: {d["id"]: (await o.get(o.h(f"/documents/{d['id']}"))).json()["number"]
+                      for d in (await o.get(o.h("/documents"))).json()} for o in (a, b)}
+    old = fieldcrypt.key_provider()
+    new = LocalKeyProvider("test-only-rotation-key-" + "r" * 32)
+    ring = KeyRing(new, (old,))
+    tables = ("family_groups", "family_members", "documents")
+
+    async def forced() -> set[str]:
+        async with admin.connect() as conn:
+            return set((await conn.execute(text(
+                "SELECT relname FROM pg_class WHERE relname = ANY(:t) AND relforcerowsecurity"),
+                {"t": list(tables)})).scalars())
+
+    async def tool(engine, *argv) -> tuple[int, str]:
+        lines: list[str] = []
+        maker = async_sessionmaker(bind=engine, expire_on_commit=False, class_=AsyncSession)
+        return await run(list(argv), factory=maker, ring=ring, out=lines.append), "\n".join(lines)
+
+    # The app role is not the owner: refused, FORCE untouched, nothing written.
+    code, out = await tool(app_engine, "rotate", "--apply")
+    assert code == 1 and "run this as the role that owns the household tables" in out, out
+    assert await forced() == set(tables)
+
+    async with admin.begin() as conn:
+        admin_role = (await conn.execute(text("SELECT current_user"))).scalar()
+        await conn.execute(text(
+            "DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'spidy_ops_test') THEN "
+            "CREATE ROLE spidy_ops_test LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'local-test-only'; END IF; END $$"))
+        await conn.execute(text("GRANT USAGE ON SCHEMA public TO spidy_ops_test"))
+        for table in tables:
+            await conn.execute(text(f"ALTER TABLE {table} OWNER TO spidy_ops_test"))
+    ops_engine = create_async_engine(
+        "postgresql+asyncpg://spidy_ops_test:local-test-only@" + APP_URL.split("@", 1)[1], poolclass=NullPool)
+    try:
+        code, out = await tool(ops_engine, "rotate")
+        assert code == 0 and "Dry run" in out and "Data keys re-wrapped: 0" not in out, out
+        code, out = await tool(ops_engine, "rotate", "--apply", "--batch", "1")
+        assert code == 0 and "Data keys re-wrapped:" in out, out
+        assert await forced() == set(tables)
+        code, out = await tool(ops_engine, "verify")
+        assert code == 0 and "with the previous key: 0" in out, out
+    finally:
+        async with admin.begin() as conn:
+            for table in tables:
+                await conn.execute(text(f"ALTER TABLE {table} OWNER TO {admin_role}"))
+        await ops_engine.dispose()
+    assert await forced() == set(tables)
+
+    async with admin.connect() as conn:
+        versions = set((await conn.execute(text(
+            "SELECT dek_key_version FROM family_groups WHERE id IN (:a, :b)"), {"a": a.hid, "b": b.hid})).scalars())
+    assert versions == {new.key_version}
+    # The API, now on the new key alone, reads every number as before.
+    monkeypatch.setattr(fieldcrypt, "key_ring", lambda: KeyRing(new))
+    for o in (a, b):
+        assert {i: (await o.get(o.h(f"/documents/{i}"))).json()["number"] for i in before[o.hid]} == before[o.hid]

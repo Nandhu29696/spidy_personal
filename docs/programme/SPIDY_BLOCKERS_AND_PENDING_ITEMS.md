@@ -25,7 +25,8 @@
 | W58 | Neon sign-in role; payment processor | Roles exist in code (ADR 0020, 0021) | Decisions and Neon set-up | **You** |
 | W59 | Data gate | Synthetic data everywhere | The gate | **You:** your 10 Dec 2026 decision keeps Render and Neon, so the gate stays open and only synthetic data is used. Real voice recordings are covered by this gate |
 | W60 | Local clean-up | None (Claude does not read your `.env`) | A 32-byte JWT secret; delete `D:/spidy-venvs` | **You** |
-| W72 | Personal voice cloning | V1 and V2 with a fake provider and synthetic audio | V3 onwards | **You:** decisions D-V1, D-V2 and D-V3 (see the voice architecture §17); a provider account for D-V1 |
+| W72 | Personal voice cloning | Decisions approved 10 Dec 2026 (ADR 0025). V1 and V2 with a fake provider and synthetic audio, after Priority 1 and 2 | V3 onwards | **You:** an ElevenLabs account (paid) before V3; the data gate before any real voice |
+| W73 | Back up the Render `SPIDY_DATA_KEY` | The tool and runbook (ADR 0026) | Recording the backup and proving it | **You:** `docs/ops/DATA_KEY_RUNBOOK.md` section 1; Claude does not handle the key |
 
 ## Items that need a decision before they start
 

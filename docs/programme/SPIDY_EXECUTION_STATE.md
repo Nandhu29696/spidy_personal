@@ -7,10 +7,10 @@ This is the running state of the engineering run. It is updated after each slice
 | | |
 |---|---|
 | Date | 10 Dec 2026 |
-| Branch | `phase-1-foundation` at `34613a1`, with the planning documents committed after it. Nothing is pushed |
-| Stage | Planning done; engineering execution not yet started |
-| Next slice | W29: `SPIDY_DATA_KEY` backup and rotation |
-| Waiting on you | Voice decisions D-V1, D-V2 and D-V3; the items in `SPIDY_BLOCKERS_AND_PENDING_ITEMS.md` |
+| Branch | `phase-1-foundation`; slice 17 (W29) is the latest commit. Nothing is pushed |
+| Stage | Engineering execution: Priority 1 under way |
+| Next slice | W30: notification preferences and quiet hours |
+| Waiting on you | Back up the Render `SPIDY_DATA_KEY` (runbook section 1); the items in `SPIDY_BLOCKERS_AND_PENDING_ITEMS.md` |
 
 ## Done in this run
 
@@ -21,6 +21,7 @@ This is the running state of the engineering run. It is updated after each slice
 | Blockers | `docs/programme/SPIDY_BLOCKERS_AND_PENDING_ITEMS.md` |
 | Voice planning | `docs/voice/`: the architecture, API specification, database design, roadmap and testing strategy |
 | Tracker | `SPIDY_PERSONAL_PROJECT_TRACKER_UPDATED.xlsx` in the repo root. Untracked, like the original; the original is unchanged |
+| Voice decisions | D-V1, D-V2 and D-V3 approved by the user on 10 Dec 2026 (ADR 0025) |
 
 ## Still to produce at the end of the run
 
@@ -36,6 +37,7 @@ These deliverables are written once the slices they describe are built, so that 
 | Slice | Item | Commit | Tests | Web check | Notes |
 |---|---|---|---|---|---|
 | 16 | W32 (part): invitations | 34613a1 | 171 passed / 12 skipped; PostgreSQL 12 passed | 11/11 | Last slice before this run |
+| 17 | W29: `SPIDY_DATA_KEY` backup and rotation (ADR 0026) | see git log | 178 passed / 13 skipped; PostgreSQL 13 passed | Not needed (no UI) | The command-line smoke run was on a scratch copy of the dev database |
 
 ## Local environment notes for resuming
 

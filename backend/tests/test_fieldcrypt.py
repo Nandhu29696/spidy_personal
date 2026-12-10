@@ -83,7 +83,7 @@ async def test_numbers_and_phones_are_encrypted_at_rest_but_shown_to_the_owner(c
     await db_session.refresh(row)
     assert row.number_enc and b"X9990001" not in row.number_enc and len(row.number_hmac) == 32
     household = await db_session.get(FamilyGroup, uuid.UUID(me.hid))
-    assert household.dek_wrapped and household.dek_key_version == fieldcrypt.KEY_VERSION
+    assert household.dek_wrapped and household.dek_key_version == fieldcrypt.key_provider().key_version
 
     # A dump of every column of every table holds none of the plaintext values,
     # including the seeded synthetic numbers.

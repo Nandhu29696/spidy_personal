@@ -2,14 +2,14 @@
 
 - **Date:** 10 Dec 2026
 - **Branch:** `phase-1-foundation`, branched from `phase-2-personal-mvp` (Phase 2 ran first, ADR 0007). Nothing has been pushed.
-- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI), ADR 0014 (identity-table RLS) ADR 0015 (the notification feed in the app) ADR 0016 (passkeys and L4 step-up), ADR 0017 (passkeys in the app, export at L4), ADR 0018 (the live notification feed over SSE) ADR 0019 (family tables and `tenant_id`), ADR 0020 (the separate sign-in role), ADR 0021 (the separate worker role), ADR 0022 (household roles and memberships), ADR 0023 (role permissions) and ADR 0024 (household invitations). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
-- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16); 8, passkeys and L4 step-up, server side; 9, passkeys in the web app and data export at L4; 10, the live notification feed over SSE; 11, the family tables and `tenant_id` (DIS-01); 12, the separate sign-in role `spidy_personal_auth`; 13, the separate worker role `spidy_personal_worker`; 14, household roles and memberships; 15, role permissions on the household routes; 16, household invitations at L4.
+- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI), ADR 0014 (identity-table RLS) ADR 0015 (the notification feed in the app) ADR 0016 (passkeys and L4 step-up), ADR 0017 (passkeys in the app, export at L4), ADR 0018 (the live notification feed over SSE) ADR 0019 (family tables and `tenant_id`), ADR 0020 (the separate sign-in role), ADR 0021 (the separate worker role), ADR 0022 (household roles and memberships), ADR 0023 (role permissions), ADR 0024 (household invitations) and ADR 0026 (`SPIDY_DATA_KEY` backup and rotation). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
+- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16); 8, passkeys and L4 step-up, server side; 9, passkeys in the web app and data export at L4; 10, the live notification feed over SSE; 11, the family tables and `tenant_id` (DIS-01); 12, the separate sign-in role `spidy_personal_auth`; 13, the separate worker role `spidy_personal_worker`; 14, household roles and memberships; 15, role permissions on the household routes; 16, household invitations at L4; 17, `SPIDY_DATA_KEY` backup and rotation (tracker W29).
 - **Verdict:** Phase 1 is **not finished**. The phase gate ("Before any real user data", §25.5) needs:
 
 | Gate item | State |
 |---|---|
 | Isolation suite on PostgreSQL with RLS forced | **Passes** on a local PostgreSQL 17, as a NOBYPASSRLS app role (12 tests), now including the identity tables (ADR 0014) and the separate sign-in and worker roles (ADR 0020, ADR 0021) |
-| DC2 fields encrypted | **Done for numbers and phones**. Document numbers and member phones are envelope-encrypted, and a `pg_dump` holds no plaintext. Expiry dates stay plain, as in the blueprint's target table (§12.6). The key is a Render secret, not Key Vault |
+| DC2 fields encrypted | **Done for numbers and phones**. Document numbers and member phones are envelope-encrypted, and a `pg_dump` holds no plaintext. Expiry dates stay plain, as in the blueprint's target table (§12.6). The key is a Render secret, not Key Vault. Since slice 17 it can be checked, backed up and rotated (ADR 0026); recording the backup of the Render key is the user's step |
 | Render retired | **No, by the user's decision** (10 Dec 2026). The gate stays open, so no real user data is allowed |
 
 ## Gap check output
@@ -85,6 +85,32 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 
   Each checks the household first. The old paths stay, and the app still uses them.
 - **App:** the client's `SpidyError` now keeps `code` and `trace_id`. It sends no keys yet.
+
+## What slice 17 changed
+
+- **The key ring** (ADR 0026; tracker W29; §10.4, §12.6):
+  - `SPIDY_DATA_KEY` is the current master key, and the optional `SPIDY_DATA_KEY_PREVIOUS` opens what the old one wrapped or sealed, during a rotation.
+  - Each master has a one-way key id (`local-` and 12 hex characters), now stored in `family_groups.dek_key_version`. Rows written earlier keep `local-v1`, and every key is tried for them.
+  - The app refuses to start when the previous key equals the current one, or when it is weak in production.
+- **`python -m app.ops.data_key`:**
+
+  | Command | What it does |
+  |---|---|
+  | `fingerprint` | Shows the key ids |
+  | `verify` | Read only: every data key opens and every encrypted field decrypts |
+  | `check-backup` | Reads a key on standard input and says whether it, alone, opens every household's data key |
+  | `rotate` | A dry run by default; `--apply` re-wraps the data keys and recomputes the lookup hashes, in batches; idempotent |
+  | `rotate --new-deks --app-stopped` | Also issues new data keys, for a suspected leak |
+
+  - A household that fails is reported by id and left unchanged.
+  - Nothing secret is printed.
+- **On PostgreSQL the tool runs as the table owner** (`SPIDY_OPS_DATABASE_URL`):
+  - it lifts FORCE RLS on the three household tables only inside its own transactions, as migration 0005 does;
+  - it checks afterwards that FORCE is back on;
+  - the app role is refused.
+- **The runbook** `docs/ops/DATA_KEY_RUNBOOK.md`: backup, a proof of the backup, routine rotation, rotation after a leak, a restore drill, and what each failure means.
+- **No migration.** There is no app or UI change.
+- **Not yet:** the backup of the Render key itself (the user's step), a Key Vault or KMS provider, and rotation of data keys without stopping the app.
 
 ## What slice 16 changed
 
@@ -293,6 +319,23 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 
 ## Tests as run on 10 Dec 2026
 
+- **After slice 17:**
+  - **Backend (SQLite):** 178 passed, 13 skipped (the 13 PostgreSQL tests). The new `tests/test_data_key_rotation.py` has 6 tests:
+    - the key ids;
+    - the key ring;
+    - the settings checks;
+    - a full rotation through the API (old key, both keys, dry run, apply, a second run, the previous key removed, the backup check, and no key or value in any output);
+    - new data keys only with the app stopped;
+    - a damaged household reported and left unchanged.
+  - **PostgreSQL 17:** 13 passed. The new `test_data_key_rotation_under_forced_rls` covers three things:
+    - **As the app role:** the tool is refused and FORCE stays on.
+    - **As a non-superuser owner:** it rotates every household, and FORCE is on again.
+    - **Afterwards:** the API reads every document number with the new key alone.
+    Table ownership was put back afterwards, and FORCE was checked as on.
+  - **Command-line smoke run:** a scratch copy of the synthetic dev database (`verify`, dry-run `rotate`, `fingerprint`, and `--new-deks` refused without `--app-stopped`). One household and 16 encrypted fields opened; the household is still labelled `local-v1`. The copy was then deleted.
+  - **Lint:** ruff is clean. There were no app or migration changes.
+  - **Web check:** not needed (no UI change).
+  - **Phone check:** not run.
 - **After slice 16:**
   - **Backend (SQLite):** 171 passed, 12 skipped (the 12 PostgreSQL tests). The new `tests/test_invitations.py` has 5 tests: the sealed token, the full invite and join flow, the refusals, inviting back a removed member, and a person record that cannot be taken twice.
   - **PostgreSQL 17:** 12 passed. The new `test_invitations_under_rls` invites and joins as the app role, checks that another household cannot see or insert invitations, and that a seal moved onto another household's id is refused. `invitations` joined the forced-RLS list.

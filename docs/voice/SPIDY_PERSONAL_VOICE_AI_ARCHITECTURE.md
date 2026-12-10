@@ -564,6 +564,8 @@ The optional GPU service (self-hosted alternative) is a single container image w
 
 ## 17. Decisions needed from the account owner
 
+**Decided on 10 Dec 2026:** the user approved all three recommendations below ("yes, approve all three"). The decisions are recorded in ADR 0025 (`docs/decisions/0025-personal-voice-cloning.md`).
+
 | ID | Decision | Recommendation | Blocks |
 |---|---|---|---|
 | **D-V1** | Provider for V3 | ElevenLabs IVC (primary), with self-hosted Chatterbox as the tested alternative. Apply for Azure personal voice in parallel | V3 onward. A provider account and key are needed; it is a paid service |

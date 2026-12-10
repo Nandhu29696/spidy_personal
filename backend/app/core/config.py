@@ -36,6 +36,10 @@ class Settings(BaseSettings):
     # only the household tables the expiry scan reads. Unset: the worker uses
     # the main connection with the worker flag (ADR 0012).
     worker_database_url: str | None = None
+    # For `python -m app.ops.data_key` only (ADR 0026): a connection as the role
+    # that owns the household tables (the one migrations run as). Unset: the
+    # main connection. The API and the worker never use it.
+    ops_database_url: str | None = None
 
     # Per-user cap on model-backed requests (agent turns + document reads), so a
     # public demo URL cannot exhaust the model quota. 0 disables the cap.
@@ -80,6 +84,11 @@ class Settings(BaseSettings):
     # household's data key, and the HMAC key for exact lookups. Required in
     # production; losing it makes every encrypted field unreadable.
     data_key: str = "dev-only-data-key-not-a-real-secret-0000"
+    # Set only while a rotation is under way (ADR 0026): the master secret that
+    # was current before. It opens what it wrapped or sealed; it wraps nothing new.
+    # Remove it once `python -m app.ops.data_key verify` shows no household on it
+    # and 24 hours (the idempotency record lifetime) have passed.
+    data_key_previous: str | None = None
     jwt_algorithm: str = "HS256"
     access_token_ttl_minutes: int = 15
     refresh_token_ttl_days: int = 30
@@ -110,7 +119,7 @@ class Settings(BaseSettings):
     google_oauth_client_secret: str | None = Field(default=None, validation_alias="GOOGLE_OAUTH_CLIENT_SECRET")
     google_oauth_redirect_uri: str | None = Field(default=None, validation_alias="GOOGLE_OAUTH_REDIRECT_URI")
 
-    @field_validator("database_url", "auth_database_url", "worker_database_url")
+    @field_validator("database_url", "auth_database_url", "worker_database_url", "ops_database_url")
     @classmethod
     def _async_driver_url(cls, value: str | None) -> str | None:
         """Accept the plain URLs hosted Postgres providers hand out
@@ -156,6 +165,13 @@ def check_data_key(settings: "Settings") -> None:
         settings.data_key == _PLACEHOLDER_DATA_KEY or len(settings.data_key) < 32
     ):
         raise RuntimeError("SPIDY_DATA_KEY must be set to a random value of 32+ characters in production")
+    previous = settings.data_key_previous or None
+    if previous is not None and previous == settings.data_key:
+        raise RuntimeError("SPIDY_DATA_KEY_PREVIOUS is the same as SPIDY_DATA_KEY: set the new key, or remove the previous one")
+    if settings.environment == "production" and previous is not None and (
+        previous == _PLACEHOLDER_DATA_KEY or len(previous) < 32
+    ):
+        raise RuntimeError("SPIDY_DATA_KEY_PREVIOUS must be the earlier production key, not a placeholder or a short value")
 
 
 @lru_cache
