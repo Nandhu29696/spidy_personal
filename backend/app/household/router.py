@@ -25,6 +25,7 @@ from app.core.outbox import emit
 from app.core.time import as_aware_utc, utcnow
 from app.db.membership import Access, first_household_id
 from app.db.models.membership import Membership, Role
+from app.providers.gateway import allowance
 from app.db.tenancy import set_context, set_user_context
 from app.household.access import access_of, need
 from app.household.visibility import document_members, owns, visible_events, visible_lists, visible_tasks
@@ -164,6 +165,18 @@ class MemberPatch(BaseModel):
     birth_date: date | None = None
     phone: str | None = Field(default=None, max_length=32, pattern=r"^\+?[0-9 ()-]{6,32}$")
     is_emergency_contact: bool | None = None
+
+
+@router.get(H + "/usage")
+async def household_usage(
+    household: FamilyGroup = Depends(owned_household),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """This month's AI use against the allowance (§14.10 Billing; §21.3; ADR 0030):
+    AI actions (agent turns and document reads), tokens, model cost in USD
+    and the limits. Owner only, like the rest of the plan and billing."""
+    return (await allowance(db, user.id, household.id)).as_dict()
 
 
 @router.get(H + "/members")

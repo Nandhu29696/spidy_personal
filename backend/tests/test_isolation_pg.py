@@ -54,7 +54,8 @@ PROTECTED = {"family_groups", "family_members", "documents", "tasks", "calendar_
              "webauthn_challenges",  # ADR 0016
              "memberships",  # ADR 0022
              "invitations",  # ADR 0024
-             "notification_preferences"}  # ADR 0027
+             "notification_preferences",  # ADR 0027
+             "usage_records"}  # ADR 0030
 IDENTITY = {"alembic_version", "roles", "permissions", "role_permissions"}  # outside RLS: global, fixed rows (ADR 0022, 0023)
 # Every household table keys the household as tenant_id since ADR 0019 (documents included).
 HOUSEHOLD_COLUMN = {t: "tenant_id" for t in ("family_members", "documents", "tasks", "calendar_events", "shopping_lists",
@@ -64,7 +65,7 @@ USER_COLUMN = {"reminders": "user_id", "pending_actions": "user_id", "agent_even
                "conversation_messages": "user_id", "consents": "user_id", "family_groups": "owner_user_id",
                "idempotency_keys": "user_id", "notifications": "user_id",
                "users": "id", "devices": "user_id", "refresh_tokens": "user_id", "passkeys": "user_id",
-               "webauthn_challenges": "user_id", "notification_preferences": "user_id"}
+               "webauthn_challenges": "user_id", "notification_preferences": "user_id", "usage_records": "user_id"}
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -731,6 +732,41 @@ async def test_notification_preferences_under_rls(pg) -> None:
             await conn.execute(text("INSERT INTO notification_preferences (user_id, channel, enabled) "
                                     "VALUES (:u, 'in_app', true)"), {"u": a_user})
     assert "row-level security" in str(refused.value).lower()
+
+
+async def test_usage_records_under_rls(pg) -> None:
+    """ADR 0030: the meter writes as the app role, in the household's scope.
+    The rows are append-only (no update or delete policy) and another
+    account sees and adds none of them."""
+    client, app_engine, admin = pg
+    a, b = await _owner(client, "usage-a"), await _owner(client, "usage-b")
+    a_user, b_user = await _user_id(a), await _user_id(b)
+    app.dependency_overrides[get_llm_provider] = lambda: ScriptedLLM([LLMResponse(
+        text="Hello.", tool_calls=[], usage={"model": "gemini-3.5-flash-lite", "prompt_tokens": 1000, "output_tokens": 100})])
+    assert (await a.send("POST", a.h("/agent/messages"), {"text": "hi"})).status_code == 200
+    used = (await a.get(a.h("/usage"))).json()
+    assert used["ai_actions"] == 1 and used["cost_usd"] == "0.000550"
+
+    async with _scoped(app_engine, a_user, a.hid) as conn:
+        assert (await conn.execute(text("SELECT count(*) FROM usage_records"))).scalar() == 1
+        assert (await conn.execute(text("UPDATE usage_records SET tokens_in = 0"))).rowcount == 0
+        assert (await conn.execute(text("DELETE FROM usage_records"))).rowcount == 0
+    async with admin.connect() as conn:
+        assert (await conn.execute(text("SELECT tokens_in FROM usage_records WHERE tenant_id = :h"),
+                                   {"h": a.hid})).scalar() == 1000  # unchanged
+    async with _scoped(app_engine, b_user, b.hid) as conn:
+        assert (await conn.execute(text("SELECT count(*) FROM usage_records"))).scalar() == 0
+    insert = ("INSERT INTO usage_records (id, tenant_id, user_id, execution_id, kind, model_id, tokens_in, tokens_out, "
+              "cost_usd, price_known, latency_ms) VALUES (:id, :h, :u, :id, 'agent_turn', 'm', 0, 0, 0, true, 0)")
+    for tenant, user in ((a.hid, b_user), (None, a_user)):  # into A's household, or as A without a household
+        with pytest.raises(Exception) as refused:
+            async with _scoped(app_engine, b_user, b.hid) as conn:
+                await conn.execute(text(insert), {"id": str(uuid.uuid4()), "h": tenant, "u": user})
+        assert "row-level security" in str(refused.value).lower()
+    async with _scoped(app_engine, b_user, None) as conn:  # B's own row before a household: allowed
+        await conn.execute(text(insert), {"id": str(uuid.uuid4()), "h": None, "u": b_user})
+    async with _scoped(app_engine, a_user, None) as conn:
+        assert (await conn.execute(text("SELECT count(*) FROM usage_records WHERE tenant_id IS NULL"))).scalar() == 0
 
 
 async def test_data_key_rotation_under_forced_rls(pg, monkeypatch) -> None:

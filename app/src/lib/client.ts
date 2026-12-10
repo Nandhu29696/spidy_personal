@@ -3,13 +3,14 @@ import { bytesToHex, randomBytes, utf8ToBytes } from "@noble/hashes/utils";
 
 import { base64, DeviceKey, KeyValueStore } from "./keys";
 import { createPasskey, getPasskey, stepUpHeader } from "./passkey";
-import type { ActionResult, AgentReply, Briefing, Extraction, HouseholdSummary, NotificationPage, NotificationStreamEvent, Overview, PendingAction, TraceStep } from "./types";
+import type { ActionResult, AgentReply, AiUsage, Briefing, Extraction, HouseholdSummary, NotificationPage, NotificationStreamEvent, Overview, PendingAction, TraceStep } from "./types";
 
 export class SpidyError extends Error {
   /** `code` and `traceId` come from the API's Problem Details body (ADR 0011), when present;
-   * `retryAfter` (seconds) from the Retry-After header of a 429 (§14.7, ADR 0028). */
+   * `retryAfter` (seconds) from the Retry-After header of a 429 (§14.7, ADR 0028);
+   * `problem`, the whole Problem Details body (e.g. `renews_on` of quota_exceeded, ADR 0030). */
   constructor(message: string, readonly status: number, readonly code?: string, readonly traceId?: string,
-    readonly retryAfter?: number) {
+    readonly retryAfter?: number, readonly problem?: Record<string, unknown>) {
     super(message);
   }
 }
@@ -201,6 +202,7 @@ export class SpidyClient {
   briefing = () => this.inHousehold(
     (hid) => this.request<Briefing>("POST", `/households/${hid}/briefings`),
     () => this.request<Briefing>("GET", "/compliance/briefing")); // says there is no household yet
+  usage = () => this.inHousehold<AiUsage | null>((hid) => this.get<AiUsage>(`/households/${hid}/usage`), () => null);
   activity = (limit = 50, runId?: string) =>
     this.request<TraceStep[]>("GET", `/compliance/activity?limit=${limit}${runId ? `&run_id=${runId}` : ""}`);
   actions = (status?: string) => this.inHousehold(
@@ -355,7 +357,8 @@ export class SpidyClient {
     const data = await r.json().catch(() => ({}));
     if (!r.ok) {
       const retryAfter = Number(r.headers.get("Retry-After")) || undefined;
-      throw new SpidyError(typeof data.detail === "string" ? data.detail : `HTTP ${r.status}`, r.status, data.code, data.trace_id, retryAfter);
+      throw new SpidyError(typeof data.detail === "string" ? data.detail : `HTTP ${r.status}`, r.status, data.code, data.trace_id,
+        retryAfter, data && typeof data === "object" ? data : undefined);
     }
     return data as T;
   }

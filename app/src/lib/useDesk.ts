@@ -1,4 +1,5 @@
 import { SpidyError, uuid4, type SpidyClient } from "./client";
+import { limitMessage } from "./limits";
 import { isPasskeyCancel, passkeysAvailable } from "./passkey";
 import { Briefing, Overview, parseTime, PendingAction, TraceStep } from "./types";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -30,7 +31,7 @@ export type RunState = "idle" | "running" | "waiting" | "done" | "failed" | "dec
 /** All the live state of a SPIDY desk (Business or Personal): the current run's trace, the
  * approval queue, results, team overview and the audit feed. */
 export function useDesk(client: SpidyClient) {
-  const { t: tr } = useI18n();
+  const { t: tr, date } = useI18n();
   const [overview, setOverview] = useState<Overview | null>(null);
   const [briefing, setBriefing] = useState<Briefing | null>(null);
   const [actions, setActions] = useState<PendingAction[]>([]);
@@ -118,9 +119,7 @@ export function useDesk(client: SpidyClient) {
       setRunState(res.pending_action ? "waiting" : "done");
       setMeta(`${Date.now() - t0} ms end to end · run ${String(res.run_id).slice(0, 8)}`);
     } catch (e: any) {
-      const msg = e?.status === 429 && e?.retryAfter
-        ? tr("ask.rateLimited", { minutes: Math.max(1, Math.ceil(e.retryAfter / 60)) })
-        : e?.message ?? tr("ask.failed");
+      const msg = limitMessage(e, tr, date) ?? e?.message ?? tr("ask.failed");
       setReply(msg);
       setMessages((m) => [...m, { role: "spidy", text: msg, runId, failed: true }]);
       setRunState("failed");

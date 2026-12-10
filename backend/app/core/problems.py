@@ -51,9 +51,11 @@ _DEFAULT_CODES = {
 class ProblemException(StarletteHTTPException):
     """An HTTPException that names its Problem Details `code` explicitly."""
 
-    def __init__(self, status_code: int, detail: str, *, code: str, headers: dict[str, str] | None = None) -> None:
+    def __init__(self, status_code: int, detail: str, *, code: str, headers: dict[str, str] | None = None,
+                 extra: dict[str, Any] | None = None) -> None:
         super().__init__(status_code, detail, headers)
         self.code = code
+        self.extra = extra  # more Problem Details members, e.g. `renews_on` for quota_exceeded
 
 
 def code_for(status: int, message: str, *, matched_route: bool = True) -> str:
@@ -131,6 +133,7 @@ async def _http_exception(request: Request, exc: StarletteHTTPException) -> JSON
     trace_id = trace_id_for(request)
     logger.info("problem %s %s %s %s trace=%s", exc.status_code, code, request.url.path, detail, trace_id)
     extra = {"errors": [{"field": "request", "message": detail}]} if exc.status_code == 422 else None
+    extra = {**(extra or {}), **(getattr(exc, "extra", None) or {})} or None
     return problem_response(status=exc.status_code, code=code, detail=detail, instance=request.url.path,
                             trace_id=trace_id, headers=getattr(exc, "headers", None), extra=extra)
 

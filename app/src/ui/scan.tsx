@@ -1,4 +1,4 @@
-import type { Extraction, MemberOverview, SpidyClient } from "../lib";
+import { limitMessage, type Extraction, type MemberOverview, type SpidyClient } from "../lib";
 import { useI18n } from "../i18n";
 import * as ImagePicker from "expo-image-picker";
 import React, { useState } from "react";
@@ -16,7 +16,7 @@ export function ScanPanel({ client, members, onRun, onSaved, docTypes = IDENTITY
 }) {
   const t = useTheme();
   const font = useFont();
-  const { t: tr, docLabel, rtl } = useI18n();
+  const { t: tr, docLabel, rtl, date } = useI18n();
   const [uri, setUri] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<(Extraction & Record<string, any>) | null>(null);
@@ -47,7 +47,7 @@ export function ScanPanel({ client, members, onRun, onSaved, docTypes = IDENTITY
         number: r.document_number ?? "", issue: r.issue_date ?? "", expiry: r.expiry_date ?? "",
       });
     } catch (e: any) {
-      setMessage(e?.message ?? tr("scan.readerFailed"));
+      setMessage(limitMessage(e, tr, date) ?? e?.message ?? tr("scan.readerFailed"));
     } finally {
       setBusy(false);
     }

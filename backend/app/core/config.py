@@ -46,6 +46,13 @@ class Settings(BaseSettings):
     ai_requests_per_hour: int = 60
     # Signed writes per device per minute (§14.7, Target; ADR 0028). 0 disables the limit.
     signed_writes_per_minute: int = 120
+    # Monthly AI allowance per household (or per account before it has one),
+    # enforced by the Model Gateway (§7.5, §21.3; ADR 0030). Until plans exist
+    # (Phase 3) one allowance applies to everyone: 600 AI actions (the Premium
+    # quota, an Assumption) and USD 5.00 of model cost (an Assumption). 0 turns
+    # a limit off.
+    ai_monthly_actions: int = 600
+    ai_monthly_budget_usd: float = 5.0
 
     # Comma-separated browser origins allowed to call the API (the Expo web
     # apps when they are not served from this backend), e.g.

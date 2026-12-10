@@ -12,6 +12,7 @@ import { isPasskeyCancel, passkeysAvailable } from "../lib";
 import type { ConsentState, FamilyMember, Invitation, InvitationPreview, Memory, PendingAction, SpidyClient } from "../lib";
 import { Avatar, Button, Card, Chip, Icon, styles, T, Tag, useTheme } from "../ui";
 import { ConfirmInline, Empty, ErrorLine, Field, Row, Screen, useLoad, useToast, useUndo, useWide } from "./kit";
+import { AiUsage } from "./AiUsage";
 import { NotificationSettings } from "./NotificationSettings";
 import { Approvals, Desk } from "./Shell";
 
@@ -492,6 +493,7 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut }: {
             <HouseholdAccess client={client} hid={hid} desk={desk} />
             <JoinHousehold client={client} />
             <Privacy client={client} hid={hid} desk={desk} />
+            <AiUsage client={client} changes={desk.changes} />
           </View>
         </View>
       ) : (
@@ -500,6 +502,7 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut }: {
           <HouseholdAccess client={client} hid={hid} desk={desk} />
           <JoinHousehold client={client} />
           <Privacy client={client} hid={hid} desk={desk} />
+          <AiUsage client={client} changes={desk.changes} />
           <NotificationSettings client={client} />
           {settings}
           <Passkeys client={client} />

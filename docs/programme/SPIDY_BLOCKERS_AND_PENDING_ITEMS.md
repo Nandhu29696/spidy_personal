@@ -9,7 +9,7 @@
 | W42 | Phone check | Web checks for every UI slice (done each slice) | Every UI row stays below Done | **You:** connect the Android phone with USB debugging allowed |
 | W43 | Demo, pitch, submission by 15 Dec 2026 | Script and numbers check (W37) | Recording and submitting | **You:** the phone check first; then record and submit. Code freeze on `phase-0-competition` until 3 Jan 2027 |
 | W44 | Render settings | Values and steps written in `runapp.txt` and the ADRs | Setting them | **You:** add `SPIDY_DATA_KEY`, `SPIDY_WORKER_MODE=inline`, `SPIDY_WEBAUTHN_RP_ID` and `SPIDY_WEBAUTHN_ORIGINS` in the Render dashboard |
-| W45 | Fallback model | Gateway abstraction exists; W26 caps can be built | The Anthropic adapter's live test | **You:** an Anthropic API key in Render and in your local `.env` |
+| W45 | Fallback model | Gateway metering and the monthly allowance are built (W26, ADR 0030); a fallback provider plugs in behind the same wrapper | The Anthropic adapter's live test | **You:** an Anthropic API key in Render and in your local `.env` |
 | W46 | Shared `spidy_engine` package | Nothing useful without the other repo | Extraction | **You:** access to the SPIDY Business repository, or a decision to defer |
 | W47 | Push, first CI run, branch protection | CI file exists (ADR 0013) | Push and protect | **You:** say when to push |
 | W48 | Android Keystore, biometrics, native passkeys | Server side is ready | App side | The phone and an Expo development build |

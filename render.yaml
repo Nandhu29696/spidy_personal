@@ -37,6 +37,11 @@ services:
         value: dev
       - key: SPIDY_AI_REQUESTS_PER_HOUR
         value: "60"
+      # ADR 0030: monthly AI allowance per household. Needs migration 0017.
+      - key: SPIDY_AI_MONTHLY_ACTIONS
+        value: "600"
+      - key: SPIDY_AI_MONTHLY_BUDGET_USD
+        value: "5.0"
       # ADR 0012: the background worker (expiry scans, outbox) runs inside this
       # web service, because a separate Render background worker is not free.
       # A free web service sleeps when idle; due jobs run when it wakes.

@@ -25,6 +25,7 @@ from app.db.models.user import User
 from app.db.session import get_db
 from app.household.sensitive import set_document_number
 from app.household.service import seed_personal_extras
+from app.providers.gateway import Metered, check_allowance
 from app.providers.gemini import GeminiProvider, get_llm_provider
 from app.schemas.agent import PendingActionOut, TraceStepOut
 from app.security.signing import verify_device_signature
@@ -184,11 +185,13 @@ async def extract_document(
     if len(image) > _MAX_IMAGE_BYTES:
         raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "Image is larger than 5 MB")
 
+    await check_allowance(db, user.id)  # the monthly AI allowance (ADR 0030): 429 quota_exceeded
     trace = service.Trace(db, user.id)
     trace.add("reader", "reading", "Reading the document photo")
     started = time.perf_counter()
+    metered = Metered(llm, db, user_id=user.id, kind="document_read", execution_id=trace.run_id)
     try:
-        result = await read_document(llm, image, payload.mime_type, service.uae_today())
+        result = await read_document(metered, image, payload.mime_type, service.uae_today())
     except HTTPException:
         trace.add("reader", "model_error", "The vision model was unavailable")
         await db.commit()

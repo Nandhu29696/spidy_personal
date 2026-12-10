@@ -18,6 +18,7 @@ from app.db.models.passkey import Passkey, WebAuthnChallenge
 from app.db.models.pending_action import PendingAction
 from app.db.models.refresh_token import RefreshToken
 from app.db.models.reminder import Reminder
+from app.db.models.usage import UsageRecord
 from app.db.models.user import User
 
 __all__ = [
@@ -27,4 +28,4 @@ __all__ = [
     "FamilyMember",
     "Document",
     "Budget", "CalendarEvent", "Consent", "Expense", "MemoryRecord", "ShoppingList", "ShoppingListItem", "Task",
-    "Device", "DomainEvent", "IdempotencyKey", "Invitation", "Job", "Membership", "Permission", "Role", "RolePermission", "Notification", "NotificationPreference", "Schedule", "OAuthAccount", "Passkey", "PendingAction", "RefreshToken", "Reminder", "User", "WebAuthnChallenge"]
+    "Device", "DomainEvent", "IdempotencyKey", "Invitation", "Job", "Membership", "Permission", "Role", "RolePermission", "Notification", "NotificationPreference", "Schedule", "OAuthAccount", "Passkey", "PendingAction", "RefreshToken", "Reminder", "UsageRecord", "User", "WebAuthnChallenge"]

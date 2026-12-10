@@ -75,6 +75,15 @@ export interface HouseholdSummary {
   role: "owner" | "adult" | "viewer" | "platform_admin"; member_id: string | null; primary: boolean;
 }
 
+/** GET /households/{hid}/usage (ADR 0030): this month's AI use against the allowance. */
+export interface AiUsage {
+  period: { start: string; renews_on: string; time_zone: string };
+  ai_actions: number; agent_turns: number; document_reads: number;
+  tokens_in: number; tokens_out: number; cost_usd: string;
+  limits: { ai_actions: number | null; cost_usd: string | null };
+  exhausted: "actions" | "budget" | null;
+}
+
 export interface Overview {
   household: { id: string; name: string; emirate?: string; synthetic?: boolean } | null;
   members: MemberOverview[];

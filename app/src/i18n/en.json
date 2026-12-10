@@ -156,6 +156,7 @@
     "emptyTrace": "Each step SPIDY takes appears here, live.",
     "failed": "Something went wrong",
     "rateLimited": "You have reached the limit of AI requests for now. Try again in about {minutes} min.",
+    "quotaReached": "This household has used this month's AI allowance. It renews on {date}.",
     "declined": "Declined. Nothing was done.",
     "approvalFailed": "The approval failed",
     "done": "Done."
@@ -590,6 +591,17 @@
         "other": "{n} days ago"
       }
     }
+  },
+  "usage": {
+    "title": "AI use this month",
+    "actions": "{used} of {limit} AI actions",
+    "actionsNoLimit": "{used} AI actions",
+    "split": "Chats: {turns} · Document reads: {reads}",
+    "cost": "Model cost so far: US$ {cost} of US$ {budget}",
+    "costNoLimit": "Model cost so far: US$ {cost}",
+    "renews": "Renews on {date}",
+    "reached": "This month's allowance is used up. Chat and document reading pause until it renews; everything else keeps working.",
+    "note": "One AI action is one chat request or one document read. Costs are estimates at the models' list prices."
   },
   "notifPrefs": {
     "title": "Notifications",

@@ -1,9 +1,9 @@
 # Gap report: Phase 1 (Foundation), interim
 
-- **Date:** 10 Dec 2026
+- **Date:** 11 Dec 2026
 - **Branch:** `phase-1-foundation`, branched from `phase-2-personal-mvp` (Phase 2 ran first, ADR 0007). Nothing has been pushed.
-- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI), ADR 0014 (identity-table RLS) ADR 0015 (the notification feed in the app) ADR 0016 (passkeys and L4 step-up), ADR 0017 (passkeys in the app, export at L4), ADR 0018 (the live notification feed over SSE) ADR 0019 (family tables and `tenant_id`), ADR 0020 (the separate sign-in role), ADR 0021 (the separate worker role), ADR 0022 (household roles and memberships), ADR 0023 (role permissions), ADR 0024 (household invitations), ADR 0026 (`SPIDY_DATA_KEY` backup and rotation), ADR 0027 (notification preferences and quiet hours) ADR 0028 (the app's `Idempotency-Key`, household paths and RateLimit headers) and ADR 0029 (shared state in Redis). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
-- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16); 8, passkeys and L4 step-up, server side; 9, passkeys in the web app and data export at L4; 10, the live notification feed over SSE; 11, the family tables and `tenant_id` (DIS-01); 12, the separate sign-in role `spidy_personal_auth`; 13, the separate worker role `spidy_personal_worker`; 14, household roles and memberships; 15, role permissions on the household routes; 16, household invitations at L4; 17, `SPIDY_DATA_KEY` backup and rotation (tracker W29); 18, notification preferences and quiet hours (W30); 19, the app sends `Idempotency-Key` and uses the household paths, with RateLimit headers and the per-device write limit (W28); 20, shared state in Redis: nonces, rate limits and the live-feed signal (W27).
+- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI), ADR 0014 (identity-table RLS) ADR 0015 (the notification feed in the app) ADR 0016 (passkeys and L4 step-up), ADR 0017 (passkeys in the app, export at L4), ADR 0018 (the live notification feed over SSE) ADR 0019 (family tables and `tenant_id`), ADR 0020 (the separate sign-in role), ADR 0021 (the separate worker role), ADR 0022 (household roles and memberships), ADR 0023 (role permissions), ADR 0024 (household invitations), ADR 0026 (`SPIDY_DATA_KEY` backup and rotation), ADR 0027 (notification preferences and quiet hours) ADR 0028 (the app's `Idempotency-Key`, household paths and RateLimit headers) ADR 0029 (shared state in Redis) and ADR 0030 (Model Gateway metering and the monthly AI allowance). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
+- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16); 8, passkeys and L4 step-up, server side; 9, passkeys in the web app and data export at L4; 10, the live notification feed over SSE; 11, the family tables and `tenant_id` (DIS-01); 12, the separate sign-in role `spidy_personal_auth`; 13, the separate worker role `spidy_personal_worker`; 14, household roles and memberships; 15, role permissions on the household routes; 16, household invitations at L4; 17, `SPIDY_DATA_KEY` backup and rotation (tracker W29); 18, notification preferences and quiet hours (W30); 19, the app sends `Idempotency-Key` and uses the household paths, with RateLimit headers and the per-device write limit (W28); 20, shared state in Redis: nonces, rate limits and the live-feed signal (W27); 21, Model Gateway metering, cost logging and a monthly AI allowance (W26).
 - **Verdict:** Phase 1 is **not finished**. The phase gate ("Before any real user data", §25.5) needs:
 
 | Gate item | State |
@@ -17,7 +17,7 @@
 Command: `python docs/scripts/trace_check.py`
 
 ```
-By status: Done 15, In progress 192, Built 63, Not started 82, Deferred 38, N/A 235
+By status: Done 15, In progress 194, Built 63, Not started 80, Deferred 38, N/A 235
 Missing: 0
 No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is justified.
 ```
@@ -32,7 +32,7 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 | Transactional outbox, job table, worker, expiry scans | **In progress (bar met in tests)** | `backend/app/worker/` (runner, handlers, cron), `backend/app/core/outbox.py`, `backend/app/notifications/router.py`, migration `0007`, `backend/tests/test_worker.py`, PostgreSQL test with two workers (ADR 0012). The roadmap bar, "a job survives a worker restart; an expiry scan produces exactly one notification per due item", is tested. The app shows the feed since slice 7 (ADR 0015), live over SSE on web since slice 10 (ADR 0018). Since slice 13 the worker can run as its own role, `spidy_personal_worker` (migration `0012`, ADR 0021), not yet on in the Render demo. Still open: push, Redis fan-out for the stream, quiet hours and preferences, and a separate worker service |
 | GitHub Actions: tests, build, deploy | **In progress (tests, scans and image build; no deploy)** | `.github/workflows/ci.yml` (ADR 0013). Not run on GitHub yet, because nothing is pushed. No registry push or staging deploy: Render deploys stay manual. Merges are blocked only once branch protection is turned on for `main` |
 | Redis nonce cache, rate limits, idempotency across replicas | **In progress (built and tested with fakeredis; no Redis server)** | Since slice 20, `SPIDY_STATE_BACKEND=redis` puts nonces, rate-limit counters and the live-feed signal in Redis (ADR 0029); idempotency already holds across processes in its table (DIS-11). The two-replica exit check passes with two clients on one fakeredis server. Still open: a real Redis (a new service on Render, the user's call) and a run with two API processes; Render stays on memory with one instance |
-| Model Gateway with the Stable `claude-haiku-5-5` fallback, budget caps, cost logging | **Blocked** | No Anthropic API key is configured. Budget caps and cost logging can be built without it |
+| Model Gateway with the Stable `claude-haiku-5-5` fallback, budget caps, cost logging | **In progress (budget caps and cost logging done; fallback blocked)** | Since slice 21 every model call is metered to `usage_records` (migration `0017`) with tokens and list-price cost, and a monthly allowance per household (AI actions and a cost ceiling, Dubai month) is checked before each AI action: 429 `quota_exceeded` with the renewal date (`backend/app/providers/gateway.py`, `backend/tests/test_model_gateway.py`, ADR 0030). The owner sees it on More. Still open: the Haiku fallback (no Anthropic API key, W45), the redaction pre-processor (§7.7), complexity routing, plan quotas (Phase 3), and refusing calls with no household (DIS-12) |
 | Android Keystore key, biometric confirm key | **Blocked** | Needs the phone and an Expo dev build with a native module |
 | Passkeys for sign-in and L4 step-up | **In progress (server side done)** | `backend/app/auth/passkeys.py`, `backend/app/auth/passkey_router.py`, migration `0009`, `backend/tests/test_passkeys.py`, PostgreSQL test, and a real-Chrome check with the virtual authenticator (ADR 0016). The web app has the buttons and export is L4 since slice 9 (ADR 0017). Household invitations are L4 with the step-up since slice 16 (ADR 0024). Still open: native Android passkeys and origin, member removal and account deletion at L4, and the phone check |
 | `spidy_engine` package shared with Business | **Blocked** | Needs the SPIDY Business repository |
@@ -85,6 +85,22 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 
   Each checks the household first. The old paths stay, and the app still uses them.
 - **App:** the client's `SpidyError` now keeps `code` and `trace_id`. It sends no keys yet.
+
+## What slice 21 changed
+
+- **Tracker W26, ADR 0030** (§7.5, §12.3, §14.10, §19.21, §21.3).
+- **Every model call is metered** to a new `usage_records` table (migration `0017`): household, user, run id, kind, model, tokens, cost at the list price, latency. Append-only under forced RLS on PostgreSQL.
+- **Prices** come from the blueprint's §7.5 table (9 Dec 2026), including the `gemini-3.8-flash` rise on 1 Jan 2027. They are Assumptions. A model with no listed price is charged at the highest listed price and marked.
+- **A monthly AI allowance per household** (an account without a household has its own):
+  - an AI action is one run, however many model calls it makes;
+  - 600 actions (`SPIDY_AI_MONTHLY_ACTIONS`) and USD 5 of model cost (`SPIDY_AI_MONTHLY_BUDGET_USD`, an Assumption) per Dubai calendar month;
+  - past either, chat and the document reader are refused before any model call: 429 `quota_exceeded` with `Retry-After` and the renewal date, shown in plain words in the app.
+- **`GET /households/{hid}/usage`** (owner only) and an **"AI use this month"** card on More, in English and Arabic.
+- **Not yet:**
+  - the Haiku fallback (W45, no Anthropic key), redaction (§7.7), complexity routing;
+  - plan quotas and the upgrade hint (Phase 3);
+  - calls with no household are metered, not refused (DIS-12);
+  - the cap can be passed by one action, because an action's cost is known only after it runs.
 
 ## What slice 20 changed
 
@@ -380,6 +396,17 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 - **API:**
   - `GET /households/{hid}/notifications`
   - `POST /notifications/{id}/read`, device-signed
+
+## Tests as run on 11 Dec 2026
+
+- **After slice 21:**
+  - **Backend (SQLite):** 213 passed, 14 skipped. The new `tests/test_model_gateway.py` has 11 tests: list prices and the 1 Jan 2027 change, the Dubai month, an agent turn with several model calls counted as one action, a document read, refusal at the action limit and at the budget, last month not counted, an account with no household, owner-only usage (a member gets 403, another account 404), an unpriced model marked and charged high.
+  - **PostgreSQL 17:** 15 passed, including `test_usage_records_under_rls` (no reads across households, no insert as another user, no update or delete).
+  - **Migration 0017:** up, down and up on a scratch copy of a SQLite database and on PostgreSQL (`spidy_mig`, RLS forced, both policies present); `alembic check` clean on both.
+  - **App:** `npx tsc --noEmit` passes.
+  - **Web check, 11 Dec 2026** (Chrome, synthetic data, a mock model that reports synthetic token counts, allowance set to 3): 18/18. The card read 0 of 3 with "renews on 1 Jan" and "US$ 0.00 of US$ 5.00"; three actions wrote three metered rows; the fourth chat message and the fourth document read were refused with the renewal date; saved documents still opened; the card then read 3 of 3 with the split, the cost, the used-up note and a full progress bar; Arabic card and message; no page errors.
+  - **Lint:** ruff is clean.
+  - **Not run:** a real Gemini call (the check used a mock model); the phone check.
 
 ## Tests as run on 10 Dec 2026
 

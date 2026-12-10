@@ -191,6 +191,11 @@ class GeminiProvider:
 
     async def extract_json(self, *, prompt: str, image: bytes, mime_type: str, schema: dict) -> dict:
         """Multimodal, schema-constrained extraction (used by the Reader)."""
+        return (await self.extract_json_with_usage(prompt=prompt, image=image, mime_type=mime_type, schema=schema))[0]
+
+    async def extract_json_with_usage(self, *, prompt: str, image: bytes, mime_type: str,
+                                      schema: dict) -> tuple[dict, dict]:
+        """`extract_json` plus the provider-reported usage, for the Model Gateway's meter (ADR 0030)."""
         import base64
         import json
 
@@ -208,12 +213,19 @@ class GeminiProvider:
             "generationConfig": {"responseMimeType": "application/json", "responseSchema": schema, "temperature": 0},
         }
         payload = (await self._post(url, body)).json()
+        meta = payload.get("usageMetadata") or {}
+        usage = {
+            "model": self._model,
+            "prompt_tokens": meta.get("promptTokenCount", 0),
+            "output_tokens": meta.get("candidatesTokenCount", 0) + meta.get("thoughtsTokenCount", 0),
+            "total_tokens": meta.get("totalTokenCount", 0),
+        }
         try:
             text = payload["candidates"][0]["content"]["parts"][0]["text"]
             data = json.loads(text)
         except (KeyError, IndexError, ValueError):
-            return {}
-        return data if isinstance(data, dict) else {}
+            return {}, usage
+        return (data if isinstance(data, dict) else {}), usage
 
 
 def get_llm_provider() -> GeminiProvider:
