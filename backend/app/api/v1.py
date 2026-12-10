@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.actions.router import router as actions_router
+from app.agent.conversations import router as conversations_router
 from app.agent.router import router as agent_router
 from app.auth.passkey_router import router as passkey_router
 from app.auth.router import router as auth_router
@@ -17,6 +18,7 @@ api_router.include_router(auth_router)
 api_router.include_router(passkey_router)
 api_router.include_router(devices_router)
 api_router.include_router(agent_router)
+api_router.include_router(conversations_router)
 api_router.include_router(actions_router)
 api_router.include_router(compliance_router)
 api_router.include_router(household_router)

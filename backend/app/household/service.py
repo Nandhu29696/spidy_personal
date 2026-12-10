@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.compliance.rules import DOC_LABELS, RULES
 from app.compliance.service import UAE_TZ, Trace, get_company, list_employees_with_docs
 from app.core.time import as_aware_utc, utcnow
-from app.db.models.compliance import FamilyGroup, FamilyMember, Document
+from app.db.models.compliance import Conversation, ConversationMessage, Document, FamilyGroup, FamilyMember
 from app.db.models.household import (
     Budget,
     CalendarEvent,
@@ -402,6 +402,14 @@ async def build_export(db: AsyncSession, user_id: uuid.UUID) -> dict:
         select(Consent).where(Consent.user_id == user_id).order_by(Consent.created_at))).all()]
     data["reminders"] = [_row(r, ["id", "title", "due_at", "recurrence", "status", "created_at"]) for r in (await db.scalars(
         select(Reminder).where(Reminder.user_id == user_id))).all()]
+    turns = (await db.scalars(select(ConversationMessage).where(ConversationMessage.user_id == user_id)
+                              .order_by(ConversationMessage.created_at))).all()
+    data["conversations"] = [
+        {**_row(c, ["id", "title", "channel", "created_at", "last_message_at"]),
+         "messages": [_row(m, ["role", "text", "created_at"]) for m in turns if m.conversation_id == c.id]}
+        for c in (await db.scalars(select(Conversation).where(Conversation.user_id == user_id)
+                                   .order_by(Conversation.created_at))).all()
+    ]
     if household is None:
         return data
     hid = household.id

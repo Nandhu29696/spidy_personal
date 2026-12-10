@@ -13,7 +13,7 @@ and expiry dates are stored plain.
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Integer, LargeBinary, String, Uuid, func
+from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Index, Integer, LargeBinary, String, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.time import utcnow
@@ -109,9 +109,28 @@ class AgentEvent(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
 
 
+class Conversation(Base):
+    """One chat thread (§12.4 `ai.conversations`; ADR 0034). Private to its
+    user (RLS), in the household it was held in, or none for an account with
+    no household. The agent reads its memory from the thread's own turns."""
+
+    __tablename__ = "conversations"
+    __table_args__ = (Index("ix_conversations__user_id_last_message_at", "user_id", "last_message_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("family_groups.id", ondelete="CASCADE"), nullable=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    channel: Mapped[str] = mapped_column(String(16), nullable=False, default="app")
+    title: Mapped[str] = mapped_column(String(120), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
+    last_message_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
+
+
 class ConversationMessage(Base):
-    """Short-term memory: the last few user/SPIDY text turns, so follow-ups
-    like "do it for her too" resolve. Tool payloads are not stored here."""
+    """The user/SPIDY text turns of a conversation; the agent's short-term
+    memory is the last few turns of the same conversation, so follow-ups like
+    "do it for her too" resolve. Tool payloads are not stored here."""
 
     __tablename__ = "conversation_messages"
 
@@ -119,6 +138,8 @@ class ConversationMessage(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(
         Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
+    conversation_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("conversations.id", ondelete="CASCADE"), nullable=True, index=True)
     role: Mapped[str] = mapped_column(String(16), nullable=False)  # user | model
     text: Mapped[str] = mapped_column(String(4000), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())

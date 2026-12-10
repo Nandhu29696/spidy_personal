@@ -8,6 +8,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.agent.conversations import open_conversation
 from app.agent.service import run_agent_turn
 from app.auth.deps import get_current_user
 from app.core.rate_limit import ai_rate_limit
@@ -52,8 +53,11 @@ async def send_message(
     run_id = payload.run_id or uuid.uuid4()
     metered = Metered(llm, db, user_id=user.id, kind="agent_turn", execution_id=run_id)
     context = ToolContext(user_id=user.id, device_id=signed_device.id)
+    conversation = await open_conversation(db, user.id, payload.text, conversation_id=payload.conversation_id,
+                                           new=payload.new_conversation)
     result = await run_agent_turn(
-        user_text=payload.text, context=context, llm=metered, tools=_registry, db=db, run_id=run_id
+        user_text=payload.text, context=context, llm=metered, tools=_registry, db=db, run_id=run_id,
+        conversation=conversation,
     )
     return AgentMessageResponse(
         reply=result.reply,
@@ -61,6 +65,7 @@ async def send_message(
         run_id=result.run_id,
         trace=[TraceStepOut.model_validate(step) for step in result.trace],
         pending_action=PendingActionOut.model_validate(result.pending_action) if result.pending_action else None,
+        conversation_id=result.conversation_id,
     )
 
 

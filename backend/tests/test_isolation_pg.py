@@ -55,7 +55,8 @@ PROTECTED = {"family_groups", "family_members", "documents", "tasks", "calendar_
              "memberships",  # ADR 0022
              "invitations",  # ADR 0024
              "notification_preferences",  # ADR 0027
-             "usage_records"}  # ADR 0030
+             "usage_records",  # ADR 0030
+             "conversations"}  # ADR 0034
 IDENTITY = {"alembic_version", "roles", "permissions", "role_permissions"}  # outside RLS: global, fixed rows (ADR 0022, 0023)
 # Every household table keys the household as tenant_id since ADR 0019 (documents included).
 HOUSEHOLD_COLUMN = {t: "tenant_id" for t in ("family_members", "documents", "tasks", "calendar_events", "shopping_lists",
@@ -65,13 +66,26 @@ USER_COLUMN = {"reminders": "user_id", "pending_actions": "user_id", "agent_even
                "conversation_messages": "user_id", "consents": "user_id", "family_groups": "owner_user_id",
                "idempotency_keys": "user_id", "notifications": "user_id",
                "users": "id", "devices": "user_id", "refresh_tokens": "user_id", "passkeys": "user_id",
-               "webauthn_challenges": "user_id", "notification_preferences": "user_id", "usage_records": "user_id"}
+               "webauthn_challenges": "user_id", "notification_preferences": "user_id", "usage_records": "user_id",
+               "conversations": "user_id"}
+
+
+async def _grant_app_role() -> None:
+    """DML on every table to the app role (the deploy's grant step; a table a
+    migration re-creates needs it again)."""
+    app_role = APP_URL.split("//", 1)[1].split(":", 1)[0].split("@", 1)[0]
+    engine = create_async_engine(ADMIN_URL, poolclass=NullPool)
+    async with engine.begin() as conn:
+        for schema in ("public", "core", "ai", "personal"):
+            await conn.execute(text(f"GRANT USAGE ON SCHEMA {schema} TO {app_role}"))
+            await conn.execute(text(
+                f"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA {schema} TO {app_role}"))
+    await engine.dispose()
 
 
 @pytest.fixture(scope="module", autouse=True)
 def fresh_schema():
     """Empty schema, migrations to head as the admin role, DML grants to the app role."""
-    app_role = APP_URL.split("//", 1)[1].split(":", 1)[0].split("@", 1)[0]
 
     async def reset():
         engine = create_async_engine(ADMIN_URL, poolclass=NullPool)
@@ -82,20 +96,11 @@ def fresh_schema():
             await conn.execute(text("CREATE SCHEMA public"))
         await engine.dispose()
 
-    async def grant():
-        engine = create_async_engine(ADMIN_URL, poolclass=NullPool)
-        async with engine.begin() as conn:
-            for schema in ("public", "core", "ai", "personal"):
-                await conn.execute(text(f"GRANT USAGE ON SCHEMA {schema} TO {app_role}"))
-                await conn.execute(text(
-                    f"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA {schema} TO {app_role}"))
-        await engine.dispose()
-
     asyncio.run(reset())
     done = subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=BACKEND, capture_output=True,
                           text=True, env={**os.environ, "SPIDY_DATABASE_URL": ADMIN_URL})
     assert done.returncode == 0, done.stderr[-2000:]
-    asyncio.run(grant())
+    asyncio.run(_grant_app_role())
     yield
 
 
@@ -189,8 +194,11 @@ async def test_schema_move_down_and_up_keeps_rows_policies_and_grants(pg) -> Non
         async with admin.connect() as conn:
             docs = (await conn.execute(text("SELECT count(*) FROM documents WHERE tenant_id = :h"),
                                        {"h": owner.hid})).scalar()
-            policies = (await conn.execute(text("SELECT count(*) FROM pg_policies"))).scalar()
-            forced = (await conn.execute(text("SELECT count(*) FROM pg_class WHERE relforcerowsecurity"))).scalar()
+            # Tables made after 0018 (conversations: 0021) go with a downgrade to 0017; not counted.
+            policies = (await conn.execute(text(
+                "SELECT count(*) FROM pg_policies WHERE tablename <> 'conversations'"))).scalar()
+            forced = (await conn.execute(text(
+                "SELECT count(*) FROM pg_class WHERE relforcerowsecurity AND relname <> 'conversations'"))).scalar()
         return docs, policies, forced
 
     def alembic(*argv: str) -> None:
@@ -209,6 +217,7 @@ async def test_schema_move_down_and_up_keeps_rows_policies_and_grants(pg) -> Non
     alembic("upgrade", "head")
     assert await state() == before
     alembic("check")
+    await _grant_app_role()  # 0021 made conversations again
     # The app role still reads its own household, and only that, under RLS.
     async with _scoped(app_engine, uid, owner.hid) as conn:
         assert (await conn.execute(text("SELECT count(*) FROM documents"))).scalar() == before[0]
@@ -318,6 +327,21 @@ async def test_agent_turn_approval_and_stream_work_under_rls(pg) -> None:
     b = await _owner(client, "agent-b")
     other = await client.get(f"/api/v1/agent/runs/{run_id}/events", headers=b.auth)
     assert "event: step" not in other.text
+
+    # The turn went to a stored conversation (ADR 0034): A's own, and only A's.
+    thread = turn.json()["conversation_id"]
+    [listed] = (await a.get("/api/v1/me/conversations")).json()
+    assert listed["id"] == thread and listed["household_id"] == a.hid and listed["messages"] == 2
+    assert (await a.get(a.h("/conversations"))).json() == [listed]
+    assert (await b.get("/api/v1/me/conversations")).json() == []
+    assert (await b.get(f"/api/v1/me/conversations/{thread}/messages")).status_code == 404
+    app.dependency_overrides[get_llm_provider] = lambda: ScriptedLLM([LLMResponse(text="Sure.", tool_calls=[])])
+    sneaky = await b.send("POST", "/api/v1/agent/message", {"text": "and?", "conversation_id": thread})
+    assert sneaky.status_code == 404
+    fresh = await a.send("POST", "/api/v1/agent/message", {"text": "New topic", "new_conversation": True})
+    assert fresh.status_code == 200 and fresh.json()["conversation_id"] != thread
+    assert (await a.send("DELETE", f"/api/v1/me/conversations/{thread}")).status_code == 204
+    assert [c["title"] for c in (await a.get("/api/v1/me/conversations")).json()] == ["New topic"]
 
 
 async def test_worker_runs_under_rls_and_notifies_once(pg, monkeypatch) -> None:
@@ -628,7 +652,8 @@ async def test_separate_worker_role(pg) -> None:
         a_user = await _user_id(a)
         for denied in ("SELECT email FROM users", "SELECT count(*) FROM devices", "SELECT count(*) FROM refresh_tokens",
                        "SELECT count(*) FROM tasks", "SELECT count(*) FROM expenses", "SELECT count(*) FROM memory_records",
-                       "SELECT count(*) FROM conversation_messages", "SELECT response_body FROM idempotency_keys",
+                       "SELECT count(*) FROM conversation_messages", "SELECT count(*) FROM conversations",
+                       "SELECT response_body FROM idempotency_keys",
                        "UPDATE documents SET expiry_date = expiry_date", "UPDATE family_groups SET name = name",
                        "DELETE FROM jobs", "DELETE FROM notifications"):
             with pytest.raises(Exception) as err:

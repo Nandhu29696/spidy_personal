@@ -42,7 +42,7 @@ async def list_access(db: AsyncSession, household_id: uuid.UUID, me: uuid.UUID) 
     rows = (await db.execute(
         select(Membership, Role.code).join(Role, Role.id == Membership.role_id)
         .where(Membership.tenant_id == household_id, Membership.status == "active")
-        .order_by(Membership.created_at))).all()
+        .order_by((Membership.role_id != OWNER), Membership.created_at, Membership.id))).all()  # owner first
     names = {m.id: m.full_name for m in (await db.scalars(
         select(FamilyMember).where(FamilyMember.tenant_id == household_id))).all()}
     return [{"id": str(m.id), "role": role, "member_id": str(m.member_id) if m.member_id else None,

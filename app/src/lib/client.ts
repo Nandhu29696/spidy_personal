@@ -3,7 +3,7 @@ import { bytesToHex, randomBytes, utf8ToBytes } from "@noble/hashes/utils";
 
 import { base64, DeviceKey, KeyValueStore } from "./keys";
 import { createPasskey, getPasskey, stepUpHeader } from "./passkey";
-import type { ActionResult, AgentReply, AiUsage, Briefing, Extraction, HouseholdSummary, NotificationPage, NotificationStreamEvent, Overview, PendingAction, TraceStep } from "./types";
+import type { ActionResult, AgentReply, AiUsage, Briefing, ConversationSummary, ConversationThread, Extraction, HouseholdSummary, NotificationPage, NotificationStreamEvent, Overview, PendingAction, TraceStep } from "./types";
 
 export class SpidyError extends Error {
   /** `code` and `traceId` come from the API's Problem Details body (ADR 0011), when present;
@@ -264,8 +264,12 @@ export class SpidyClient {
     this.forgetHousehold();
     return made;
   }
-  ask = (text: string, runId?: string) => {
-    const body = runId ? { text, run_id: runId } : { text };
+  /** `thread`: a stored conversation's id, "new" for a new one, or none to continue the latest (ADR 0034). */
+  ask = (text: string, runId?: string, thread?: string | null) => {
+    const body: Record<string, unknown> = { text };
+    if (runId) body.run_id = runId;
+    if (thread === "new") body.new_conversation = true;
+    else if (thread) body.conversation_id = thread;
     return this.inHousehold(
       (hid) => this.request<AgentReply>("POST", `/households/${hid}/agent/messages`, body, { signed: true }),
       () => {
@@ -273,6 +277,18 @@ export class SpidyClient {
         return this.request<AgentReply>("POST", "/agent/message", body, { signed: true });
       }, ALL_RECORDS);
   };
+
+  // Stored chats (ADR 0034): the owner's own, in the open household; the
+  // account's own when it has none. Chat is not offered in another's household.
+  conversations = () => this.inHousehold<ConversationSummary[]>(
+    (hid) => this.get<ConversationSummary[]>(`/households/${hid}/conversations`),
+    () => (this.current ? [] : this.get<ConversationSummary[]>("/me/conversations")), ALL_RECORDS);
+  conversation = (id: string) => this.inHousehold<ConversationThread>(
+    (hid) => this.get<ConversationThread>(`/households/${hid}/conversations/${id}/messages`),
+    () => this.get<ConversationThread>(`/me/conversations/${id}/messages`), ALL_RECORDS);
+  deleteConversation = (id: string) => this.inHousehold(
+    (hid) => this.send("DELETE", `/households/${hid}/conversations/${id}`),
+    () => this.send("DELETE", `/me/conversations/${id}`), ALL_RECORDS);
 
   /** True where fetch exposes a readable body stream (web). Native falls back to polling. */
   get canStream(): boolean {

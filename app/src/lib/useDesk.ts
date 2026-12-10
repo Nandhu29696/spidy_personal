@@ -1,7 +1,7 @@
 import { SpidyError, uuid4, type SpidyClient } from "./client";
 import { limitMessage } from "./limits";
 import { isPasskeyCancel, passkeysAvailable } from "./passkey";
-import { Briefing, HouseholdSummary, Overview, parseTime, PendingAction, TraceStep } from "./types";
+import { Briefing, ConversationSummary, HouseholdSummary, Overview, parseTime, PendingAction, TraceStep } from "./types";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useI18n } from "../i18n";
@@ -55,6 +55,14 @@ export function useDesk(client: SpidyClient) {
   const [changes, setChanges] = useState(0);
   const runStart = useRef<Date | null>(null);
   const running = useRef(false);
+  /** Stored chats (ADR 0034) and the one open: an id, "new" for a fresh one, or null (the latest). */
+  const [conversations, setConversations] = useState<ConversationSummary[] | null>(null);
+  const [thread, setThreadState] = useState<string | null>(null);
+  const threadRef = useRef<string | null>(null);
+  const setThread = (id: string | null) => {
+    threadRef.current = id;
+    setThreadState(id);
+  };
 
   const loadOverview = useCallback(async () => {
     try {
@@ -102,6 +110,12 @@ export function useDesk(client: SpidyClient) {
     }
   }, [client]);
 
+  const loadConversations = useCallback(async () => {
+    const list = await client.conversations();
+    setConversations(list);
+    return list;
+  }, [client]);
+
   const run = useCallback(async (text: string) => {
     if (running.current) return;
     startRun();
@@ -126,7 +140,8 @@ export function useDesk(client: SpidyClient) {
       startPoll();
     }
     try {
-      const res = await client.ask(text, runId);
+      const res = await client.ask(text, runId, threadRef.current);
+      if (res.conversation_id) setThread(res.conversation_id);
       setSteps((cur) => merge(cur, res.trace));
       setReply(res.reply);
       setMessages((m) => [...m, { role: "spidy", text: res.reply, runId, actionId: res.pending_action?.id ?? null }]);
@@ -143,8 +158,9 @@ export function useDesk(client: SpidyClient) {
       running.current = false;
       setChanges((n) => n + 1);
       refreshAll();
+      loadConversations().catch(() => {});
     }
-  }, [client, pollLive, refreshAll, tr]);
+  }, [client, pollLive, refreshAll, loadConversations, tr]);
 
   const decide = useCallback(async (action: PendingAction, approve: boolean) => {
     setBusyAction(action.id);
@@ -196,6 +212,41 @@ export function useDesk(client: SpidyClient) {
     loadBriefing().catch(() => {});
   }, [client, refreshAll, loadBriefing]);
 
+  /** Shows a stored chat: its turns replace the screen's messages. */
+  const openThread = useCallback(async (id: string) => {
+    if (running.current) return;
+    const found = await client.conversation(id);
+    setThread(found.id);
+    setMessages(found.messages.map((m) => ({ role: m.role === "you" ? "user" : "spidy", text: m.text })));
+    setSteps([]);
+    setReply("");
+    setMeta("");
+    setRunState("idle");
+  }, [client]);
+
+  /** A new chat: SPIDY starts it without the earlier turns. */
+  const newThread = useCallback(() => {
+    if (running.current) return;
+    setThread("new");
+    setMessages([]);
+    setSteps([]);
+    setReply("");
+    setMeta("");
+    setRunState("idle");
+  }, []);
+
+  /** Opens the latest chat once, when Chat is first shown. */
+  const startChat = useCallback(async () => {
+    const list = await loadConversations();
+    if (threadRef.current === null && list.length && !running.current) await openThread(list[0].id);
+  }, [loadConversations, openThread]);
+
+  const removeThread = useCallback(async (id: string) => {
+    await client.deleteConversation(id);
+    if (threadRef.current === id) newThread();
+    await loadConversations();
+  }, [client, loadConversations, newThread]);
+
   /** Trace of a document read (the Reader runs outside the agent loop). */
   const showRun = useCallback(async (runId: string) => {
     setSteps(await client.activity(60, runId));
@@ -224,6 +275,7 @@ export function useDesk(client: SpidyClient) {
 
   return {
     overview, briefing, household, households, can, loaded, pending, expired, done, audit, steps, runState, setRunState, reply, meta, busyAction, metrics,
+    conversations, thread, startChat, openThread, newThread, removeThread,
     run, decide, seed, errorFor: (id: string) => (approvalError?.id === id ? approvalError.text : undefined), refreshAll, showRun, setReply, messages, transport, loadActions, changes, bump: () => setChanges((n) => n + 1),
   };
 }

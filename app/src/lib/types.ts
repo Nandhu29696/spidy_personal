@@ -29,6 +29,24 @@ export interface AgentReply {
   run_id?: string | null;
   trace: TraceStep[];
   pending_action?: PendingAction | null;
+  conversation_id?: string | null;
+}
+
+/** One stored chat thread (ADR 0034). */
+export interface ConversationSummary {
+  id: string;
+  title: string;
+  channel: string;
+  household_id: string | null;
+  created_at: string;
+  last_message_at: string;
+  messages: number;
+}
+
+export interface ConversationThread {
+  id: string;
+  title: string;
+  messages: { id: string; role: "you" | "spidy"; text: string; created_at: string }[];
 }
 
 export interface ActionResult {

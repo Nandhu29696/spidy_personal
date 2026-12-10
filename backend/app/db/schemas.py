@@ -46,6 +46,7 @@ SCHEMA_OF: dict[str, str] = {
     "idempotency_keys": CORE,
     # ai (§12.4)
     "agent_events": AI,  # §12.10: becomes ai.agent_execution_steps
+    "conversations": AI,  # created in ai by migration 0021 (ADR 0034)
     "conversation_messages": AI,  # §12.10: becomes ai.messages
     "pending_actions": AI,
     "memory_records": AI,

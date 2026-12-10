@@ -2,8 +2,8 @@
 
 - **Date:** 11 Dec 2026
 - **Branch:** `phase-1-foundation`, branched from `phase-2-personal-mvp` (Phase 2 ran first, ADR 0007). Nothing has been pushed.
-- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI), ADR 0014 (identity-table RLS) ADR 0015 (the notification feed in the app) ADR 0016 (passkeys and L4 step-up), ADR 0017 (passkeys in the app, export at L4), ADR 0018 (the live notification feed over SSE) ADR 0019 (family tables and `tenant_id`), ADR 0020 (the separate sign-in role), ADR 0021 (the separate worker role), ADR 0022 (household roles and memberships), ADR 0023 (role permissions), ADR 0024 (household invitations), ADR 0026 (`SPIDY_DATA_KEY` backup and rotation), ADR 0027 (notification preferences and quiet hours) ADR 0028 (the app's `Idempotency-Key`, household paths and RateLimit headers) ADR 0029 (shared state in Redis) ADR 0030 (Model Gateway metering and the monthly AI allowance) and ADR 0031 (the `core`, `ai` and `personal` schemas). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
-- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16); 8, passkeys and L4 step-up, server side; 9, passkeys in the web app and data export at L4; 10, the live notification feed over SSE; 11, the family tables and `tenant_id` (DIS-01); 12, the separate sign-in role `spidy_personal_auth`; 13, the separate worker role `spidy_personal_worker`; 14, household roles and memberships; 15, role permissions on the household routes; 16, household invitations at L4; 17, `SPIDY_DATA_KEY` backup and rotation (tracker W29); 18, notification preferences and quiet hours (W30); 19, the app sends `Idempotency-Key` and uses the household paths, with RateLimit headers and the per-device write limit (W28); 20, shared state in Redis: nonces, rate limits and the live-feed signal (W27); 21, Model Gateway metering, cost logging and a monthly AI allowance (W26); 22, the tables moved into the `core`, `ai` and `personal` schemas (W24); 23, removing a member and deleting an account, both at L4 (W31); 24, opening a joined household, role changes at L4 and the owner told when an invitation is accepted (W32: W70, roles.manage, W71).
+- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI), ADR 0014 (identity-table RLS) ADR 0015 (the notification feed in the app) ADR 0016 (passkeys and L4 step-up), ADR 0017 (passkeys in the app, export at L4), ADR 0018 (the live notification feed over SSE) ADR 0019 (family tables and `tenant_id`), ADR 0020 (the separate sign-in role), ADR 0021 (the separate worker role), ADR 0022 (household roles and memberships), ADR 0023 (role permissions), ADR 0024 (household invitations), ADR 0026 (`SPIDY_DATA_KEY` backup and rotation), ADR 0027 (notification preferences and quiet hours) ADR 0028 (the app's `Idempotency-Key`, household paths and RateLimit headers) ADR 0029 (shared state in Redis) ADR 0030 (Model Gateway metering and the monthly AI allowance), ADR 0031 (the `core`, `ai` and `personal` schemas), ADR 0032 (member removal and account deletion), ADR 0033 (the household switcher, role changes and the acceptance notice) and ADR 0034 (stored conversations). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
+- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16); 8, passkeys and L4 step-up, server side; 9, passkeys in the web app and data export at L4; 10, the live notification feed over SSE; 11, the family tables and `tenant_id` (DIS-01); 12, the separate sign-in role `spidy_personal_auth`; 13, the separate worker role `spidy_personal_worker`; 14, household roles and memberships; 15, role permissions on the household routes; 16, household invitations at L4; 17, `SPIDY_DATA_KEY` backup and rotation (tracker W29); 18, notification preferences and quiet hours (W30); 19, the app sends `Idempotency-Key` and uses the household paths, with RateLimit headers and the per-device write limit (W28); 20, shared state in Redis: nonces, rate limits and the live-feed signal (W27); 21, Model Gateway metering, cost logging and a monthly AI allowance (W26); 22, the tables moved into the `core`, `ai` and `personal` schemas (W24); 23, removing a member and deleting an account, both at L4 (W31); 24, opening a joined household, role changes at L4 and the owner told when an invitation is accepted (W32: W70, roles.manage, W71); 25, stored conversations: chat threads, memory per chat, list, open and delete (W33).
 - **Verdict:** Phase 1 is **not finished**. The phase gate ("Before any real user data", §25.5) needs:
 
 | Gate item | State |
@@ -17,7 +17,7 @@
 Command: `python docs/scripts/trace_check.py`
 
 ```
-By status: Done 15, In progress 198, Built 63, Not started 76, Deferred 38, N/A 235
+By status: Done 15, In progress 202, Built 63, Not started 72, Deferred 38, N/A 235
 Missing: 0
 No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is justified.
 ```
@@ -85,6 +85,29 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 
   Each checks the household first. The old paths stay, and the app still uses them.
 - **App:** the client's `SpidyError` now keeps `code` and `trace_id`. It sends no keys yet.
+
+## What slice 25 changed
+
+- **Tracker W33, ADR 0034** (§12.4 `ai.conversations`, §12.10, §14.10, §19.9).
+- **Chat threads:**
+  - a new `conversations` table in the `ai` schema (migration `0021`), private to its account under forced RLS, placed in the household it was held in;
+  - each turn carries `conversation_id`;
+  - the migration gives each account with earlier turns one conversation holding them all.
+- **Memory per chat:** the agent's short-term memory is the last 10 turns of the same chat, so a new chat starts clean. `POST /agent/message` and its household alias take `conversation_id` or `new_conversation` and return `conversation_id`. Naming neither continues the latest chat, as before.
+- **Routes:**
+  - `GET /households/{hid}/conversations`, `GET .../{id}/messages` and `DELETE .../{id}` (§14.10, owner only);
+  - the same at `/me/conversations` for an account with no household.
+
+  Deleting is device-signed and removes the chat and its turns at once, after an inline confirm (DIS-14: no undo).
+- **App:**
+  - a **Your chats** list on Chat: beside the thread when wide, behind a **Chats** button when compact;
+  - **New chat**, open, and delete;
+  - the latest chat opens when Chat is first shown, so a reload no longer empties it.
+- **Export:** the account export now includes the chats.
+- **Fixes found on the way:**
+  - a new chat's title could have held a card number typed in the first message; titles are now masked like the turns;
+  - the **Who has access** list could swap rows made in the same instant; the owner now always comes first.
+- **Not yet:** approval results shown in the thread are not stored, so a reopened chat shows only the user's and SPIDY's turns; the phone check.
 
 ## What slice 24 changed
 
@@ -450,6 +473,31 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
   - `POST /notifications/{id}/read`, device-signed
 
 ## Tests as run on 11 Dec 2026
+
+- **After slice 25:**
+  - **Backend (SQLite):** 234 passed, 18 skipped. The new `tests/test_conversations.py` has 6 tests:
+    - titles: one line, card numbers masked, cut at 60;
+    - turns stay in their chat, a new chat starts with no memory, and naming an earlier chat brings its memory back;
+    - a chat is only its owner's: 404 to another account by id, by household path and through the agent;
+    - an invited adult cannot list or read the owner's chats;
+    - delete removes the chat and its turns only, needs a device signature, and the next turn goes to the chat left;
+    - the export holds the chats.
+  - **PostgreSQL 17:** 18 passed. `conversations` is in the RLS-protected and per-user sets; the agent test lists, opens, refuses and deletes chats as the app role under forced RLS; the separate worker role cannot read the table. The 0018 round-trip test now leaves out the table 0021 drops, and grants the app role again after migrating back up.
+  - **Migration 0021 by hand:** up, down and up with `alembic check` clean:
+    - on `spidy_mig` as the non-superuser owner, with synthetic turns for an account with a household and one without: two chats, the right households, FORCE back on afterwards; the synthetic rows were then deleted;
+    - on a scratch copy of the dev database (0014 to 0021): its 28 turns became one chat in its household.
+  - **App:** `npx tsc --noEmit` passes.
+  - **Web check, 11 Dec 2026** (Chrome, synthetic data, a MOCK model that says how many earlier messages it was given): 11/11. It covered:
+    - the list beside the thread when wide;
+    - memory per chat (0, 2, then 0 in a new chat, then 4 back in the first);
+    - two stored chats, newest first, in the household;
+    - a reload opens the latest chat;
+    - delete with the inline confirm, chat and turns gone;
+    - the compact list behind its button, and opening a chat returns to the thread;
+    - Arabic, with the back arrow mirrored;
+    - no page errors.
+  - **Lint:** ruff is clean.
+  - **Not run:** the phone check; the migration has not run on Neon.
 
 - **After slice 24:**
   - **Backend (SQLite):** 228 passed, 18 skipped. The new `tests/test_household_access.py` has 6 tests:

@@ -1,4 +1,4 @@
-from app.db.models.compliance import AgentEvent, FamilyGroup, ConversationMessage, FamilyMember, Document
+from app.db.models.compliance import AgentEvent, FamilyGroup, Conversation, ConversationMessage, FamilyMember, Document
 from app.db.models.device import Device
 from app.db.models.household import (
     Budget,
@@ -24,6 +24,7 @@ from app.db.models.user import User
 __all__ = [
     "AgentEvent",
     "FamilyGroup",
+    "Conversation",
     "ConversationMessage",
     "FamilyMember",
     "Document",

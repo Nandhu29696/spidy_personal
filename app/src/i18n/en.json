@@ -263,7 +263,25 @@
       "How much did we spend on groceries this month?",
       "Remind me to call the bank on Friday",
       "Remember that Adam's school ends at 14:30"
-    ]
+    ],
+    "chats": "Your chats",
+    "chatsNote": "Each chat keeps its own thread. SPIDY remembers the last few turns of the chat you are in; a new chat starts fresh.",
+    "newChat": "New chat",
+    "showChats": "Chats",
+    "back": "Back to the chat",
+    "loadingChats": "Loading your chats…",
+    "noChats": "No chats yet. What you ask SPIDY is kept here, for you only.",
+    "messages": {
+      "one": "{n} message",
+      "other": "{n} messages"
+    },
+    "lastAt": "last {date}",
+    "open": "Open chat “{title}”",
+    "delete": "Delete chat “{title}”",
+    "deleteConfirm": "Delete this chat and its messages? This cannot be undone. Saved memories and approvals stay.",
+    "deleted": "Chat deleted.",
+    "openFailed": "That chat could not be opened.",
+    "deleteFailed": "That chat could not be deleted."
   },
   "vault": {
     "title": "Documents",

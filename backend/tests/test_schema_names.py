@@ -46,4 +46,9 @@ def test_every_table_has_a_schema_and_migration_0018_moves_it() -> None:
     m0018 = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m0018)
     moved = {t: schema for schema, tables in m0018.SCHEMA_OF.items() for t in tables}
-    assert moved == SCHEMA_OF  # tables added after 0018 are created in their schema by their own migration
+    # Tables added after 0018 are created in their schema by their own migration.
+    created_later = {"conversations": "0021_conversations.py"}
+    assert moved == {t: s for t, s in SCHEMA_OF.items() if t not in created_later}
+    for table, migration in created_later.items():
+        source = (path.parent / migration).read_text(encoding="utf-8")
+        assert f"schema=table_schema('{table}'" in source, migration
