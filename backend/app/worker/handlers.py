@@ -1,0 +1,95 @@
+"""Job handlers (ADR 0012). Each runs inside the worker's transaction that
+also marks the job done, so its writes and the job's completion commit
+together: a crash before the commit leaves the job to be claimed again and
+nothing half-written.
+
+Handlers never execute an L2 to L4 action and never call a model: the
+Watcher only notifies (§16.9). Proposals from scans are P11 [Advanced].
+"""
+
+import logging
+import uuid
+from collections.abc import Awaitable, Callable
+from datetime import datetime
+
+from sqlalchemy import delete, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.compliance import service
+from app.db.models.compliance import Company
+from app.db.models.idempotency import IdempotencyKey
+from app.db.models.jobs import Job, Notification
+
+logger = logging.getLogger("spidy.worker")
+
+Handler = Callable[[AsyncSession, Job, datetime], Awaitable[dict]]
+
+_NOTIFY = {
+    # status -> (kind, severity, title)
+    "expired": ("document_expired", "critical", "Document expired"),
+    "urgent": ("renewal_due", "high", "Renewal is urgent"),
+    "due": ("renewal_due", "info", "Renewal coming up"),
+}
+
+
+def _days(n: int) -> str:
+    return f"{n} day" if n == 1 else f"{n} days"
+
+
+async def expiry_scan(db: AsyncSession, job: Job, now: datetime) -> dict:
+    """Plan every member; one notification per due item and stage (§16.9).
+
+    The key is (member, document type, expiry date, status): a second scan
+    the same day, or the next day, adds nothing; a document that moves from
+    `due` to `urgent` to `expired` gets one notification per stage; a renewed
+    document (new expiry date) starts again."""
+    household = await db.get(Company, job.tenant_id)
+    if household is None:
+        return {"skipped": "household not found"}
+    today = now.astimezone(service.UAE_TZ).date()
+    plans = await service.plans_for(db, household, today)
+
+    wanted: dict[str, Notification] = {}
+    for member, plan in plans:
+        for doc in plan.documents:
+            if doc.status not in _NOTIFY:
+                continue
+            kind, severity, title = _NOTIFY[doc.status]
+            key = f"doc:{member.id}:{doc.doc_type}:{doc.expiry_date}:{doc.status}"
+            when = (f"expired {_days(-doc.days_left)} ago" if doc.days_left < 0
+                    else "expires today" if doc.days_left == 0 else f"expires in {_days(doc.days_left)}")
+            wanted[key] = Notification(
+                tenant_id=household.id, user_id=household.owner_user_id, kind=kind, severity=severity, title=title,
+                body=f"{plan.name}'s {doc.label} {when}.", link="/plan", dedupe_key=key, source_job_id=job.id,
+            )
+    have = set()
+    if wanted:
+        have = set((await db.scalars(select(Notification.dedupe_key).where(
+            Notification.tenant_id == household.id, Notification.dedupe_key.in_(list(wanted))))).all())
+    new = [n for key, n in wanted.items() if key not in have]
+    db.add_all(new)  # the unique key (tenant_id, dedupe_key) stops a duplicate even in a race
+
+    trace = service.Trace(db, household.owner_user_id)
+    trace.add("watcher", "scanned",
+              f"Scheduled check: {len(wanted)} item{'s' if len(wanted) != 1 else ''} need attention, "
+              f"{len(new)} new notification{'s' if len(new) != 1 else ''}",
+              {"trigger": job.payload.get("trigger", "schedule"), "due_items": len(wanted), "new_notifications": len(new)})
+    return {"due_items": len(wanted), "new_notifications": len(new)}
+
+
+async def idempotency_sweep(db: AsyncSession, job: Job, now: datetime) -> dict:
+    """Delete expired Idempotency-Key rows (ADR 0011). System job, worker scope."""
+    result = await db.execute(delete(IdempotencyKey).where(IdempotencyKey.expires_at < now)
+                              .execution_options(synchronize_session=False))
+    return {"deleted": result.rowcount or 0}
+
+
+HANDLERS: dict[str, Handler] = {"expiry_scan": expiry_scan, "idempotency_sweep": idempotency_sweep}
+# Kinds that run in one household's RLS scope (tenant and owner from the job).
+HOUSEHOLD_KINDS = {"expiry_scan"}
+
+
+def job_scope(job: Job) -> tuple[uuid.UUID | None, uuid.UUID | None]:
+    if job.kind in HOUSEHOLD_KINDS:
+        return uuid.UUID(job.payload["user_id"]), job.tenant_id
+    return None, None

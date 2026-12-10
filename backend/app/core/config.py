@@ -34,6 +34,13 @@ class Settings(BaseSettings):
     # "http://localhost:8081,https://spidy-personal.example". Empty = same origin only.
     cors_origins: str = ""
 
+    # Background worker (ADR 0012): "off" (run `python -m app.worker` as its own
+    # process), or "inline" (a loop inside the web process; for one-service
+    # hosting such as Render's free plan, where a web service sleeps when idle
+    # and the worker catches up when it wakes).
+    worker_mode: Literal["off", "inline"] = "off"
+    worker_poll_seconds: float = 30.0
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip().rstrip("/") for o in self.cors_origins.split(",") if o.strip()]

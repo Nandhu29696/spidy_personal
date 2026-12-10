@@ -23,25 +23,38 @@ from sqlalchemy.orm import Session
 
 from app.db.models.compliance import Company
 
-_SET = text("SELECT set_config('app.user_id', :user_id, true), set_config('app.tenant_id', :tenant_id, true)")
+_SET = text(
+    "SELECT set_config('app.user_id', :user_id, true), set_config('app.tenant_id', :tenant_id, true), "
+    "set_config('app.worker', :worker, true)"
+)
+_KEYS = ("app.user_id", "app.tenant_id", "app.worker")
 
 
 def _values(info: dict) -> dict:
-    return {"user_id": info.get("app.user_id", ""), "tenant_id": info.get("app.tenant_id", "")}
+    return {"user_id": info.get("app.user_id", ""), "tenant_id": info.get("app.tenant_id", ""),
+            "worker": info.get("app.worker", "")}
 
 
 @event.listens_for(Session, "after_begin")
 def _apply_on_begin(session: Session, _transaction, connection) -> None:
     if connection.dialect.name != "postgresql":
         return
-    if "app.user_id" in session.info or "app.tenant_id" in session.info:
+    if any(key in session.info for key in _KEYS):
         connection.execute(_SET, _values(session.info))
 
 
-async def set_context(db: AsyncSession, user_id: uuid.UUID | None, tenant_id: uuid.UUID | None = None) -> None:
-    """Scope this session to one user and, if given, one household."""
+async def set_context(
+    db: AsyncSession, user_id: uuid.UUID | None, tenant_id: uuid.UUID | None = None, *, worker: bool = False
+) -> None:
+    """Scope this session to one user and, if given, one household.
+
+    `worker=True` is only ever set by `app/worker` (ADR 0012). It opens the
+    worker-only tables (jobs, and schedules and the outbox across households)
+    and the idempotency-key sweep; household data still needs the household
+    scope. The API never sets it."""
     db.info["app.user_id"] = str(user_id) if user_id else ""
     db.info["app.tenant_id"] = str(tenant_id) if tenant_id else ""
+    db.info["app.worker"] = "on" if worker else ""
     if db.get_bind().dialect.name == "postgresql" and db.in_transaction():
         await db.execute(_SET, _values(db.info))
 
@@ -58,6 +71,6 @@ async def set_user_context(db: AsyncSession, user_id: uuid.UUID) -> uuid.UUID | 
 
 def copy_context(source: AsyncSession, target: AsyncSession) -> None:
     """Give a second session (e.g. an SSE poll) the same scope. Applied on its first begin."""
-    for key in ("app.user_id", "app.tenant_id"):
+    for key in _KEYS:
         if key in source.info:
             target.info[key] = source.info[key]

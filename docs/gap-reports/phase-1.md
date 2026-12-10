@@ -2,8 +2,8 @@
 
 - **Date:** 10 Dec 2026
 - **Branch:** `phase-1-foundation`, branched from `phase-2-personal-mvp` (Phase 2 ran first, ADR 0007). Nothing has been pushed.
-- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render) and ADR 0011 (API contract). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
-- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases.
+- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract) and ADR 0012 (jobs, outbox, worker). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
+- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan.
 - **Verdict:** Phase 1 is **not finished**. The phase gate ("Before any real user data", §25.5) needs:
 
 | Gate item | State |
@@ -17,7 +17,7 @@
 Command: `python docs/scripts/trace_check.py`
 
 ```
-By status: Done 15, In progress 168, Built 69, Not started 100, Deferred 38, N/A 235
+By status: Done 15, In progress 175, Built 68, Not started 94, Deferred 38, N/A 235
 Missing: 0
 No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is justified.
 ```
@@ -29,7 +29,7 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 | Table renames, `tenant_id`, RLS forced; isolation suite on PostgreSQL | **In progress (RLS done)** | Migration `0004`, `backend/app/db/tenancy.py`, `backend/tests/test_isolation_pg.py`. Still to do: rename the household column to `tenant_id`, move tables into the `core`, `ai` and `personal` schemas (§12.10, DIS-01), and RLS on the identity tables through an auth role |
 | Field-level envelope encryption for DC2 | **In progress (numbers and phones done)** | `backend/app/security/fieldcrypt.py`, `backend/app/household/sensitive.py`, migration `0005`, `backend/tests/test_fieldcrypt.py` (ADR 0010). Still open: key backup and rotation procedure; whether dates must be encrypted too |
 | Problem Details errors, `Idempotency-Key`, tenant-scoped aliases | **In progress (server side done)** | `backend/app/core/problems.py`, `backend/app/core/idempotency.py`, migration `0006`, `backend/app/household/aliases.py`, `backend/tests/test_api_contract.py` (ADR 0011). Still open: the app sending `Idempotency-Key` and calling the new paths, `RateLimit-*` headers, cursor pagination, Redis caching of keys |
-| Transactional outbox, job table, worker, expiry scans | Not started | Slice 4 |
+| Transactional outbox, job table, worker, expiry scans | **In progress (bar met in tests)** | `backend/app/worker/` (runner, handlers, cron), `backend/app/core/outbox.py`, `backend/app/notifications/router.py`, migration `0007`, `backend/tests/test_worker.py`, PostgreSQL test with two workers (ADR 0012). The roadmap bar, "a job survives a worker restart; an expiry scan produces exactly one notification per due item", is tested. Still open: push, quiet hours, the app's notification feed, and a separate worker service and DB role |
 | GitHub Actions: tests, build, deploy | Not started | Slice 5 (tests on SQLite and PostgreSQL). Deploy needs the hosting choice |
 | Redis nonce cache, rate limits, idempotency across replicas | Not started | The `redis` client is installed; no Redis server here yet |
 | Model Gateway with the Stable `claude-haiku-5-5` fallback, budget caps, cost logging | **Blocked** | No Anthropic API key is configured. Budget caps and cost logging can be built without it |
@@ -86,8 +86,49 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
   Each checks the household first. The old paths stay, and the app still uses them.
 - **App:** the client's `SpidyError` now keeps `code` and `trace_id`. It sends no keys yet.
 
+## What slice 4 changed
+
+- **New tables (migration `0007`):** `jobs`, `schedules`, `domain_events` (the outbox) and `notifications`.
+  - RLS uses a new worker flag, `app_is_worker()`. Jobs are visible to the worker only.
+  - Every household gets a daily expiry scan at 07:00 Asia/Dubai. Existing households are backfilled.
+  - A system schedule sweeps expired idempotency keys.
+- **Worker:**
+  - It claims jobs with `SKIP LOCKED` and a 5-minute lease.
+  - A job and its writes commit together.
+  - A failure rolls back and retries with back-off, then marks the job `failed`.
+  - It runs as `python -m app.worker`, or inside the web process with `SPIDY_WORKER_MODE=inline`. `render.yaml` uses inline, because a Render background worker is not free.
+- **Outbox:** saving or correcting a document writes `document.saved` in the same transaction. The worker turns it into one re-scan for the household.
+- **Expiry scan:**
+  - It writes one in-app notification per due, urgent or expired item and stage.
+  - The unique key (`tenant_id`, `dedupe_key`) prevents duplicates.
+  - Notifications never contain a document number.
+  - Each scan adds a Watcher step to the activity log.
+- **API:**
+  - `GET /households/{hid}/notifications`
+  - `POST /notifications/{id}/read`, device-signed
+
 ## Tests as run on 10 Dec 2026
 
+- **After slice 4:**
+  - **Backend (SQLite):** **140 passed, 5 skipped**. The 5 skipped are the PostgreSQL tests.
+  - **`tests/test_worker.py`:** **9 passed.** It covers:
+    - schedule times;
+    - one schedule per new household;
+    - exactly one notification per due item across repeated scans and re-scans;
+    - the event written with the save, plus coalescing;
+    - a job finishing after a worker "restart";
+    - back-off then `failed`;
+    - a failing handler writing nothing;
+    - the idempotency sweep;
+    - private notifications and mark-read.
+  - **PostgreSQL 17:** `tests/test_isolation_pg.py` gives **5 passed**. The new test runs two workers at once as the app role: no duplicates, all events dispatched, all jobs done, and the API scope cannot read or insert jobs.
+  - **Migration `0007`, SQLite with 2 existing households:** both get schedules, plus the system sweep. Check, downgrade, upgrade and check are clean.
+  - **Migration `0007`, PostgreSQL as the non-superuser owner under FORCE RLS:**
+    - the existing household gets its schedule;
+    - FORCE is restored on `companies`;
+    - the policies are present;
+    - downgrade restores the old idempotency policy;
+    - upgrade and check are clean again.
 - **After slice 3:**
   - **Backend (SQLite):** `.venv/Scripts/python -m pytest -q` gives **131 passed, 4 skipped**. The 4 skipped are the PostgreSQL tests.
   - **`tests/test_api_contract.py`:** **14 passed.** It covers Problem Details bodies and codes, `Retry-After`, the 503, replay, reuse and sealed storage, failures not stored, a retried approval, per-user keys, and the aliases plus their refusals.

@@ -16,6 +16,7 @@ from app.auth.deps import get_current_user
 from app.compliance import service
 from app.compliance.reader import read_document
 from app.compliance.rules import PERSONAL_DOC_TYPES, RULES
+from app.core.outbox import emit
 from app.core.rate_limit import ai_rate_limit
 from app.db.models.compliance import AgentEvent, Employee, EmployeeDocument
 from app.db.models.device import Device
@@ -251,6 +252,9 @@ async def save_document(
     )
     await set_document_number(db, doc, company.id, payload.number)  # DC2: stored encrypted (ADR 0010)
     db.add(doc)
+    await db.flush()
+    emit(db, tenant_id=company.id, user_id=user.id, aggregate="document", aggregate_id=doc.id,
+         type="document.saved", payload={"doc_type": payload.doc_type, "source": payload.source})  # outbox (ADR 0012)
     service.Trace(db, user.id).add(
         "reader", "saved", f"Saved {employee.full_name}'s {payload.doc_type.replace('_', ' ')} (confirmed by owner)",
         {"member_id": str(employee.id), "doc_type": payload.doc_type, "source": payload.source},

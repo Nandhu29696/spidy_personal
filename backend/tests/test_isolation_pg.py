@@ -45,14 +45,16 @@ BACKEND = Path(__file__).resolve().parents[1]
 # Tables RLS must protect, and the identity tables a later slice covers (auth role, §12.7).
 PROTECTED = {"companies", "employees", "employee_documents", "tasks", "calendar_events", "shopping_lists",
              "shopping_list_items", "expenses", "budgets", "memory_records", "reminders", "pending_actions",
-             "agent_events", "conversation_messages", "consents", "idempotency_keys"}
+             "agent_events", "conversation_messages", "consents", "idempotency_keys",
+             "jobs", "schedules", "domain_events", "notifications"}
 IDENTITY = {"users", "devices", "refresh_tokens", "oauth_accounts", "passkeys", "alembic_version"}
 HOUSEHOLD_COLUMN = {"employees": "company_id", "tasks": "household_id", "calendar_events": "household_id",
                     "shopping_lists": "household_id", "shopping_list_items": "household_id",
-                    "expenses": "household_id", "budgets": "household_id", "memory_records": "household_id"}
+                    "expenses": "household_id", "budgets": "household_id", "memory_records": "household_id",
+                    "schedules": "tenant_id"}
 USER_COLUMN = {"reminders": "user_id", "pending_actions": "user_id", "agent_events": "user_id",
                "conversation_messages": "user_id", "consents": "user_id", "companies": "owner_user_id",
-               "idempotency_keys": "user_id"}
+               "idempotency_keys": "user_id", "notifications": "user_id"}
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -241,3 +243,52 @@ async def test_agent_turn_approval_and_stream_work_under_rls(pg) -> None:
     b = await _owner(client, "agent-b")
     other = await client.get(f"/api/v1/agent/runs/{run_id}/events", headers=b.auth)
     assert "event: step" not in other.text
+
+
+async def test_worker_runs_under_rls_and_notifies_once(pg) -> None:
+    """ADR 0012: two workers at once, as the app role; one notification per due
+    item; jobs are invisible to the API's scope; nothing crosses households."""
+    from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+    from app.worker.runner import Worker
+
+    client, app_engine, admin = pg
+    a, b = await _owner(client, "wa"), await _owner(client, "wb")
+    a_user = await _user_id(a)
+    doc = (await a.get(a.h("/documents"))).json()[0]
+    assert (await a.send("PATCH", a.h(f"/documents/{doc['id']}"), {"number": "SYN-PG-1"})).status_code == 200
+
+    async with admin.begin() as conn:  # make every schedule due now
+        await conn.execute(text("UPDATE schedules SET next_run_at = now() - interval '1 minute'"))
+
+    maker = async_sessionmaker(bind=app_engine, expire_on_commit=False, class_=AsyncSession)
+    results = await asyncio.gather(Worker(maker, worker_id="w1").run_once(), Worker(maker, worker_id="w2").run_once())
+    assert sum(r["failed"] for r in results) == 0 and sum(r["done"] for r in results) >= 2
+
+    async def due(owner) -> int:
+        overview = (await owner.get("/api/v1/compliance/overview")).json()
+        return sum(1 for m in overview["members"] for d in m["documents"] if d["status"] in ("due", "urgent", "expired"))
+
+    for owner in (a, b):
+        feed = (await owner.get(owner.h("/notifications"))).json()
+        assert len(feed["items"]) == await due(owner) > 0
+    async with admin.connect() as conn:
+        dupes = (await conn.execute(text(
+            "SELECT count(*) FROM (SELECT tenant_id, dedupe_key FROM notifications GROUP BY 1, 2 HAVING count(*) > 1) d"
+        ))).scalar()
+        assert dupes == 0
+        assert (await conn.execute(text("SELECT count(*) FROM domain_events WHERE dispatched_at IS NULL"))).scalar() == 0
+        assert (await conn.execute(text("SELECT count(*) FROM jobs WHERE status <> 'done'"))).scalar() == 0
+
+    # In A's own API scope: A's notifications, A's schedule, but no jobs (worker-only table).
+    async with _scoped(app_engine, a_user, a.hid) as conn:
+        assert (await conn.execute(text("SELECT count(*) FROM jobs"))).scalar() == 0
+        assert (await conn.execute(text("SELECT count(*) FROM schedules"))).scalar() == 1
+        assert (await conn.execute(text("SELECT count(*) FROM notifications WHERE tenant_id <> :h"), {"h": a.hid})).scalar() == 0
+    # The API cannot queue a job, even for its own household.
+    with pytest.raises(Exception) as refused:
+        async with _scoped(app_engine, a_user, a.hid) as conn:
+            await conn.execute(text(
+                "INSERT INTO jobs (id, tenant_id, kind, payload, status, run_after, attempts, max_attempts) "
+                "VALUES (:id, :h, 'expiry_scan', '{}', 'queued', now(), 0, 5)"), {"id": str(uuid.uuid4()), "h": a.hid})
+    assert "row-level security" in str(refused.value).lower()

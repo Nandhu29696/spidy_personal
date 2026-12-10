@@ -16,6 +16,7 @@ from app.compliance.rules import DOC_LABELS
 from app.db.models.compliance import AgentEvent, Company, Employee, EmployeeDocument
 from app.household.alarms import create_reminder_task
 from app.db.tenancy import set_context
+from app.core.outbox import ensure_household_schedules
 from app.household.sensitive import set_document_number
 
 # Dates are UAE dates (UTC+4, no daylight saving) — a fixed offset,
@@ -191,6 +192,7 @@ async def _seed_household(db: AsyncSession, user_id: uuid.UUID, today: date) -> 
     db.add(home)
     await db.flush()
     await set_context(db, user_id, home.id)  # the new household is now this session's RLS tenant
+    await ensure_household_schedules(db, home.id, user_id)  # daily expiry scan (ADR 0012)
     ids: dict[str, uuid.UUID] = {}
     for i, (name, relation, sponsor, offsets) in enumerate(_SYNTHETIC_FAMILY):
         member = Employee(

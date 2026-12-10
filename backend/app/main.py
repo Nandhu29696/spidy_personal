@@ -1,3 +1,5 @@
+import asyncio
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -13,7 +15,28 @@ from app.mcp.server import router as mcp_router
 check_production_settings(get_settings())
 check_data_key(get_settings())
 
-app = FastAPI(title="SPIDY Backend", version="0.1.0")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """SPIDY_WORKER_MODE=inline runs the background worker in this process (ADR 0012)."""
+    settings = get_settings()
+    if settings.worker_mode != "inline":
+        yield
+        return
+    from app.db.session import SessionLocal
+    from app.worker.runner import run_forever
+
+    stop = asyncio.Event()
+    task = asyncio.create_task(run_forever(SessionLocal, poll_seconds=settings.worker_poll_seconds, stop=stop))
+    try:
+        yield
+    finally:
+        stop.set()
+        await task
+
+
+app = FastAPI(title="SPIDY Backend", version="0.1.0", lifespan=lifespan)
 problems.install(app)  # RFC 9457 Problem Details for every error (ADR 0011)
 app.add_middleware(IdempotencyMiddleware)  # Idempotency-Key on side-effecting requests (ADR 0011)
 _origins = get_settings().cors_origin_list

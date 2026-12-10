@@ -22,6 +22,7 @@ from app.agent.service import create_proposal
 from app.auth.deps import get_current_user
 from app.compliance.rules import PERSONAL_DOC_TYPES
 from app.compliance.service import UAE_TZ, Trace, uae_today
+from app.core.outbox import emit
 from app.core.time import as_aware_utc, utcnow
 from app.db.models.compliance import Company, Employee, EmployeeDocument
 from app.db.models.device import Device
@@ -252,6 +253,8 @@ async def edit_document(
     for key, value in changes.items():
         setattr(doc, key, value)
     doc.updated_at = utcnow()
+    emit(db, tenant_id=household.id, user_id=user.id, aggregate="document", aggregate_id=doc.id,
+         type="document.saved", payload={"doc_type": doc.doc_type, "fields": sorted(changes)})  # outbox (ADR 0012)
     hs.log(db, user.id, "reader", "saved",
            f"Corrected {member.full_name}'s {doc.doc_type.replace('_', ' ')} (confirmed in the app)",
            {"document_id": str(doc.id), "fields": sorted(changes), "level": 2})
