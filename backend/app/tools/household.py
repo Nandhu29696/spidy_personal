@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.compliance.rules import DOC_LABELS
 from app.compliance.service import UAE_TZ, find_employee, uae_today
 from app.core.time import as_aware_utc, utcnow
-from app.db.models.compliance import Company, Employee, EmployeeDocument
+from app.db.models.compliance import FamilyGroup, FamilyMember, Document
 from app.db.models.household import (
     RECURRENCES,
     TASK_KINDS,
@@ -49,7 +49,7 @@ def _undo(collection: str, item_id: uuid.UUID) -> dict:
     return {"undo_collection": collection, "undo_id": str(item_id)}
 
 
-async def _household(db: AsyncSession, context: ToolContext) -> Company | None:
+async def _household(db: AsyncSession, context: ToolContext) -> FamilyGroup | None:
     return await hs.household_for(db, context.user_id)
 
 
@@ -68,7 +68,7 @@ def _parse_when(raw: str | None, *, default_hour: int = 9) -> datetime | None:
         raise ValueError("invalid_date")
 
 
-async def _member(db: AsyncSession, context: ToolContext, name: str | None) -> tuple[Employee | None, dict | None]:
+async def _member(db: AsyncSession, context: ToolContext, name: str | None) -> tuple[FamilyMember | None, dict | None]:
     """Resolves a family member name. Returns (member, error)."""
     if not name or not str(name).strip():
         return None, None
@@ -156,7 +156,7 @@ async def _task_create(args: dict, context: ToolContext, db: AsyncSession) -> To
     if household is None or str(household.id) != payload["household_id"]:
         return _fail("no_household", "There's no household set up.")
     task = Task(
-        household_id=household.id, created_by=context.user_id, kind=payload["kind"], title=payload["title"],
+        tenant_id=household.id, created_by=context.user_id, kind=payload["kind"], title=payload["title"],
         notes=payload.get("notes"), due_at=datetime.fromisoformat(payload["due_at"]) if payload["due_at"] else None,
         recurrence=payload["recurrence"], visibility=payload["visibility"], source="agent",
         assignee_member_id=uuid.UUID(payload["member_id"]) if payload["member_id"] else None,
@@ -210,7 +210,7 @@ async def _task_list(args: dict, context: ToolContext, db: AsyncSession) -> Tool
     household = await _household(db, context)
     if household is None:
         return _fail("no_household", "There's no household set up.")
-    query = select(Task).where(Task.household_id == household.id, Task.deleted_at.is_(None),
+    query = select(Task).where(Task.tenant_id == household.id, Task.deleted_at.is_(None),
                                Task.status == (args.get("status") or "open"))
     if args.get("kind") in TASK_KINDS:
         query = query.where(Task.kind == args["kind"])
@@ -251,7 +251,7 @@ async def _task_complete(args: dict, context: ToolContext, db: AsyncSession) -> 
     if not wanted:
         return _fail("missing_title", "Which one?")
     rows = (await db.scalars(select(Task).where(
-        Task.household_id == household.id, Task.deleted_at.is_(None), Task.status == "open"))).all()
+        Task.tenant_id == household.id, Task.deleted_at.is_(None), Task.status == "open"))).all()
     matches = [t for t in rows if wanted in t.title.lower()]
     if len(matches) != 1:
         return _fail("not_found" if not matches else "ambiguous", "I couldn't tell which item you mean.",
@@ -319,10 +319,10 @@ async def _shopping_add(args: dict, context: ToolContext, db: AsyncSession) -> T
         return ToolResult(ok=False, data=error, spoken_hint="I couldn't add that.")
     household = await _household(db, context)
     shopping_list = await db.get(ShoppingList, uuid.UUID(payload["list_id"]))
-    if household is None or shopping_list is None or shopping_list.household_id != household.id:
+    if household is None or shopping_list is None or shopping_list.tenant_id != household.id:
         return _fail("list_not_found", "I couldn't find that list.")
     for item in payload["items"]:
-        db.add(ShoppingListItem(household_id=household.id, list_id=shopping_list.id, title=item["title"],
+        db.add(ShoppingListItem(tenant_id=household.id, list_id=shopping_list.id, title=item["title"],
                                 quantity=item["quantity"], added_by=context.user_id))
     await db.commit()
     return ToolResult(ok=True, data={"list": shopping_list.name, "added": len(payload["items"])},
@@ -350,9 +350,9 @@ async def _shopping_list(args: dict, context: ToolContext, db: AsyncSession) -> 
     if household is None:
         return _fail("no_household", "There's no household set up.")
     lists = (await db.scalars(select(ShoppingList).where(
-        ShoppingList.household_id == household.id, ShoppingList.deleted_at.is_(None)))).all()
+        ShoppingList.tenant_id == household.id, ShoppingList.deleted_at.is_(None)))).all()
     items = (await db.scalars(select(ShoppingListItem).where(
-        ShoppingListItem.household_id == household.id, ShoppingListItem.deleted_at.is_(None),
+        ShoppingListItem.tenant_id == household.id, ShoppingListItem.deleted_at.is_(None),
         ShoppingListItem.done.is_(False)).order_by(ShoppingListItem.created_at))).all()
     data = [{"list": sl.name, "items": [i.title + (f" ({i.quantity})" if i.quantity else "")
                                         for i in items if i.list_id == sl.id]} for sl in lists]
@@ -423,7 +423,7 @@ async def _calendar_add(args: dict, context: ToolContext, db: AsyncSession) -> T
     if household is None or str(household.id) != payload["household_id"]:
         return _fail("no_household", "There's no household set up.")
     event = CalendarEvent(
-        household_id=household.id, owner_user_id=context.user_id, title=payload["title"],
+        tenant_id=household.id, owner_user_id=context.user_id, title=payload["title"],
         starts_at=datetime.fromisoformat(payload["starts_at"]),
         ends_at=datetime.fromisoformat(payload["ends_at"]) if payload["ends_at"] else None,
         location=payload["location"], member_ids=payload["member_ids"], visibility=payload["visibility"], source="agent",
@@ -510,7 +510,7 @@ async def _expense_add(args: dict, context: ToolContext, db: AsyncSession) -> To
         return _fail("invalid_date", "I couldn't understand that date.")
     if spent_on > uae_today():
         return _fail("date_in_future", "That date is in the future.")
-    expense = Expense(household_id=household.id, owner_user_id=context.user_id, amount=amount, category=category,
+    expense = Expense(tenant_id=household.id, owner_user_id=context.user_id, amount=amount, category=category,
                       merchant=merchant, spent_on=spent_on, visibility="private", source="agent")
     db.add(expense)
     await db.commit()
@@ -583,7 +583,7 @@ async def _memory_save(args: dict, context: ToolContext, db: AsyncSession) -> To
     if error and error["error"] != "member_not_found":
         return ToolResult(ok=False, data=error, spoken_hint="Who is that about?")
     kind = args.get("kind") if args.get("kind") in ("preference", "fact", "routine") else "fact"
-    record = MemoryRecord(household_id=household.id, owner_user_id=context.user_id, kind=kind, content=content,
+    record = MemoryRecord(tenant_id=household.id, owner_user_id=context.user_id, kind=kind, content=content,
                           subject_member_id=member.id if member else None, source="user_stated", consent_id=consent.id)
     db.add(record)
     await db.commit()
@@ -617,12 +617,12 @@ MEMORY_SAVE_TOOL = SimpleToolSpec(
 
 async def _prepare_document_delete(args: dict, context: ToolContext, db: AsyncSession) -> Proposal:
     try:
-        doc = await db.get(EmployeeDocument, uuid.UUID(str(args.get("document_id"))))
+        doc = await db.get(Document, uuid.UUID(str(args.get("document_id"))))
     except ValueError:
         doc = None
     household = await _household(db, context)
-    member = await db.get(Employee, doc.employee_id) if doc else None
-    if doc is None or doc.deleted_at is not None or household is None or member is None or member.company_id != household.id:
+    member = await db.get(FamilyMember, doc.member_id) if doc else None
+    if doc is None or doc.deleted_at is not None or household is None or member is None or member.tenant_id != household.id:
         return Proposal(args=None, error={"error": "document_not_found"})
     label = DOC_LABELS.get(doc.doc_type, doc.doc_type)
     return Proposal(
@@ -635,9 +635,9 @@ async def _prepare_document_delete(args: dict, context: ToolContext, db: AsyncSe
 
 async def _document_delete(args: dict, context: ToolContext, db: AsyncSession) -> ToolResult:
     household = await _household(db, context)
-    doc = await db.get(EmployeeDocument, uuid.UUID(args["document_id"]))
-    member = await db.get(Employee, doc.employee_id) if doc else None
-    if doc is None or doc.deleted_at is not None or household is None or member is None or member.company_id != household.id:
+    doc = await db.get(Document, uuid.UUID(args["document_id"]))
+    member = await db.get(FamilyMember, doc.member_id) if doc else None
+    if doc is None or doc.deleted_at is not None or household is None or member is None or member.tenant_id != household.id:
         return _fail("document_not_found", "That document record is already gone.")
     doc.deleted_at = utcnow()
     await db.commit()
@@ -672,7 +672,7 @@ async def _forget_all(args: dict, context: ToolContext, db: AsyncSession) -> Too
     if household is None or str(household.id) != args["household_id"]:
         return _fail("no_household", "There's no household set up.")
     result = await db.execute(delete(MemoryRecord).where(
-        MemoryRecord.household_id == household.id, MemoryRecord.owner_user_id == context.user_id))
+        MemoryRecord.tenant_id == household.id, MemoryRecord.owner_user_id == context.user_id))
     await db.commit()
     return ToolResult(ok=True, data={"forgotten": result.rowcount or 0}, spoken_hint="Done. SPIDY has forgotten everything it remembered.")
 

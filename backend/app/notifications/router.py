@@ -33,7 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.deps import get_current_user
 from app.core.time import utcnow
-from app.db.models.compliance import Company
+from app.db.models.compliance import FamilyGroup
 from app.db.models.device import Device
 from app.db.models.jobs import Notification
 from app.db.models.user import User
@@ -90,7 +90,7 @@ async def list_notifications(
     unread_only: bool = False,
     limit: int = Query(default=50, ge=1, le=200),
     cursor: str | None = None,
-    household: Company = Depends(owned_household),
+    household: FamilyGroup = Depends(owned_household),
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
@@ -139,7 +139,7 @@ async def notification_stream(
     when the stream reaches its time limit. A `Last-Event-ID` naming one of
     the newest notifications replays the ones after it."""
     if household_id is not None:
-        household = await db.get(Company, household_id)
+        household = await db.get(FamilyGroup, household_id)
         if household is None or household.owner_user_id != user.id:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Household not found")
         await set_context(db, user.id, household.id)
@@ -204,7 +204,7 @@ def _own_device(user: User, device: Device) -> None:
 
 @router.post("/households/{household_id}/notifications/read-all")
 async def mark_all_read(
-    household: Company = Depends(owned_household),
+    household: FamilyGroup = Depends(owned_household),
     user: User = Depends(get_current_user),
     device: Device = Depends(verify_device_signature),
     db: AsyncSession = Depends(get_db),

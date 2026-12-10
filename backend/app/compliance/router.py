@@ -18,7 +18,7 @@ from app.compliance.reader import read_document
 from app.compliance.rules import PERSONAL_DOC_TYPES, RULES
 from app.core.outbox import emit
 from app.core.rate_limit import ai_rate_limit
-from app.db.models.compliance import AgentEvent, Employee, EmployeeDocument
+from app.db.models.compliance import AgentEvent, FamilyMember, Document
 from app.db.models.device import Device
 from app.db.models.pending_action import PendingAction
 from app.db.models.user import User
@@ -59,7 +59,7 @@ async def overview(user: User = Depends(get_current_user), db: AsyncSession = De
     return overview_body(company, plans, today)
 
 
-def member_out(employee: Employee, plan) -> dict:
+def member_out(employee: FamilyMember, plan) -> dict:
     return {"id": str(employee.id), "role": employee.role, "relationship": employee.relationship,
             "sponsor_id": str(employee.sponsor_id) if employee.sponsor_id else None, **plan.as_dict()}
 
@@ -231,20 +231,21 @@ async def save_document(
 
     employee = None
     if payload.member_id is not None:
-        employee = await db.get(Employee, payload.member_id)
-        if employee is None or employee.company_id != company.id:
+        employee = await db.get(FamilyMember, payload.member_id)
+        if employee is None or employee.tenant_id != company.id:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Family member not found")
     elif payload.member_name and payload.member_name.strip():
         employee, _ = await service.find_employee(db, user.id, payload.member_name.strip())
         if employee is None:
-            employee = Employee(company_id=company.id, full_name=" ".join(payload.member_name.split()))
+            employee = FamilyMember(tenant_id=company.id, full_name=" ".join(payload.member_name.split()))
             db.add(employee)
             await db.flush()
     else:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "member_id or member_name is required")
 
-    doc = EmployeeDocument(
-        employee_id=employee.id,
+    doc = Document(
+        tenant_id=company.id,
+        member_id=employee.id,
         doc_type=payload.doc_type,
         issue_date=payload.issue_date,
         expiry_date=payload.expiry_date,

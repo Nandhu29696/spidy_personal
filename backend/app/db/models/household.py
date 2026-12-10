@@ -2,13 +2,14 @@
 calendar events, shopping lists, expenses, budgets, consents and consented
 long-term memory.
 
-Every table carries `household_id` (today a FK to `companies`, the household
-root, renamed `family_groups` in Phase 1, DIS-01), so Phase 1 adds
-`tenant_id` and Row-Level Security by migration, not by redesign (ADR 0007).
+Every household table carries `tenant_id`, a FK to `family_groups` (the
+household root), and has Row-Level Security on PostgreSQL (ADR 0009). The
+column was `household_id` until Phase 1 renamed it (DIS-01, ADR 0019); the API
+still calls the household `household_id`.
 
-KNOWN GAP (same as Reminder / PendingAction / employee_documents): text
-fields are stored in plaintext. This build holds synthetic data only (ADR
-0007); Phase 1 adds field-level encryption before any real family data.
+KNOWN GAP: text fields here are stored in plaintext. This build holds
+synthetic data only (ADR 0007); only document numbers and member phones are
+envelope-encrypted so far (ADR 0010).
 
 Deletes are soft (`deleted_at`) so an L1 change can be undone for 24 hours.
 """
@@ -50,7 +51,7 @@ def _utc(value: datetime | None) -> datetime | None:
 
 
 def _household_fk() -> Mapped[uuid.UUID]:
-    return mapped_column(Uuid, ForeignKey("companies.id", ondelete="CASCADE"), nullable=False, index=True)
+    return mapped_column(Uuid, ForeignKey("family_groups.id", ondelete="CASCADE"), nullable=False, index=True)
 
 
 def _user_fk(nullable: bool = False) -> Mapped[uuid.UUID]:
@@ -67,10 +68,10 @@ class Task(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    household_id: Mapped[uuid.UUID] = _household_fk()
+    tenant_id: Mapped[uuid.UUID] = _household_fk()
     created_by: Mapped[uuid.UUID] = _user_fk()
     assignee_member_id: Mapped[uuid.UUID | None] = mapped_column(
-        Uuid, ForeignKey("employees.id", ondelete="SET NULL"), nullable=True
+        Uuid, ForeignKey("family_members.id", ondelete="SET NULL"), nullable=True
     )
     kind: Mapped[str] = mapped_column(String(16), nullable=False, default="task")
     title: Mapped[str] = mapped_column(String(300), nullable=False)
@@ -100,7 +101,7 @@ class CalendarEvent(Base):
     __tablename__ = "calendar_events"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    household_id: Mapped[uuid.UUID] = _household_fk()
+    tenant_id: Mapped[uuid.UUID] = _household_fk()
     owner_user_id: Mapped[uuid.UUID] = _user_fk()
     member_ids: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     title: Mapped[str] = mapped_column(String(300), nullable=False)
@@ -123,7 +124,7 @@ class ShoppingList(Base):
     __tablename__ = "shopping_lists"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    household_id: Mapped[uuid.UUID] = _household_fk()
+    tenant_id: Mapped[uuid.UUID] = _household_fk()
     owner_user_id: Mapped[uuid.UUID] = _user_fk()
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     visibility: Mapped[str] = mapped_column(String(16), nullable=False, default="household")
@@ -135,7 +136,7 @@ class ShoppingListItem(Base):
     __tablename__ = "shopping_list_items"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    household_id: Mapped[uuid.UUID] = _household_fk()
+    tenant_id: Mapped[uuid.UUID] = _household_fk()
     list_id: Mapped[uuid.UUID] = mapped_column(
         Uuid, ForeignKey("shopping_lists.id", ondelete="CASCADE"), nullable=False, index=True
     )
@@ -155,7 +156,7 @@ class Expense(Base):
     __table_args__ = (CheckConstraint("amount > 0", name="ck_expenses__amount_positive"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    household_id: Mapped[uuid.UUID] = _household_fk()
+    tenant_id: Mapped[uuid.UUID] = _household_fk()
     owner_user_id: Mapped[uuid.UUID] = _user_fk()
     amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
     currency: Mapped[str] = mapped_column(String(3), nullable=False, default="AED")
@@ -173,12 +174,12 @@ class Expense(Base):
 class Budget(Base):
     __tablename__ = "budgets"
     __table_args__ = (
-        UniqueConstraint("household_id", "owner_user_id", "period", "category", name="uq_budgets__period_category"),
+        UniqueConstraint("tenant_id", "owner_user_id", "period", "category", name="uq_budgets__period_category"),
         CheckConstraint("limit_amount > 0", name="ck_budgets__limit_positive"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    household_id: Mapped[uuid.UUID] = _household_fk()
+    tenant_id: Mapped[uuid.UUID] = _household_fk()
     owner_user_id: Mapped[uuid.UUID] = _user_fk()
     period: Mapped[str] = mapped_column(String(7), nullable=False)  # YYYY-MM
     category: Mapped[str] = mapped_column(String(40), nullable=False)
@@ -212,12 +213,12 @@ class MemoryRecord(Base):
     __tablename__ = "memory_records"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    household_id: Mapped[uuid.UUID] = _household_fk()
+    tenant_id: Mapped[uuid.UUID] = _household_fk()
     owner_user_id: Mapped[uuid.UUID] = mapped_column(
         Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
     subject_member_id: Mapped[uuid.UUID | None] = mapped_column(
-        Uuid, ForeignKey("employees.id", ondelete="SET NULL"), nullable=True
+        Uuid, ForeignKey("family_members.id", ondelete="SET NULL"), nullable=True
     )
     kind: Mapped[str] = mapped_column(String(20), nullable=False, default="fact")
     content: Mapped[str] = mapped_column(String(2000), nullable=False)

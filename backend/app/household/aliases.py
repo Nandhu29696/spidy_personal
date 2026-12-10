@@ -23,7 +23,7 @@ from app.auth.deps import get_current_user
 from app.compliance import router as compliance_routes
 from app.compliance import service
 from app.core.rate_limit import ai_rate_limit
-from app.db.models.compliance import Company
+from app.db.models.compliance import FamilyGroup
 from app.db.models.device import Device
 from app.db.models.user import User
 from app.db.session import get_db
@@ -35,7 +35,7 @@ from app.security.signing import verify_device_signature
 router = APIRouter(prefix="/households/{household_id}", tags=["household"])
 
 
-async def _the_users_household(db: AsyncSession, user: User, household: Company) -> None:
+async def _the_users_household(db: AsyncSession, user: User, household: FamilyGroup) -> None:
     primary = await service.get_company(db, user.id)
     if primary is None or primary.id != household.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Household not found")
@@ -43,7 +43,7 @@ async def _the_users_household(db: AsyncSession, user: User, household: Company)
 
 @router.get("/overview")
 async def overview(
-    household: Company = Depends(owned_household), db: AsyncSession = Depends(get_db)
+    household: FamilyGroup = Depends(owned_household), db: AsyncSession = Depends(get_db)
 ) -> dict:
     today = service.uae_today()
     return compliance_routes.overview_body(household, await service.plans_for(db, household, today), today)
@@ -51,7 +51,7 @@ async def overview(
 
 @router.get("/members/{member_id}/plan")
 async def member_plan(
-    member_id: uuid.UUID, household: Company = Depends(owned_household), db: AsyncSession = Depends(get_db)
+    member_id: uuid.UUID, household: FamilyGroup = Depends(owned_household), db: AsyncSession = Depends(get_db)
 ) -> dict:
     today = service.uae_today()
     for employee, plan in await service.plans_for(db, household, today):
@@ -62,7 +62,7 @@ async def member_plan(
 
 @router.post("/briefings")
 async def briefing(
-    household: Company = Depends(owned_household),
+    household: FamilyGroup = Depends(owned_household),
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
@@ -73,7 +73,7 @@ async def briefing(
 @router.post("/documents/extract", dependencies=[Depends(ai_rate_limit)])
 async def extract_document(
     payload: compliance_routes.ExtractRequest,
-    household: Company = Depends(owned_household),
+    household: FamilyGroup = Depends(owned_household),
     user: User = Depends(get_current_user),
     device: Device = Depends(verify_device_signature),
     db: AsyncSession = Depends(get_db),
@@ -85,7 +85,7 @@ async def extract_document(
 @router.post("/agent/messages", response_model=AgentMessageResponse, dependencies=[Depends(ai_rate_limit)])
 async def agent_message(
     payload: AgentMessageRequest,
-    household: Company = Depends(owned_household),
+    household: FamilyGroup = Depends(owned_household),
     user: User = Depends(get_current_user),
     signed_device: Device = Depends(verify_device_signature),
     db: AsyncSession = Depends(get_db),
@@ -98,7 +98,7 @@ async def agent_message(
 @router.get("/actions", response_model=list[PendingActionOut])
 async def list_actions(
     status_filter: str | None = Query(default=None, alias="status"),
-    household: Company = Depends(owned_household),
+    household: FamilyGroup = Depends(owned_household),
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> list[PendingActionOut]:

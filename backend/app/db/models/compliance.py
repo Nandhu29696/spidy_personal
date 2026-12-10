@@ -1,10 +1,13 @@
-"""Compliance Desk records: a company, its employees and their identity
-documents, plus the agent's observable trace and short-term conversation
-memory (docs/competition/SPIDY_TARGET_ARCHITECTURE.md section 2).
+"""The household (family group), its members and their identity documents,
+plus the agent's observable trace and short-term conversation memory.
 
-KNOWN GAP (same as Reminder / PendingAction): document numbers and names are
-stored in plaintext. Fine for the synthetic demo data this build ships with;
-field-level encryption is required before any real employee data is stored.
+Table names follow the blueprint (§12.5, §12.10; ADR 0019): `family_groups`,
+`family_members` and `documents`, each keyed to the household by `tenant_id`
+(a family group's tenant id is its own id). They stay in the default schema
+until the `core`/`ai`/`personal` schema move.
+
+Document numbers and member phones are envelope-encrypted (ADR 0010); names
+and expiry dates are stored plain.
 """
 
 import uuid
@@ -17,8 +20,8 @@ from app.core.time import utcnow
 from app.db.base import Base
 
 
-class Company(Base):
-    __tablename__ = "companies"
+class FamilyGroup(Base):
+    __tablename__ = "family_groups"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     owner_user_id: Mapped[uuid.UUID] = mapped_column(
@@ -26,7 +29,7 @@ class Company(Base):
     )
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     emirate: Mapped[str] = mapped_column(String(32), nullable=False, default="Dubai")
-    # True for the seeded demo company: every screen that shows it says "synthetic".
+    # True for the seeded demo household: every screen that shows it says "synthetic".
     synthetic: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
     # ADR 0010: the household's data key, wrapped by the key-encryption key. Never stored unwrapped.
@@ -34,12 +37,12 @@ class Company(Base):
     dek_key_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
 
 
-class Employee(Base):
-    __tablename__ = "employees"
+class FamilyMember(Base):
+    __tablename__ = "family_members"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    company_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid, ForeignKey("companies.id", ondelete="CASCADE"), nullable=False, index=True
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("family_groups.id", ondelete="CASCADE"), nullable=False, index=True
     )
     full_name: Mapped[str] = mapped_column(String(200), nullable=False)
     role: Mapped[str | None] = mapped_column(String(100), nullable=True)
@@ -48,7 +51,7 @@ class Employee(Base):
     # "other", and the family member whose residence sponsors this person's visa.
     relationship: Mapped[str | None] = mapped_column(String(32), nullable=True)
     sponsor_id: Mapped[uuid.UUID | None] = mapped_column(
-        Uuid, ForeignKey("employees.id", ondelete="SET NULL"), nullable=True
+        Uuid, ForeignKey("family_members.id", ondelete="SET NULL"), nullable=True
     )
     birth_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     # Phase 2 (P6). DC2 contact data, envelope-encrypted (ADR 0010; app/household/sensitive.py).
@@ -57,12 +60,16 @@ class Employee(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
 
 
-class EmployeeDocument(Base):
-    __tablename__ = "employee_documents"
+class Document(Base):
+    __tablename__ = "documents"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    employee_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid, ForeignKey("employees.id", ondelete="CASCADE"), nullable=False, index=True
+    # The household, kept on the row itself so RLS needs no join (ADR 0019).
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("family_groups.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    member_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("family_members.id", ondelete="CASCADE"), nullable=False, index=True
     )
     doc_type: Mapped[str] = mapped_column(String(32), nullable=False)  # passport | residence_visa | emirates_id
     # DC2 (ADR 0010): the number is stored only as AES-256-GCM ciphertext under the

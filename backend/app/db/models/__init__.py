@@ -1,4 +1,4 @@
-from app.db.models.compliance import AgentEvent, Company, ConversationMessage, Employee, EmployeeDocument
+from app.db.models.compliance import AgentEvent, FamilyGroup, ConversationMessage, FamilyMember, Document
 from app.db.models.device import Device
 from app.db.models.household import (
     Budget,
@@ -21,9 +21,9 @@ from app.db.models.user import User
 
 __all__ = [
     "AgentEvent",
-    "Company",
+    "FamilyGroup",
     "ConversationMessage",
-    "Employee",
-    "EmployeeDocument",
+    "FamilyMember",
+    "Document",
     "Budget", "CalendarEvent", "Consent", "Expense", "MemoryRecord", "ShoppingList", "ShoppingListItem", "Task",
     "Device", "DomainEvent", "IdempotencyKey", "Job", "Notification", "Schedule", "OAuthAccount", "Passkey", "PendingAction", "RefreshToken", "Reminder", "User", "WebAuthnChallenge"]

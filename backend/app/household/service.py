@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.compliance.rules import DOC_LABELS, RULES
 from app.compliance.service import UAE_TZ, Trace, get_company, list_employees_with_docs
 from app.core.time import as_aware_utc, utcnow
-from app.db.models.compliance import Company, Employee, EmployeeDocument
+from app.db.models.compliance import FamilyGroup, FamilyMember, Document
 from app.db.models.household import (
     Budget,
     CalendarEvent,
@@ -132,21 +132,21 @@ def log(db: AsyncSession, user_id: uuid.UUID, agent: str, kind: str, title: str,
 # --------------------------------------------------------------------------- lookups
 
 
-async def household_for(db: AsyncSession, user_id: uuid.UUID) -> Company | None:
+async def household_for(db: AsyncSession, user_id: uuid.UUID) -> FamilyGroup | None:
     return await get_company(db, user_id)
 
 
-async def members(db: AsyncSession, household_id: uuid.UUID) -> list[Employee]:
+async def members(db: AsyncSession, household_id: uuid.UUID) -> list[FamilyMember]:
     return list((await db.scalars(
-        select(Employee).where(Employee.company_id == household_id).order_by(Employee.full_name)
+        select(FamilyMember).where(FamilyMember.tenant_id == household_id).order_by(FamilyMember.full_name)
     )).all())
 
 
-async def member_in(db: AsyncSession, household_id: uuid.UUID, member_id: uuid.UUID | None) -> Employee | None:
+async def member_in(db: AsyncSession, household_id: uuid.UUID, member_id: uuid.UUID | None) -> FamilyMember | None:
     if member_id is None:
         return None
-    member = await db.get(Employee, member_id)
-    if member is None or member.company_id != household_id:
+    member = await db.get(FamilyMember, member_id)
+    if member is None or member.tenant_id != household_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Family member not found")
     return member
 
@@ -167,20 +167,20 @@ async def memory_consent(db: AsyncSession, user_id: uuid.UUID) -> Consent | None
 async def active_memories(db: AsyncSession, household_id: uuid.UUID, user_id: uuid.UUID, limit: int = 50) -> list[MemoryRecord]:
     return list((await db.scalars(
         select(MemoryRecord).where(
-            MemoryRecord.household_id == household_id,
+            MemoryRecord.tenant_id == household_id,
             MemoryRecord.owner_user_id == user_id,
             MemoryRecord.deleted_at.is_(None),
         ).order_by(MemoryRecord.created_at.desc()).limit(limit)
     )).all())
 
 
-async def default_shopping_list(db: AsyncSession, household: Company, user_id: uuid.UUID) -> ShoppingList:
+async def default_shopping_list(db: AsyncSession, household: FamilyGroup, user_id: uuid.UUID) -> ShoppingList:
     found = await db.scalar(
-        select(ShoppingList).where(ShoppingList.household_id == household.id, ShoppingList.deleted_at.is_(None))
+        select(ShoppingList).where(ShoppingList.tenant_id == household.id, ShoppingList.deleted_at.is_(None))
         .order_by(ShoppingList.created_at).limit(1)
     )
     if found is None:
-        found = ShoppingList(household_id=household.id, owner_user_id=user_id, name="Family groceries", visibility="household")
+        found = ShoppingList(tenant_id=household.id, owner_user_id=user_id, name="Family groceries", visibility="household")
         db.add(found)
         await db.flush()
     return found
@@ -200,7 +200,7 @@ def document_status(doc_type: str, days_left: int) -> str:
     return "ok"
 
 
-def document_out(doc: EmployeeDocument, member: Employee, today: date) -> dict:
+def document_out(doc: Document, member: FamilyMember, today: date) -> dict:
     days_left = (doc.expiry_date - today).days
     return {
         "id": str(doc.id),
@@ -229,7 +229,7 @@ def _monthly_equivalent(task: Task) -> Decimal:
     return (amount * factor).quantize(Decimal("0.01"))
 
 
-async def finance_summary(db: AsyncSession, household: Company, user_id: uuid.UUID, period: str) -> dict:
+async def finance_summary(db: AsyncSession, household: FamilyGroup, user_id: uuid.UUID, period: str) -> dict:
     """Monthly summary (workflow 5): totals by category, change against last
     month, largest items, budgets and subscriptions. Aggregates only."""
     start, end = month_bounds(period)
@@ -240,7 +240,7 @@ async def finance_summary(db: AsyncSession, household: Company, user_id: uuid.UU
     async def totals(a: date, b: date) -> dict[str, Decimal]:
         rows = (await db.execute(
             select(Expense.category, func.sum(Expense.amount)).where(
-                Expense.household_id == household.id, Expense.deleted_at.is_(None), visible,
+                Expense.tenant_id == household.id, Expense.deleted_at.is_(None), visible,
                 Expense.spent_on >= a, Expense.spent_on < b,
             ).group_by(Expense.category)
         )).all()
@@ -250,17 +250,17 @@ async def finance_summary(db: AsyncSession, household: Company, user_id: uuid.UU
     total, prev_total = sum(now.values(), Decimal(0)), sum(before.values(), Decimal(0))
     largest = (await db.scalars(
         select(Expense).where(
-            Expense.household_id == household.id, Expense.deleted_at.is_(None), visible,
+            Expense.tenant_id == household.id, Expense.deleted_at.is_(None), visible,
             Expense.spent_on >= start, Expense.spent_on < end,
         ).order_by(Expense.amount.desc()).limit(3)
     )).all()
     budgets = (await db.scalars(
-        select(Budget).where(Budget.household_id == household.id, Budget.owner_user_id == user_id, Budget.period == period)
+        select(Budget).where(Budget.tenant_id == household.id, Budget.owner_user_id == user_id, Budget.period == period)
         .order_by(Budget.category)
     )).all()
     subs = (await db.scalars(
         select(Task).where(
-            Task.household_id == household.id, Task.deleted_at.is_(None), Task.kind == "subscription",
+            Task.tenant_id == household.id, Task.deleted_at.is_(None), Task.kind == "subscription",
             Task.status == "open",
         )
     )).all()
@@ -310,7 +310,7 @@ def _at(value: datetime | date) -> str:
     return value.isoformat()
 
 
-async def calendar_view(db: AsyncSession, household: Company, user_id: uuid.UUID, start: date, end: date) -> list[dict]:
+async def calendar_view(db: AsyncSession, household: FamilyGroup, user_id: uuid.UUID, start: date, end: date) -> list[dict]:
     """The family calendar: SPIDY events, dated tasks, birthdays and document
     expiry dates between start and end (inclusive), in time order."""
     start_dt = as_aware_utc(datetime.combine(start, time.min, UAE_TZ))
@@ -320,7 +320,7 @@ async def calendar_view(db: AsyncSession, household: Company, user_id: uuid.UUID
 
     events = (await db.scalars(
         select(CalendarEvent).where(
-            CalendarEvent.household_id == household.id, CalendarEvent.deleted_at.is_(None),
+            CalendarEvent.tenant_id == household.id, CalendarEvent.deleted_at.is_(None),
             CalendarEvent.starts_at >= start_dt, CalendarEvent.starts_at < end_dt,
         )
     )).all()
@@ -332,7 +332,7 @@ async def calendar_view(db: AsyncSession, household: Company, user_id: uuid.UUID
 
     tasks = (await db.scalars(
         select(Task).where(
-            Task.household_id == household.id, Task.deleted_at.is_(None), Task.status == "open",
+            Task.tenant_id == household.id, Task.deleted_at.is_(None), Task.status == "open",
             Task.due_at.is_not(None), Task.due_at >= start_dt, Task.due_at < end_dt,
         )
     )).all()
@@ -408,7 +408,7 @@ async def build_export(db: AsyncSession, user_id: uuid.UUID) -> dict:
     ]
 
     async def all_of(model, *extra):
-        return (await db.scalars(select(model).where(model.household_id == hid, model.deleted_at.is_(None), *extra))).all()
+        return (await db.scalars(select(model).where(model.tenant_id == hid, model.deleted_at.is_(None), *extra))).all()
 
     data["tasks"] = [_row(t, ["id", "kind", "title", "notes", "due_at", "recurrence", "amount", "status", "visibility"])
                      for t in await all_of(Task)]
@@ -423,7 +423,7 @@ async def build_export(db: AsyncSession, user_id: uuid.UUID) -> dict:
     data["expenses"] = [_row(e, ["id", "amount", "currency", "category", "merchant", "spent_on", "payment_method_label",
                                  "recurring"]) for e in await all_of(Expense)]
     data["budgets"] = [_row(b, ["period", "category", "limit_amount", "currency"]) for b in (await db.scalars(
-        select(Budget).where(Budget.household_id == hid))).all()]
+        select(Budget).where(Budget.tenant_id == hid))).all()]
     data["memories"] = [_row(m, ["id", "kind", "content", "source", "visibility", "created_at"])
                         for m in await all_of(MemoryRecord, MemoryRecord.owner_user_id == user_id)]
     return data
@@ -434,12 +434,12 @@ async def build_export(db: AsyncSession, user_id: uuid.UUID) -> dict:
 _BIRTHDAYS = {"Omar Haddad": (1984, -40), "Lina Haddad": (1988, 120), "Adam Haddad": (2015, 6)}
 
 
-async def seed_personal_extras(db: AsyncSession, household: Company, user_id: uuid.UUID, today: date) -> bool:
+async def seed_personal_extras(db: AsyncSession, household: FamilyGroup, user_id: uuid.UUID, today: date) -> bool:
     """Adds synthetic tasks, lists, money and events to the synthetic demo
     household, once. Never touches a household that is not synthetic."""
     if not household.synthetic:
         return False
-    already = await db.scalar(select(Task.id).where(Task.household_id == household.id).limit(1))
+    already = await db.scalar(select(Task.id).where(Task.tenant_id == household.id).limit(1))
     if already is not None:
         return False
     people = {m.full_name: m for m in await members(db, household.id)}
@@ -458,7 +458,7 @@ async def seed_personal_extras(db: AsyncSession, household: Company, user_id: uu
     hid = household.id
 
     def task(kind: str, title: str, days: int | None, **kw) -> Task:
-        return Task(household_id=hid, created_by=user_id, kind=kind, title=title,
+        return Task(tenant_id=hid, created_by=user_id, kind=kind, title=title,
                     due_at=at(days) if days is not None else None, source="synthetic", **kw)
 
     db.add_all([
@@ -473,11 +473,11 @@ async def seed_personal_extras(db: AsyncSession, household: Company, user_id: uu
         task("task", "Book a passport photo for Adam", 0, priority=1),
         task("note", "Ask the landlord about the AC service before summer", None),
     ])
-    groceries = ShoppingList(household_id=hid, owner_user_id=user_id, name="Family groceries", visibility="household")
+    groceries = ShoppingList(tenant_id=hid, owner_user_id=user_id, name="Family groceries", visibility="household")
     db.add(groceries)
     await db.flush()
     for title, qty in (("Milk", "2 L"), ("Eggs", "12"), ("Arabic bread", "1 bag"), ("Dates", "500 g")):
-        db.add(ShoppingListItem(household_id=hid, list_id=groceries.id, title=title, quantity=qty, added_by=user_id))
+        db.add(ShoppingListItem(tenant_id=hid, list_id=groceries.id, title=title, quantity=qty, added_by=user_id))
 
     this_month = today.replace(day=1)
     last_month = (this_month - timedelta(days=1)).replace(day=1)
@@ -491,16 +491,16 @@ async def seed_personal_extras(db: AsyncSession, household: Company, user_id: uu
     ]
     for month_start, offset, category, merchant, amount in spends:
         day = min(month_start + timedelta(days=offset), today) if month_start == this_month else month_start + timedelta(days=offset)
-        db.add(Expense(household_id=hid, owner_user_id=user_id, amount=Decimal(amount), category=category,
+        db.add(Expense(tenant_id=hid, owner_user_id=user_id, amount=Decimal(amount), category=category,
                        merchant=merchant, spent_on=day, source="synthetic"))
     period = f"{today.year:04d}-{today.month:02d}"
     for category, limit in (("groceries", "2500"), ("dining", "800"), ("fuel", "600")):
-        db.add(Budget(household_id=hid, owner_user_id=user_id, period=period, category=category, limit_amount=Decimal(limit)))
+        db.add(Budget(tenant_id=hid, owner_user_id=user_id, period=period, category=category, limit_amount=Decimal(limit)))
     db.add_all([
-        CalendarEvent(household_id=hid, owner_user_id=user_id, title="Parent-teacher meeting", starts_at=at(3, 16),
+        CalendarEvent(tenant_id=hid, owner_user_id=user_id, title="Parent-teacher meeting", starts_at=at(3, 16),
                       ends_at=at(3, 17), location="School", visibility="household", source="synthetic",
                       member_ids=[str(m.id) for m in (adam, lina) if m]),
-        CalendarEvent(household_id=hid, owner_user_id=user_id, title="Dentist check-up", starts_at=at(9, 11),
+        CalendarEvent(tenant_id=hid, owner_user_id=user_id, title="Dentist check-up", starts_at=at(9, 11),
                       location="Clinic", visibility="private", source="synthetic",
                       member_ids=[str(lina.id)] if lina else []),
     ])

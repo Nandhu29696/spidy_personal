@@ -10,7 +10,7 @@ from sqlalchemy import select, text
 
 from app.core.config import Settings, check_data_key
 from app.db.base import Base
-from app.db.models.compliance import Company, EmployeeDocument
+from app.db.models.compliance import FamilyGroup, Document
 from app.security import fieldcrypt
 from tests.test_household import _owner
 
@@ -79,10 +79,10 @@ async def test_numbers_and_phones_are_encrypted_at_rest_but_shown_to_the_owner(c
     assert edited.json()["number"] == "X9990001" and edited.json()["number_last4"] == "0001"
 
     # The row holds ciphertext, a keyed hash and the last 4, and the household a wrapped key.
-    row = await db_session.get(EmployeeDocument, uuid.UUID(doc_id))
+    row = await db_session.get(Document, uuid.UUID(doc_id))
     await db_session.refresh(row)
     assert row.number_enc and b"X9990001" not in row.number_enc and len(row.number_hmac) == 32
-    household = await db_session.get(Company, uuid.UUID(me.hid))
+    household = await db_session.get(FamilyGroup, uuid.UUID(me.hid))
     assert household.dek_wrapped and household.dek_key_version == fieldcrypt.KEY_VERSION
 
     # A dump of every column of every table holds none of the plaintext values,
@@ -106,8 +106,8 @@ async def test_numbers_and_phones_are_encrypted_at_rest_but_shown_to_the_owner(c
 async def test_each_household_has_its_own_data_key(client: AsyncClient, db_session) -> None:
     a = await _owner(client, "crypt2@example.com")
     b = await _owner(client, "crypt3@example.com")
-    keys = (await db_session.scalars(select(Company.dek_wrapped).where(
-        Company.id.in_([uuid.UUID(a.hid), uuid.UUID(b.hid)])))).all()
+    keys = (await db_session.scalars(select(FamilyGroup.dek_wrapped).where(
+        FamilyGroup.id.in_([uuid.UUID(a.hid), uuid.UUID(b.hid)])))).all()
     assert len(set(keys)) == 2
     da = await fieldcrypt.household_dek(db_session, uuid.UUID(a.hid))
     db_session.info.pop("fieldcrypt.deks", None)

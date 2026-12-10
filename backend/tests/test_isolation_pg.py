@@ -46,19 +46,19 @@ pytestmark = pytest.mark.skipif(not (ADMIN_URL and APP_URL), reason="needs SPIDY
 
 BACKEND = Path(__file__).resolve().parents[1]
 # Tables RLS must protect, and the identity tables a later slice covers (auth role, §12.7).
-PROTECTED = {"companies", "employees", "employee_documents", "tasks", "calendar_events", "shopping_lists",
+PROTECTED = {"family_groups", "family_members", "documents", "tasks", "calendar_events", "shopping_lists",
              "shopping_list_items", "expenses", "budgets", "memory_records", "reminders", "pending_actions",
              "agent_events", "conversation_messages", "consents", "idempotency_keys",
              "jobs", "schedules", "domain_events", "notifications",
              "users", "devices", "refresh_tokens", "oauth_accounts", "passkeys",  # identity tables: ADR 0014
              "webauthn_challenges"}  # ADR 0016
 IDENTITY = {"alembic_version"}  # tables RLS does not cover; the identity tables joined PROTECTED in 0008
-HOUSEHOLD_COLUMN = {"employees": "company_id", "tasks": "household_id", "calendar_events": "household_id",
-                    "shopping_lists": "household_id", "shopping_list_items": "household_id",
-                    "expenses": "household_id", "budgets": "household_id", "memory_records": "household_id",
-                    "schedules": "tenant_id"}
+# Every household table keys the household as tenant_id since ADR 0019 (documents included).
+HOUSEHOLD_COLUMN = {t: "tenant_id" for t in ("family_members", "documents", "tasks", "calendar_events", "shopping_lists",
+                                             "shopping_list_items", "expenses", "budgets", "memory_records",
+                                             "schedules")}
 USER_COLUMN = {"reminders": "user_id", "pending_actions": "user_id", "agent_events": "user_id",
-               "conversation_messages": "user_id", "consents": "user_id", "companies": "owner_user_id",
+               "conversation_messages": "user_id", "consents": "user_id", "family_groups": "owner_user_id",
                "idempotency_keys": "user_id", "notifications": "user_id",
                "users": "id", "devices": "user_id", "refresh_tokens": "user_id", "passkeys": "user_id",
                "webauthn_challenges": "user_id"}
@@ -190,7 +190,7 @@ async def test_two_households_cannot_see_or_touch_each_other(pg) -> None:
             assert count > 0, table
 
         # DC2 at rest (ADR 0010): not even the admin role sees a plaintext number.
-        dump = (await conn.execute(text("SELECT string_agg(d::text, ' ') FROM employee_documents d"))).scalar()
+        dump = (await conn.execute(text("SELECT string_agg(d::text, ' ') FROM documents d"))).scalar()
         assert "DEMO-" not in dump and "\\x" in dump  # ciphertext only
 
     # ...but with no scope the app role sees nothing at all: RLS fails closed.
@@ -205,15 +205,15 @@ async def test_two_households_cannot_see_or_touch_each_other(pg) -> None:
         for table, column in USER_COLUMN.items():
             assert (await conn.execute(text(f"SELECT count(*) FROM {table} WHERE {column} = :u"), {"u": a_user})).scalar() == 0, table
         docs = (await conn.execute(text(
-            "SELECT count(*) FROM employee_documents d JOIN employees e ON e.id = d.employee_id"))).scalar()
-        own = (await conn.execute(text("SELECT count(*) FROM employees"))).scalar()
+            "SELECT count(*) FROM documents d JOIN family_members m ON m.id = d.member_id"))).scalar()
+        own = (await conn.execute(text("SELECT count(*) FROM family_members"))).scalar()
         assert docs > 0 and own > 0  # B still sees B's own rows
 
     # Scoped to B, a write into A's household is refused by WITH CHECK.
     with pytest.raises(Exception) as refused:
         async with _scoped(app_engine, b_user, b.hid) as conn:
             await conn.execute(text(
-                "INSERT INTO tasks (id, household_id, created_by, kind, title, recurrence, status, priority, visibility, source) "
+                "INSERT INTO tasks (id, tenant_id, created_by, kind, title, recurrence, status, priority, visibility, source) "
                 "VALUES (:id, :h, :u, 'task', 'cross-tenant', 'none', 'open', 0, 'private', 'app')"),
                 {"id": str(uuid.uuid4()), "h": a.hid, "u": b_user})
     assert "row-level security" in str(refused.value).lower()
@@ -373,7 +373,7 @@ async def test_identity_tables_show_only_your_own_rows(pg) -> None:
         async with conn.begin():
             await conn.execute(text("SELECT set_config('app.auth', 'on', true)"))
             assert (await conn.execute(text("SELECT count(*) FROM users"))).scalar() >= 3
-            assert (await conn.execute(text("SELECT count(*) FROM companies"))).scalar() == 0  # household data stays closed
+            assert (await conn.execute(text("SELECT count(*) FROM family_groups"))).scalar() == 0  # household data stays closed
 
 
 async def test_passkeys_work_under_rls(pg) -> None:

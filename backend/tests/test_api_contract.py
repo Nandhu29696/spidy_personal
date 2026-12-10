@@ -127,7 +127,7 @@ def test_code_mapping() -> None:
 # ---------------------------------------------------------------- Idempotency-Key
 
 async def _task_count(db_session, household_id: str) -> int:
-    return await db_session.scalar(select(func.count()).select_from(Task).where(Task.household_id == uuid.UUID(household_id)))
+    return await db_session.scalar(select(func.count()).select_from(Task).where(Task.tenant_id == uuid.UUID(household_id)))
 
 
 async def test_same_key_and_body_replays_without_running_again(client: AsyncClient, db_session) -> None:

@@ -23,7 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.time import utcnow
-from app.db.models.compliance import Company
+from app.db.models.compliance import FamilyGroup
 from app.db.models.household import RECURRENCES, Task
 from app.db.models.reminder import Reminder
 
@@ -33,12 +33,12 @@ async def create_reminder_task(
 ) -> Reminder:
     """One task in the user's household plus its alarm. Flushes; the caller commits."""
     household = await db.scalar(
-        select(Company).where(Company.owner_user_id == user_id).order_by(Company.created_at)
+        select(FamilyGroup).where(FamilyGroup.owner_user_id == user_id).order_by(FamilyGroup.created_at)
     )
     task_id = None
     if household is not None:
         task = Task(
-            household_id=household.id, created_by=user_id, kind="task", title=" ".join(title.split())[:300],
+            tenant_id=household.id, created_by=user_id, kind="task", title=" ".join(title.split())[:300],
             due_at=due_at, recurrence=recurrence if recurrence in RECURRENCES else "none",
             visibility="private", source="agent",
         )

@@ -16,7 +16,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.compliance import service
-from app.db.models.compliance import Company
+from app.db.models.compliance import FamilyGroup
 from app.db.models.idempotency import IdempotencyKey
 from app.db.models.jobs import Job, Notification
 
@@ -43,7 +43,7 @@ async def expiry_scan(db: AsyncSession, job: Job, now: datetime) -> dict:
     the same day, or the next day, adds nothing; a document that moves from
     `due` to `urgent` to `expired` gets one notification per stage; a renewed
     document (new expiry date) starts again."""
-    household = await db.get(Company, job.tenant_id)
+    household = await db.get(FamilyGroup, job.tenant_id)
     if household is None:
         return {"skipped": "household not found"}
     today = now.astimezone(service.UAE_TZ).date()

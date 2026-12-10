@@ -9,8 +9,8 @@ them to the open transaction. An `after_begin` listener applies them again at
 the start of every later transaction, because `set_config(..., true)` ends
 with each commit and request handlers commit more than once.
 
-Today a household's tenant id is the household's own id (`companies.id`), and
-membership is ownership (`companies.owner_user_id`). On SQLite (tests and the
+Today a household's tenant id is the household's own id (`family_groups.id`), and
+membership is ownership (`family_groups.owner_user_id`). On SQLite (tests and the
 local demo) this module does nothing: SQLite has no RLS, and the repository
 filters remain the first isolation layer.
 """
@@ -22,7 +22,7 @@ from sqlalchemy import event, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
-from app.db.models.compliance import Company
+from app.db.models.compliance import FamilyGroup
 
 _SET = text(
     "SELECT set_config('app.user_id', :user_id, true), set_config('app.tenant_id', :tenant_id, true), "
@@ -94,7 +94,7 @@ async def set_user_context(db: AsyncSession, user_id: uuid.UUID) -> uuid.UUID | 
     """Set the user, then the user's first household as the tenant. Returns the tenant id."""
     await set_context(db, user_id)
     tenant_id = await db.scalar(
-        select(Company.id).where(Company.owner_user_id == user_id).order_by(Company.created_at).limit(1)
+        select(FamilyGroup.id).where(FamilyGroup.owner_user_id == user_id).order_by(FamilyGroup.created_at).limit(1)
     )
     await set_context(db, user_id, tenant_id)
     return tenant_id

@@ -2,8 +2,9 @@
 
 Scans every string literal (including docstrings) in the modules that
 produce what the family sees or hears, or what the model and MCP clients
-read, and fails on Business words. Python identifiers such as the
-`Employee` table class are not strings and are renamed in Phase 1 (DIS-01).
+read, and fails on Business words. Python identifiers are not strings; the
+old `Employee` and `Company` table classes were renamed in Phase 1 (DIS-01,
+ADR 0019).
 Also checks the live JSON the app reads, so a renamed key cannot creep back.
 """
 

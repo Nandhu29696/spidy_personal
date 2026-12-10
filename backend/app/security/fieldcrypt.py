@@ -2,7 +2,7 @@
 
 - Each household has its own 256-bit **data key** (DEK). It is stored only
   wrapped (AES-256-GCM under the key-encryption key, KEK) in
-  `companies.dek_wrapped`, created on first use.
+  `family_groups.dek_wrapped`, created on first use.
 - A field value is AES-256-GCM ciphertext under the household's DEK. The
   associated data binds it to the household and the field name, so a value
   copied into another household or another column does not decrypt.
@@ -34,7 +34,7 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import check_data_key, get_settings
-from app.db.models.compliance import Company
+from app.db.models.compliance import FamilyGroup
 
 _VERSION = b"\x01"
 KEY_VERSION = "local-v1"
@@ -118,7 +118,7 @@ async def household_dek(db: AsyncSession, household_id: uuid.UUID) -> bytes:
     cache = db.info.setdefault("fieldcrypt.deks", {})
     if household_id in cache:
         return cache[household_id]
-    household = await db.get(Company, household_id)
+    household = await db.get(FamilyGroup, household_id)
     if household is None:
         raise LookupError("household not found")
     provider = key_provider()
