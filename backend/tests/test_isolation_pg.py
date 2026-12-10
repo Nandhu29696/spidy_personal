@@ -52,12 +52,13 @@ PROTECTED = {"family_groups", "family_members", "documents", "tasks", "calendar_
              "jobs", "schedules", "domain_events", "notifications",
              "users", "devices", "refresh_tokens", "oauth_accounts", "passkeys",  # identity tables: ADR 0014
              "webauthn_challenges",  # ADR 0016
-             "memberships"}  # ADR 0022
+             "memberships",  # ADR 0022
+             "invitations"}  # ADR 0024
 IDENTITY = {"alembic_version", "roles", "permissions", "role_permissions"}  # outside RLS: global, fixed rows (ADR 0022, 0023)
 # Every household table keys the household as tenant_id since ADR 0019 (documents included).
 HOUSEHOLD_COLUMN = {t: "tenant_id" for t in ("family_members", "documents", "tasks", "calendar_events", "shopping_lists",
                                              "shopping_list_items", "expenses", "budgets", "memory_records",
-                                             "schedules", "memberships")}
+                                             "schedules", "memberships", "invitations")}
 USER_COLUMN = {"reminders": "user_id", "pending_actions": "user_id", "agent_events": "user_id",
                "conversation_messages": "user_id", "consents": "user_id", "family_groups": "owner_user_id",
                "idempotency_keys": "user_id", "notifications": "user_id",
@@ -185,8 +186,8 @@ async def test_two_households_cannot_see_or_touch_each_other(pg) -> None:
     # The data exists (the admin role sees it)...
     async with admin.connect() as conn:
         for table, column in HOUSEHOLD_COLUMN.items():
-            if table in ("calendar_events", "budgets"):
-                continue  # not every table gets rows from the seed
+            if table in ("calendar_events", "budgets", "invitations"):
+                continue  # not every table gets rows from the seed (invitations: test_invitations_under_rls)
             count = (await conn.execute(text(f"SELECT count(*) FROM {table} WHERE {column} = :h"), {"h": a.hid})).scalar()
             assert count > 0, table
 
@@ -646,3 +647,55 @@ async def test_an_adult_member_under_rls(pg) -> None:
     async with admin.connect() as conn:
         assert (await conn.execute(text("SELECT name FROM family_groups WHERE id = :h"), {"h": a.hid})).scalar() != "taken"
     assert a_user != c_user
+
+
+async def test_invitations_under_rls(pg) -> None:
+    """ADR 0024: an owner invites (L4, passkey step-up) and another owner joins
+    through the link, all as the app role. Invitation rows exist only in their
+    household's scope; a tampered link opens nothing."""
+    from app.db.models.membership import Invitation
+    from app.household import invites
+    from tests.test_invitations import _invite
+    from tests.test_passkeys import SoftAuthenticator, _register
+
+    client, app_engine, admin = pg
+    a, b = await _owner(client, "inv-a"), await _owner(client, "inv-b")
+    a_user, b_user = await _user_id(a), await _user_id(b)
+    own_hid = b.hid
+    authn = SoftAuthenticator()
+    assert (await _register(a, authn)).status_code == 201
+    lina = next(m["id"] for m in (await a.get(a.h("/members"))).json() if m["full_name"] == "Lina Haddad")
+    token = await _invite(a, authn, "adult", lina)
+
+    async with _scoped(app_engine, a_user, a.hid) as conn:
+        assert (await conn.execute(text("SELECT count(*) FROM invitations"))).scalar() == 1
+    for scope in (own_hid, None):
+        async with _scoped(app_engine, b_user, scope) as conn:
+            assert (await conn.execute(text("SELECT count(*) FROM invitations"))).scalar() == 0
+    with pytest.raises(Exception) as refused:
+        async with _scoped(app_engine, b_user, own_hid) as conn:
+            await conn.execute(text(
+                "INSERT INTO invitations (id, tenant_id, role_id, status, expires_at) "
+                "SELECT :id, :h, id, 'pending', now() + interval '1 day' FROM roles WHERE code = 'owner'"),
+                {"id": str(uuid.uuid4()), "h": a.hid})
+    assert "row-level security" in str(refused.value).lower()
+
+    # The seal covers the household id: B's household with A's seal is refused.
+    inv_id, _ = invites.read_token(token)
+    other = invites.token_for(Invitation(id=inv_id, tenant_id=uuid.UUID(own_hid)))
+    assert (await b.get(f"/api/v1/invitations/{token[:22] + other[22:43] + token[43:]}")).status_code == 404
+
+    preview = (await b.get(f"/api/v1/invitations/{token}")).json()
+    assert preview["household_id"] == a.hid and preview["member"] == "Lina Haddad"
+    joined = await b.send("POST", f"/api/v1/invitations/{token}/accept")
+    assert joined.status_code == 200, joined.text
+    assert (await b.get("/api/v1/compliance/overview")).json()["household"]["id"] == own_hid  # its own, still
+    b.hid = a.hid
+    assert {d["member"] for d in (await b.get(b.h("/documents"))).json()} == {"Lina Haddad"}
+    assert (await b.get(b.h("/members"))).status_code == 403
+    async with admin.connect() as conn:
+        rows = (await conn.execute(text(
+            "SELECT r.code, m.status FROM memberships m JOIN roles r ON r.id = m.role_id "
+            "WHERE m.tenant_id = :h AND m.user_id = :u"), {"h": a.hid, "u": b_user})).all()
+        assert rows == [("adult", "active")]
+        assert (await conn.execute(text("SELECT status FROM invitations WHERE id = :i"), {"i": str(inv_id)})).scalar() == "accepted"

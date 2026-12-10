@@ -7,6 +7,7 @@ from app.auth.router import router as auth_router
 from app.compliance.router import router as compliance_router
 from app.devices.router import router as devices_router
 from app.household.aliases import router as household_aliases_router
+from app.household.invitations import router as invitations_router
 from app.household.router import router as household_router
 from app.notifications.router import router as notifications_router
 
@@ -19,4 +20,5 @@ api_router.include_router(actions_router)
 api_router.include_router(compliance_router)
 api_router.include_router(household_router)
 api_router.include_router(household_aliases_router)
+api_router.include_router(invitations_router)
 api_router.include_router(notifications_router)

@@ -211,3 +211,27 @@ export type NotificationStreamEvent =
   | { type: "unread"; data: { household_id: string; unread: number } }
   | { type: "notification"; data: AppNotification & { household_id: string } }
   | { type: "reset"; data: { household_id: string } };
+
+/** GET /households/{hid}/invitations (ADR 0024). `token` only while open. */
+export interface Invitation {
+  id: string;
+  role: "adult" | "viewer";
+  status: "pending" | "accepted" | "revoked" | "expired";
+  member_id: string | null;
+  member: string | null;
+  expires_at: string;
+  accepted_at: string | null;
+  created_at: string | null;
+  token: string | null;
+}
+
+/** GET /invitations/{token}: what the invitee is asked to join. */
+export interface InvitationPreview {
+  household_id: string;
+  household: string | null;
+  role: "adult" | "viewer";
+  member_id: string | null;
+  member: string | null;
+  expires_at: string;
+  synthetic: boolean;
+}

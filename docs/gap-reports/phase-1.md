@@ -2,13 +2,13 @@
 
 - **Date:** 10 Dec 2026
 - **Branch:** `phase-1-foundation`, branched from `phase-2-personal-mvp` (Phase 2 ran first, ADR 0007). Nothing has been pushed.
-- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI), ADR 0014 (identity-table RLS) ADR 0015 (the notification feed in the app) ADR 0016 (passkeys and L4 step-up), ADR 0017 (passkeys in the app, export at L4), ADR 0018 (the live notification feed over SSE) ADR 0019 (family tables and `tenant_id`), ADR 0020 (the separate sign-in role), ADR 0021 (the separate worker role), ADR 0022 (household roles and memberships) and ADR 0023 (role permissions). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
-- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16); 8, passkeys and L4 step-up, server side; 9, passkeys in the web app and data export at L4; 10, the live notification feed over SSE; 11, the family tables and `tenant_id` (DIS-01); 12, the separate sign-in role `spidy_personal_auth`; 13, the separate worker role `spidy_personal_worker`; 14, household roles and memberships; 15, role permissions on the household routes.
+- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI), ADR 0014 (identity-table RLS) ADR 0015 (the notification feed in the app) ADR 0016 (passkeys and L4 step-up), ADR 0017 (passkeys in the app, export at L4), ADR 0018 (the live notification feed over SSE) ADR 0019 (family tables and `tenant_id`), ADR 0020 (the separate sign-in role), ADR 0021 (the separate worker role), ADR 0022 (household roles and memberships), ADR 0023 (role permissions) and ADR 0024 (household invitations). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
+- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16); 8, passkeys and L4 step-up, server side; 9, passkeys in the web app and data export at L4; 10, the live notification feed over SSE; 11, the family tables and `tenant_id` (DIS-01); 12, the separate sign-in role `spidy_personal_auth`; 13, the separate worker role `spidy_personal_worker`; 14, household roles and memberships; 15, role permissions on the household routes; 16, household invitations at L4.
 - **Verdict:** Phase 1 is **not finished**. The phase gate ("Before any real user data", §25.5) needs:
 
 | Gate item | State |
 |---|---|
-| Isolation suite on PostgreSQL with RLS forced | **Passes** on a local PostgreSQL 17, as a NOBYPASSRLS app role (11 tests), now including the identity tables (ADR 0014) and the separate sign-in and worker roles (ADR 0020, ADR 0021) |
+| Isolation suite on PostgreSQL with RLS forced | **Passes** on a local PostgreSQL 17, as a NOBYPASSRLS app role (12 tests), now including the identity tables (ADR 0014) and the separate sign-in and worker roles (ADR 0020, ADR 0021) |
 | DC2 fields encrypted | **Done for numbers and phones**. Document numbers and member phones are envelope-encrypted, and a `pg_dump` holds no plaintext. Expiry dates stay plain, as in the blueprint's target table (§12.6). The key is a Render secret, not Key Vault |
 | Render retired | **No, by the user's decision** (10 Dec 2026). The gate stays open, so no real user data is allowed |
 
@@ -17,7 +17,7 @@
 Command: `python docs/scripts/trace_check.py`
 
 ```
-By status: Done 15, In progress 186, Built 63, Not started 88, Deferred 38, N/A 235
+By status: Done 15, In progress 189, Built 63, Not started 85, Deferred 38, N/A 235
 Missing: 0
 No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is justified.
 ```
@@ -26,7 +26,7 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 
 | Deliverable | Status | Evidence or blocker |
 |---|---|---|
-| Table renames, `tenant_id`, RLS forced; isolation suite on PostgreSQL | **In progress (RLS and renames done)** | Migrations `0004` and `0010`, `backend/app/db/tenancy.py`, `backend/tests/test_isolation_pg.py`, `backend/tests/test_schema_names.py`. Since slice 11 the household tables are `family_groups`, `family_members` and `documents`, and every household key is `tenant_id` (ADR 0019). Still to do: move tables into the `core`, `ai` and `personal` schemas with the engine and product migration branches (§12.10), The identity tables have RLS since slice 6, with an auth flag (ADR 0014). Since slice 12 sign-in can run as the separate `spidy_personal_auth` role with column grants (migration `0011`, ADR 0020); it is not yet turned on in the Render demo. Since slice 14 households are reached through `memberships` (migration `0013`, ADR 0022), with role permissions on every household route since slice 15 (migration `0014`, ADR 0023) |
+| Table renames, `tenant_id`, RLS forced; isolation suite on PostgreSQL | **In progress (RLS and renames done)** | Migrations `0004` and `0010`, `backend/app/db/tenancy.py`, `backend/tests/test_isolation_pg.py`, `backend/tests/test_schema_names.py`. Since slice 11 the household tables are `family_groups`, `family_members` and `documents`, and every household key is `tenant_id` (ADR 0019). Still to do: move tables into the `core`, `ai` and `personal` schemas with the engine and product migration branches (§12.10), The identity tables have RLS since slice 6, with an auth flag (ADR 0014). Since slice 12 sign-in can run as the separate `spidy_personal_auth` role with column grants (migration `0011`, ADR 0020); it is not yet turned on in the Render demo. Since slice 14 households are reached through `memberships` (migration `0013`, ADR 0022), with role permissions on every household route since slice 15 (migration `0014`, ADR 0023), and invitations since slice 16 (migration `0015`, ADR 0024) |
 | Field-level envelope encryption for DC2 | **In progress (numbers and phones done)** | `backend/app/security/fieldcrypt.py`, `backend/app/household/sensitive.py`, migration `0005`, `backend/tests/test_fieldcrypt.py` (ADR 0010). Still open: key backup and rotation procedure; whether dates must be encrypted too |
 | Problem Details errors, `Idempotency-Key`, tenant-scoped aliases | **In progress (server side done)** | `backend/app/core/problems.py`, `backend/app/core/idempotency.py`, migration `0006`, `backend/app/household/aliases.py`, `backend/tests/test_api_contract.py` (ADR 0011). Still open: the app sending `Idempotency-Key` and calling the new paths, `RateLimit-*` headers, cursor pagination, Redis caching of keys |
 | Transactional outbox, job table, worker, expiry scans | **In progress (bar met in tests)** | `backend/app/worker/` (runner, handlers, cron), `backend/app/core/outbox.py`, `backend/app/notifications/router.py`, migration `0007`, `backend/tests/test_worker.py`, PostgreSQL test with two workers (ADR 0012). The roadmap bar, "a job survives a worker restart; an expiry scan produces exactly one notification per due item", is tested. The app shows the feed since slice 7 (ADR 0015), live over SSE on web since slice 10 (ADR 0018). Since slice 13 the worker can run as its own role, `spidy_personal_worker` (migration `0012`, ADR 0021), not yet on in the Render demo. Still open: push, Redis fan-out for the stream, quiet hours and preferences, and a separate worker service |
@@ -34,7 +34,7 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 | Redis nonce cache, rate limits, idempotency across replicas | Not started | The `redis` client is installed; no Redis server here yet |
 | Model Gateway with the Stable `claude-haiku-5-5` fallback, budget caps, cost logging | **Blocked** | No Anthropic API key is configured. Budget caps and cost logging can be built without it |
 | Android Keystore key, biometric confirm key | **Blocked** | Needs the phone and an Expo dev build with a native module |
-| Passkeys for sign-in and L4 step-up | **In progress (server side done)** | `backend/app/auth/passkeys.py`, `backend/app/auth/passkey_router.py`, migration `0009`, `backend/tests/test_passkeys.py`, PostgreSQL test, and a real-Chrome check with the virtual authenticator (ADR 0016). The web app has the buttons and export is L4 since slice 9 (ADR 0017). Still open: native Android passkeys and origin, member removal and account deletion at L4, and the phone check |
+| Passkeys for sign-in and L4 step-up | **In progress (server side done)** | `backend/app/auth/passkeys.py`, `backend/app/auth/passkey_router.py`, migration `0009`, `backend/tests/test_passkeys.py`, PostgreSQL test, and a real-Chrome check with the virtual authenticator (ADR 0016). The web app has the buttons and export is L4 since slice 9 (ADR 0017). Household invitations are L4 with the step-up since slice 16 (ADR 0024). Still open: native Android passkeys and origin, member removal and account deletion at L4, and the phone check |
 | `spidy_engine` package shared with Business | **Blocked** | Needs the SPIDY Business repository |
 | Azure UAE North staging via Terraform | **Not planned** | The user decided to stay on Render and Neon (10 Dec 2026) |
 | Render and Neon retired | **Not planned** | Same decision. The gate item "Render retired" stays open, so no real user data |
@@ -85,6 +85,17 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 
   Each checks the household first. The old paths stay, and the app still uses them.
 - **App:** the client's `SpidyError` now keeps `code` and `trace_id`. It sends no keys yet.
+
+## What slice 16 changed
+
+- **Migration `0015`** (ADR 0024; §5.13.1 PM-13, §14.10): the `invitations` table (household, role, optional person record, pending, accepted or revoked, a 7-day expiry), with forced RLS by household.
+- **Inviting is L4.** `POST /households/{hid}/invitations` (owner only, `household.invite`) checks the offer and creates the `household_invite` proposal. Nothing exists until the owner approves it on a signed device with a passkey step-up. The tool is app-only; the model never sees it.
+- **The link holds no stored secret.** The token is the invitation and household ids sealed with an HMAC (a key derived from the JWT secret). The owner can copy it again while it is open, and it never enters the action result or the trace.
+- **The invitee:** `GET /invitations/{token}` previews it and `POST /invitations/{token}/accept` (device-signed) creates the active membership. The token is the only thing that puts a non-member's request in that household's scope, and only for these two steps.
+- **Limits:** adult or viewer only; one use; 7 days; one account per person record; 3 invited accounts per household (the Family plan, before billing exists). Cancelling is immediate. A removed member can be invited back.
+- **SPIDY never sends the link:** the owner copies it.
+- **App (More):** "Who can open this household" (choose the role and person, invite, approve with the passkey, copy or cancel links) and "Join a household" (paste a link or open `/?invite=…`, see what it grants, confirm).
+- **Not yet:** opening a joined household in the app, member removal at L4, notifying the owner on acceptance, the Android step-up.
 
 ## What slice 15 changed
 
@@ -282,6 +293,15 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 
 ## Tests as run on 10 Dec 2026
 
+- **After slice 16:**
+  - **Backend (SQLite):** 171 passed, 12 skipped (the 12 PostgreSQL tests). The new `tests/test_invitations.py` has 5 tests: the sealed token, the full invite and join flow, the refusals, inviting back a removed member, and a person record that cannot be taken twice.
+  - **PostgreSQL 17:** 12 passed. The new `test_invitations_under_rls` invites and joins as the app role, checks that another household cannot see or insert invitations, and that a seal moved onto another household's id is refused. `invitations` joined the forced-RLS list.
+  - **Migrations:**
+    - **SQLite:** the demo database at 0014 upgraded to 0015; downgrade, upgrade and `alembic check` are clean, and the foreign-key check is clean.
+    - **PostgreSQL, as the non-superuser owner:** RLS is on and forced, with the household policy; the downgrade drops the table, and re-upgrade and `alembic check` are clean.
+  - **Lint and types:** ruff is clean; `npx tsc --noEmit` passes.
+  - **Web check (headless Chrome, virtual authenticator, its own server on port 8002 and a fresh database):** 11 of 11 checks passed. An owner signed up, loaded the demo family, added a passkey, invited an adult linked to Lina and approved the L4 action with the passkey; the open link was listed with its expiry. A second account opened the link: the app opened on More with the invitation checked ("Join “The Haddad family (synthetic demo)” as an adult, linked to Lina Haddad?", labelled demo data), joined, and the address dropped the token. The same link again was refused. No page errors. The database showed an active adult membership linked to Lina, and the token appeared in no column.
+  - **Phone check:** not run.
 - **After slice 15:**
   - **Backend (SQLite):** 164 passed, 11 skipped. The 11 skipped are the PostgreSQL tests. `tests/test_memberships.py` now has 7 tests: the grants, an adult's limits, a viewer's limits, and the memberships that open nothing.
   - **PostgreSQL 17:** 11 passed. The new `test_an_adult_member_under_rls` covers the adult's limits through the API, and checks that the household row is readable in its scope but cannot be changed by the adult.

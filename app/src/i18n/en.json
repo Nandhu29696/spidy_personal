@@ -426,6 +426,53 @@
     "note": "Removing a person and their documents will need a stronger approval; it is not available yet.",
     "added": "Added {name}."
   },
+  "access": {
+    "title": "Who can open this household",
+    "note": "Invite someone who has their own SPIDY account. Inviting is L4: you approve it with your passkey, because they will see family records.",
+    "roleQ": "Their role",
+    "role": {
+      "adult": "Adult",
+      "viewer": "Viewer"
+    },
+    "roleHint": {
+      "adult": "Their own records, plus shared tasks, lists, calendar and spending. Linked to a person, they also see that person's documents.",
+      "viewer": "Only the chores and shopping lists assigned to them."
+    },
+    "whoQ": "Which person are they? (optional)",
+    "nobody": "Not listed",
+    "invite": "Invite",
+    "approveAbove": "Approve the invitation above with your passkey.",
+    "list": "Invitations",
+    "none": "No invitations yet.",
+    "status": {
+      "pending": "Open",
+      "accepted": "Accepted",
+      "revoked": "Cancelled",
+      "expired": "Expired"
+    },
+    "until": "open until {date}",
+    "acceptedOn": "accepted {date}",
+    "copy": "Copy link",
+    "copied": "Link copied. Send it to them yourself: SPIDY does not send it.",
+    "cancel": "Cancel invitation",
+    "cancelled": "Invitation cancelled.",
+    "limits": "A link works once, for 7 days. A household can have up to 3 invited accounts."
+  },
+  "join": {
+    "title": "Join a household",
+    "note": "Paste the invitation link or code someone sent you.",
+    "field": "Invitation link or code",
+    "check": "Check the invitation",
+    "confirm": "Join “{household}” as {role}?",
+    "confirmAs": "Join “{household}” as {role}, linked to {member}?",
+    "role": {
+      "adult": "an adult",
+      "viewer": "a viewer"
+    },
+    "synthetic": "Demo data",
+    "joined": "You joined “{household}”.",
+    "later": "Opening a shared household in this app comes in a later step."
+  },
   "privacy": {
     "consents": "Consents",
     "consentsNote": "Each switch is recorded with the date and can be changed at any time.",

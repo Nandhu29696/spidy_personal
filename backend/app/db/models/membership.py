@@ -8,10 +8,12 @@
 - `memberships`: who belongs to which household, in which role. A household's
   owner has an `active` `owner` membership from the moment it is created;
   migration 0013 gives every existing household one.
+- `invitations`: an owner-approved offer of a membership (ADR 0024). Accepting
+  one creates the invitee's `active` membership.
 
 RLS (migration 0013): a user reads their own memberships (to find their
 households before a household is in scope); everything else needs the
-household in scope.
+household in scope. Invitations (migration 0015) need the household in scope.
 """
 
 import uuid
@@ -143,3 +145,35 @@ class Membership(Base):
     invited_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+# Roles an owner may invite (ADR 0024): one owner per household, and staff are
+# never invited into a household.
+INVITABLE = ("adult", "viewer")
+INVITATION_STATUSES = ("pending", "accepted", "revoked")
+
+
+class Invitation(Base):
+    """An offer of a membership, created only by an owner-approved L4 action
+    (§5.13.1, PM-13; ADR 0024). No token is stored: the link is an HMAC of
+    the ids (app/household/invites.py). Expiry is `expires_at`, not a status."""
+
+    __tablename__ = "invitations"
+    __table_args__ = (
+        Index("ix_invitations__tenant_id", "tenant_id"),
+        CheckConstraint("status IN ('pending', 'accepted', 'revoked')", name="ck_invitations__status"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("family_groups.id", ondelete="CASCADE"), nullable=False)
+    role_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("roles.id"), nullable=False)
+    # The person record the invitee will be (their documents, their chores), if any.
+    member_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("family_members.id", ondelete="SET NULL"), nullable=True)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
+    invited_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    accepted_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

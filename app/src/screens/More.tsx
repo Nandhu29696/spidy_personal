@@ -1,13 +1,15 @@
 // P6 family members (roles, domestic worker, emergency contacts, birthdays),
+// household access (invite another account at L4, join with a link; ADR 0024),
 // P2 memory and privacy (consent per purpose, view / add / delete memories,
-// forget all at L3, export at L3), and settings. Honest about what is not
+// forget all at L3, export at L4), and settings. Honest about what is not
 // built yet.
-import React, { useState } from "react";
+import * as Clipboard from "expo-clipboard";
+import React, { useEffect, useState } from "react";
 import { Platform, Pressable, Switch, View } from "react-native";
 
 import { useI18n } from "../i18n";
 import { isPasskeyCancel, passkeysAvailable } from "../lib";
-import type { ConsentState, FamilyMember, Memory, PendingAction, SpidyClient } from "../lib";
+import type { ConsentState, FamilyMember, Invitation, InvitationPreview, Memory, PendingAction, SpidyClient } from "../lib";
 import { Avatar, Button, Card, Chip, Icon, styles, T, Tag, useTheme } from "../ui";
 import { ConfirmInline, Empty, ErrorLine, Field, Row, Screen, useLoad, useToast, useUndo, useWide } from "./kit";
 import { Approvals, Desk } from "./Shell";
@@ -86,6 +88,184 @@ function Members({ client, hid, changes }: { client: SpidyClient; hid: string; c
         <Button icon="person-add" label={tr("members.addButton")} disabled={!name.trim()} onPress={() => setConfirming(true)} />
       )}
       <T size={12} muted>{tr("members.note")}</T>
+      <ErrorLine text={error} />
+    </Card>
+  );
+}
+
+/** The invitation in the web address (`?invite=`), if the app was opened from a link. */
+export function inviteFromUrl(): string {
+  if (Platform.OS !== "web" || typeof window === "undefined") return "";
+  return new URLSearchParams(window.location.search).get("invite") ?? "";
+}
+
+/** A pasted link or a bare code, as the token. */
+function tokenOf(text: string): string {
+  const m = text.match(/[?&]invite=([A-Za-z0-9_-]+)/);
+  return (m ? m[1] : text.trim()).replace(/[^A-Za-z0-9_-]/g, "");
+}
+
+function inviteLink(token: string): string {
+  return Platform.OS === "web" && typeof window !== "undefined" ? `${window.location.origin}/?invite=${token}` : token;
+}
+
+/** Owner: invite another account (L4, approved with a passkey) and manage the links (ADR 0024). */
+function HouseholdAccess({ client, hid, desk }: { client: SpidyClient; hid: string; desk: Desk }) {
+  const t = useTheme();
+  const { t: tr, date } = useI18n();
+  const toast = useToast();
+  const invitations = useLoad(() => client.get<Invitation[]>(`/households/${hid}/invitations`), [client, hid, desk.changes]);
+  const members = useLoad(() => client.get<FamilyMember[]>(`/households/${hid}/members`), [client, hid, desk.changes]);
+  const [role, setRole] = useState<"adult" | "viewer">("adult");
+  const [memberId, setMemberId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const people = (members.data ?? []).filter((m) => m.relationship !== "self");
+  const rows = invitations.data ?? [];
+
+  const invite = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await client.send("POST", `/households/${hid}/invitations`, { role, member_id: memberId });
+      await desk.loadActions();
+      toast({ text: tr("access.approveAbove") });
+    } catch (e: any) {
+      setError(e?.message ?? tr("plan.failed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const copy = async (token: string) => {
+    await Clipboard.setStringAsync(inviteLink(token));
+    toast({ text: tr("access.copied") });
+  };
+  const cancel = async (inv: Invitation) => {
+    setError(null);
+    try {
+      await client.send("DELETE", `/households/${hid}/invitations/${inv.id}`);
+      invitations.reload();
+      toast({ text: tr("access.cancelled") });
+    } catch (e: any) {
+      setError(e?.message ?? tr("plan.failed"));
+    }
+  };
+  const statusColor = { pending: t.accent, accepted: t.ok, revoked: t.muted, expired: t.due };
+
+  return (
+    <Card title={tr("access.title")} icon="group-add">
+      <T size={13} muted>{tr("access.note")}</T>
+      <T w={700} size={12} muted label>{tr("access.roleQ")}</T>
+      <View style={styles.wrap}>
+        {(["adult", "viewer"] as const).map((r) => <Chip key={r} label={tr(`access.role.${r}`)} selected={role === r} onPress={() => setRole(r)} />)}
+      </View>
+      <T size={12} muted>{tr(`access.roleHint.${role}`)}</T>
+      <T w={700} size={12} muted label>{tr("access.whoQ")}</T>
+      <View style={styles.wrap}>
+        <Chip label={tr("access.nobody")} selected={!memberId} onPress={() => setMemberId(null)} />
+        {people.map((m) => <Chip key={m.id} label={m.full_name} selected={memberId === m.id} onPress={() => setMemberId(m.id)} />)}
+      </View>
+      <Button icon="person-add" label={tr("access.invite")} busy={busy} onPress={invite} />
+      <ErrorLine text={error ?? invitations.error} />
+      <T w={700} size={12} muted label style={{ marginTop: 4 }}>{tr("access.list")}</T>
+      {!invitations.loading && !rows.length ? <T size={13} muted>{tr("access.none")}</T> : null}
+      <View>
+        {rows.map((inv, k) => (
+          <View key={inv.id} style={{ gap: 8, paddingVertical: 10, borderTopWidth: k ? 1 : 0, borderTopColor: t.line }}>
+            <View style={[styles.row, { gap: 10 }]}>
+              <Icon name={inv.role === "adult" ? "person" : "visibility"} size={19} color={t.violet} />
+              <View style={{ flex: 1 }}>
+                <T w={700} size={14}>{inv.member ?? tr(`access.role.${inv.role}`)}</T>
+                <T size={12} muted>
+                  {[tr(`access.role.${inv.role}`),
+                    inv.status === "pending" ? tr("access.until", { date: date(inv.expires_at, false) }) : null,
+                    inv.accepted_at ? tr("access.acceptedOn", { date: date(inv.accepted_at, false) }) : null]
+                    .filter(Boolean).join(" · ")}
+                </T>
+              </View>
+              <Tag label={tr(`access.status.${inv.status}`)} color={statusColor[inv.status]} />
+            </View>
+            {inv.token ? (
+              <>
+                <T size={12} muted mono selectable numberOfLines={1} style={{ writingDirection: "ltr" }}>{inviteLink(inv.token)}</T>
+                <View style={styles.wrap}>
+                  <Button small icon="content-copy" label={tr("access.copy")} onPress={() => copy(inv.token!)} />
+                  <Button small kind="ghost" icon="link-off" label={tr("access.cancel")} onPress={() => cancel(inv)} />
+                </View>
+              </>
+            ) : null}
+          </View>
+        ))}
+      </View>
+      <T size={12} muted>{tr("access.limits")}</T>
+    </Card>
+  );
+}
+
+/** Anyone signed in: open an invitation link, see what it grants, and join (ADR 0024). */
+function JoinHousehold({ client }: { client: SpidyClient }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const toast = useToast();
+  const [code, setCode] = useState(inviteFromUrl);
+  const [preview, setPreview] = useState<InvitationPreview | null>(null);
+  const [joined, setJoined] = useState<InvitationPreview | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const check = async (text = code) => {
+    const token = tokenOf(text);
+    if (!token) return;
+    setError(null);
+    setPreview(null);
+    try {
+      setPreview(await client.get<InvitationPreview>(`/invitations/${token}`));
+    } catch (e: any) {
+      setError(e?.message ?? tr("plan.failed"));
+    }
+  };
+  useEffect(() => {
+    if (code) check(code);  // opened from a link: show what it is straight away
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const join = async () => {
+    if (!preview) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await client.send("POST", `/invitations/${tokenOf(code)}/accept`);
+      setJoined(preview);
+      setPreview(null);
+      setCode("");
+      if (Platform.OS === "web" && typeof window !== "undefined" && inviteFromUrl()) {
+        window.history.replaceState(null, "", window.location.pathname);
+      }
+      toast({ text: tr("join.joined", { household: preview.household ?? "" }) });
+    } catch (e: any) {
+      setError(e?.message ?? tr("plan.failed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const ask = preview
+    ? tr(preview.member ? "join.confirmAs" : "join.confirm", {
+      household: preview.household ?? "", role: tr(`join.role.${preview.role}`), member: preview.member ?? "",
+    })
+    : "";
+
+  return (
+    <Card title={tr("join.title")} icon="login">
+      <T size={13} muted>{tr("join.note")}</T>
+      <Field label={tr("join.field")} value={code} onChange={(v) => { setCode(v); setPreview(null); }} ltr onSubmit={() => check()} />
+      {preview ? (
+        <>
+          {preview.synthetic ? <Tag label={tr("join.synthetic")} color={t.due} /> : null}
+          <ConfirmInline busy={busy} text={ask} onConfirm={join} onCancel={() => setPreview(null)} />
+        </>
+      ) : (
+        <Button small kind="ghost" icon="search" label={tr("join.check")} disabled={!tokenOf(code)} onPress={() => check()} />
+      )}
+      {joined ? <T size={13} color={t.ok}>{tr("join.joined", { household: joined.household ?? "" })} {tr("join.later")}</T> : null}
       <ErrorLine text={error} />
     </Card>
   );
@@ -303,14 +483,20 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut }: {
   return (
     <Screen title={tr("more.title")} subtitle={tr("more.subtitle")}>
       <Approvals desk={desk} deviceNote={deviceNote} />
-      {!hid ? <Empty icon="family-restroom" text={tr("family.empty")} /> : wide ? (
+      {!hid ? <><Empty icon="family-restroom" text={tr("family.empty")} /><JoinHousehold client={client} /></> : wide ? (
         <View style={{ flexDirection: "row", gap: 20, alignItems: "flex-start" }}>
           <View style={{ flex: 1, gap: 16 }}><Members client={client} hid={hid} changes={desk.changes} />{settings}<Passkeys client={client} /></View>
-          <View style={{ flex: 1, gap: 16 }}><Privacy client={client} hid={hid} desk={desk} /></View>
+          <View style={{ flex: 1, gap: 16 }}>
+            <HouseholdAccess client={client} hid={hid} desk={desk} />
+            <JoinHousehold client={client} />
+            <Privacy client={client} hid={hid} desk={desk} />
+          </View>
         </View>
       ) : (
         <>
           <Members client={client} hid={hid} changes={desk.changes} />
+          <HouseholdAccess client={client} hid={hid} desk={desk} />
+          <JoinHousehold client={client} />
           <Privacy client={client} hid={hid} desk={desk} />
           {settings}
           <Passkeys client={client} />

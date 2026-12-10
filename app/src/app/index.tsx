@@ -13,7 +13,7 @@ import { canListen, listenOnce, speak } from "../home/voice";
 import { ChatScreen } from "../screens/Chat";
 import { Bell, BellProvider, Empty, money, Row, ToastHost, useLoad, useWide } from "../screens/kit";
 import { MoneyScreen } from "../screens/Money";
-import { MoreScreen } from "../screens/More";
+import { inviteFromUrl, MoreScreen } from "../screens/More";
 import { NotificationsPanel, useInbox } from "../screens/Notifications";
 import { PlanScreen } from "../screens/Plan";
 import { Desk, Shell, Tab } from "../screens/Shell";
@@ -46,7 +46,8 @@ function SignedIn() {
   const { client, signOut } = useSession();
   const { t: tr } = useI18n();
   const desk = useDesk(client);
-  const [tab, setTab] = useState<Tab>("home");
+  // Opened from an invitation link (ADR 0024): start where it can be accepted.
+  const [tab, setTab] = useState<Tab>(() => (inviteFromUrl() ? "more" : "home"));
   const deviceNote = client.keyIsHardwareBacked ? undefined : tr("approval.softKey");
   const props = { client, desk, deviceNote };
   // Screen 16: full screen on phones (the tab underneath stays mounted, so

@@ -32,6 +32,9 @@ from app.db.models.household import (
     ShoppingListItem,
     Task,
 )
+from app.db.membership import access_for
+from app.db.tenancy import set_context
+from app.household import invites
 from app.household import service as hs
 from app.household.alarms import sync_alarms
 from app.tools.base import Proposal, SimpleToolSpec, ToolContext, ToolResult
@@ -716,8 +719,71 @@ DATA_EXPORT_TOOL = SimpleToolSpec(
     exposed_to_model=False,
 )
 
+async def _invite_scope(args: dict, context: ToolContext, db: AsyncSession) -> uuid.UUID | None:
+    """The household in the args, put in scope, if this user may invite into it."""
+    try:
+        household_id = uuid.UUID(str(args.get("household_id")))
+    except ValueError:
+        return None
+    access = await access_for(db, context.user_id, household_id)
+    if access is None or not access.can("household.invite"):
+        return None
+    await set_context(db, context.user_id, household_id)
+    return household_id
+
+
+def _member_arg(args: dict) -> uuid.UUID | None:
+    return uuid.UUID(str(args["member_id"])) if args.get("member_id") else None
+
+
+async def _prepare_invite(args: dict, context: ToolContext, db: AsyncSession) -> Proposal:
+    household_id = await _invite_scope(args, context, db)
+    if household_id is None:
+        return Proposal(args=None, error={"error": "no_household"})
+    role = args.get("role")
+    try:
+        member = await invites.check_offer(db, household_id, role, _member_arg(args))
+    except invites.InviteError as e:
+        return Proposal(args=None, error={"error": e.code, "message": e.message})
+    household = await db.get(FamilyGroup, household_id)
+    return Proposal(args={"household_id": str(household_id), "role": role, "member_id": str(member.id) if member else None},
+                    summary=invites.describe(role, member, household))
+
+
+async def _invite(args: dict, context: ToolContext, db: AsyncSession) -> ToolResult:
+    household_id = await _invite_scope(args, context, db)
+    if household_id is None:
+        return _fail("no_household", "You can no longer invite into that household.")
+    try:
+        invitation = await invites.create(db, household_id=household_id, role=args["role"],
+                                          member_id=_member_arg(args), invited_by=context.user_id)
+    except invites.InviteError as e:
+        return _fail(e.code, e.message)
+    data = {"invitation_id": str(invitation.id), "role": args["role"],
+            "expires_at": as_aware_utc(invitation.expires_at).isoformat()}
+    await db.commit()
+    return ToolResult(ok=True, data=data,
+                      spoken_hint="The invitation is ready. Copy its link in More, under Who can open this household: it works once, for 7 days.")
+
+
+HOUSEHOLD_INVITE_TOOL = SimpleToolSpec(
+    tool_id="household_invite",
+    description="Invite another account into the household (app only).",
+    input_schema={"type": "object", "properties": {"household_id": {"type": "string"}, "role": {"type": "string"},
+                                                   "member_id": {"type": "string"}},
+                  "required": ["household_id", "role"]},
+    # L4 (§5.13.1, PM-13): it exposes official-document data, so the owner
+    # approves it on a signed device with a passkey step-up (ADR 0024).
+    risk_level=4,
+    handler=_invite,
+    agent="guardian",
+    prepare=_prepare_invite,
+    approval_ttl_seconds=300,
+    exposed_to_model=False,
+)
+
 AGENT_TOOLS = (
     TASK_CREATE_TOOL, TASK_LIST_TOOL, TASK_COMPLETE_TOOL, SHOPPING_ADD_TOOL, SHOPPING_LIST_TOOL,
     CALENDAR_ADD_TOOL, CALENDAR_LIST_TOOL, EXPENSE_ADD_TOOL, FINANCE_SUMMARY_TOOL, MEMORY_SAVE_TOOL,
 )
-APP_ONLY_TOOLS = (DOCUMENT_DELETE_TOOL, MEMORY_FORGET_ALL_TOOL, DATA_EXPORT_TOOL)
+APP_ONLY_TOOLS = (DOCUMENT_DELETE_TOOL, MEMORY_FORGET_ALL_TOOL, DATA_EXPORT_TOOL, HOUSEHOLD_INVITE_TOOL)
