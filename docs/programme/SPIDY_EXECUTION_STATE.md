@@ -1,0 +1,44 @@
+# SPIDY Personal: execution state
+
+This is the running state of the engineering run. It is updated after each slice, so that work can resume after a break.
+
+## Now
+
+| | |
+|---|---|
+| Date | 10 Dec 2026 |
+| Branch | `phase-1-foundation` at `34613a1`, with the planning documents committed after it. Nothing is pushed |
+| Stage | Planning done; engineering execution not yet started |
+| Next slice | W29: `SPIDY_DATA_KEY` backup and rotation |
+| Waiting on you | Voice decisions D-V1, D-V2 and D-V3; the items in `SPIDY_BLOCKERS_AND_PENDING_ITEMS.md` |
+
+## Done in this run
+
+| Step | Result |
+|---|---|
+| Audit | `docs/programme/SPIDY_PROJECT_AUDIT.md` |
+| Plan | `docs/programme/SPIDY_IMPLEMENTATION_PLAN.md` |
+| Blockers | `docs/programme/SPIDY_BLOCKERS_AND_PENDING_ITEMS.md` |
+| Voice planning | `docs/voice/`: the architecture, API specification, database design, roadmap and testing strategy |
+| Tracker | `SPIDY_PERSONAL_PROJECT_TRACKER_UPDATED.xlsx` in the repo root. Untracked, like the original; the original is unchanged |
+
+## Still to produce at the end of the run
+
+These deliverables are written once the slices they describe are built, so that they report facts:
+- `SPIDY_ARCHITECTURE.md`
+- `TECHNICAL_DECISIONS.md` (an index of ADRs 0001 onwards)
+- `SPIDY_TEST_REPORT.md`
+- `SPIDY_DEPLOYMENT_GUIDE.md`
+- `SPIDY_RELEASE_NOTES.md`
+
+## Slice log
+
+| Slice | Item | Commit | Tests | Web check | Notes |
+|---|---|---|---|---|---|
+| 16 | W32 (part): invitations | 34613a1 | 171 passed / 12 skipped; PostgreSQL 12 passed | 11/11 | Last slice before this run |
+
+## Local environment notes for resuming
+
+- **Local PostgreSQL 17:** the cluster is at `D:/spidy-pg/data`, port 55432. Start it with `"C:/Program Files/PostgreSQL/17/bin/pg_ctl.exe" -D D:/spidy-pg/data -l D:/spidy-pg/server.log start`. The test URLs are in `runapp.txt`.
+- **Your servers:** port 8001 (backend) and port 8081 (Expo) are yours; Claude uses port 8002 for web checks. Port 8010 belongs to another project.
+- **Your dev database** `backend/spidy_personal_dev.db` is at revision 0014. Run `alembic upgrade head` to reach 0015 (invitations).
