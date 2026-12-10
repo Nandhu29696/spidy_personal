@@ -93,7 +93,9 @@ export function ReadinessRing({ r, size = 112 }: { r: Readiness; size?: number }
     <View style={{ width: size, height: size }}
       accessible accessibilityLabel={`${toRenew} ${tr("readiness.toRenew")} ${tr("readiness.of", { n: r.total })}`}>
       <Svg width={size} height={size} viewBox="0 0 112 112">
-        <G rotation={-90} origin="56, 56">
+        {/* An SVG transform string: on web, rotation/origin props become an invalid
+            transform-origin DOM attribute. Start the ring at 12 o'clock. */}
+        <G transform="rotate(-90 56 56)">
           <Circle cx="56" cy="56" r={radius} fill="none" stroke={t.raised} strokeWidth={12} />
           {parts.map((p, i) => {
             const len = Math.max((C * p.n) / Math.max(r.total, 1) - gap, 1);
