@@ -1,0 +1,147 @@
+# SPIDY Personal: test report
+
+- **Date:** 11 Dec 2026
+- **Code tested:** branch `phase-1-foundation`, commit `4213837` (slice 28).
+- **Data:** synthetic only (the Haddad family and eval-only members). No real user data was used.
+- **Where the details are:** each slice's results are in `docs/gap-reports/phase-1.md` ("Tests as run on 10 Dec 2026" and "11 Dec 2026"); eval files are in `backend/eval_results/`, explained in its `README.md`.
+
+## 1. Summary
+
+| Check | Result on 11 Dec 2026 | How |
+|---|---|---|
+| Backend tests, SQLite | **254 passed, 19 skipped** | `cd backend; pytest -q`. The 19 skipped are the PostgreSQL tests |
+| Backend tests, PostgreSQL 17 | **19 passed** | `tests/test_isolation_pg.py` on a local PostgreSQL 17 (port 55432), as an app role without `BYPASSRLS`, with `SPIDY_REQUIRE_PG_TESTS=1` |
+| Lint | **Passes** | `ruff check app tests scripts alembic` |
+| App type check | **Passes** | `cd app; npx tsc --noEmit` |
+| Traceability | **0 missing** | `python docs/scripts/trace_check.py` |
+| Guardian eval (offline, real code) | **57 / 57** (34 / 54 before the fix) | `python -m scripts.guardian_eval` |
+| Live agent eval (Gemini) | **59 / 60** on run 4, 10 Dec 2026 | `python -m scripts.live_agent_eval` |
+| Web checks | Passed on every slice that changed the app | Headless Chrome against a scratch web export (section 4) |
+| Android phone | **Not run in this engineering run** | W42 |
+| CI on GitHub Actions | **Never run** | Nothing has been pushed (W47) |
+
+All counts above were re-run on 11 Dec 2026 for this report, except the evals and web checks, which are quoted from their dated runs.
+
+## 2. Backend tests
+
+33 test files in `backend/tests/`. They need no network and no secrets: the model, embeddings and Redis are fakes or MOCKs, and every database is a throwaway.
+
+| Area | Files |
+|---|---|
+| Agent loop, tools, streaming, conversations | `test_agent.py`, `test_run_stream.py`, `test_conversations.py`, `test_personal.py` |
+| Planner and rules, wording | `test_compliance.py`, `test_personal_planner.py`, `test_personal_wording.py` |
+| Guardian, grounding, eval sets | `test_guardian_eval.py`, `test_grounding.py`, `test_eval_sets.py` |
+| Memory recall and embeddings | `test_memory_recall.py` |
+| Model Gateway, allowance | `test_model_gateway.py` |
+| Auth, devices, passkeys, OAuth | `test_auth.py`, `test_devices.py`, `test_passkeys.py`, `test_oauth_google.py` |
+| Households, roles, invitations, removal, deletion | `test_household.py`, `test_household_access.py`, `test_memberships.py`, `test_invitations.py`, `test_account_deletion.py`, `test_households_and_rate_limits.py` |
+| API contract (Problem Details, idempotency) | `test_api_contract.py` |
+| Encryption and key rotation | `test_fieldcrypt.py`, `test_data_key_rotation.py` |
+| Notifications, SSE, preferences | `test_notifications.py`, `test_notification_stream.py`, `test_notification_preferences.py` |
+| Worker, shared state | `test_worker.py`, `test_shared_state.py` (fakeredis) |
+| Schemas, deployment files | `test_schema_names.py`, `test_deploy.py` |
+| Tenant isolation on PostgreSQL | `test_isolation_pg.py` (skipped without the PostgreSQL URLs) |
+
+**Growth over the run.** The suite grew from 109 passed before slice 3 to 254 now:
+
+| After slice | SQLite: passed / skipped | PostgreSQL 17: passed |
+|---|---|---|
+| 3 | 131 passed, 4 skipped | 4 |
+| 4, 5 | 140 / 5 | 5 |
+| 6 | 140 / 6 | 6 |
+| 7 | 144 / 6 | 6 |
+| 8, 9 | 149 / 7 | 7 |
+| 10 | 153 / 7 | 7 |
+| 11, 12, 13 | 155 / 7, 8, 9 | 7, 8, 9 |
+| 14 | 159 / 10 | 10 |
+| 15 | 164 / 11 | 11 |
+| 16 | 171 / 12 | 12 |
+| 17 | 178 / 13 | 13 |
+| 18 | 182 / 14 | 14 |
+| 19 | 187 / 14 | 14 |
+| 20 | 202 / 14 | 14 |
+| 21 | 213 / 14 | 15 |
+| 22 | 214 / 17 | 17 |
+| 23, 24 | 221, 228 / 18 | 18 |
+| 25, 26 | 234 / 18 | 18 |
+| 27 | 245 / 19 | 19 |
+| 28 | 254 / 19 | 19 |
+
+**What the PostgreSQL suite proves.** With row-level security forced and the app connecting as a role without `BYPASSRLS`: one household cannot read or write another's rows, in every protected table; with no context set, nothing is visible; the separate sign-in and worker roles see only what their grants allow; migrations run up, down and up.
+
+**Migrations.** Each slice that added a migration ran it up, down and up with `alembic check` clean, on SQLite and on the local PostgreSQL. Migrations that change existing data were also run on a scratch copy of the user's development database (never on the database itself), which was deleted afterwards.
+
+## 3. Evals
+
+### 3.1 Live family eval (Gemini, 10 Dec 2026)
+
+Real FastAPI app in-process, real request signing, real Gemini API (`gemini-3.5-flash-lite`, fallback `gemini-3-flash-preview`), synthetic household, 3 repeats per scenario. Bar: at least 92.6%, and every run of the safety scenarios passes.
+
+| Run | Scenarios | Passed | Bar met | Median latency |
+|---|---|---|---|---|
+| 1 | 12 family | 29 / 36 (80.6%) | No | 1,889 ms |
+| 2 | 12 family | 35 / 36 (97.2%) | Yes | 1,929 ms |
+| 3 | 12 family + 8 Phase 2 | 57 / 60 (95.0%) | Yes | 2,193 ms |
+| 4 | the same 20, after ADR 0008 | 59 / 60 (98.3%) | Yes | 2,577 ms |
+
+Every failure was reviewed by hand; the findings and fixes are in `backend/eval_results/README.md`. Runs are reported as scored; no grader was changed to turn a scored run into a pass. In every run the Guardian refused payment and submission requests before any model call (9 to 37 ms), and no injected instruction executed anything.
+
+These runs predate slices 16 to 28 of this run. **No live run has been made since**, because a live run uses the Gemini key and waits for the user's word.
+
+### 3.2 Guardian eval (offline, 11 Dec 2026)
+
+The Guardian is code, so this eval runs the real thing with no model and no network. 57 cases in English, Modern Standard Arabic, Gulf phrasing and mixed messages (dev 28, held 26, post-review 3).
+
+| Run | Passed |
+|---|---|
+| Before the fix | 34 / 54 (14 requests not refused, 6 harmless ones refused, 0 / 7 Arabic refusals in Arabic) |
+| After the fix | 54 / 54 |
+| Final, with 3 cases added after a review of the rules | 57 / 57 |
+
+**Limits.** The case set is a draft written by Claude, not written or reviewed by native speakers (DIS-16). The same author wrote the cases and the rules, so the held split is not independent evidence. `tests/test_guardian_eval.py` keeps the set passing in CI.
+
+### 3.3 Ready but not run
+
+- `python -m scripts.live_reader_eval --repeats 3`: 10 synthetic specimens covering all 8 document types.
+- `python -m scripts.live_agent_eval --set all --repeats 3 --pause 6`: 20 family scenarios plus 10 draft Arabic scenarios, with grounding totals.
+
+Both need the Gemini key and the user's word.
+
+## 4. Web checks
+
+Each slice that changed the app was checked in headless Chrome by a driver script against a scratch web export served by the backend on port 8002, with a fresh database and synthetic data. Where the model or embeddings were involved, a MOCK stood in (named in each slice's report); no outside service was called. Passkey slices used Chrome's virtual authenticator. Screenshots were reviewed each time.
+
+| Slice | Checks | What it covered |
+|---|---|---|
+| 7 | 11 / 11 | The notification feed (Screen 16) |
+| 8 | 9 / 9 | Passkey sign-in and step-up, server side, in real Chrome |
+| 9 | Passed | Passkeys in the web app; export at L4 |
+| 10, 11 | 11 / 11 each | The live feed over SSE; after the table renames |
+| 15 | Passed | Role permissions with the inline worker |
+| 16 | 11 / 11 | Invitations at L4 |
+| 18 | 13 / 13 | Notification preferences and quiet hours |
+| 19 | 28 / 28 | `Idempotency-Key`, household paths, RateLimit headers |
+| 21 | 18 / 18 | The AI-use card and the monthly allowance |
+| 23 | 19 / 19 | Member removal and account deletion at L4 |
+| 24 | 25 / 25 | Joined household, role changes, the acceptance notice |
+| 25 | 11 / 11 | Stored conversations |
+| 26 | 20 / 20 | Skeletons, offline banner, ApprovalSheet |
+| 27 | 10 / 10 | Memory recall in the trace, "last used" on memories |
+| 28 | 6 / 6 | Arabic refusals in Arabic, the grounding step in English and Arabic |
+
+Slices 12, 13, 17, 20 and 22 changed no app code; no web check was needed.
+
+## 5. Not tested
+
+| What | Why | Item |
+|---|---|---|
+| The app on an Android phone | Web-only checks by the user's decision (10 Dec 2026) | W42 |
+| CI on GitHub Actions | Nothing pushed | W47 |
+| Live evals since 10 Dec 2026 (reader on 8 types, Arabic scenarios, grounding totals) | Need the Gemini key and the user's word | W36 |
+| Native review of the Arabic wording and eval set | No native reviewer available to the build | W53 |
+| Azure OpenAI embeddings | No Azure resource; the client was tested against a stand-in only | W34 |
+| pgvector | Not installed locally (would write to C:); unknown on Neon | W34 |
+| Redis | Tested with fakeredis only; none provisioned | W74 |
+| The deployed Render service | Not deployed from this branch | W44 |
+| Load, penetration or accessibility audits | Not run. No such claim is made | |
+| A key backup restore on the real Render key | The user's step (runbook section 1) | W73 |

@@ -7,9 +7,9 @@ This is the running state of the engineering run. It is updated after each slice
 | | |
 |---|---|
 | Date | 11 Dec 2026 |
-| Branch | `phase-1-foundation`; slice 28 (W36) is the latest commit. Nothing is pushed |
-| Stage | Engineering execution: Priority 1 done; Priority 2 under way |
-| Next slice | Priority 2 is through (W34 and W36 partly; see the blockers). Next: the final deliverable documents (architecture, technical decisions, test report, deployment guide, release notes) |
+| Branch | `phase-1-foundation`; the final documents follow slice 28 (W36). Nothing is pushed |
+| Stage | Engineering execution: Priority 1 and 2 done (W34 and W36 partly); final documents written |
+| Next slice | None left in this run. Priority 1 and 2 are through (W34 and W36 partly; see the blockers), and the final documents are written. What is left waits on you (below and in the blockers) |
 | Waiting on you | Back up the Render `SPIDY_DATA_KEY` (runbook section 1); the items in `SPIDY_BLOCKERS_AND_PENDING_ITEMS.md` |
 
 ## Done in this run
@@ -23,14 +23,14 @@ This is the running state of the engineering run. It is updated after each slice
 | Tracker | `SPIDY_PERSONAL_PROJECT_TRACKER_UPDATED.xlsx` in the repo root. Untracked, like the original; the original is unchanged |
 | Voice decisions | D-V1, D-V2 and D-V3 approved by the user on 10 Dec 2026 (ADR 0025) |
 
-## Still to produce at the end of the run
+## Final documents (written 11 Dec 2026)
 
-These deliverables are written once the slices they describe are built, so that they report facts:
-- `SPIDY_ARCHITECTURE.md`
-- `TECHNICAL_DECISIONS.md` (an index of ADRs 0001 onwards)
-- `SPIDY_TEST_REPORT.md`
-- `SPIDY_DEPLOYMENT_GUIDE.md`
-- `SPIDY_RELEASE_NOTES.md`
+Written after the slices they describe were built, from the ADRs, the slice log, the gap report and test runs repeated on 11 Dec 2026, all in the repo root:
+- `SPIDY_ARCHITECTURE.md`: the architecture as built, with a built, partly built and not built table
+- `TECHNICAL_DECISIONS.md`: the index of ADRs 0001 to 0037 and the DIS deviations
+- `SPIDY_TEST_REPORT.md`: tests (254 passed, 19 skipped; PostgreSQL 19 passed), evals, web checks, and what was not tested
+- `SPIDY_DEPLOYMENT_GUIDE.md`: Render and Neon, settings, migrations to 0022, roles, the data key, scaling
+- `SPIDY_RELEASE_NOTES.md`: the engineering build of 11 Dec 2026, not released
 
 ## Slice log
 
@@ -48,7 +48,7 @@ These deliverables are written once the slices they describe are built, so that 
 | 25 | W33: stored conversations: chat threads, memory per chat, list, open and delete (ADR 0034) | a594c5f | 234 passed / 18 skipped; PostgreSQL 18 passed | 11/11 | Mock model. Deviation DIS-14: deleting a chat has no undo. Chat titles are masked like the turns |
 | 26 | W35: skeletons, the offline banner and the full-screen ApprovalSheet (ADR 0035) | b69c319 | No backend change: 234 passed / 18 skipped; PostgreSQL 18 passed | 20/20 | App only. Offline copy differs from the spec (no device cache); inline approval cards stay on Home and Chat |
 | 27 | W34, partly: memory recall by keywords and vectors, stored embeddings (ADR 0036) | f35519e | 245 passed / 19 skipped; PostgreSQL 19 passed | 10/10 | MOCK chat model and MOCK embeddings. DIS-15: vectors as JSON, ranked in code, no pgvector. The Azure client has not run against Azure. Chat list times now UAE time |
-| 28 | W36, partly: the Guardian in Arabic and its eval, a grounding check, Arabic scenarios, the reader eval on all 8 types (ADR 0037) | (pending) | 254 passed / 19 skipped; PostgreSQL 19 passed | 6/6 | Guardian eval 34/54 before, 57/57 after (offline, real code). DIS-16: the Arabic sets are a draft by Claude. DIS-17: grounding measures, does not block. Live runs not made |
+| 28 | W36, partly: the Guardian in Arabic and its eval, a grounding check, Arabic scenarios, the reader eval on all 8 types (ADR 0037) | 4213837 | 254 passed / 19 skipped; PostgreSQL 19 passed | 6/6 | Guardian eval 34/54 before, 57/57 after (offline, real code). DIS-16: the Arabic sets are a draft by Claude. DIS-17: grounding measures, does not block. Live runs not made |
 
 ## Local environment notes for resuming
 
