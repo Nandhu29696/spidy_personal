@@ -28,6 +28,7 @@ from app.core.time import is_past, utcnow
 from app.db.models.compliance import ConversationMessage
 from app.db.models.pending_action import PendingAction
 from app.db.models.reminder import Reminder
+from app.household.service import mask_card_numbers
 from app.providers.llm import ConversationTurn, LLMProvider, ToolDeclaration
 from app.tools import ToolContext, ToolRegistry
 
@@ -205,6 +206,8 @@ async def run_agent_turn(
     db: AsyncSession,
     run_id: uuid.UUID | None = None,
 ) -> AgentTurnResult:
+    # Card numbers are masked before anything is logged, stored or sent to the model.
+    user_text = mask_card_numbers(user_text)
     trace = Trace(db, context.user_id, run_id)
     trace.add("listener", "heard", user_text[:300])
 

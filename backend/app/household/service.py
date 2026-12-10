@@ -66,6 +66,20 @@ def contains_card_number(text: str | None) -> bool:
     return False
 
 
+def mask_card_numbers(text: str) -> str:
+    """Replace anything shaped like a card number with 'card ending NNNN', so the
+    full number is never stored, logged or sent to the model."""
+
+    def _mask(match: re.Match) -> str:
+        digits = re.sub(r"\D", "", match.group())
+        if 13 <= len(digits) <= 19 and _luhn_ok(digits):
+            tail = " " if match.group().endswith((" ", "-")) else ""
+            return f"[card ending {digits[-4:]}]{tail}"
+        return match.group()
+
+    return _CARD_RE.sub(_mask, text)
+
+
 def reject_card_numbers(*texts: str | None) -> None:
     if any(contains_card_number(t) for t in texts):
         raise HTTPException(

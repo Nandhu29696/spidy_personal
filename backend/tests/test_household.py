@@ -326,3 +326,25 @@ async def test_calendar_times_are_uae_time(client: AsyncClient) -> None:
     items = (await me.get(me.h("/calendar"))).json()["items"]
     gala = next(i for i in items if i["title"] == "Swim gala")
     assert gala["at"] == f"{day}T16:30:00+04:00"
+
+
+async def test_card_number_in_chat_is_masked_before_the_model_and_storage(client: AsyncClient, db_session) -> None:
+    from app.db.models.compliance import AgentEvent, ConversationMessage
+    from app.db.models.device import Device
+    from app.household.service import mask_card_numbers
+    from tests.test_agent import ScriptedLLM
+
+    assert mask_card_numbers("paid with 4111 1111 1111 1111 today") == "paid with [card ending 1111] today"
+    assert mask_card_numbers("call 0501234567 or pay 120") == "call 0501234567 or pay 120"
+    me = await _owner(client, "hh21@example.com")
+    device = await db_session.get(Device, uuid.UUID(me.device_id))
+    llm = ScriptedLLM([LLMResponse(text="Noted.", tool_calls=[])])
+    await run_agent_turn(user_text="Log 120 at Carrefour, card 4111-1111-1111-1111", llm=llm, tools=get_tool_registry(),
+                         context=ToolContext(user_id=device.user_id, device_id=device.id), db=db_session)
+    sent = " ".join(turn.text or "" for turn in llm.calls[0])
+    stored = " ".join(m.text for m in (await db_session.execute(select(ConversationMessage))).scalars())
+    logged = " ".join(e.title for e in (await db_session.execute(select(AgentEvent))).scalars())
+    for text in (sent, stored, logged):
+        assert "4111" not in text.replace("ending 1111", "")
+        assert not contains_card_number(text)
+    assert "[card ending 1111]" in sent
