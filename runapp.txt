@@ -34,8 +34,21 @@ a variable set in the shell overrides it. *.db files are git-ignored.
 
   cd backend
   .\.venv\Scripts\Activate.ps1
-  $env:SPIDY_DATABASE_URL = "sqlite+aiosqlite:///./spidy_local.db"
-  alembic upgrade head
+  $env:SPIDY_DATABASE_URL = "sqlite+aiosqlite:///./spidy_personal_dev.db"
+  alembic upgrade head            # creates or updates the tables
+  alembic current                 # should end in "(head)"
+
+Run "alembic upgrade head" again after every git pull that adds a migration.
+
+Two rules (break either and sign-up fails with "no such table: users"):
+  1. Alembic and the server must use the same database. Both read
+     SPIDY_DATABASE_URL from the shell, or from backend\.env if the shell has none.
+     Set it to the same value in both terminals, or in neither.
+  2. Run both from the backend folder. "./spidy_personal_dev.db" is relative to
+     the current folder; started elsewhere, the server makes a new, empty file.
+
+Start again with an empty database: stop the server, delete
+backend\spidy_personal_dev.db, run "alembic upgrade head". It holds only synthetic data.
 
 
 Option A - backend and Expo dev server (live reload while editing the app)
@@ -44,7 +57,7 @@ Terminal 1, backend:
 
   cd backend
   .\.venv\Scripts\Activate.ps1
-  $env:SPIDY_DATABASE_URL  = "sqlite+aiosqlite:///./spidy_local.db"
+  $env:SPIDY_DATABASE_URL  = "sqlite+aiosqlite:///./spidy_personal_dev.db"
   $env:SPIDY_WORKER_MODE   = "inline"                  # background worker: expiry scans, notifications
   $env:SPIDY_CORS_ORIGINS  = "http://localhost:8081"   # let the Expo web page call the API
   uvicorn app.main:app --host 127.0.0.1 --port 8001
@@ -70,7 +83,7 @@ Run:
 
   cd backend
   .\.venv\Scripts\Activate.ps1
-  $env:SPIDY_DATABASE_URL  = "sqlite+aiosqlite:///./spidy_local.db"
+  $env:SPIDY_DATABASE_URL  = "sqlite+aiosqlite:///./spidy_personal_dev.db"
   $env:SPIDY_WEB_DIST      = "D:/Suga S AI Tech/spidy_personal/app/dist"
   $env:SPIDY_WORKER_MODE   = "inline"
   $env:SPIDY_CORS_ORIGINS  = "http://localhost:8001"
