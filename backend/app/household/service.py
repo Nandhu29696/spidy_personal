@@ -28,6 +28,8 @@ from app.db.models.household import (
     Task,
 )
 from app.household.sensitive import document_number, member_phone
+from app.db.membership import Access
+from app.household.visibility import document_members, visible_events, visible_tasks
 from app.db.models.reminder import Reminder
 
 RELATIONSHIPS = ("self", "spouse", "child", "parent", "domestic_worker", "other")
@@ -310,9 +312,12 @@ def _at(value: datetime | date) -> str:
     return value.isoformat()
 
 
-async def calendar_view(db: AsyncSession, household: FamilyGroup, user_id: uuid.UUID, start: date, end: date) -> list[dict]:
+async def calendar_view(db: AsyncSession, household: FamilyGroup, user_id: uuid.UUID, start: date, end: date,
+                        access: Access | None = None) -> list[dict]:
     """The family calendar: SPIDY events, dated tasks, birthdays and document
-    expiry dates between start and end (inclusive), in time order."""
+    expiry dates between start and end (inclusive), in time order. With an
+    `access` that is not the owner's, only shared and own events and tasks,
+    and only the expiry dates of documents it may read (ADR 0023)."""
     start_dt = as_aware_utc(datetime.combine(start, time.min, UAE_TZ))
     end_dt = as_aware_utc(datetime.combine(end + timedelta(days=1), time.min, UAE_TZ))
     people = {m.id: m for m in await members(db, household.id)}
@@ -322,6 +327,7 @@ async def calendar_view(db: AsyncSession, household: FamilyGroup, user_id: uuid.
         select(CalendarEvent).where(
             CalendarEvent.tenant_id == household.id, CalendarEvent.deleted_at.is_(None),
             CalendarEvent.starts_at >= start_dt, CalendarEvent.starts_at < end_dt,
+            *([visible_events(access)] if access is not None else []),
         )
     )).all()
     for e in events:
@@ -334,6 +340,7 @@ async def calendar_view(db: AsyncSession, household: FamilyGroup, user_id: uuid.
         select(Task).where(
             Task.tenant_id == household.id, Task.deleted_at.is_(None), Task.status == "open",
             Task.due_at.is_not(None), Task.due_at >= start_dt, Task.due_at < end_dt,
+            *([visible_tasks(access)] if access is not None else []),
         )
     )).all()
     for t in tasks:
@@ -356,7 +363,10 @@ async def calendar_view(db: AsyncSession, household: FamilyGroup, user_id: uuid.
                               "at": day.isoformat(), "members": [m.full_name], "age": year - m.birth_date.year,
                               "visibility": "household"})
 
+    whose = document_members(access) if access is not None else True
     for member, docs in await list_employees_with_docs(db, household.id):
+        if whose is not True and member.id != whose:
+            continue
         for d in docs:
             if start <= d.expiry_date <= end:
                 items.append({"type": "renewal", "id": str(d.id),

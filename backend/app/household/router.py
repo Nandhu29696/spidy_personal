@@ -23,7 +23,9 @@ from app.auth.deps import get_current_user
 from app.compliance.service import UAE_TZ, Trace, uae_today
 from app.core.outbox import emit
 from app.core.time import as_aware_utc, utcnow
-from app.db.membership import is_admitted
+from app.db.membership import Access
+from app.household.access import access_of, need
+from app.household.visibility import document_members, owns, visible_events, visible_lists, visible_tasks
 from app.db.models.compliance import FamilyGroup, FamilyMember, Document
 from app.db.models.device import Device
 from app.db.models.household import (
@@ -45,7 +47,6 @@ from app.db.models.user import User
 from app.db.session import get_db
 from app.household import service as hs
 from app.household.alarms import follow_alarm, sync_alarms
-from app.db.tenancy import set_context
 from app.household.sensitive import document_number, member_phone, set_document_number, set_member_phone
 from app.schemas.agent import PendingActionOut
 from app.security.signing import verify_device_signature
@@ -58,18 +59,14 @@ H = "/households/{household_id}"
 # --------------------------------------------------------------------------- dependencies
 
 
-async def owned_household(
-    household_id: uuid.UUID, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
-) -> FamilyGroup:
-    # An active membership in an admitted role (ADR 0022). 404, not 403:
-    # another household's id must not be confirmable.
-    if not await is_admitted(db, user.id, household_id):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Household not found")
-    await set_context(db, user.id, household_id)  # RLS scope is the household in the path (§12.7)
-    household = await db.get(FamilyGroup, household_id)
-    if household is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Household not found")
-    return household
+# Routes that act on the whole household (the aliases: overview, plans,
+# briefings, document reading, the agent) stay with the owner (ADR 0023).
+owned_household = need("household.all_records")
+
+
+def _only_mine(access: Access, item) -> None:
+    if not owns(access, item):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "You can change only your own records in this household")
 
 
 def _same_owner(device: Device, user: User) -> None:
@@ -97,6 +94,15 @@ def _when(value: datetime | None) -> str | None:
 async def _get_owned(db: AsyncSession, model, item_id: uuid.UUID, household: FamilyGroup):
     item = await db.get(model, item_id)
     if item is None or item.tenant_id != household.id or getattr(item, "deleted_at", None) is not None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+    return item
+
+
+async def _get_visible(db: AsyncSession, model, item_id: uuid.UUID, household: FamilyGroup, visible):
+    """As `_get_owned`, but a record the caller's role may not see is 404 (ADR 0023)."""
+    item = await db.scalar(select(model).where(model.id == item_id, model.tenant_id == household.id,
+                                               model.deleted_at.is_(None), visible))
+    if item is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
     return item
 
@@ -132,13 +138,13 @@ class MemberPatch(BaseModel):
 
 
 @router.get(H + "/members")
-async def list_members(household: FamilyGroup = Depends(owned_household), db: AsyncSession = Depends(get_db)) -> list[dict]:
+async def list_members(household: FamilyGroup = Depends(need("members.read")), db: AsyncSession = Depends(get_db)) -> list[dict]:
     return [await _member_out(db, m) for m in await hs.members(db, household.id)]
 
 
 @router.post(H + "/members", status_code=201)
 async def add_member(
-    payload: MemberIn, household: FamilyGroup = Depends(owned_household), user: User = Depends(get_current_user),
+    payload: MemberIn, household: FamilyGroup = Depends(need("members.manage")), user: User = Depends(get_current_user),
     device: Device = Depends(verify_device_signature), db: AsyncSession = Depends(get_db),
 ) -> dict:
     """L2: adds someone to the family (confirmed in the app before sending)."""
@@ -160,7 +166,7 @@ async def add_member(
 
 @router.patch(H + "/members/{member_id}")
 async def edit_member(
-    member_id: uuid.UUID, payload: MemberPatch, household: FamilyGroup = Depends(owned_household),
+    member_id: uuid.UUID, payload: MemberPatch, household: FamilyGroup = Depends(need("members.manage")),
     user: User = Depends(get_current_user), device: Device = Depends(verify_device_signature),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
@@ -196,15 +202,20 @@ async def list_documents(
     doc_type: str | None = None,
     status_filter: str | None = Query(default=None, alias="status", pattern="^(expired|urgent|due|ok)$"),
     q: str | None = Query(default=None, max_length=100),
-    household: FamilyGroup = Depends(owned_household),
+    household: FamilyGroup = Depends(need("documents.read_all", "documents.read_own")),
     db: AsyncSession = Depends(get_db),
 ) -> list[dict]:
     """The vault: every document record, filtered and searched. Numbers are
     masked to the last 4 characters here."""
     today = uae_today()
     people = {m.id: m for m in await hs.members(db, household.id)}
+    whose = document_members(access_of(db))  # everyone's, one member's, or none (ADR 0023)
+    if whose is False:
+        return []
     query = select(Document).where(
         Document.member_id.in_(list(people) or [uuid.uuid4()]), Document.deleted_at.is_(None))
+    if whose is not True:
+        query = query.where(Document.member_id == whose)
     if member_id is not None:
         query = query.where(Document.member_id == member_id)
     if doc_type is not None:
@@ -229,15 +240,18 @@ async def _owned_document(db: AsyncSession, household: FamilyGroup, document_id:
 
 @router.get(H + "/documents/{document_id}")
 async def get_document(
-    document_id: uuid.UUID, household: FamilyGroup = Depends(owned_household), db: AsyncSession = Depends(get_db),
+    document_id: uuid.UUID, household: FamilyGroup = Depends(need("documents.read_all", "documents.read_own")), db: AsyncSession = Depends(get_db),
 ) -> dict:
     doc, member = await _owned_document(db, household, document_id)
+    whose = document_members(access_of(db))
+    if whose is False or (whose is not True and doc.member_id != whose):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Document not found")
     return {**hs.document_out(doc, member, uae_today()), "number": await document_number(db, doc, household.id)}
 
 
 @router.patch(H + "/documents/{document_id}")
 async def edit_document(
-    document_id: uuid.UUID, payload: DocumentPatch, household: FamilyGroup = Depends(owned_household),
+    document_id: uuid.UUID, payload: DocumentPatch, household: FamilyGroup = Depends(need("documents.manage")),
     user: User = Depends(get_current_user), device: Device = Depends(verify_device_signature),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
@@ -267,7 +281,7 @@ async def edit_document(
 
 @router.delete(H + "/documents/{document_id}", status_code=202, response_model=PendingActionOut)
 async def delete_document(
-    document_id: uuid.UUID, household: FamilyGroup = Depends(owned_household), user: User = Depends(get_current_user),
+    document_id: uuid.UUID, household: FamilyGroup = Depends(need("documents.manage")), user: User = Depends(get_current_user),
     device: Device = Depends(verify_device_signature), db: AsyncSession = Depends(get_db),
     tools: ToolRegistry = Depends(get_tool_registry),
 ) -> PendingActionOut:
@@ -314,10 +328,10 @@ class TaskPatch(BaseModel):
 @router.get(H + "/tasks")
 async def list_tasks(
     kind: str | None = None, status_filter: str = Query(default="open", alias="status"),
-    member_id: uuid.UUID | None = None, household: FamilyGroup = Depends(owned_household),
+    member_id: uuid.UUID | None = None, household: FamilyGroup = Depends(need("tasks.read", "tasks.assigned")),
     db: AsyncSession = Depends(get_db),
 ) -> list[dict]:
-    query = select(Task).where(Task.tenant_id == household.id, Task.deleted_at.is_(None))
+    query = select(Task).where(Task.tenant_id == household.id, Task.deleted_at.is_(None), visible_tasks(access_of(db)))
     if status_filter != "all":
         query = query.where(Task.status == status_filter)
     if kind:
@@ -335,7 +349,7 @@ def _aware(value: datetime | None) -> datetime | None:
 
 @router.post(H + "/tasks", status_code=201)
 async def add_task(
-    payload: TaskIn, household: FamilyGroup = Depends(owned_household), user: User = Depends(get_current_user),
+    payload: TaskIn, household: FamilyGroup = Depends(need("tasks.write")), user: User = Depends(get_current_user),
     device: Device = Depends(verify_device_signature), db: AsyncSession = Depends(get_db),
 ) -> dict:
     _same_owner(device, user)
@@ -357,13 +371,20 @@ async def add_task(
 
 @router.patch(H + "/tasks/{task_id}")
 async def edit_task(
-    task_id: uuid.UUID, payload: TaskPatch, household: FamilyGroup = Depends(owned_household),
+    task_id: uuid.UUID, payload: TaskPatch, household: FamilyGroup = Depends(need("tasks.write", "tasks.assigned")),
     user: User = Depends(get_current_user), device: Device = Depends(verify_device_signature),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     _same_owner(device, user)
-    task = await _get_owned(db, Task, task_id, household)
+    task = await _get_visible(db, Task, task_id, household, visible_tasks(access_of(db)))
     changes = payload.model_dump(exclude_unset=True)
+    access = access_of(db)
+    ticks_own_chore = (access.can("tasks.assigned") and set(changes) <= {"status"}
+                       and access.member_id is not None and task.assignee_member_id == access.member_id)
+    if not ticks_own_chore:
+        if not access.can("tasks.write"):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Your role in this household lets you tick your chores only")
+        _only_mine(access, task)
     hs.reject_card_numbers(changes.get("title"), changes.get("notes"))
     if "member_id" in changes:
         await hs.member_in(db, household.id, changes["member_id"])
@@ -387,11 +408,12 @@ async def edit_task(
 
 @router.delete(H + "/tasks/{task_id}")
 async def delete_task(
-    task_id: uuid.UUID, household: FamilyGroup = Depends(owned_household), user: User = Depends(get_current_user),
+    task_id: uuid.UUID, household: FamilyGroup = Depends(need("tasks.write")), user: User = Depends(get_current_user),
     device: Device = Depends(verify_device_signature), db: AsyncSession = Depends(get_db),
 ) -> dict:
     _same_owner(device, user)
-    task = await _get_owned(db, Task, task_id, household)
+    task = await _get_visible(db, Task, task_id, household, visible_tasks(access_of(db)))
+    _only_mine(access_of(db), task)
     task.deleted_at = utcnow()
     await sync_alarms(db, task)
     hs.log(db, user.id, "doer", "deleted", f"Removed '{task.title}' in the app (undo for 24 hours)",
@@ -428,9 +450,10 @@ def _item_out(i: ShoppingListItem) -> dict:
 
 
 @router.get(H + "/shopping-lists")
-async def list_shopping(household: FamilyGroup = Depends(owned_household), db: AsyncSession = Depends(get_db)) -> list[dict]:
+async def list_shopping(household: FamilyGroup = Depends(need("shopping.read")), db: AsyncSession = Depends(get_db)) -> list[dict]:
     lists = (await db.scalars(select(ShoppingList).where(
-        ShoppingList.tenant_id == household.id, ShoppingList.deleted_at.is_(None)).order_by(ShoppingList.created_at))).all()
+        ShoppingList.tenant_id == household.id, ShoppingList.deleted_at.is_(None), visible_lists(access_of(db)))
+        .order_by(ShoppingList.created_at))).all()
     items = (await db.scalars(select(ShoppingListItem).where(
         ShoppingListItem.tenant_id == household.id, ShoppingListItem.deleted_at.is_(None))
         .order_by(ShoppingListItem.done, ShoppingListItem.created_at))).all()
@@ -440,7 +463,7 @@ async def list_shopping(household: FamilyGroup = Depends(owned_household), db: A
 
 @router.post(H + "/shopping-lists", status_code=201)
 async def add_shopping_list(
-    payload: ShoppingListIn, household: FamilyGroup = Depends(owned_household), user: User = Depends(get_current_user),
+    payload: ShoppingListIn, household: FamilyGroup = Depends(need("shopping.write")), user: User = Depends(get_current_user),
     device: Device = Depends(verify_device_signature), db: AsyncSession = Depends(get_db),
 ) -> dict:
     _same_owner(device, user)
@@ -455,12 +478,12 @@ async def add_shopping_list(
 
 @router.post(H + "/shopping-lists/{list_id}/items", status_code=201)
 async def add_items(
-    list_id: uuid.UUID, payload: ItemsIn, household: FamilyGroup = Depends(owned_household),
+    list_id: uuid.UUID, payload: ItemsIn, household: FamilyGroup = Depends(need("shopping.write")),
     user: User = Depends(get_current_user), device: Device = Depends(verify_device_signature),
     db: AsyncSession = Depends(get_db),
 ) -> list[dict]:
     _same_owner(device, user)
-    sl = await _get_owned(db, ShoppingList, list_id, household)
+    sl = await _get_visible(db, ShoppingList, list_id, household, visible_lists(access_of(db)))
     rows = [ShoppingListItem(tenant_id=household.id, list_id=sl.id, title=" ".join(i.title.split()),
                              quantity=i.quantity, added_by=user.id) for i in payload.items]
     db.add_all(rows)
@@ -473,13 +496,17 @@ async def add_items(
 
 @router.patch(H + "/shopping-items/{item_id}")
 async def edit_item(
-    item_id: uuid.UUID, payload: ItemPatch, household: FamilyGroup = Depends(owned_household),
+    item_id: uuid.UUID, payload: ItemPatch, household: FamilyGroup = Depends(need("shopping.write", "shopping.tick")),
     user: User = Depends(get_current_user), device: Device = Depends(verify_device_signature),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     _same_owner(device, user)
     item = await _get_owned(db, ShoppingListItem, item_id, household)
-    for key, value in payload.model_dump(exclude_unset=True).items():
+    await _get_visible(db, ShoppingList, item.list_id, household, visible_lists(access_of(db)))
+    changes = payload.model_dump(exclude_unset=True)
+    if not access_of(db).can("shopping.write") and not set(changes) <= {"done"}:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Your role in this household lets you tick items only")
+    for key, value in changes.items():
         setattr(item, key, value)
     await db.commit()
     return _item_out(item)
@@ -487,11 +514,14 @@ async def edit_item(
 
 @router.delete(H + "/shopping-items/{item_id}")
 async def delete_item(
-    item_id: uuid.UUID, household: FamilyGroup = Depends(owned_household), user: User = Depends(get_current_user),
+    item_id: uuid.UUID, household: FamilyGroup = Depends(need("shopping.write")), user: User = Depends(get_current_user),
     device: Device = Depends(verify_device_signature), db: AsyncSession = Depends(get_db),
 ) -> dict:
     _same_owner(device, user)
     item = await _get_owned(db, ShoppingListItem, item_id, household)
+    sl = await _get_visible(db, ShoppingList, item.list_id, household, visible_lists(access_of(db)))
+    if not owns(access_of(db), sl):
+        _only_mine(access_of(db), item)
     item.deleted_at = utcnow()
     await db.commit()
     return {"deleted": True, "undo": {"collection": "shopping_items", "id": str(item.id), "action": "deleted"}}
@@ -512,7 +542,7 @@ class EventIn(BaseModel):
 @router.get(H + "/calendar")
 async def calendar(
     start: date | None = Query(default=None, alias="from"), end: date | None = Query(default=None, alias="to"),
-    household: FamilyGroup = Depends(owned_household), user: User = Depends(get_current_user),
+    household: FamilyGroup = Depends(need("calendar.read")), user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     start = start or uae_today()
@@ -520,12 +550,12 @@ async def calendar(
     if end < start or (end - start).days > 366:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Choose a range of up to one year")
     return {"from": start.isoformat(), "to": end.isoformat(),
-            "items": await hs.calendar_view(db, household, user.id, start, end)}
+            "items": await hs.calendar_view(db, household, user.id, start, end, access=access_of(db))}
 
 
 @router.post(H + "/calendar/events", status_code=201)
 async def add_event(
-    payload: EventIn, household: FamilyGroup = Depends(owned_household), user: User = Depends(get_current_user),
+    payload: EventIn, household: FamilyGroup = Depends(need("calendar.write")), user: User = Depends(get_current_user),
     device: Device = Depends(verify_device_signature), db: AsyncSession = Depends(get_db),
 ) -> dict:
     _same_owner(device, user)
@@ -549,11 +579,12 @@ async def add_event(
 
 @router.delete(H + "/calendar/events/{event_id}")
 async def delete_event(
-    event_id: uuid.UUID, household: FamilyGroup = Depends(owned_household), user: User = Depends(get_current_user),
+    event_id: uuid.UUID, household: FamilyGroup = Depends(need("calendar.write")), user: User = Depends(get_current_user),
     device: Device = Depends(verify_device_signature), db: AsyncSession = Depends(get_db),
 ) -> dict:
     _same_owner(device, user)
-    event = await _get_owned(db, CalendarEvent, event_id, household)
+    event = await _get_visible(db, CalendarEvent, event_id, household, visible_events(access_of(db)))
+    _only_mine(access_of(db), event)
     event.deleted_at = utcnow()
     hs.log(db, user.id, "doer", "deleted", f"Removed '{event.title}' from the calendar in the app (undo for 24 hours)",
            {"event_id": str(event.id)})
@@ -593,7 +624,7 @@ def _this_month() -> str:
 
 @router.get(H + "/expenses")
 async def list_expenses(
-    month: str | None = Query(default=None, pattern=r"^\d{4}-\d{2}$"), household: FamilyGroup = Depends(owned_household),
+    month: str | None = Query(default=None, pattern=r"^\d{4}-\d{2}$"), household: FamilyGroup = Depends(need("finance.read")),
     user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db),
 ) -> list[dict]:
     start, end = hs.month_bounds(month or _this_month())
@@ -606,7 +637,7 @@ async def list_expenses(
 
 @router.post(H + "/expenses", status_code=201)
 async def add_expense(
-    payload: ExpenseIn, household: FamilyGroup = Depends(owned_household), user: User = Depends(get_current_user),
+    payload: ExpenseIn, household: FamilyGroup = Depends(need("finance.write")), user: User = Depends(get_current_user),
     device: Device = Depends(verify_device_signature), db: AsyncSession = Depends(get_db),
 ) -> dict:
     _same_owner(device, user)
@@ -628,11 +659,14 @@ async def add_expense(
 
 @router.delete(H + "/expenses/{expense_id}")
 async def delete_expense(
-    expense_id: uuid.UUID, household: FamilyGroup = Depends(owned_household), user: User = Depends(get_current_user),
+    expense_id: uuid.UUID, household: FamilyGroup = Depends(need("finance.write")), user: User = Depends(get_current_user),
     device: Device = Depends(verify_device_signature), db: AsyncSession = Depends(get_db),
 ) -> dict:
     _same_owner(device, user)
     expense = await _get_owned(db, Expense, expense_id, household)
+    if expense.visibility != "household" and not owns(access_of(db), expense):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+    _only_mine(access_of(db), expense)
     expense.deleted_at = utcnow()
     await db.commit()
     return {"deleted": True, "undo": {"collection": "expenses", "id": str(expense.id), "action": "deleted"}}
@@ -640,7 +674,7 @@ async def delete_expense(
 
 @router.get(H + "/finance/summary")
 async def finance_summary(
-    month: str | None = Query(default=None, pattern=r"^\d{4}-\d{2}$"), household: FamilyGroup = Depends(owned_household),
+    month: str | None = Query(default=None, pattern=r"^\d{4}-\d{2}$"), household: FamilyGroup = Depends(need("finance.read")),
     user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db),
 ) -> dict:
     return await hs.finance_summary(db, household, user.id, month or _this_month())
@@ -648,7 +682,7 @@ async def finance_summary(
 
 @router.put(H + "/budgets")
 async def set_budget(
-    payload: BudgetIn, household: FamilyGroup = Depends(owned_household), user: User = Depends(get_current_user),
+    payload: BudgetIn, household: FamilyGroup = Depends(need("finance.write")), user: User = Depends(get_current_user),
     device: Device = Depends(verify_device_signature), db: AsyncSession = Depends(get_db),
 ) -> dict:
     _same_owner(device, user)
@@ -692,7 +726,7 @@ def _memory_out(m: MemoryRecord) -> dict:
 
 @router.get(H + "/memories")
 async def list_memories(
-    household: FamilyGroup = Depends(owned_household), user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db),
+    household: FamilyGroup = Depends(need("memory.own")), user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db),
 ) -> dict:
     consent = await hs.consent_state(db, user.id, "memory_long_term")
     records = await hs.active_memories(db, household.id, user.id, limit=500)
@@ -701,7 +735,7 @@ async def list_memories(
 
 @router.post(H + "/memories", status_code=201)
 async def add_memory(
-    payload: MemoryIn, household: FamilyGroup = Depends(owned_household), user: User = Depends(get_current_user),
+    payload: MemoryIn, household: FamilyGroup = Depends(need("memory.own")), user: User = Depends(get_current_user),
     device: Device = Depends(verify_device_signature), db: AsyncSession = Depends(get_db),
 ) -> dict:
     _same_owner(device, user)
@@ -730,7 +764,7 @@ async def _own_memory(db: AsyncSession, household: FamilyGroup, user: User, memo
 
 @router.patch(H + "/memories/{memory_id}")
 async def edit_memory(
-    memory_id: uuid.UUID, payload: MemoryPatch, household: FamilyGroup = Depends(owned_household),
+    memory_id: uuid.UUID, payload: MemoryPatch, household: FamilyGroup = Depends(need("memory.own")),
     user: User = Depends(get_current_user), device: Device = Depends(verify_device_signature),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
@@ -748,7 +782,7 @@ async def edit_memory(
 
 @router.delete(H + "/memories/{memory_id}")
 async def delete_memory(
-    memory_id: uuid.UUID, household: FamilyGroup = Depends(owned_household), user: User = Depends(get_current_user),
+    memory_id: uuid.UUID, household: FamilyGroup = Depends(need("memory.own")), user: User = Depends(get_current_user),
     device: Device = Depends(verify_device_signature), db: AsyncSession = Depends(get_db),
 ) -> dict:
     _same_owner(device, user)
@@ -761,7 +795,7 @@ async def delete_memory(
 
 @router.post(H + "/memories/forget-all", status_code=202, response_model=PendingActionOut)
 async def forget_all(
-    household: FamilyGroup = Depends(owned_household), user: User = Depends(get_current_user),
+    household: FamilyGroup = Depends(need("actions.approve")), user: User = Depends(get_current_user),
     device: Device = Depends(verify_device_signature), db: AsyncSession = Depends(get_db),
     tools: ToolRegistry = Depends(get_tool_registry),
 ) -> PendingActionOut:
@@ -774,6 +808,8 @@ async def forget_all(
 
 _UNDOABLE = {"tasks": Task, "events": CalendarEvent, "shopping_items": ShoppingListItem, "expenses": Expense,
              "memories": MemoryRecord}
+_UNDO_PERMISSION = {"tasks": "tasks.write", "events": "calendar.write", "shopping_items": "shopping.write",
+                    "expenses": "finance.write", "memories": "memory.own"}
 
 
 class UndoIn(BaseModel):
@@ -784,7 +820,7 @@ class UndoIn(BaseModel):
 
 @router.post(H + "/undo")
 async def undo(
-    payload: UndoIn, household: FamilyGroup = Depends(owned_household), user: User = Depends(get_current_user),
+    payload: UndoIn, household: FamilyGroup = Depends(need("tasks.write", "calendar.write", "shopping.write", "finance.write", "memory.own")), user: User = Depends(get_current_user),
     device: Device = Depends(verify_device_signature), db: AsyncSession = Depends(get_db),
 ) -> dict:
     """Reverses one L1 create or delete within 24 hours."""
@@ -792,6 +828,9 @@ async def undo(
     model = _UNDOABLE[payload.collection]
     item = await db.get(model, payload.id)
     if item is None or item.tenant_id != household.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+    access = access_of(db)
+    if not access.can(_UNDO_PERMISSION[payload.collection]) or not owns(access, item):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
     now = utcnow()
     if payload.action == "created":

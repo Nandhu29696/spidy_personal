@@ -33,14 +33,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.deps import get_current_user
 from app.core.time import utcnow
-from app.db.membership import is_admitted
+from app.db.membership import access_for
 from app.db.models.compliance import FamilyGroup
 from app.db.models.device import Device
 from app.db.models.jobs import Notification
 from app.db.models.user import User
 from app.db.session import get_db, get_session_factory
 from app.db.tenancy import copy_context, set_context
-from app.household.router import owned_household
+from app.household.access import need
 from app.security.signing import verify_device_signature
 
 router = APIRouter(tags=["notifications"])
@@ -91,7 +91,7 @@ async def list_notifications(
     unread_only: bool = False,
     limit: int = Query(default=50, ge=1, le=200),
     cursor: str | None = None,
-    household: FamilyGroup = Depends(owned_household),
+    household: FamilyGroup = Depends(need("notifications.read")),
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
@@ -140,8 +140,11 @@ async def notification_stream(
     when the stream reaches its time limit. A `Last-Event-ID` naming one of
     the newest notifications replays the ones after it."""
     if household_id is not None:
-        if not await is_admitted(db, user.id, household_id):  # ADR 0022
+        access = await access_for(db, user.id, household_id)  # ADR 0023
+        if access is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Household not found")
+        if not access.can("notifications.read"):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Your role in this household does not allow this")
         await set_context(db, user.id, household_id)
     tenant = db.info.get("app.tenant_id") or ""
     if not tenant:
@@ -204,7 +207,7 @@ def _own_device(user: User, device: Device) -> None:
 
 @router.post("/households/{household_id}/notifications/read-all")
 async def mark_all_read(
-    household: FamilyGroup = Depends(owned_household),
+    household: FamilyGroup = Depends(need("notifications.read")),
     user: User = Depends(get_current_user),
     device: Device = Depends(verify_device_signature),
     db: AsyncSession = Depends(get_db),

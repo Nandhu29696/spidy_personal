@@ -53,7 +53,7 @@ PROTECTED = {"family_groups", "family_members", "documents", "tasks", "calendar_
              "users", "devices", "refresh_tokens", "oauth_accounts", "passkeys",  # identity tables: ADR 0014
              "webauthn_challenges",  # ADR 0016
              "memberships"}  # ADR 0022
-IDENTITY = {"alembic_version", "roles"}  # tables RLS does not cover (roles: global, fixed rows; ADR 0022)
+IDENTITY = {"alembic_version", "roles", "permissions", "role_permissions"}  # outside RLS: global, fixed rows (ADR 0022, 0023)
 # Every household table keys the household as tenant_id since ADR 0019 (documents included).
 HOUSEHOLD_COLUMN = {t: "tenant_id" for t in ("family_members", "documents", "tasks", "calendar_events", "shopping_lists",
                                              "shopping_list_items", "expenses", "budgets", "memory_records",
@@ -609,3 +609,40 @@ async def test_memberships_under_rls(pg) -> None:
         changed = await conn.execute(text("UPDATE memberships SET status = 'removed' WHERE tenant_id = :h"), {"h": a.hid})
         assert changed.rowcount == 0
     assert (await a.get(a.h("/tasks"))).status_code == 200
+
+
+async def test_an_adult_member_under_rls(pg) -> None:
+    """ADR 0023: an adult member reaches the owner's household through the API
+    with their role's limits; the household row is readable in its scope but
+    only the owner may change it."""
+    client, app_engine, admin = pg
+    a, c = await _owner(client, "adult-a"), await _owner(client, "adult-c")
+    a_user, c_user = await _user_id(a), await _user_id(c)
+    own_hid = c.hid
+    assert (await a.send("POST", a.h("/tasks"), {"title": "A private task"})).status_code == 201
+    async with admin.begin() as conn:
+        await conn.execute(text(
+            "INSERT INTO memberships (id, tenant_id, user_id, role_id, member_id, status) "
+            "SELECT :id, :h, :u, r.id, m.id, 'active' FROM roles r, family_members m "
+            "WHERE r.code = 'adult' AND m.tenant_id = :h AND m.full_name = 'Lina Haddad'"),
+            {"id": str(uuid.uuid4()), "h": a.hid, "u": c_user})
+    c.hid = a.hid
+    tasks = (await c.get(c.h("/tasks"), status="all")).json()
+    assert tasks and "A private task" not in {t["title"] for t in tasks}
+    docs = (await c.get(c.h("/documents"))).json()
+    assert docs and {d["member"] for d in docs} == {"Lina Haddad"}
+    assert (await c.get(c.h("/members"))).status_code == 403
+    assert (await c.send("POST", c.h("/tasks"), {"title": "C was here"})).status_code == 201
+
+    # The household row: C's own scope sees only C's household; A's scope shows A's row read-only.
+    async with _scoped(app_engine, c_user, None) as conn:
+        assert {r for (r,) in (await conn.execute(text("SELECT id::text FROM family_groups"))).all()} == {own_hid}
+    async with _scoped(app_engine, c_user, a.hid) as conn:
+        assert (await conn.execute(text("SELECT count(*) FROM family_groups WHERE id = :h"), {"h": a.hid})).scalar() == 1
+    with pytest.raises(Exception) as refused:
+        async with _scoped(app_engine, c_user, a.hid) as conn:
+            await conn.execute(text("UPDATE family_groups SET name = 'taken' WHERE id = :h"), {"h": a.hid})
+    assert "row-level security" in str(refused.value).lower()
+    async with admin.connect() as conn:
+        assert (await conn.execute(text("SELECT name FROM family_groups WHERE id = :h"), {"h": a.hid})).scalar() != "taken"
+    assert a_user != c_user

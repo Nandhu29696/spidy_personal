@@ -3,6 +3,8 @@
 - `roles`: the four household roles of §10.7. Global, fixed rows; their ids
   are derived from the code, so the migration, `create_all` (tests, the eval
   script) and the code agree without a lookup.
+- `permissions`, `role_permissions`: what each role may do (ADR 0023), seeded
+  the same way.
 - `memberships`: who belongs to which household, in which role. A household's
   owner has an `active` `owner` membership from the moment it is created;
   migration 0013 gives every existing household one.
@@ -38,6 +40,47 @@ OWNER = role_id("owner")
 STATUSES = ("invited", "active", "removed")
 
 
+def permission_id(code: str) -> uuid.UUID:
+    return uuid.uuid5(_ROLE_NAMESPACE, "permission:" + code)
+
+
+# code -> description. The route checks are in app/household/access.py (ADR 0023).
+PERMISSIONS = {
+    "household.all_records": "Read and change every record in the household, whoever created it",
+    "members.read": "See the family members and their details",
+    "members.manage": "Add and change family members",
+    "documents.read_all": "See every member's documents",
+    "documents.read_own": "See the documents of the member this account is",
+    "documents.manage": "Change and delete documents",
+    "tasks.read": "See shared tasks and one's own",
+    "tasks.write": "Add tasks; change and delete one's own",
+    "tasks.assigned": "See and tick the chores assigned to the member this account is",
+    "shopping.read": "See shared shopping lists and one's own",
+    "shopping.write": "Add lists and items, and tick items, on lists one can see",
+    "shopping.tick": "Tick items on lists one can see",
+    "calendar.read": "See the shared calendar and one's own events",
+    "calendar.write": "Add events; delete one's own",
+    "finance.read": "See shared spending and one's own",
+    "finance.write": "Record spending and set one's own budgets; delete one's own",
+    "memory.own": "Keep and manage one's own memories",
+    "notifications.read": "Read one's own notifications",
+    "actions.approve": "Approve L3 actions on household records, and every L4 action",
+    "household.export": "Export the household's data",
+    "household.invite": "Invite another account into the household",
+    "roles.manage": "Change members' roles",
+}
+# §10.7. The owner holds everything; adult and viewer hold what their row allows.
+GRANTS = {
+    "owner": frozenset(PERMISSIONS),
+    "adult": frozenset({
+        "documents.read_own", "tasks.read", "tasks.write", "shopping.read", "shopping.write", "calendar.read",
+        "calendar.write", "finance.read", "finance.write", "memory.own", "notifications.read",
+    }),
+    "viewer": frozenset({"tasks.assigned", "shopping.read", "shopping.tick", "notifications.read"}),
+    "platform_admin": frozenset(),
+}
+
+
 class Role(Base):
     __tablename__ = "roles"
     __table_args__ = (UniqueConstraint("code", name="uq_roles__code"),)
@@ -50,6 +93,35 @@ class Role(Base):
 @event.listens_for(Role.__table__, "after_create")
 def _seed_roles(table, connection, **_kw) -> None:
     connection.execute(table.insert(), [{"id": role_id(c), "code": c, "description": d} for c, d in ROLES.items()])
+
+
+class Permission(Base):
+    __tablename__ = "permissions"
+    __table_args__ = (UniqueConstraint("code", name="uq_permissions__code"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    code: Mapped[str] = mapped_column(String(64), nullable=False)
+    description: Mapped[str] = mapped_column(String(200), nullable=False)
+
+
+@event.listens_for(Permission.__table__, "after_create")
+def _seed_permissions(table, connection, **_kw) -> None:
+    connection.execute(table.insert(), [{"id": permission_id(c), "code": c, "description": d}
+                                        for c, d in PERMISSIONS.items()])
+
+
+class RolePermission(Base):
+    __tablename__ = "role_permissions"
+
+    role_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("roles.id", ondelete="CASCADE"), primary_key=True)
+    permission_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("permissions.id", ondelete="CASCADE"), primary_key=True)
+
+
+@event.listens_for(RolePermission.__table__, "after_create")
+def _seed_grants(table, connection, **_kw) -> None:
+    connection.execute(table.insert(), [{"role_id": role_id(r), "permission_id": permission_id(p)}
+                                        for r, codes in GRANTS.items() for p in sorted(codes)])
 
 
 class Membership(Base):
