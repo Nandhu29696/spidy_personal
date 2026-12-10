@@ -43,6 +43,7 @@ from app.db.models.reminder import Reminder
 from app.db.models.user import User
 from app.db.session import get_db
 from app.household import service as hs
+from app.household.alarms import follow_alarm, sync_alarms
 from app.schemas.agent import PendingActionOut
 from app.security.signing import verify_device_signature
 from app.tools import ToolContext, ToolRegistry
@@ -363,6 +364,7 @@ async def edit_task(
     for key, value in changes.items():
         setattr(task, key, value)
     task.updated_at = utcnow()
+    await sync_alarms(db, task)
     hs.log(db, user.id, "doer", "saved", f"Updated '{task.title}' in the app", {"task_id": str(task.id)})
     await db.commit()
     people = {m.id: m for m in await hs.members(db, household.id)}
@@ -377,6 +379,7 @@ async def delete_task(
     _same_owner(device, user)
     task = await _get_owned(db, Task, task_id, household)
     task.deleted_at = utcnow()
+    await sync_alarms(db, task)
     hs.log(db, user.id, "doer", "deleted", f"Removed '{task.title}' in the app (undo for 24 hours)",
            {"task_id": str(task.id), "undo_collection": "tasks", "undo_id": str(task.id)})
     await db.commit()
@@ -785,6 +788,8 @@ async def undo(
         if item.deleted_at is None or now - as_aware_utc(item.deleted_at) > hs.UNDO_WINDOW:
             raise HTTPException(status.HTTP_410_GONE, "This can no longer be undone")
         item.deleted_at = None
+    if isinstance(item, Task):
+        await sync_alarms(db, item)
     hs.log(db, user.id, "doer", "undone", f"Undid a {payload.action[:-1]} in {payload.collection.replace('_', ' ')}",
            {"collection": payload.collection, "id": str(payload.id)})
     await db.commit()
@@ -825,7 +830,8 @@ async def set_consent(
 
 
 def _reminder_out(r: Reminder) -> dict:
-    return {"id": str(r.id), "title": r.title, "due_at": _when(r.due_at), "recurrence": r.recurrence, "status": r.status}
+    return {"id": str(r.id), "title": r.title, "due_at": _when(r.due_at), "recurrence": r.recurrence, "status": r.status,
+            "task_id": str(r.task_id) if r.task_id else None}
 
 
 class ReminderPatch(BaseModel):
@@ -851,6 +857,7 @@ async def edit_reminder(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Reminder not found")
     if payload.status:
         reminder.status = payload.status
+        await follow_alarm(db, reminder)  # the task in Plan follows (ADR 0008)
     if payload.snooze_minutes:
         reminder.due_at = max(as_aware_utc(reminder.due_at), utcnow()) + timedelta(minutes=payload.snooze_minutes)
     await db.commit()

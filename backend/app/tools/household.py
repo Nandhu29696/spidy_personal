@@ -33,6 +33,7 @@ from app.db.models.household import (
     Task,
 )
 from app.household import service as hs
+from app.household.alarms import sync_alarms
 from app.tools.base import Proposal, SimpleToolSpec, ToolContext, ToolResult
 
 _SELF_WORDS = {"me", "my", "myself", "mine", "i", "self"}
@@ -257,6 +258,7 @@ async def _task_complete(args: dict, context: ToolContext, db: AsyncSession) -> 
                      candidates=[t.title for t in matches][:5])
     task = matches[0]
     task.status, task.done_at, task.updated_at = "done", utcnow(), utcnow()
+    await sync_alarms(db, task)
     await db.commit()
     return ToolResult(ok=True, data={"task_id": str(task.id), "title": task.title, "status": "done"},
                       spoken_hint=f"Marked done: {task.title}.")

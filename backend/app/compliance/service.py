@@ -14,7 +14,7 @@ from app.compliance.ics import build_calendar
 from app.compliance.planner import SEVERITY_RANK, DocInput, MemberPlan, SponsorInfo, plan_for_person
 from app.compliance.rules import DOC_LABELS
 from app.db.models.compliance import AgentEvent, Company, Employee, EmployeeDocument
-from app.db.models.reminder import Reminder
+from app.household.alarms import create_reminder_task
 
 # Dates are UAE dates (UTC+4, no daylight saving) — a fixed offset,
 # so no tz database is needed on Windows hosts.
@@ -268,9 +268,8 @@ async def execute_pack(db: AsyncSession, user_id: uuid.UUID, pack: dict) -> dict
     created: list[str] = []
     for item in pack["reminders"]:
         due_at = datetime.fromisoformat(item["due_at"]).astimezone(timezone.utc)
-        reminder = Reminder(user_id=user_id, title=item["title"][:500], due_at=due_at, created_via="agent")
-        db.add(reminder)
-        await db.flush()
+        # ADR 0008: each pack reminder is a task in Plan with this row as its alarm.
+        reminder = await create_reminder_task(db, user_id, item["title"], due_at)
         created.append(str(reminder.id))
     calendar = build_calendar(
         [(date.fromisoformat(e["date"]), e["summary"], e["description"]) for e in pack["calendar_events"]]

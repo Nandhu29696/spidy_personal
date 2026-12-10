@@ -348,3 +348,53 @@ async def test_card_number_in_chat_is_masked_before_the_model_and_storage(client
         assert "4111" not in text.replace("ending 1111", "")
         assert not contains_card_number(text)
     assert "[card ending 1111]" in sent
+
+
+async def test_reminder_is_a_task_in_plan_and_its_alarm_follows(client: AsyncClient, db_session) -> None:
+    """ADR 0008: 'remind me' saves a private task in Plan; the reminder row is its alarm."""
+    from app.db.models.reminder import Reminder
+
+    me = await _owner(client, "hh22@example.com")
+    due = f"{(uae_today() + timedelta(days=3)).isoformat()}T09:00:00+04:00"
+    result, _ = await _agent(me, db_session, [ToolCall(call_id="1", name="reminder_create",
+                                                       args={"title": "Book the dentist", "due_at": due})])
+    assert result.pending_action is None
+    task = next(t for t in (await me.get(me.h("/tasks"))).json() if t["title"] == "Book the dentist")
+    assert task["visibility"] == "private" and task["due_at"].startswith(due[:16])
+    alarm = (await db_session.scalars(select(Reminder).where(Reminder.task_id == uuid.UUID(task["id"])))).one()
+    assert alarm.status == "active"
+
+    async def alarm_status() -> str:
+        await db_session.refresh(alarm)
+        return alarm.status
+
+    assert (await me.send("PATCH", me.h(f"/tasks/{task['id']}"), {"status": "done"})).status_code == 200
+    assert await alarm_status() == "done"
+    assert (await me.send("PATCH", me.h(f"/tasks/{task['id']}"), {"status": "open"})).status_code == 200
+    assert await alarm_status() == "active"
+    assert (await me.send("DELETE", me.h(f"/tasks/{task['id']}"))).status_code == 200
+    assert await alarm_status() == "deleted"
+    undone = await me.send("POST", me.h("/undo"), {"collection": "tasks", "id": task["id"], "action": "deleted"})
+    assert undone.status_code == 200 and await alarm_status() == "active"
+
+    # Done from the reminders side: the task in Plan follows.
+    assert (await me.send("PATCH", f"/api/v1/me/reminders/{alarm.id}", {"status": "done"})).status_code == 200
+    assert not any(t["id"] == task["id"] for t in (await me.get(me.h("/tasks"))).json())
+    done = (await me.get(me.h("/tasks"), status="done")).json()
+    assert any(t["id"] == task["id"] for t in done)
+
+
+async def test_approved_renewal_pack_lands_in_plan(client: AsyncClient, db_session) -> None:
+    from app.db.models.reminder import Reminder
+
+    me = await _owner(client, "hh23@example.com")
+    before = {t["id"] for t in (await me.get(me.h("/tasks"))).json()}
+    result, _ = await _agent(me, db_session, [ToolCall(call_id="1", name="prepare_renewal_pack", args={"member": "me"})])
+    pending = result.pending_action
+    assert pending is not None and (await db_session.scalars(select(Reminder))).all() == []
+    done = await me.approve({"id": str(pending.id), "payload_hash": pending.payload_hash})
+    assert done.status_code == 200
+    alarms = (await db_session.scalars(select(Reminder))).all()
+    new_tasks = [t for t in (await me.get(me.h("/tasks"))).json() if t["id"] not in before]
+    assert len(alarms) == len(pending.args["reminders"]) == len(new_tasks)
+    assert {str(a.task_id) for a in alarms} == {t["id"] for t in new_tasks}
