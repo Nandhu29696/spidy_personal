@@ -49,15 +49,17 @@ BACKEND = Path(__file__).resolve().parents[1]
 PROTECTED = {"companies", "employees", "employee_documents", "tasks", "calendar_events", "shopping_lists",
              "shopping_list_items", "expenses", "budgets", "memory_records", "reminders", "pending_actions",
              "agent_events", "conversation_messages", "consents", "idempotency_keys",
-             "jobs", "schedules", "domain_events", "notifications"}
-IDENTITY = {"users", "devices", "refresh_tokens", "oauth_accounts", "passkeys", "alembic_version"}
+             "jobs", "schedules", "domain_events", "notifications",
+             "users", "devices", "refresh_tokens", "oauth_accounts", "passkeys"}  # identity tables: ADR 0014
+IDENTITY = {"alembic_version"}  # tables RLS does not cover; the identity tables joined PROTECTED in 0008
 HOUSEHOLD_COLUMN = {"employees": "company_id", "tasks": "household_id", "calendar_events": "household_id",
                     "shopping_lists": "household_id", "shopping_list_items": "household_id",
                     "expenses": "household_id", "budgets": "household_id", "memory_records": "household_id",
                     "schedules": "tenant_id"}
 USER_COLUMN = {"reminders": "user_id", "pending_actions": "user_id", "agent_events": "user_id",
                "conversation_messages": "user_id", "consents": "user_id", "companies": "owner_user_id",
-               "idempotency_keys": "user_id", "notifications": "user_id"}
+               "idempotency_keys": "user_id", "notifications": "user_id",
+               "users": "id", "devices": "user_id", "refresh_tokens": "user_id"}
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -295,3 +297,47 @@ async def test_worker_runs_under_rls_and_notifies_once(pg) -> None:
                 "INSERT INTO jobs (id, tenant_id, kind, payload, status, run_after, attempts, max_attempts) "
                 "VALUES (:id, :h, 'expiry_scan', '{}', 'queued', now(), 0, 5)"), {"id": str(uuid.uuid4()), "h": a.hid})
     assert "row-level security" in str(refused.value).lower()
+
+
+async def test_identity_tables_show_only_your_own_rows(pg) -> None:
+    """ADR 0014: users, devices and tokens under RLS. Sign-in still works (auth
+    flag); a user scope sees only its own identity rows; nothing without a scope."""
+    client, app_engine, _admin = pg
+    a, b = await _owner(client, "ia"), await _owner(client, "ib")
+    a_user, b_user = await _user_id(a), await _user_id(b)
+
+    # Sign-in paths run before a user is known: login with a device, then refresh.
+    email = f"iso-ic-{uuid.uuid4().hex[:8]}@example.com"
+    token, _key, device_id = await _signup_login_and_register_device(client, email)
+    login = await client.post("/api/v1/auth/login", json={"email": email, "password": "correct horse battery",
+                                                         "device_id": device_id})
+    assert login.status_code == 200 and login.json()["refresh_token"], login.text
+    refreshed = await client.post("/api/v1/auth/refresh", json={"refresh_token": login.json()["refresh_token"]})
+    assert refreshed.status_code == 200, refreshed.text
+    assert (await client.post("/api/v1/auth/login", json={"email": email, "password": "wrong password"})).status_code == 401
+    assert (await client.post("/api/v1/auth/signup", json={"email": email, "password": "correct horse battery"})).status_code == 400
+
+    # Bearer and device signature still work, and only your own devices are listed.
+    signed = await a.send("GET", "/api/v1/devices")
+    assert signed.status_code == 200 and {d["id"] for d in signed.json()} == {a.device_id}
+
+    async with _scoped(app_engine, a_user, a.hid) as conn:
+        assert (await conn.execute(text("SELECT count(*) FROM users"))).scalar() == 1
+        assert (await conn.execute(text("SELECT count(*) FROM devices WHERE user_id <> :u"), {"u": a_user})).scalar() == 0
+        assert (await conn.execute(text("SELECT count(*) FROM refresh_tokens WHERE user_id <> :u"), {"u": a_user})).scalar() == 0
+        assert (await conn.execute(text("SELECT count(*) FROM users WHERE id = :u"), {"u": b_user})).scalar() == 0
+
+    # A user scope cannot write another user's identity rows.
+    with pytest.raises(Exception) as refused:
+        async with _scoped(app_engine, a_user, a.hid) as conn:
+            await conn.execute(text(
+                "INSERT INTO devices (id, user_id, name, platform, identity_pubkey, trust_level) "
+                "VALUES (:id, :u, 'x', 'android', 'k', 'basic')"), {"id": str(uuid.uuid4()), "u": b_user})
+    assert "row-level security" in str(refused.value).lower()
+
+    # The auth flag (sign-in paths only) is what opens the table across users.
+    async with app_engine.connect() as conn:
+        async with conn.begin():
+            await conn.execute(text("SELECT set_config('app.auth', 'on', true)"))
+            assert (await conn.execute(text("SELECT count(*) FROM users"))).scalar() >= 3
+            assert (await conn.execute(text("SELECT count(*) FROM companies"))).scalar() == 0  # household data stays closed

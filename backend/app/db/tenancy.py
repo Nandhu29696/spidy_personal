@@ -16,6 +16,7 @@ filters remain the first isolation layer.
 """
 
 import uuid
+from contextlib import asynccontextmanager
 
 from sqlalchemy import event, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,14 +26,14 @@ from app.db.models.compliance import Company
 
 _SET = text(
     "SELECT set_config('app.user_id', :user_id, true), set_config('app.tenant_id', :tenant_id, true), "
-    "set_config('app.worker', :worker, true)"
+    "set_config('app.worker', :worker, true), set_config('app.auth', :auth, true)"
 )
-_KEYS = ("app.user_id", "app.tenant_id", "app.worker")
+_KEYS = ("app.user_id", "app.tenant_id", "app.worker", "app.auth")
 
 
 def _values(info: dict) -> dict:
     return {"user_id": info.get("app.user_id", ""), "tenant_id": info.get("app.tenant_id", ""),
-            "worker": info.get("app.worker", "")}
+            "worker": info.get("app.worker", ""), "auth": info.get("app.auth", "")}
 
 
 @event.listens_for(Session, "after_begin")
@@ -44,19 +45,49 @@ def _apply_on_begin(session: Session, _transaction, connection) -> None:
 
 
 async def set_context(
-    db: AsyncSession, user_id: uuid.UUID | None, tenant_id: uuid.UUID | None = None, *, worker: bool = False
+    db: AsyncSession, user_id: uuid.UUID | None, tenant_id: uuid.UUID | None = None, *, worker: bool = False,
+    auth: bool = False,
 ) -> None:
     """Scope this session to one user and, if given, one household.
 
     `worker=True` is only ever set by `app/worker` (ADR 0012). It opens the
     worker-only tables (jobs, and schedules and the outbox across households)
     and the idempotency-key sweep; household data still needs the household
-    scope. The API never sets it."""
+    scope. The API never sets it.
+
+    `auth=True` opens the identity tables (users, devices, refresh tokens,
+    OAuth accounts, passkeys) beyond the user's own rows, for the steps that
+    run before a user is known (ADR 0014): sign-up, login, Google sign-in,
+    token refresh (`get_auth_db`) and the device-signature lookup
+    (`auth_scope`). Nothing else sets it."""
     db.info["app.user_id"] = str(user_id) if user_id else ""
     db.info["app.tenant_id"] = str(tenant_id) if tenant_id else ""
     db.info["app.worker"] = "on" if worker else ""
+    db.info["app.auth"] = "on" if auth else ""
+    await _apply(db)
+
+
+async def _apply(db: AsyncSession) -> None:
     if db.get_bind().dialect.name == "postgresql" and db.in_transaction():
         await db.execute(_SET, _values(db.info))
+
+
+@asynccontextmanager
+async def auth_scope(db: AsyncSession):
+    """Adds the auth flag for one lookup, then puts the previous scope back
+    (the request's user and household scope are kept throughout)."""
+    saved = {key: db.info.get(key) for key in _KEYS}
+    db.info["app.auth"] = "on"
+    await _apply(db)
+    try:
+        yield db
+    finally:
+        for key, value in saved.items():
+            if value is None:
+                db.info.pop(key, None)
+            else:
+                db.info[key] = value
+        await _apply(db)
 
 
 async def set_user_context(db: AsyncSession, user_id: uuid.UUID) -> uuid.UUID | None:

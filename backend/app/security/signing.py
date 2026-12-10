@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.db.models.device import Device
+from app.db.tenancy import auth_scope
 from app.db.session import get_db
 from app.security.nonce_cache import NonceCache, get_nonce_cache
 
@@ -88,7 +89,10 @@ async def verify_device_signature(
     if not await nonce_cache.claim(nonce, settings.nonce_ttl_seconds):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Nonce already used")
 
-    device = await db.get(Device, device_id)
+    # The signature check may run before a user is known (ADR 0014): the
+    # device row is read under the auth flag, then the previous scope returns.
+    async with auth_scope(db):
+        device = await db.get(Device, device_id)
     if device is None or device.is_revoked:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Unknown or revoked device")
 

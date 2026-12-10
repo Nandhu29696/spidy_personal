@@ -2,13 +2,13 @@
 
 - **Date:** 10 Dec 2026
 - **Branch:** `phase-1-foundation`, branched from `phase-2-personal-mvp` (Phase 2 ran first, ADR 0007). Nothing has been pushed.
-- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker) and ADR 0013 (CI). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
-- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans.
+- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI) and ADR 0014 (identity-table RLS). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
+- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables.
 - **Verdict:** Phase 1 is **not finished**. The phase gate ("Before any real user data", §25.5) needs:
 
 | Gate item | State |
 |---|---|
-| Isolation suite on PostgreSQL with RLS forced | **Passes** on a local PostgreSQL 17, as a NOBYPASSRLS app role (4 tests). The identity tables are not covered yet |
+| Isolation suite on PostgreSQL with RLS forced | **Passes** on a local PostgreSQL 17, as a NOBYPASSRLS app role (6 tests), now including the identity tables (ADR 0014) |
 | DC2 fields encrypted | **Done for numbers and phones**. Document numbers and member phones are envelope-encrypted, and a `pg_dump` holds no plaintext. Expiry dates stay plain, as in the blueprint's target table (§12.6). The key is a Render secret, not Key Vault |
 | Render retired | **No, by the user's decision** (10 Dec 2026). The gate stays open, so no real user data is allowed |
 
@@ -26,7 +26,7 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 
 | Deliverable | Status | Evidence or blocker |
 |---|---|---|
-| Table renames, `tenant_id`, RLS forced; isolation suite on PostgreSQL | **In progress (RLS done)** | Migration `0004`, `backend/app/db/tenancy.py`, `backend/tests/test_isolation_pg.py`. Still to do: rename the household column to `tenant_id`, move tables into the `core`, `ai` and `personal` schemas (§12.10, DIS-01), and RLS on the identity tables through an auth role |
+| Table renames, `tenant_id`, RLS forced; isolation suite on PostgreSQL | **In progress (RLS done)** | Migration `0004`, `backend/app/db/tenancy.py`, `backend/tests/test_isolation_pg.py`. Still to do: rename the household column to `tenant_id`, move tables into the `core`, `ai` and `personal` schemas (§12.10, DIS-01), and the separate `spidy_personal_auth` role with column grants. The identity tables have RLS since slice 6, with an auth flag (ADR 0014) |
 | Field-level envelope encryption for DC2 | **In progress (numbers and phones done)** | `backend/app/security/fieldcrypt.py`, `backend/app/household/sensitive.py`, migration `0005`, `backend/tests/test_fieldcrypt.py` (ADR 0010). Still open: key backup and rotation procedure; whether dates must be encrypted too |
 | Problem Details errors, `Idempotency-Key`, tenant-scoped aliases | **In progress (server side done)** | `backend/app/core/problems.py`, `backend/app/core/idempotency.py`, migration `0006`, `backend/app/household/aliases.py`, `backend/tests/test_api_contract.py` (ADR 0011). Still open: the app sending `Idempotency-Key` and calling the new paths, `RateLimit-*` headers, cursor pagination, Redis caching of keys |
 | Transactional outbox, job table, worker, expiry scans | **In progress (bar met in tests)** | `backend/app/worker/` (runner, handlers, cron), `backend/app/core/outbox.py`, `backend/app/notifications/router.py`, migration `0007`, `backend/tests/test_worker.py`, PostgreSQL test with two workers (ADR 0012). The roadmap bar, "a job survives a worker restart; an expiry scan produces exactly one notification per due item", is tested. Still open: push, quiet hours, the app's notification feed, and a separate worker service and DB role |
@@ -86,6 +86,15 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
   Each checks the household first. The old paths stay, and the app still uses them.
 - **App:** the client's `SpidyError` now keeps `code` and `trace_id`. It sends no keys yet.
 
+## What slice 6 changed
+
+- **Migration `0008`:** forced RLS on `users`, `devices`, `refresh_tokens`, `oauth_accounts` and `passkeys`. A user sees and writes only their own rows.
+- **The auth flag:**
+  - Sign-up, login, Google sign-in and refresh use `get_auth_db`, which sets the `app.auth` flag and no household.
+  - The device-signature check sets the flag for its one lookup (`auth_scope`), then restores the request's scope.
+- **Bearer and MCP paths** now set the user scope from the verified token before reading the user row.
+- **Not yet:** the blueprint's separate `spidy_personal_auth` login role with column grants. It needs a second Neon role and connection string; see ADR 0014.
+
 ## What slice 5 changed
 
 - **`.github/workflows/ci.yml`** runs on every push and pull request. It has 6 jobs:
@@ -128,6 +137,15 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 
 ## Tests as run on 10 Dec 2026
 
+- **After slice 6:**
+  - **Backend (SQLite):** 140 passed, 6 skipped. The 6 skipped are the PostgreSQL tests.
+  - **PostgreSQL 17:** `tests/test_isolation_pg.py` gives **6 passed**. Every table except `alembic_version` is now in the protected set. The new test covers:
+    - login with a device, refresh, a wrong password and a duplicate sign-up under RLS;
+    - own rows only;
+    - a refused write for another user;
+    - the flag opening `users` but not `companies`.
+  - **Migrations:** head, check, base, head and check are clean on PostgreSQL as the non-superuser owner, with data, and on SQLite.
+  - **A local-environment warning:** PyJWT reports that the JWT secret used in local test runs is 3 bytes long. It comes from the local `backend/.env`, which was not read. Production already refuses secrets under 32 characters.
 - **After slice 5 (dependency update and CI):**
   - **Backend (SQLite) on the updated dependencies:** 140 passed, 5 skipped. The same suite from a clean copy of the tracked files also passes, so it needs no `.env`, blueprint or build output.
   - **PostgreSQL 17 on the updated dependencies:** 5 passed, with `SPIDY_REQUIRE_PG_TESTS=1`. The guard fails collection when the URLs are missing.

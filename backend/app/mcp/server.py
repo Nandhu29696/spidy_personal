@@ -20,7 +20,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.tenancy import set_user_context
+from app.db.tenancy import set_context, set_user_context
 from app.agent.service import create_proposal
 from app.compliance.service import Trace
 from app.core.config import get_settings
@@ -59,6 +59,7 @@ async def _mcp_context(request: Request, db: AsyncSession) -> ToolContext:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired MCP token", headers={"WWW-Authenticate": "Bearer"})
     if payload.get("type") != "mcp":
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not an MCP token")
+    await set_context(db, uuid.UUID(payload["sub"]))  # RLS: the identity tables show the caller's own rows only
     user = await db.get(User, uuid.UUID(payload["sub"]))
     device = await db.get(Device, uuid.UUID(payload["device"]))
     if user is None or user.status != "active" or device is None or device.is_revoked or device.user_id != user.id:
