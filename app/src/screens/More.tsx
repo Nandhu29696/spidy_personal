@@ -235,6 +235,7 @@ function JoinHousehold({ client }: { client: SpidyClient }) {
     setError(null);
     try {
       await client.send("POST", `/invitations/${tokenOf(code)}/accept`);
+      client.forgetHousehold();
       setJoined(preview);
       setPreview(null);
       setCode("");
@@ -278,7 +279,7 @@ function Privacy({ client, hid, desk }: { client: SpidyClient; hid: string; desk
   const toast = useToast();
   const consents = useLoad(() => client.get<ConsentState[]>("/me/consents"), [client]);
   const memories = useLoad(() => client.get<{ enabled: boolean; items: Memory[] }>(`/households/${hid}/memories`), [client, hid, desk.changes]);
-  const exports = useLoad(() => client.get<PendingAction[]>("/compliance/actions?status=executed"), [client, desk.changes]);
+  const exports = useLoad(() => client.actions("executed"), [client, desk.changes]);
   const undo = useUndo(client, hid, memories.reload);
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);

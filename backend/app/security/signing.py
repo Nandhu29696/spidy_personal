@@ -27,6 +27,7 @@ from app.auth.device_key import DeviceKey, device_key
 from app.db.tenancy import identity_lookup
 from app.db.session import get_db
 from app.security.nonce_cache import NonceCache, get_nonce_cache
+from app.core.rate_limit import signed_write_limit
 
 
 def build_signing_string(*, method: str, path: str, body: bytes, timestamp: str, nonce: str) -> str:
@@ -108,4 +109,5 @@ async def verify_device_signature(
     if not verify_signature(pubkey_pem=device.identity_pubkey, signature_b64=signature_b64, signing_string=signing_string):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid request signature")
 
+    signed_write_limit(request, str(device.id))  # §14.7, ADR 0028: counted only once the signature is valid
     return device

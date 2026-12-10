@@ -1,7 +1,6 @@
-import { SpidyError, type SpidyClient } from "./client";
+import { SpidyError, uuid4, type SpidyClient } from "./client";
 import { isPasskeyCancel, passkeysAvailable } from "./passkey";
 import { Briefing, Overview, parseTime, PendingAction, TraceStep } from "./types";
-import { randomBytes } from "@noble/hashes/utils";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useI18n } from "../i18n";
@@ -16,13 +15,7 @@ function merge(into: TraceStep[], more: TraceStep[]): TraceStep[] {
 }
 
 /** RFC 4122 version 4 id for a run the client starts (so it can stream it). */
-export function newRunId(): string {
-  const b = randomBytes(16);
-  b[6] = (b[6] & 0x0f) | 0x40;
-  b[8] = (b[8] & 0x3f) | 0x80;
-  const h = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
-}
+export const newRunId = uuid4;
 
 export interface ChatMessage {
   role: "user" | "spidy";
@@ -125,7 +118,9 @@ export function useDesk(client: SpidyClient) {
       setRunState(res.pending_action ? "waiting" : "done");
       setMeta(`${Date.now() - t0} ms end to end · run ${String(res.run_id).slice(0, 8)}`);
     } catch (e: any) {
-      const msg = e?.message ?? tr("ask.failed");
+      const msg = e?.status === 429 && e?.retryAfter
+        ? tr("ask.rateLimited", { minutes: Math.max(1, Math.ceil(e.retryAfter / 60)) })
+        : e?.message ?? tr("ask.failed");
       setReply(msg);
       setMessages((m) => [...m, { role: "spidy", text: msg, runId, failed: true }]);
       setRunState("failed");

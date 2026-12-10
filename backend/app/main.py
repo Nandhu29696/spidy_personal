@@ -10,6 +10,7 @@ from app.api.v1 import api_router
 from app.core import problems
 from app.core.config import check_data_key, check_production_settings, get_settings
 from app.core.idempotency import IdempotencyMiddleware
+from app.core.rate_limit import RateLimitHeaders
 from app.mcp.server import router as mcp_router
 
 check_production_settings(get_settings())
@@ -39,6 +40,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="SPIDY Backend", version="0.1.0", lifespan=lifespan)
 problems.install(app)  # RFC 9457 Problem Details for every error (ADR 0011)
 app.add_middleware(IdempotencyMiddleware)  # Idempotency-Key on side-effecting requests (ADR 0011)
+app.add_middleware(RateLimitHeaders)  # RateLimit-* headers on counted requests (§14.7, ADR 0028)
 _origins = get_settings().cors_origin_list
 if _origins:
     app.add_middleware(
@@ -48,7 +50,8 @@ if _origins:
         allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Request-Id",
                        "X-Spidy-Device", "X-Spidy-Timestamp", "X-Spidy-Nonce", "X-Spidy-Signature",
                        "X-Spidy-StepUp", "Last-Event-ID"],
-        expose_headers=["Retry-After", "X-Trace-Id", "Idempotent-Replayed"],
+        expose_headers=["Retry-After", "X-Trace-Id", "Idempotent-Replayed",
+                        "RateLimit-Limit", "RateLimit-Remaining", "RateLimit-Reset"],
         allow_credentials=False,  # bearer tokens, not cookies
     )
 

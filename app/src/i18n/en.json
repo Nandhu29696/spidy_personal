@@ -155,6 +155,7 @@
     ],
     "emptyTrace": "Each step SPIDY takes appears here, live.",
     "failed": "Something went wrong",
+    "rateLimited": "You have reached the limit of AI requests for now. Try again in about {minutes} min.",
     "declined": "Declined. Nothing was done.",
     "approvalFailed": "The approval failed",
     "done": "Done."

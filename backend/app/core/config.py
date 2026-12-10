@@ -44,6 +44,8 @@ class Settings(BaseSettings):
     # Per-user cap on model-backed requests (agent turns + document reads), so a
     # public demo URL cannot exhaust the model quota. 0 disables the cap.
     ai_requests_per_hour: int = 60
+    # Signed writes per device per minute (§14.7, Target; ADR 0028). 0 disables the limit.
+    signed_writes_per_minute: int = 120
 
     # Comma-separated browser origins allowed to call the API (the Expo web
     # apps when they are not served from this backend), e.g.

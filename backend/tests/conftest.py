@@ -22,6 +22,9 @@ from app.db.models import (  # noqa: F401 — registers tables
 )
 from contextlib import asynccontextmanager
 
+import pytest
+
+from app.core.rate_limit import reset_rate_limits
 from app.db.session import get_db, get_session_factory
 from app.main import app
 from app.security.integrity import DevIntegrityVerifier, get_integrity_verifier
@@ -70,3 +73,11 @@ async def client(db_session: AsyncSession) -> AsyncGenerator[AsyncClient, None]:
         yield ac
 
     app.dependency_overrides.clear()
+
+
+@pytest.fixture(autouse=True)
+def _fresh_rate_limits():
+    """The limits are process-wide counters (ADR 0028): start every test at zero."""
+    reset_rate_limits()
+    yield
+    reset_rate_limits()

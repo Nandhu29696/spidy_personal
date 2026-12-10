@@ -701,6 +701,13 @@ async def test_invitations_under_rls(pg) -> None:
         assert rows == [("adult", "active")]
         assert (await conn.execute(text("SELECT status FROM invitations WHERE id = :i"), {"i": str(inv_id)})).scalar() == "accepted"
 
+    # ADR 0028: GET /households reads each household in its own scope; the
+    # joined one appears with its role, and the owner still sees only theirs.
+    listed = (await b.get("/api/v1/households")).json()
+    assert [(h["id"], h["role"], h["primary"]) for h in listed] == [(own_hid, "owner", True), (a.hid, "adult", False)]
+    assert listed[1]["name"] and listed[1]["member_id"] == lina
+    assert [h["id"] for h in (await a.get("/api/v1/households")).json()] == [a.hid]
+
 
 async def test_notification_preferences_under_rls(pg) -> None:
     """ADR 0027: a user's own rows only. Set and read through the API as the app

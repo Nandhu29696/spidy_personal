@@ -69,6 +69,12 @@ export interface MemberOverview {
   [k: string]: unknown;
 }
 
+/** GET /households (ADR 0028): one entry per active membership; `primary` is the account's own household. */
+export interface HouseholdSummary {
+  id: string; name: string; emirate: string; synthetic: boolean;
+  role: "owner" | "adult" | "viewer" | "platform_admin"; member_id: string | null; primary: boolean;
+}
+
 export interface Overview {
   household: { id: string; name: string; emirate?: string; synthetic?: boolean } | null;
   members: MemberOverview[];

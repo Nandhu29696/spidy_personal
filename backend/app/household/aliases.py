@@ -82,6 +82,19 @@ async def extract_document(
     return await compliance_routes.extract_document(payload, user, device, db, llm)
 
 
+@router.post("/documents")
+async def save_document(
+    payload: compliance_routes.DocumentIn,
+    household: FamilyGroup = Depends(owned_household),
+    user: User = Depends(get_current_user),
+    device: Device = Depends(verify_device_signature),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Saves owner-confirmed document fields (alias of `POST /compliance/documents`; ADR 0028)."""
+    await _the_users_household(db, user, household)
+    return await compliance_routes.save_document(payload, user, device, db)
+
+
 @router.post("/agent/messages", response_model=AgentMessageResponse, dependencies=[Depends(ai_rate_limit)])
 async def agent_message(
     payload: AgentMessageRequest,

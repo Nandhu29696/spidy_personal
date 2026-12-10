@@ -23,7 +23,9 @@ from app.auth.deps import get_current_user
 from app.compliance.service import UAE_TZ, Trace, uae_today
 from app.core.outbox import emit
 from app.core.time import as_aware_utc, utcnow
-from app.db.membership import Access
+from app.db.membership import Access, first_household_id
+from app.db.models.membership import Membership, Role
+from app.db.tenancy import set_context, set_user_context
 from app.household.access import access_of, need
 from app.household.visibility import document_members, owns, visible_events, visible_lists, visible_tasks
 from app.db.models.compliance import FamilyGroup, FamilyMember, Document
@@ -62,6 +64,33 @@ H = "/households/{household_id}"
 # Routes that act on the whole household (the aliases: overview, plans,
 # briefings, document reading, the agent) stay with the owner (ADR 0023).
 owned_household = need("household.all_records")
+
+
+@router.get("/households")
+async def my_households(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)) -> list[dict]:
+    """The households this account can open (§14.10; ADR 0028): one entry per
+    active membership, with the role. `primary` marks the account's own
+    household, the one the routes with no household in the path act on
+    (ADR 0022); the app opens it first. Each name is read with that household
+    in scope (RLS), then the user's own scope returns."""
+    rows = (await db.execute(
+        select(Membership.tenant_id, Membership.member_id, Role.code).join(Role, Role.id == Membership.role_id)
+        .where(Membership.user_id == user.id, Membership.status == "active"))).all()
+    primary = await first_household_id(db, user.id)
+    out = []
+    try:
+        for tenant_id, member_id, role in rows:
+            await set_context(db, user.id, tenant_id)
+            household = await db.get(FamilyGroup, tenant_id)
+            if household is None:
+                continue
+            out.append({"id": str(household.id), "name": household.name, "emirate": household.emirate,
+                        "synthetic": household.synthetic, "role": role,
+                        "member_id": str(member_id) if member_id else None, "primary": household.id == primary})
+    finally:
+        await set_user_context(db, user.id)
+    out.sort(key=lambda h: (not h["primary"], h["name"].lower()))
+    return out
 
 
 def _only_mine(access: Access, item) -> None:

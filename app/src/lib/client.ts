@@ -3,14 +3,34 @@ import { bytesToHex, randomBytes, utf8ToBytes } from "@noble/hashes/utils";
 
 import { base64, DeviceKey, KeyValueStore } from "./keys";
 import { createPasskey, getPasskey, stepUpHeader } from "./passkey";
-import type { ActionResult, AgentReply, Briefing, Extraction, NotificationPage, NotificationStreamEvent, Overview, PendingAction, TraceStep } from "./types";
+import type { ActionResult, AgentReply, Briefing, Extraction, HouseholdSummary, NotificationPage, NotificationStreamEvent, Overview, PendingAction, TraceStep } from "./types";
 
 export class SpidyError extends Error {
-  /** `code` and `traceId` come from the API's Problem Details body (ADR 0011), when present. */
-  constructor(message: string, readonly status: number, readonly code?: string, readonly traceId?: string) {
+  /** `code` and `traceId` come from the API's Problem Details body (ADR 0011), when present;
+   * `retryAfter` (seconds) from the Retry-After header of a 429 (§14.7, ADR 0028). */
+  constructor(message: string, readonly status: number, readonly code?: string, readonly traceId?: string,
+    readonly retryAfter?: number) {
     super(message);
   }
 }
+
+/** RFC 4122 version 4 id: Idempotency-Key values and client-started run ids. */
+export function uuid4(): string {
+  const b = randomBytes(16);
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+/** Today in the UAE (UTC+4, no daylight saving), for an overview with no household yet. */
+function uaeToday(): string {
+  return new Date(Date.now() + 4 * 3600_000).toISOString().slice(0, 10);
+}
+
+type RequestOptions = { signed?: boolean; headers?: Record<string, string>; signal?: AbortSignal; idempotencyKey?: string };
 
 export interface ClientOptions {
   /** e.g. "https://spidy-business.onrender.com" — empty string means same origin (web build served by the backend). */
@@ -34,6 +54,11 @@ export class SpidyClient {
   private access: string | null = null;
   private refresh: string | null = null;
   private deviceId: string | null = null;
+  /** The account's own household (GET /households, `primary`); undefined until looked up. */
+  private hid: string | null | undefined = undefined;
+  /** The lookup in flight, shared by screens that ask at the same moment; `hidGen` drops one that a forget overtook. */
+  private hidLookup: Promise<string | null> | null = null;
+  private hidGen = 0;
 
   constructor(private readonly opts: ClientOptions) {}
 
@@ -47,12 +72,14 @@ export class SpidyClient {
 
   /** Restore a saved session (refresh token + device id). */
   async restore(): Promise<boolean> {
+    this.forgetHousehold();
     this.refresh = await this.opts.store.get(K_REFRESH);
     this.deviceId = await this.opts.store.get(K_DEVICE);
     return this.refreshTokens();
   }
 
   async signIn(email: string, password: string, createAccount: boolean): Promise<void> {
+    this.forgetHousehold();
     if (createAccount) {
       const r = await this.post("/auth/signup", { email, password });
       if (!r.ok && r.status !== 409) throw new SpidyError(await detail(r, "Sign-up failed"), r.status);
@@ -79,6 +106,7 @@ export class SpidyClient {
    * exactly as after a password sign-in.
    */
   async signInWithPasskey(): Promise<void> {
+    this.forgetHousehold();
     const o = await this.post("/auth/passkey/login/options", {});
     if (!o.ok) throw new SpidyError(await detail(o, "Passkey sign-in is not available"), o.status);
     const { challenge_id, options } = await o.json();
@@ -110,6 +138,7 @@ export class SpidyClient {
   }
 
   async signOut(): Promise<void> {
+    this.forgetHousehold();
     this.access = null;
     this.refresh = null;
     await this.opts.store.remove(K_REFRESH);
@@ -117,14 +146,77 @@ export class SpidyClient {
   }
 
   // ---------------------------------------------------------------- domain calls
-  overview = () => this.request<Overview>("GET", "/compliance/overview");
-  briefing = () => this.request<Briefing>("GET", "/compliance/briefing");
+  // Household data goes through /households/{hid}/... (§14.1, ADR 0011, ADR 0028).
+  // The household is the account's own one from GET /households. Before it
+  // exists, the screens get an empty overview, the agent its user-level
+  // route and the briefing its own, which says there is nothing to check yet;
+  // the demo seed, the activity log and the calendar file have no
+  // household path in the contract (§14.10) and keep theirs.
+  households = () => this.get<HouseholdSummary[]>("/households");
+
+  householdId(): Promise<string | null> {
+    if (this.hid !== undefined) return Promise.resolve(this.hid);
+    if (!this.hidLookup) {
+      const gen = this.hidGen;
+      const lookup = this.households().then((list) => {
+        const id = list.find((h) => h.primary)?.id ?? null;
+        if (gen === this.hidGen) this.hid = id;
+        return id;
+      }).finally(() => {
+        if (this.hidLookup === lookup) this.hidLookup = null;
+      });
+      this.hidLookup = lookup;
+    }
+    return this.hidLookup;
+  }
+
+  /** Look the household up again next time (after the demo seed, joining, or a 404). */
+  forgetHousehold(): void {
+    this.hid = undefined;
+    this.hidLookup = null;
+    this.hidGen++;
+  }
+
+  private async inHousehold<T>(call: (hid: string) => Promise<T>, none: () => T | Promise<T>): Promise<T> {
+    const hid = await this.householdId();
+    if (!hid) return none();
+    try {
+      return await call(hid);
+    } catch (e) {
+      if (!(e instanceof SpidyError) || e.status !== 404) throw e;
+      this.forgetHousehold(); // it may have gone: look again once
+      const again = await this.householdId();
+      if (!again || again === hid) throw e;
+      return call(again);
+    }
+  }
+
+  private noHousehold = (): never => {
+    throw new SpidyError("Set up your household first", 409, "household_required");
+  };
+
+  overview = () => this.inHousehold(
+    (hid) => this.request<Overview>("GET", `/households/${hid}/overview`),
+    (): Overview => ({ household: null, today: uaeToday(), members: [] }));
+  briefing = () => this.inHousehold(
+    (hid) => this.request<Briefing>("POST", `/households/${hid}/briefings`),
+    () => this.request<Briefing>("GET", "/compliance/briefing")); // says there is no household yet
   activity = (limit = 50, runId?: string) =>
     this.request<TraceStep[]>("GET", `/compliance/activity?limit=${limit}${runId ? `&run_id=${runId}` : ""}`);
-  actions = () => this.request<PendingAction[]>("GET", "/compliance/actions");
-  seedDemo = () => this.request<any>("POST", "/compliance/demo/seed", {}, { signed: true });
-  ask = (text: string, runId?: string) =>
-    this.request<AgentReply>("POST", "/agent/message", runId ? { text, run_id: runId } : { text }, { signed: true });
+  actions = (status?: string) => this.inHousehold(
+    (hid) => this.request<PendingAction[]>("GET", `/households/${hid}/actions${status ? `?status=${status}` : ""}`),
+    (): PendingAction[] => []);
+  async seedDemo(): Promise<any> {
+    const made = await this.request<any>("POST", "/compliance/demo/seed", {}, { signed: true });
+    this.forgetHousehold();
+    return made;
+  }
+  ask = (text: string, runId?: string) => {
+    const body = runId ? { text, run_id: runId } : { text };
+    return this.inHousehold(
+      (hid) => this.request<AgentReply>("POST", `/households/${hid}/agent/messages`, body, { signed: true }),
+      () => this.request<AgentReply>("POST", "/agent/message", body, { signed: true }));
+  };
 
   /** True where fetch exposes a readable body stream (web). Native falls back to polling. */
   get canStream(): boolean {
@@ -200,10 +292,11 @@ export class SpidyClient {
     this.request<ActionResult>("POST", `/actions/${id}/authorize`, { payload_hash: payloadHash ?? null },
       { signed: true, headers: stepUp ? { "X-Spidy-StepUp": stepUp } : undefined });
   decline = (id: string) => this.request<any>("POST", `/actions/${id}/cancel`, {}, { signed: true });
-  extractDocument = (imageBase64: string, mimeType = "image/jpeg") =>
-    this.request<Extraction>("POST", "/compliance/documents/extract", { image_base64: imageBase64, mime_type: mimeType }, { signed: true });
+  extractDocument = (imageBase64: string, mimeType = "image/jpeg") => this.inHousehold(
+    (hid) => this.request<Extraction>("POST", `/households/${hid}/documents/extract`, { image_base64: imageBase64, mime_type: mimeType }, { signed: true }),
+    this.noHousehold);
   saveDocument = (doc: { member_name?: string; member_id?: string; doc_type: string; number?: string | null; expiry_date: string; issue_date?: string | null; source?: "manual" | "scan" }) =>
-    this.request<any>("POST", "/compliance/documents", doc, { signed: true });
+    this.inHousehold((hid) => this.request<any>("POST", `/households/${hid}/documents`, doc, { signed: true }), this.noHousehold);
   // Notification feed (Screen 16; ADR 0015). Reads are bearer-only; marking read is a signed L1 write.
   notifications = (hid: string, o: { cursor?: string | null; limit?: number } = {}) =>
     this.get<NotificationPage>(`/households/${hid}/notifications?limit=${o.limit ?? 30}${o.cursor ? `&cursor=${encodeURIComponent(o.cursor)}` : ""}`);
@@ -229,21 +322,52 @@ export class SpidyClient {
   }
 
   // ---------------------------------------------------------------- HTTP
-  async request<T>(method: string, path: string, body?: unknown, o: { signed?: boolean; headers?: Record<string, string> } = {}): Promise<T> {
-    const r = await this.raw(method, path, body, o);
+  /**
+   * One API call. A signed write carries an `Idempotency-Key` (§14.5, ADR 0011,
+   * ADR 0028), the same on every try of that write. So it is tried once more
+   * after a dropped connection (the first try may have reached the server: the
+   * server then answers with the stored result instead of acting twice), and
+   * again after `409 idempotency_in_progress` once its `Retry-After` has passed.
+   */
+  async request<T>(method: string, path: string, body?: unknown, o: RequestOptions = {}): Promise<T> {
+    const write = !!o.signed && method !== "GET";
+    const opts: RequestOptions = write ? { ...o, idempotencyKey: o.idempotencyKey ?? uuid4() } : o;
+    let r: Response;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        r = await this.raw(method, path, body, opts);
+      } catch (e) {
+        if (write && attempt === 0 && !(e instanceof SpidyError)) {
+          await sleep(600);
+          continue;
+        }
+        throw e;
+      }
+      if (write && r.status === 409 && attempt < 3 && r.headers.get("Retry-After")) {
+        const code = (await r.clone().json().catch(() => ({}))).code;
+        if (code === "idempotency_in_progress") {
+          await sleep(1000 * Math.min(5, Number(r.headers.get("Retry-After")) || 1));
+          continue;
+        }
+      }
+      break;
+    }
     const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw new SpidyError(typeof data.detail === "string" ? data.detail : `HTTP ${r.status}`, r.status, data.code, data.trace_id);
+    if (!r.ok) {
+      const retryAfter = Number(r.headers.get("Retry-After")) || undefined;
+      throw new SpidyError(typeof data.detail === "string" ? data.detail : `HTTP ${r.status}`, r.status, data.code, data.trace_id, retryAfter);
+    }
     return data as T;
   }
 
-  private async raw(method: string, path: string, body?: unknown,
-    o: { signed?: boolean; headers?: Record<string, string>; signal?: AbortSignal } = {}, retried = false): Promise<Response> {
+  private async raw(method: string, path: string, body?: unknown, o: RequestOptions = {}, retried = false): Promise<Response> {
     const fullPath = `/api/v1${path}`;
     const text = body === undefined ? "" : JSON.stringify(body);
     const headers: Record<string, string> = {};
     if (this.access) headers.Authorization = `Bearer ${this.access}`;
     if (body !== undefined) headers["Content-Type"] = "application/json";
     if (o.signed) Object.assign(headers, await this.signedHeaders(method, fullPath.split("?")[0], text));
+    if (o.idempotencyKey) headers["Idempotency-Key"] = o.idempotencyKey;
     if (o.headers) Object.assign(headers, o.headers);
     const r = await fetch(this.opts.baseUrl + fullPath, { method, headers, body: body === undefined ? undefined : text, signal: o.signal });
     if (r.status === 401 && !retried && (await this.refreshTokens())) return this.raw(method, path, body, o, true);

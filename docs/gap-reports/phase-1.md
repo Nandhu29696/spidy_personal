@@ -2,8 +2,8 @@
 
 - **Date:** 10 Dec 2026
 - **Branch:** `phase-1-foundation`, branched from `phase-2-personal-mvp` (Phase 2 ran first, ADR 0007). Nothing has been pushed.
-- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI), ADR 0014 (identity-table RLS) ADR 0015 (the notification feed in the app) ADR 0016 (passkeys and L4 step-up), ADR 0017 (passkeys in the app, export at L4), ADR 0018 (the live notification feed over SSE) ADR 0019 (family tables and `tenant_id`), ADR 0020 (the separate sign-in role), ADR 0021 (the separate worker role), ADR 0022 (household roles and memberships), ADR 0023 (role permissions), ADR 0024 (household invitations), ADR 0026 (`SPIDY_DATA_KEY` backup and rotation) and ADR 0027 (notification preferences and quiet hours). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
-- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16); 8, passkeys and L4 step-up, server side; 9, passkeys in the web app and data export at L4; 10, the live notification feed over SSE; 11, the family tables and `tenant_id` (DIS-01); 12, the separate sign-in role `spidy_personal_auth`; 13, the separate worker role `spidy_personal_worker`; 14, household roles and memberships; 15, role permissions on the household routes; 16, household invitations at L4; 17, `SPIDY_DATA_KEY` backup and rotation (tracker W29); 18, notification preferences and quiet hours (W30).
+- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI), ADR 0014 (identity-table RLS) ADR 0015 (the notification feed in the app) ADR 0016 (passkeys and L4 step-up), ADR 0017 (passkeys in the app, export at L4), ADR 0018 (the live notification feed over SSE) ADR 0019 (family tables and `tenant_id`), ADR 0020 (the separate sign-in role), ADR 0021 (the separate worker role), ADR 0022 (household roles and memberships), ADR 0023 (role permissions), ADR 0024 (household invitations), ADR 0026 (`SPIDY_DATA_KEY` backup and rotation), ADR 0027 (notification preferences and quiet hours) and ADR 0028 (the app's `Idempotency-Key`, household paths and RateLimit headers). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
+- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16); 8, passkeys and L4 step-up, server side; 9, passkeys in the web app and data export at L4; 10, the live notification feed over SSE; 11, the family tables and `tenant_id` (DIS-01); 12, the separate sign-in role `spidy_personal_auth`; 13, the separate worker role `spidy_personal_worker`; 14, household roles and memberships; 15, role permissions on the household routes; 16, household invitations at L4; 17, `SPIDY_DATA_KEY` backup and rotation (tracker W29); 18, notification preferences and quiet hours (W30); 19, the app sends `Idempotency-Key` and uses the household paths, with RateLimit headers and the per-device write limit (W28).
 - **Verdict:** Phase 1 is **not finished**. The phase gate ("Before any real user data", §25.5) needs:
 
 | Gate item | State |
@@ -17,7 +17,7 @@
 Command: `python docs/scripts/trace_check.py`
 
 ```
-By status: Done 15, In progress 189, Built 63, Not started 85, Deferred 38, N/A 235
+By status: Done 15, In progress 192, Built 63, Not started 82, Deferred 38, N/A 235
 Missing: 0
 No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is justified.
 ```
@@ -28,10 +28,10 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 |---|---|---|
 | Table renames, `tenant_id`, RLS forced; isolation suite on PostgreSQL | **In progress (RLS and renames done)** | Migrations `0004` and `0010`, `backend/app/db/tenancy.py`, `backend/tests/test_isolation_pg.py`, `backend/tests/test_schema_names.py`. Since slice 11 the household tables are `family_groups`, `family_members` and `documents`, and every household key is `tenant_id` (ADR 0019). Still to do: move tables into the `core`, `ai` and `personal` schemas with the engine and product migration branches (§12.10), The identity tables have RLS since slice 6, with an auth flag (ADR 0014). Since slice 12 sign-in can run as the separate `spidy_personal_auth` role with column grants (migration `0011`, ADR 0020); it is not yet turned on in the Render demo. Since slice 14 households are reached through `memberships` (migration `0013`, ADR 0022), with role permissions on every household route since slice 15 (migration `0014`, ADR 0023), and invitations since slice 16 (migration `0015`, ADR 0024) |
 | Field-level envelope encryption for DC2 | **In progress (numbers and phones done)** | `backend/app/security/fieldcrypt.py`, `backend/app/household/sensitive.py`, migration `0005`, `backend/tests/test_fieldcrypt.py` (ADR 0010). Still open: key backup and rotation procedure; whether dates must be encrypted too |
-| Problem Details errors, `Idempotency-Key`, tenant-scoped aliases | **In progress (server side done)** | `backend/app/core/problems.py`, `backend/app/core/idempotency.py`, migration `0006`, `backend/app/household/aliases.py`, `backend/tests/test_api_contract.py` (ADR 0011). Still open: the app sending `Idempotency-Key` and calling the new paths, `RateLimit-*` headers, cursor pagination, Redis caching of keys |
+| Problem Details errors, `Idempotency-Key`, tenant-scoped aliases | **In progress (server side done)** | `backend/app/core/problems.py`, `backend/app/core/idempotency.py`, migration `0006`, `backend/app/household/aliases.py`, `backend/tests/test_api_contract.py` (ADR 0011). Since slice 19 the app sends `Idempotency-Key` on every signed write and calls the household paths, and responses carry `RateLimit-*` headers (ADR 0028). Still open: cursor pagination, Redis caching of keys |
 | Transactional outbox, job table, worker, expiry scans | **In progress (bar met in tests)** | `backend/app/worker/` (runner, handlers, cron), `backend/app/core/outbox.py`, `backend/app/notifications/router.py`, migration `0007`, `backend/tests/test_worker.py`, PostgreSQL test with two workers (ADR 0012). The roadmap bar, "a job survives a worker restart; an expiry scan produces exactly one notification per due item", is tested. The app shows the feed since slice 7 (ADR 0015), live over SSE on web since slice 10 (ADR 0018). Since slice 13 the worker can run as its own role, `spidy_personal_worker` (migration `0012`, ADR 0021), not yet on in the Render demo. Still open: push, Redis fan-out for the stream, quiet hours and preferences, and a separate worker service |
 | GitHub Actions: tests, build, deploy | **In progress (tests, scans and image build; no deploy)** | `.github/workflows/ci.yml` (ADR 0013). Not run on GitHub yet, because nothing is pushed. No registry push or staging deploy: Render deploys stay manual. Merges are blocked only once branch protection is turned on for `main` |
-| Redis nonce cache, rate limits, idempotency across replicas | Not started | The `redis` client is installed; no Redis server here yet |
+| Redis nonce cache, rate limits, idempotency across replicas | Not started | The `redis` client is installed; no Redis server here yet. The AI cap and, since slice 19, the per-device write limit count in process memory (ADR 0028); W27 moves them |
 | Model Gateway with the Stable `claude-haiku-5-5` fallback, budget caps, cost logging | **Blocked** | No Anthropic API key is configured. Budget caps and cost logging can be built without it |
 | Android Keystore key, biometric confirm key | **Blocked** | Needs the phone and an Expo dev build with a native module |
 | Passkeys for sign-in and L4 step-up | **In progress (server side done)** | `backend/app/auth/passkeys.py`, `backend/app/auth/passkey_router.py`, migration `0009`, `backend/tests/test_passkeys.py`, PostgreSQL test, and a real-Chrome check with the virtual authenticator (ADR 0016). The web app has the buttons and export is L4 since slice 9 (ADR 0017). Household invitations are L4 with the step-up since slice 16 (ADR 0024). Still open: native Android passkeys and origin, member removal and account deletion at L4, and the phone check |
@@ -85,6 +85,26 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 
   Each checks the household first. The old paths stay, and the app still uses them.
 - **App:** the client's `SpidyError` now keeps `code` and `trace_id`. It sends no keys yet.
+
+## What slice 19 changed
+
+- **Tracker W28, ADR 0028** (§14.1, §14.5, §14.7, §14.10).
+- **`GET /households`** lists the account's households: one entry per active membership, with role, member and `primary` (the account's own household). Each is read in its own RLS scope.
+- **`POST /households/{hid}/documents`** saves confirmed document fields on the household path. §14.10 has no such route (DIS-10).
+- **The app:**
+  - Takes its household id from `GET /households`, and calls overview, briefing, actions, agent turns and document reads and saves on `/households/{hid}/...`.
+  - Before a household exists, it shows the same empty home as before; the briefing and the agent use their user-level routes.
+  - Every signed write carries a fresh v4 `Idempotency-Key`, the same on every try. It retries once after a network failure, and waits on `409 idempotency_in_progress`.
+  - When the AI cap is reached, Chat says so and says when to try again, in English and Arabic.
+- **Rate limits on the server:**
+  - New: signed writes are limited per device, 120 a minute (§14.7 Target, `SPIDY_SIGNED_WRITES_PER_MINUTE`), counted only after the signature is valid.
+  - Limited responses carry `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`, exposed through CORS.
+  - A 429 is Problem Details `rate_limited` with `Retry-After`.
+- **Not yet:**
+  - the counters in Redis (W27), so they are per process and reset on restart;
+  - auth-attempt and MCP limits;
+  - choosing among several households in the app (it uses the primary one);
+  - cursor pagination.
 
 ## What slice 18 changed
 
@@ -344,6 +364,24 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 
 ## Tests as run on 10 Dec 2026
 
+- **After slice 19:**
+  - **Backend (SQLite):** 187 passed, 14 skipped (the 14 PostgreSQL tests).
+    - The new `tests/test_households_and_rate_limits.py` has 5 tests: the sliding window; the households list; a document save on the household path, with another household refused; the AI cap's headers and its 429 with `Retry-After`; and the per-device write limit, with another device unaffected.
+    - `tests/test_deploy.py` follows the AI cap's new signature, and `tests/conftest.py` resets the counters around every test.
+  - **PostgreSQL 17:** 14 passed. `test_invitations_under_rls` now also checks `GET /households` under forced RLS: the adult who joined a second household sees both with the right roles, and the inviting owner sees only theirs.
+  - **Lint and types:** ruff is clean; `npx tsc --noEmit` passes.
+  - **Web check (headless Chrome, its own server on port 8002, a fresh database; the model was a mock returning fixed synthetic fields, so no outside service was called):** 28 of 28 checks passed:
+    - with no household: one `GET /households`, the empty home and its brief, and no household-path call;
+    - the seed carries a v4 key; then overview, briefing and actions come from the household paths;
+    - `RateLimit-*` on the seed (the write limit) and on the document read (the AI limit, set to 3); none on plain reads;
+    - the check dropped the first document save's response. The app tried again with the same key and got `Idempotent-Replayed: true`, and exactly one document was saved;
+    - the agent on `/households/{hid}/agent/messages`; the 4th AI request got 429 with `Retry-After`, and Chat showed the message in English and in Arabic;
+    - More reads exports from `/households/{hid}/actions?status=executed`;
+    - every signed write carried a v4 key; no old `/compliance/...` household call after the seed; no page errors.
+  - **The first web run found two problems in the app, both fixed before the final run:**
+    - the screens made four `GET /households` calls at once (now one shared lookup);
+    - with no household, the brief stayed on "Checking…" (it now uses the user-level briefing, as before).
+  - **Not run:** the phone check (web-only checks, as the user asked).
 - **After slice 18:**
   - **Backend (SQLite):** 182 passed, 14 skipped (the 14 PostgreSQL tests). The new `tests/test_notification_preferences.py` has 4 tests: quiet hours across midnight and within a day; when a phone alert goes out (including the approval exception and the summary); defaults, changes and read-back; and what cannot be set (the in-app feed off, bad or empty times, unknown fields, an unsigned write).
   - **PostgreSQL 17:** 14 passed. The new `test_notification_preferences_under_rls` sets preferences through the API as the app role. Another user sees none of them and cannot insert one for the first user (WITH CHECK). The table joined the forced-RLS list.
