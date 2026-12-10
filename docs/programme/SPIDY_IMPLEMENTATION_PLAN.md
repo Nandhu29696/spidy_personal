@@ -33,7 +33,7 @@ W25 is marked Completed in the updated tracker (code done). Turning it on in Ren
 | Order | Item | Outline |
 |---|---|---|
 | 7 | **W31**: **done, slice 23 (ADR 0032)** | Member removal at L4, and account deletion at L4: data export offered first, a 7-day grace period, then a purge job. **Done 11 Dec 2026 (slice 23, ADR 0032):** the grace period is 30 days, as in blueprint §10.9, §12.9 and §14.10; a removed member is deleted at once (DIS-13); the daily `account_purge` job erases a deleted account after 30 days |
-| 8 | **W32** rest | Household switcher in the app; `roles.manage` (owner changes an adult to a viewer); the owner is told when an invitation is accepted (W70, W71) |
+| 8 | **W32** rest: **done, slice 24 (ADR 0033)** | Household switcher in the app; `roles.manage` (owner changes an adult to a viewer); the owner is told when an invitation is accepted (W70, W71). **Done 11 Dec 2026 (slice 24, ADR 0033):** `GET /households` carries the role's permissions and the screens follow them; role changes and ending access are L4 `household_access` proposals; the worker tells the owner through the outbox (migration 0020) |
 | 9 | **W33** | `GET /me/conversations`, read and delete; the Chat screen history list |
 | 10 | **W35** | Skeletons, the offline banner, the full-screen ApprovalSheet |
 | 11 | **W34** | pgvector embeddings for consented memory. Needs pgvector locally (an extension build on D:) and on Neon (to be checked); a fallback to keyword search when it is absent |

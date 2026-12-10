@@ -60,15 +60,24 @@ export function Approvals({ desk, deviceNote }: { desk: Desk; deviceNote?: strin
   );
 }
 
-export function Shell({ tab, setTab, pendingCount, children }: {
-  tab: Tab; setTab: (t: Tab) => void; pendingCount: number; children: React.ReactNode;
+/** The tabs the role in the open household can use (§10.7; ADR 0033). */
+export function tabsFor(desk: Desk): Tab[] {
+  return TABS.map((x) => x.key).filter((k) => (
+    k === "chat" ? desk.can("household.all_records")
+      : k === "docs" ? desk.can("documents.read_all") || desk.can("documents.read_own")
+        : k === "money" ? desk.can("finance.read")
+          : true));
+}
+
+export function Shell({ tab, setTab, pendingCount, tabs, children }: {
+  tab: Tab; setTab: (t: Tab) => void; pendingCount: number; tabs?: Tab[]; children: React.ReactNode;
 }) {
   const t = useTheme();
   const { wide } = useWide();
   // One tree for both layouts: the screen sits in the same slot whether the
   // rail or the bottom bar is shown, so crossing 900 px (resizing a window,
   // rotating a tablet) never remounts it or loses what the user typed.
-  const nav = TABS.map((x) => (
+  const nav = TABS.filter((x) => !tabs || tabs.includes(x.key)).map((x) => (
     <NavItem key={x.key} tab={x.key} icon={x.icon} rail={wide} on={tab === x.key} onPress={() => setTab(x.key)}
       badge={x.key === "home" ? pendingCount : undefined} />
   ));

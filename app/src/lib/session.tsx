@@ -13,6 +13,8 @@ interface Session {
   signOut: () => Promise<void>;
   /** A message for the sign-in screen, such as "your account is closed" (ADR 0032). */
   notice: string | null;
+  /** Changes when the user opens another household (ADR 0033): the signed-in screens start again. */
+  householdKey: number;
 }
 
 const SessionContext = createContext<Session | null>(null);
@@ -23,13 +25,14 @@ export function SessionProvider({ baseUrl, namespace, deviceName, children }: { 
   const [ready, setReady] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [householdKey, setHouseholdKey] = useState(0);
   const client = useMemo(() => {
     const { key, store } = platformIdentity(namespace);
     return new SpidyClient({ baseUrl, key, store, deviceName, onSignedOut: (text) => {
       setSignedIn(false);
       // Requests still in flight sign out again with no notice: they must not wipe it.
       if (text) setNotice(text);
-    } });
+    }, onHouseholdChanged: () => setHouseholdKey((n) => n + 1) });
   }, [baseUrl, namespace, deviceName]);
 
   useEffect(() => {
@@ -52,6 +55,7 @@ export function SessionProvider({ baseUrl, namespace, deviceName, children }: { 
     },
     signOut: () => client.signOut(),
     notice,
+    householdKey,
   };
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

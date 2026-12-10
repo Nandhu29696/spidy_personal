@@ -42,10 +42,16 @@ export interface ClientOptions {
   /** Called when the session can no longer be refreshed. */
   /** `notice`: shown on the sign-in screen, e.g. after the account was deleted (ADR 0032). */
   onSignedOut?: (notice?: string) => void;
+  /** Called after the user opens another household (ADR 0033): the screens start again in it. */
+  onHouseholdChanged?: () => void;
 }
 
 const K_REFRESH = "spidy.refresh";
 const K_DEVICE = "spidy.device";
+/** The household the user last opened (ADR 0033); the account's own one when unset. */
+const K_HOUSEHOLD = "spidy.household";
+/** What the overview, briefing, agent, scans and the approval list need (`owned_household`). */
+const ALL_RECORDS = "household.all_records";
 
 /**
  * SPIDY API client shared by the Personal and Business apps (web + mobile).
@@ -56,8 +62,11 @@ export class SpidyClient {
   private access: string | null = null;
   private refresh: string | null = null;
   private deviceId: string | null = null;
-  /** The account's own household (GET /households, `primary`); undefined until looked up. */
+  /** The household open in the app (GET /households): the one last opened, else the
+   * account's own, else the first one joined; undefined until looked up. */
   private hid: string | null | undefined = undefined;
+  private current: HouseholdSummary | null = null;
+  private joined: HouseholdSummary[] = [];
   /** The lookup in flight, shared by screens that ask at the same moment; `hidGen` drops one that a forget overtook. */
   private hidLookup: Promise<string | null> | null = null;
   private hidGen = 0;
@@ -145,6 +154,7 @@ export class SpidyClient {
 
   async signOut(notice?: string): Promise<void> {
     this.forgetHousehold();
+    await this.opts.store.remove(K_HOUSEHOLD);
     this.access = null;
     this.refresh = null;
     await this.opts.store.remove(K_REFRESH);
@@ -153,21 +163,28 @@ export class SpidyClient {
 
   // ---------------------------------------------------------------- domain calls
   // Household data goes through /households/{hid}/... (§14.1, ADR 0011, ADR 0028).
-  // The household is the account's own one from GET /households. Before it
-  // exists, the screens get an empty overview, the agent its user-level
-  // route and the briefing its own, which says there is nothing to check yet;
-  // the demo seed, the activity log and the calendar file have no
-  // household path in the contract (§14.10) and keep theirs.
+  // The household is the one the user opened last, else the account's own,
+  // else the first one it joined (ADR 0033). Before there is one, the screens
+  // get an empty overview, the agent its user-level route and the briefing
+  // its own, which says there is nothing to check yet; the demo seed, the
+  // activity log and the calendar file have no household path in the
+  // contract (§14.10) and keep theirs. In a household the role does not let
+  // read everything (`household.all_records`), the overview names the
+  // household only and the agent is not offered.
   households = () => this.get<HouseholdSummary[]>("/households");
 
   householdId(): Promise<string | null> {
     if (this.hid !== undefined) return Promise.resolve(this.hid);
     if (!this.hidLookup) {
       const gen = this.hidGen;
-      const lookup = this.households().then((list) => {
-        const id = list.find((h) => h.primary)?.id ?? null;
-        if (gen === this.hidGen) this.hid = id;
-        return id;
+      const lookup = Promise.all([this.households(), this.opts.store.get(K_HOUSEHOLD)]).then(([list, chosen]) => {
+        const pick = list.find((h) => h.id === chosen) ?? list.find((h) => h.primary) ?? list[0] ?? null;
+        if (gen === this.hidGen) {
+          this.hid = pick?.id ?? null;
+          this.current = pick;
+          this.joined = list;
+        }
+        return pick?.id ?? null;
       }).finally(() => {
         if (this.hidLookup === lookup) this.hidLookup = null;
       });
@@ -183,16 +200,38 @@ export class SpidyClient {
     this.hidGen++;
   }
 
-  private async inHousehold<T>(call: (hid: string) => Promise<T>, none: () => T | Promise<T>): Promise<T> {
+  /** The household open in the app, once looked up. */
+  get household(): HouseholdSummary | null {
+    return this.current;
+  }
+
+  /** Every household this account can open, once looked up. */
+  get householdList(): HouseholdSummary[] {
+    return this.joined;
+  }
+
+  /** Whether the role in the open household has this permission (§10.7). */
+  can(permission: string): boolean {
+    return !!this.current?.permissions?.includes(permission);
+  }
+
+  /** Open another household this account belongs to; the screens start again in it. */
+  async openHousehold(id: string): Promise<void> {
+    await this.opts.store.set(K_HOUSEHOLD, id);
+    this.forgetHousehold();
+    this.opts.onHouseholdChanged?.();
+  }
+
+  private async inHousehold<T>(call: (hid: string) => Promise<T>, none: () => T | Promise<T>, permission?: string): Promise<T> {
     const hid = await this.householdId();
-    if (!hid) return none();
+    if (!hid || (permission && !this.can(permission))) return none();
     try {
       return await call(hid);
     } catch (e) {
       if (!(e instanceof SpidyError) || e.status !== 404) throw e;
       this.forgetHousehold(); // it may have gone: look again once
       const again = await this.householdId();
-      if (!again || again === hid) throw e;
+      if (!again || again === hid || (permission && !this.can(permission))) throw e;
       return call(again);
     }
   }
@@ -203,16 +242,23 @@ export class SpidyClient {
 
   overview = () => this.inHousehold(
     (hid) => this.request<Overview>("GET", `/households/${hid}/overview`),
-    (): Overview => ({ household: null, today: uaeToday(), members: [] }));
-  briefing = () => this.inHousehold(
+    (): Overview => {
+      const h = this.current;
+      return { household: h ? { id: h.id, name: h.name, emirate: h.emirate, synthetic: h.synthetic } : null, today: uaeToday(), members: [] };
+    }, ALL_RECORDS);
+  briefing = () => this.inHousehold<Briefing | null>(
     (hid) => this.request<Briefing>("POST", `/households/${hid}/briefings`),
-    () => this.request<Briefing>("GET", "/compliance/briefing")); // says there is no household yet
-  usage = () => this.inHousehold<AiUsage | null>((hid) => this.get<AiUsage>(`/households/${hid}/usage`), () => null);
+    // No household: the user-level briefing says there is nothing to check yet.
+    // Another's household: no briefing (Home says what the role can do).
+    () => (this.current ? null : this.request<Briefing>("GET", "/compliance/briefing")), ALL_RECORDS);
+  usage = () => this.inHousehold<AiUsage | null>((hid) => this.get<AiUsage>(`/households/${hid}/usage`), () => null, ALL_RECORDS);
   activity = (limit = 50, runId?: string) =>
     this.request<TraceStep[]>("GET", `/compliance/activity?limit=${limit}${runId ? `&run_id=${runId}` : ""}`);
+  // The account's own proposals, whichever household it is in: account
+  // deletion and export need approving with no household of one's own too.
   actions = (status?: string) => this.inHousehold(
     (hid) => this.request<PendingAction[]>("GET", `/households/${hid}/actions${status ? `?status=${status}` : ""}`),
-    (): PendingAction[] => []);
+    () => this.request<PendingAction[]>("GET", `/compliance/actions${status ? `?status=${status}` : ""}`), ALL_RECORDS);
   async seedDemo(): Promise<any> {
     const made = await this.request<any>("POST", "/compliance/demo/seed", {}, { signed: true });
     this.forgetHousehold();
@@ -222,7 +268,10 @@ export class SpidyClient {
     const body = runId ? { text, run_id: runId } : { text };
     return this.inHousehold(
       (hid) => this.request<AgentReply>("POST", `/households/${hid}/agent/messages`, body, { signed: true }),
-      () => this.request<AgentReply>("POST", "/agent/message", body, { signed: true }));
+      () => {
+        if (this.current) throw new SpidyError("SPIDY's assistant works in a household you own", 403, "owner_only");
+        return this.request<AgentReply>("POST", "/agent/message", body, { signed: true });
+      }, ALL_RECORDS);
   };
 
   /** True where fetch exposes a readable body stream (web). Native falls back to polling. */
@@ -301,9 +350,9 @@ export class SpidyClient {
   decline = (id: string) => this.request<any>("POST", `/actions/${id}/cancel`, {}, { signed: true });
   extractDocument = (imageBase64: string, mimeType = "image/jpeg") => this.inHousehold(
     (hid) => this.request<Extraction>("POST", `/households/${hid}/documents/extract`, { image_base64: imageBase64, mime_type: mimeType }, { signed: true }),
-    this.noHousehold);
+    this.noHousehold, ALL_RECORDS);
   saveDocument = (doc: { member_name?: string; member_id?: string; doc_type: string; number?: string | null; expiry_date: string; issue_date?: string | null; source?: "manual" | "scan" }) =>
-    this.inHousehold((hid) => this.request<any>("POST", `/households/${hid}/documents`, doc, { signed: true }), this.noHousehold);
+    this.inHousehold((hid) => this.request<any>("POST", `/households/${hid}/documents`, doc, { signed: true }), this.noHousehold, ALL_RECORDS);
   // Notification feed (Screen 16; ADR 0015). Reads are bearer-only; marking read is a signed L1 write.
   notifications = (hid: string, o: { cursor?: string | null; limit?: number } = {}) =>
     this.get<NotificationPage>(`/households/${hid}/notifications?limit=${o.limit ?? 30}${o.cursor ? `&cursor=${encodeURIComponent(o.cursor)}` : ""}`);

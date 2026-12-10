@@ -29,6 +29,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
+from app.core.outbox import emit
 from app.core.time import as_aware_utc, is_past, utcnow
 from app.db.models.compliance import FamilyGroup, FamilyMember
 from app.db.models.membership import INVITABLE, OWNER, ROLES, Invitation, Membership, role_id
@@ -186,6 +187,11 @@ async def accept(db: AsyncSession, user_id: uuid.UUID, invitation: Invitation) -
                                 member_id=invitation.member_id, status="active", invited_by=invitation.invited_by)
         db.add(membership)
     await db.flush()
+    # The owner is told, through the outbox and the worker (W71; ADR 0033).
+    household = await db.get(FamilyGroup, household_id)
+    emit(db, tenant_id=household_id, user_id=household.owner_user_id if household else invitation.invited_by,
+         aggregate="invitation", aggregate_id=invitation.id, type="invitation.accepted",
+         payload={"invitation_id": str(invitation.id)})
     return membership
 
 

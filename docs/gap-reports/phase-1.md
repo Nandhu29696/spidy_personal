@@ -3,7 +3,7 @@
 - **Date:** 11 Dec 2026
 - **Branch:** `phase-1-foundation`, branched from `phase-2-personal-mvp` (Phase 2 ran first, ADR 0007). Nothing has been pushed.
 - **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI), ADR 0014 (identity-table RLS) ADR 0015 (the notification feed in the app) ADR 0016 (passkeys and L4 step-up), ADR 0017 (passkeys in the app, export at L4), ADR 0018 (the live notification feed over SSE) ADR 0019 (family tables and `tenant_id`), ADR 0020 (the separate sign-in role), ADR 0021 (the separate worker role), ADR 0022 (household roles and memberships), ADR 0023 (role permissions), ADR 0024 (household invitations), ADR 0026 (`SPIDY_DATA_KEY` backup and rotation), ADR 0027 (notification preferences and quiet hours) ADR 0028 (the app's `Idempotency-Key`, household paths and RateLimit headers) ADR 0029 (shared state in Redis) ADR 0030 (Model Gateway metering and the monthly AI allowance) and ADR 0031 (the `core`, `ai` and `personal` schemas). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
-- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16); 8, passkeys and L4 step-up, server side; 9, passkeys in the web app and data export at L4; 10, the live notification feed over SSE; 11, the family tables and `tenant_id` (DIS-01); 12, the separate sign-in role `spidy_personal_auth`; 13, the separate worker role `spidy_personal_worker`; 14, household roles and memberships; 15, role permissions on the household routes; 16, household invitations at L4; 17, `SPIDY_DATA_KEY` backup and rotation (tracker W29); 18, notification preferences and quiet hours (W30); 19, the app sends `Idempotency-Key` and uses the household paths, with RateLimit headers and the per-device write limit (W28); 20, shared state in Redis: nonces, rate limits and the live-feed signal (W27); 21, Model Gateway metering, cost logging and a monthly AI allowance (W26); 22, the tables moved into the `core`, `ai` and `personal` schemas (W24); 23, removing a member and deleting an account, both at L4 (W31).
+- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16); 8, passkeys and L4 step-up, server side; 9, passkeys in the web app and data export at L4; 10, the live notification feed over SSE; 11, the family tables and `tenant_id` (DIS-01); 12, the separate sign-in role `spidy_personal_auth`; 13, the separate worker role `spidy_personal_worker`; 14, household roles and memberships; 15, role permissions on the household routes; 16, household invitations at L4; 17, `SPIDY_DATA_KEY` backup and rotation (tracker W29); 18, notification preferences and quiet hours (W30); 19, the app sends `Idempotency-Key` and uses the household paths, with RateLimit headers and the per-device write limit (W28); 20, shared state in Redis: nonces, rate limits and the live-feed signal (W27); 21, Model Gateway metering, cost logging and a monthly AI allowance (W26); 22, the tables moved into the `core`, `ai` and `personal` schemas (W24); 23, removing a member and deleting an account, both at L4 (W31); 24, opening a joined household, role changes at L4 and the owner told when an invitation is accepted (W32: W70, roles.manage, W71).
 - **Verdict:** Phase 1 is **not finished**. The phase gate ("Before any real user data", §25.5) needs:
 
 | Gate item | State |
@@ -85,6 +85,23 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 
   Each checks the household first. The old paths stay, and the app still uses them.
 - **App:** the client's `SpidyError` now keeps `code` and `trace_id`. It sends no keys yet.
+
+## What slice 24 changed
+
+- **Tracker W32 rest (W70, `roles.manage`, W71), ADR 0033** (§5.13.1 PM-13, §10.7, §16.9).
+- **Opening a joined household (W70):**
+  - `GET /households` now carries each role's `permissions`;
+  - the app opens the household chosen last, else the account's own, else the first joined. **Your households** on More switches between them, and joining offers to open the household at once;
+  - screens follow the role: an adult has no Chat, a read-only Documents tab with their own records, and Plan and Money; a viewer has Home, Plan (assigned tasks and the list) and More. Home in a shared household says which household and role.
+- **Role changes (`roles.manage`):**
+  - `GET /households/{hid}/memberships`, `PATCH` (adult or viewer) and `DELETE` (end access) on `/households/{hid}/memberships/{id}`;
+  - changes are L4 `household_access` proposals with a passkey step-up, and the person record stays when access ends;
+  - the **Who has access** card on More.
+- **The owner is told (W71):** accepting writes an `invitation.accepted` outbox event; the worker's `invitation_notice` job writes one in-app notification per invitation, worded on the device in English or Arabic. Migration `0020` lets the separate worker role read invitations.
+- **Fixes found on the way:**
+  - an account with no household of its own now sees its own approvals (account deletion, export) through `GET /compliance/actions`, and gets the Settings and Passkeys cards;
+  - More waits for the first household lookup, so an invitation being confirmed is not lost when the layout changes (found in the web check).
+- **Not yet:** push for the notice (W51); the phone check. Seen in the web check and not fixed here: dates such as "accepted 10 Dec" in the access cards are the UTC date, so just after midnight in Dubai they show the day before.
 
 ## What slice 23 changed
 
@@ -433,6 +450,21 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
   - `POST /notifications/{id}/read`, device-signed
 
 ## Tests as run on 11 Dec 2026
+
+- **After slice 24:**
+  - **Backend (SQLite):** 228 passed, 18 skipped. The new `tests/test_household_access.py` has 6 tests:
+    - the permissions in `GET /households` for owner, adult and viewer, and that the routes agree;
+    - the owner lists who has access, and an adult may not;
+    - a role change is L4, needs the step-up and takes effect on approval;
+    - ending access keeps the person, and the account can be invited again;
+    - what a role change refuses;
+    - the owner's notice: once per invitation, though two acceptances made one coalesced job; the joiner gets none.
+  - **PostgreSQL 17:** 18 passed. `test_invitations_under_rls` now also runs the notice as the separate worker role and a role change as the app role, under forced RLS.
+  - **Migration 0020 by hand:** up, down and up with `alembic check` clean on `spidy_mig` (the worker role's SELECT on invitations follows it both ways) and on a scratch copy of the dev database (0014 to 0020).
+  - **App:** `npx tsc --noEmit` passes.
+  - **Web check, 11 Dec 2026** (Chrome, synthetic data, Chrome's virtual authenticator, a mock model): 25/25. It covered: an owner invites an adult linked to Lina; her account, which has its own demo household, joins and opens the shared one; Home, the tabs and a read-only Documents tab follow the adult role; the switcher goes back and forth; the owner's feed says Lina joined; the owner makes her a viewer at L4 with a passkey; the viewer sees Home, Plan (tasks and shopping, no add form) and More, also in Arabic; the owner ends her access and her person record stays; no page errors.
+  - **Lint:** ruff is clean.
+  - **Not run:** the phone check; the migration has not run on Neon.
 
 - **After slice 23:**
   - **Backend (SQLite, foreign keys now enforced):** 221 passed, 18 skipped. The new `tests/test_account_deletion.py` has 6 tests:

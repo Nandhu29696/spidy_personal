@@ -16,7 +16,7 @@ import { MoneyScreen } from "../screens/Money";
 import { inviteFromUrl, MoreScreen } from "../screens/More";
 import { NotificationsPanel, useInbox } from "../screens/Notifications";
 import { PlanScreen } from "../screens/Plan";
-import { Desk, Shell, Tab } from "../screens/Shell";
+import { Desk, Shell, Tab, tabsFor } from "../screens/Shell";
 import { VaultScreen } from "../screens/Vault";
 
 const PERSONAL_DOC_TYPES = [
@@ -39,7 +39,8 @@ export default function Home() {
     return <SignInCard title={tr("app.name")} subtitle={tr("signin.subtitle")} footnote={tr("signin.footnote")} notice={session.notice}
       onSignIn={session.signIn} onPasskey={session.signInWithPasskey} />;
   }
-  return <SignedIn />;
+  // Opening another household starts the signed-in screens again in it (ADR 0033).
+  return <SignedIn key={session.householdKey} />;
 }
 
 /** Signed in: one shared desk (runs, approvals, records) behind the rail or bottom bar. */
@@ -56,6 +57,8 @@ function SignedIn() {
   const inbox = useInbox(client, desk.overview?.household?.id, desk.changes);
   const [inboxOpen, setInboxOpen] = useState(false);
   const { wide } = useWide();
+  const tabs = tabsFor(desk);
+  const shown: Tab = tabs.includes(tab) ? tab : "home";
   const go = (next: Tab) => {
     setTab(next);
     setInboxOpen(false);
@@ -67,14 +70,14 @@ function SignedIn() {
     <BellProvider value={{ unread: inbox.unread, pending: desk.pending.length, open: () => setInboxOpen(true) }}>
       <ToastHost>
         <View style={{ flex: 1 }}>
-          <Shell tab={tab} setTab={go} pendingCount={desk.pending.length}>
+          <Shell tab={shown} setTab={go} pendingCount={desk.pending.length} tabs={tabs}>
             <View style={{ flex: 1, display: inboxOpen && !wide ? "none" : "flex" }}>
-              {tab === "home" ? <HomeScreen desk={desk} go={setTab} /> : null}
-              {tab === "chat" ? <ChatScreen desk={desk} deviceNote={deviceNote} /> : null}
-              {tab === "docs" ? <VaultScreen {...props} /> : null}
-              {tab === "plan" ? <PlanScreen {...props} /> : null}
-              {tab === "money" ? <MoneyScreen {...props} /> : null}
-              {tab === "more" ? <MoreScreen {...props} onSignOut={signOut} /> : null}
+              {shown === "home" ? <HomeScreen desk={desk} go={setTab} /> : null}
+              {shown === "chat" ? <ChatScreen desk={desk} deviceNote={deviceNote} /> : null}
+              {shown === "docs" ? <VaultScreen {...props} /> : null}
+              {shown === "plan" ? <PlanScreen {...props} /> : null}
+              {shown === "money" ? <MoneyScreen {...props} /> : null}
+              {shown === "more" ? <MoreScreen {...props} onSignOut={signOut} /> : null}
             </View>
             {!wide ? panel : null}
           </Shell>
@@ -321,7 +324,20 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
     </Card>
   );
 
-  const upNext = home ? <UpNext client={client} hid={home.id} changes={desk.changes} onOpen={() => go("plan")} /> : null;
+  const upNext = home && desk.can("calendar.read") ? <UpNext client={client} hid={home.id} changes={desk.changes} onOpen={() => go("plan")} /> : null;
+  // In a household shared with this account (ADR 0033): what the role can do,
+  // and a way back to the account's own household.
+  const shared = desk.household && !desk.can("household.all_records") ? desk.household : null;
+  const joinedCard = shared ? (
+    <Card title={tr("household.sharedTitle")} icon="diversity-3">
+      <T size={15} style={{ lineHeight: 23 }}>{tr("household.sharedBody", { household: shared.name, role: tr(`household.roleAs.${shared.role === "viewer" ? "viewer" : "adult"}`) })}</T>
+      <T size={13} muted>{tr(`household.canDo.${shared.role === "viewer" ? "viewer" : "adult"}`)}</T>
+      <View style={styles.wrap}>
+        <Button small icon="checklist" label={tr("household.openPlan")} onPress={() => go("plan")} />
+        {desk.households.length > 1 ? <Button small kind="ghost" icon="swap-horiz" label={tr("household.switch")} onPress={() => go("more")} /> : null}
+      </View>
+    </Card>
+  ) : null;
 
   const trust = (
     <View style={[styles.row, { alignItems: "flex-start", paddingHorizontal: 6 }]}>
@@ -334,7 +350,14 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
     <ScrollView style={{ flex: 1, backgroundColor: t.bg }}
       contentContainerStyle={{ padding: wide ? 32 : 16, paddingTop: wide ? 28 : 20, gap: 16, maxWidth: 1240, width: "100%", alignSelf: "center" }}>
       {header}
-      {wide ? (
+      {shared ? (
+        <View style={{ gap: 16, maxWidth: 720 }}>
+          {joinedCard}
+          {approvals}
+          {upNext}
+          {trust}
+        </View>
+      ) : wide ? (
         <View style={{ flexDirection: "row", gap: 20, alignItems: "flex-start" }}>
           <View style={{ flex: 1.1, gap: 16 }}>
             {brief}

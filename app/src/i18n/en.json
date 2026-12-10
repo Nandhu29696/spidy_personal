@@ -301,7 +301,8 @@
     "deleteNote": "Deleting needs your approval with this device's key. It removes the record from SPIDY only, never the real document.",
     "saved": "Record updated.",
     "failed": "That didn't work. Nothing was changed.",
-    "deleteAsked": "Approve the deletion above to finish."
+    "deleteAsked": "Approve the deletion above to finish.",
+    "readOnly": "Only the household owner can correct or delete a document."
   },
   "plan": {
     "title": "Plan",
@@ -436,7 +437,8 @@
     "roleQ": "Their role",
     "role": {
       "adult": "Adult",
-      "viewer": "Viewer"
+      "viewer": "Viewer",
+      "owner": "Owner"
     },
     "roleHint": {
       "adult": "Their own records, plus shared tasks, lists, calendar and spending. Linked to a person, they also see that person's documents.",
@@ -460,7 +462,17 @@
     "copied": "Link copied. Send it to them yourself: SPIDY does not send it.",
     "cancel": "Cancel invitation",
     "cancelled": "Invitation cancelled.",
-    "limits": "A link works once, for 7 days. A household can have up to 3 invited accounts."
+    "limits": "A link works once, for 7 days. A household can have up to 3 invited accounts.",
+    "peopleTitle": "Who has access",
+    "peopleNote": "Accounts that can open this household. Changing a role or ending access is approved with your passkey.",
+    "you": "You",
+    "joinedOn": "joined {date}",
+    "make": {
+      "adult": "Make adult",
+      "viewer": "Make viewer"
+    },
+    "end": "End access",
+    "changeAsked": "Approve the change above with your passkey."
   },
   "join": {
     "title": "Join a household",
@@ -475,7 +487,7 @@
     },
     "synthetic": "Demo data",
     "joined": "You joined “{household}”.",
-    "later": "Opening a shared household in this app comes in a later step."
+    "open": "Open “{household}”"
   },
   "account": {
     "closed": "Your account is closed. Everything is erased for good on {date}."
@@ -552,7 +564,8 @@
       "push": "Push notifications (needs a push service set up).",
       "scans": "Keeping document photos (needs the UAE storage vault).",
       "beta": "Real family data and a closed beta: after UAE hosting and encryption are in place. Everything here is synthetic."
-    }
+    },
+    "loading": "Loading…"
   },
   "notif": {
     "title": "Notifications",
@@ -598,6 +611,11 @@
         "one": "{n} day ago",
         "other": "{n} days ago"
       }
+    },
+    "invite": {
+      "title": "Invitation accepted",
+      "body": "The account you invited joined as {role}.",
+      "bodyAs": "{name} joined the household as {role}."
     }
   },
   "usage": {
@@ -646,5 +664,25 @@
     "addFirst": "This needs a passkey check. Add a passkey in More, then approve again.",
     "stepUpFailed": "The passkey check did not match. Nothing was run; try again.",
     "needBrowser": "Passkeys work in the web app for now. The Android app needs the phone build first."
+  },
+  "household": {
+    "ownerOnly": "SPIDY's assistant works in a household you own. Here you can use the lists, tasks and calendar your role allows.",
+    "sharedTitle": "A shared household",
+    "sharedBody": "You are in “{household}” as {role}.",
+    "openPlan": "Open the plan",
+    "switch": "Switch household",
+    "listTitle": "Your households",
+    "listNote": "Each one opens with what your role there allows.",
+    "yours": "yours",
+    "openNow": "Open now",
+    "open": "Open",
+    "roleAs": {
+      "adult": "an adult",
+      "viewer": "a viewer"
+    },
+    "canDo": {
+      "adult": "You see your own records and, if you are linked to a family member, their documents; plus shared tasks, lists, the calendar and spending.",
+      "viewer": "You see the chores assigned to you and the shopping list, and you can tick items off."
+    }
   }
 }

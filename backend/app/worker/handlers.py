@@ -10,16 +10,18 @@ Watcher only notifies (§16.9). Proposals from scans are P11 [Advanced].
 import logging
 import uuid
 from collections.abc import Awaitable, Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.compliance import service
-from app.db.models.compliance import FamilyGroup
+from app.db.models.compliance import FamilyGroup, FamilyMember
 from app.db.models.idempotency import IdempotencyKey
 from app.db.models.jobs import Job, Notification
+from app.db.models.membership import Invitation
 from app.household import removal
+from app.household.invites import role_code
 
 logger = logging.getLogger("spidy.worker")
 
@@ -90,10 +92,45 @@ async def account_purge(db: AsyncSession, job: Job, now: datetime) -> dict:
     return {"purged": await removal.purge_due(db, now)}
 
 
+NOTICE_WINDOW = timedelta(days=7)  # acceptances older than this are not announced late
+
+
+async def invitation_notice(db: AsyncSession, job: Job, now: datetime) -> dict:
+    """Tell the owner about each invitation accepted and not yet announced (W71;
+    ADR 0033). The key `invite:{invitation}:{role}:{member}` makes it once per
+    invitation, however many events or jobs ask; it is also the structured
+    subject the app words in its own language."""
+    household = await db.get(FamilyGroup, job.tenant_id)
+    if household is None:
+        return {"skipped": "household not found"}
+    accepted = (await db.scalars(select(Invitation).where(
+        Invitation.tenant_id == household.id, Invitation.status == "accepted",
+        Invitation.accepted_at >= now - NOTICE_WINDOW))).all()
+    wanted = {f"invite:{i.id}:{role_code(i.role_id)}:{i.member_id or ''}": i for i in accepted}
+    have = set()
+    if wanted:
+        have = set((await db.scalars(select(Notification.dedupe_key).where(
+            Notification.tenant_id == household.id, Notification.dedupe_key.in_(list(wanted))))).all())
+    names = {m.id: m.full_name for m in (await db.scalars(
+        select(FamilyMember).where(FamilyMember.tenant_id == household.id))).all()}
+    new = []
+    for key, invitation in wanted.items():
+        if key in have:
+            continue
+        role = role_code(invitation.role_id)
+        who = names.get(invitation.member_id) or "The account you invited"
+        new.append(Notification(
+            tenant_id=household.id, user_id=household.owner_user_id, kind="invitation_accepted", severity="info",
+            title="Invitation accepted", body=f"{who} joined “{household.name}” as {'an adult' if role == 'adult' else 'a viewer'}.",
+            link="/more", dedupe_key=key, source_job_id=job.id))
+    db.add_all(new)
+    return {"new_notifications": len(new)}
+
+
 HANDLERS: dict[str, Handler] = {"expiry_scan": expiry_scan, "idempotency_sweep": idempotency_sweep,
-                                "account_purge": account_purge}
+                                "account_purge": account_purge, "invitation_notice": invitation_notice}
 # Kinds that run in one household's RLS scope (tenant and owner from the job).
-HOUSEHOLD_KINDS = {"expiry_scan"}
+HOUSEHOLD_KINDS = {"expiry_scan", "invitation_notice"}
 
 
 def job_scope(job: Job) -> tuple[uuid.UUID | None, uuid.UUID | None]:

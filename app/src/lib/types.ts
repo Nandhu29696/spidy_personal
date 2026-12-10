@@ -69,10 +69,18 @@ export interface MemberOverview {
   [k: string]: unknown;
 }
 
-/** GET /households (ADR 0028): one entry per active membership; `primary` is the account's own household. */
+/** GET /households (ADR 0028): one entry per active membership; `primary` is the account's own household.
+ * `permissions` are the role's (ADR 0033): the app shows only what they allow. */
 export interface HouseholdSummary {
   id: string; name: string; emirate: string; synthetic: boolean;
   role: "owner" | "adult" | "viewer" | "platform_admin"; member_id: string | null; primary: boolean;
+  permissions: string[];
+}
+
+/** GET /households/{hid}/memberships (ADR 0033): the accounts that can open the household. */
+export interface HouseholdAccessRow {
+  id: string; role: "owner" | "adult" | "viewer" | "platform_admin"; member_id: string | null; member: string | null;
+  you: boolean; joined_at: string | null; changeable: boolean;
 }
 
 /** GET /households/{hid}/usage (ADR 0030): this month's AI use against the allowance. */
@@ -223,10 +231,14 @@ export interface AppNotification {
   title: string;
   body: string;
   link: string | null;
-  subject: { member_id: string; doc_type: string; expiry_date: string; status: string } | null;
+  subject: DocumentSubject | InvitationSubject | null;
   read: boolean;
   created_at: string | null;
 }
+/** A document reminder's subject. */
+export interface DocumentSubject { member_id: string; doc_type: string; expiry_date: string; status: string }
+/** An accepted invitation's subject (W71; ADR 0033). */
+export interface InvitationSubject { invitation_id: string; role: string; member_id: string | null }
 export interface NotificationPage { items: AppNotification[]; unread: number; next_cursor: string | null }
 /** One event of the live feed, GET /notifications/stream (ADR 0018). */
 export type NotificationStreamEvent =

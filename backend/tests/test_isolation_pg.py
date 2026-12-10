@@ -772,6 +772,39 @@ async def test_invitations_under_rls(pg) -> None:
     assert [(h["id"], h["role"], h["primary"]) for h in listed] == [(own_hid, "owner", True), (a.hid, "adult", False)]
     assert listed[1]["name"] and listed[1]["member_id"] == lina
     assert [h["id"] for h in (await a.get("/api/v1/households")).json()] == [a.hid]
+    assert "roles.manage" not in listed[1]["permissions"] and "documents.read_own" in listed[1]["permissions"]
+
+    # W71 (ADR 0033): the worker, as its own role, tells the owner once; the joiner is told nothing.
+    from app.worker.runner import Worker
+    from tests.test_account_deletion import _approve
+    worker_url = "postgresql+asyncpg://spidy_personal_worker:local-test-only@" + APP_URL.split("@", 1)[1]
+    async with admin.begin() as conn:
+        await conn.execute(text("ALTER ROLE spidy_personal_worker LOGIN PASSWORD 'local-test-only'"))
+    worker_engine = create_async_engine(worker_url, poolclass=NullPool)
+    try:
+        maker = async_sessionmaker(bind=worker_engine, expire_on_commit=False, class_=AsyncSession)
+        for _ in range(2):
+            stats = await Worker(maker, worker_id="notice").run_once()
+            assert stats["failed"] + stats["retried"] == 0, stats
+    finally:
+        async with admin.begin() as conn:
+            await conn.execute(text("ALTER ROLE spidy_personal_worker NOLOGIN PASSWORD NULL"))
+        await worker_engine.dispose()
+    notices = [n for n in (await a.get(a.h("/notifications"))).json()["items"] if n["kind"] == "invitation_accepted"]
+    assert len(notices) == 1 and notices[0]["subject"] == {"invitation_id": str(inv_id), "role": "adult", "member_id": lina}
+    assert not [n for n in (await b.get(b.h("/notifications"))).json()["items"] if n["kind"] == "invitation_accepted"]
+
+    # roles.manage (ADR 0033): the owner turns the adult into a viewer at L4, as the app role.
+    theirs = next(m for m in (await a.get(a.h("/memberships"))).json() if not m["you"])
+    assert theirs["member"] == "Lina Haddad" and (await b.get(b.h("/memberships"))).status_code == 403
+    action = (await a.send("PATCH", a.h(f"/memberships/{theirs['id']}"), {"role": "viewer"})).json()
+    await _approve(a, action, authn)
+    assert [(h["id"], h["role"]) for h in (await b.get("/api/v1/households")).json()][1] == (a.hid, "viewer")
+    assert (await b.get(b.h("/documents"))).status_code == 403
+    async with admin.connect() as conn:
+        assert (await conn.execute(text(
+            "SELECT r.code FROM memberships m JOIN roles r ON r.id = m.role_id WHERE m.tenant_id = :h AND m.user_id = :u"),
+            {"h": a.hid, "u": b_user})).scalar() == "viewer"
 
 
 async def test_notification_preferences_under_rls(pg) -> None:

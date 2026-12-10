@@ -62,6 +62,8 @@ function DocumentDetail({ client, hid, doc, onClose, onChanged, desk }: {
   };
 
   const changed = expiry !== doc.expiry_date || number.trim().length > 0;
+  // Correcting and deleting are the owner's (documents.manage, §10.7).
+  const manage = desk.can("documents.manage");
   return (
     <Card title={`${doc.member} · ${docLabel(doc.doc_type, doc.label)}`} icon="description"
       right={<Button small kind="quiet" icon="close" label={tr("vault.close")} onPress={onClose} />}>
@@ -74,20 +76,24 @@ function DocumentDetail({ client, hid, doc, onClose, onChanged, desk }: {
         <T mono selectable size={15} style={{ writingDirection: "ltr", textAlign: "left" }}>{full.data?.number ?? "…"}</T>
         <T size={13} muted>{tr("vault.expiry")} · {date(doc.expiry_date, true)}{doc.issue_date ? ` · ${tr("vault.issued")} ${date(doc.issue_date)}` : ""}</T>
       </View>
-      <T w={700} size={12} muted label>{tr("vault.correct")}</T>
-      <View style={styles.wrap}>
-        <Field label={tr("vault.expiryField")} value={expiry} onChange={setExpiry} ltr placeholder="YYYY-MM-DD" />
-        <Field label={tr("vault.numberField")} value={number} onChange={setNumber} ltr placeholder={tr("vault.numberHint")} />
-      </View>
-      {confirming ? (
-        <ConfirmInline text={tr("vault.confirmEdit", { name: doc.member })} busy={busy} onConfirm={save} onCancel={() => setConfirming(false)} />
-      ) : (
-        <View style={styles.wrap}>
-          <Button small icon="edit" label={tr("vault.saveChanges")} disabled={!changed} onPress={() => setConfirming(true)} />
-          <Button small kind="danger" icon="delete-outline" label={tr("vault.delete")} busy={busy} onPress={remove} />
-        </View>
-      )}
-      <T size={12} muted>{tr("vault.deleteNote")}</T>
+      {manage ? (
+        <>
+          <T w={700} size={12} muted label>{tr("vault.correct")}</T>
+          <View style={styles.wrap}>
+            <Field label={tr("vault.expiryField")} value={expiry} onChange={setExpiry} ltr placeholder="YYYY-MM-DD" />
+            <Field label={tr("vault.numberField")} value={number} onChange={setNumber} ltr placeholder={tr("vault.numberHint")} />
+          </View>
+          {confirming ? (
+            <ConfirmInline text={tr("vault.confirmEdit", { name: doc.member })} busy={busy} onConfirm={save} onCancel={() => setConfirming(false)} />
+          ) : (
+            <View style={styles.wrap}>
+              <Button small icon="edit" label={tr("vault.saveChanges")} disabled={!changed} onPress={() => setConfirming(true)} />
+              <Button small kind="danger" icon="delete-outline" label={tr("vault.delete")} busy={busy} onPress={remove} />
+            </View>
+          )}
+          <T size={12} muted>{tr("vault.deleteNote")}</T>
+        </>
+      ) : <T size={12} muted>{tr("vault.readOnly")}</T>}
       <ErrorLine text={error} />
     </Card>
   );
@@ -138,7 +144,7 @@ export function VaultScreen({ client, desk, deviceNote }: { client: SpidyClient;
     </Card>
   );
 
-  const add = (
+  const add = !desk.can("household.all_records") ? null : (
     <Card title={tr("scan.title")} icon="document-scanner">
       <T size={14} muted>{tr("vault.addBody")}</T>
       <ScanPanel client={client} members={desk.overview?.members ?? []} docTypes={DOC_TYPES}

@@ -1,5 +1,7 @@
 // P6 family members (roles, domestic worker, emergency contacts, birthdays),
-// household access (invite another account at L4, join with a link; ADR 0024),
+// household access (invite another account at L4, join with a link; ADR 0024;
+// change an account's role or end its access at L4 and open a joined
+// household; ADR 0033),
 // P2 memory and privacy (consent per purpose, view / add / delete memories,
 // forget all at L3, export at L4), and settings. Honest about what is not
 // built yet.
@@ -9,7 +11,7 @@ import { Platform, Pressable, Switch, View } from "react-native";
 
 import { useI18n } from "../i18n";
 import { isPasskeyCancel, passkeysAvailable } from "../lib";
-import type { ConsentState, FamilyMember, Invitation, InvitationPreview, Memory, PendingAction, SpidyClient } from "../lib";
+import type { ConsentState, FamilyMember, HouseholdAccessRow, Invitation, InvitationPreview, Memory, PendingAction, SpidyClient } from "../lib";
 import { Avatar, Button, Card, Chip, Icon, styles, T, Tag, useTheme } from "../ui";
 import { ConfirmInline, Empty, ErrorLine, Field, Row, Screen, useLoad, useToast, useUndo, useWide } from "./kit";
 import { AiUsage } from "./AiUsage";
@@ -226,6 +228,80 @@ function HouseholdAccess({ client, hid, desk }: { client: SpidyClient; hid: stri
   );
 }
 
+/** Owner: the accounts that can open the household; change a role or end access, both L4 (ADR 0033). */
+function PeopleWithAccess({ client, hid, desk }: { client: SpidyClient; hid: string; desk: Desk }) {
+  const t = useTheme();
+  const { t: tr, date } = useI18n();
+  const toast = useToast();
+  const rows = useLoad(() => client.get<HouseholdAccessRow[]>(`/households/${hid}/memberships`), [client, hid, desk.changes]);
+  const [error, setError] = useState<string | null>(null);
+  const ask = async (row: HouseholdAccessRow, role: "adult" | "viewer" | null) => {
+    setError(null);
+    try {
+      const path = `/households/${hid}/memberships/${row.id}`;
+      await (role ? client.send("PATCH", path, { role }) : client.send("DELETE", path));
+      await desk.loadActions();
+      toast({ text: tr("access.changeAsked") });
+    } catch (e: any) {
+      setError(e?.message ?? tr("plan.failed"));
+    }
+  };
+  const list = rows.data ?? [];
+  return (
+    <Card title={tr("access.peopleTitle")} icon="manage-accounts">
+      <T size={13} muted>{tr("access.peopleNote")}</T>
+      <ErrorLine text={rows.error ?? error} />
+      <View>
+        {list.map((r, k) => {
+          const name = r.you ? tr("access.you") : r.member ?? tr(`access.role.${r.role === "viewer" ? "viewer" : "adult"}`);
+          const other = r.role === "viewer" ? "adult" : "viewer";
+          return (
+            <View key={r.id} style={{ gap: 8, paddingVertical: 10, borderTopWidth: k ? 1 : 0, borderTopColor: t.line }}>
+              <View style={[styles.row, { gap: 10 }]}>
+                <Icon name={r.role === "owner" ? "verified-user" : r.role === "viewer" ? "visibility" : "person"} size={19} color={r.role === "owner" ? t.gold : t.violet} />
+                <View style={{ flex: 1 }}>
+                  <T w={700} size={14}>{name}</T>
+                  <T size={12} muted>{[tr(`access.role.${r.role}`), r.joined_at && !r.you ? tr("access.joinedOn", { date: date(r.joined_at, false) }) : null].filter(Boolean).join(" · ")}</T>
+                </View>
+              </View>
+              {r.changeable ? (
+                <View style={styles.wrap}>
+                  <Button small kind="ghost" icon="swap-horiz" label={tr(`access.make.${other}`)} onPress={() => ask(r, other)} />
+                  <Button small kind="danger" icon="person-off" label={tr("access.end")} onPress={() => ask(r, null)} />
+                </View>
+              ) : null}
+            </View>
+          );
+        })}
+      </View>
+    </Card>
+  );
+}
+
+/** Every household this account can open; one tap opens another (W70; ADR 0033). */
+function YourHouseholds({ client, desk }: { client: SpidyClient; desk: Desk }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const list = desk.households;
+  if (list.length < 2) return null;
+  return (
+    <Card title={tr("household.listTitle")} icon="holiday-village">
+      <T size={13} muted>{tr("household.listNote")}</T>
+      <View>
+        {list.map((h, k) => {
+          const open = desk.household?.id === h.id;
+          return (
+            <Row key={h.id} first={k === 0} lead={<Icon name={h.primary ? "home" : "diversity-3"} size={20} color={open ? t.accent : t.muted} />}
+              title={h.name} sub={[tr(`access.role.${h.role === "owner" ? "owner" : h.role === "viewer" ? "viewer" : "adult"}`), h.primary ? tr("household.yours") : null].filter(Boolean).join(" · ")}
+              trail={open ? <Tag label={tr("household.openNow")} color={t.accent} />
+                : <Button small kind="ghost" icon="login" label={tr("household.open")} onPress={() => client.openHousehold(h.id)} />} />
+          );
+        })}
+      </View>
+    </Card>
+  );
+}
+
 /** Anyone signed in: open an invitation link, see what it grants, and join (ADR 0024). */
 function JoinHousehold({ client }: { client: SpidyClient }) {
   const t = useTheme();
@@ -290,7 +366,12 @@ function JoinHousehold({ client }: { client: SpidyClient }) {
       ) : (
         <Button small kind="ghost" icon="search" label={tr("join.check")} disabled={!tokenOf(code)} onPress={() => check()} />
       )}
-      {joined ? <T size={13} color={t.ok}>{tr("join.joined", { household: joined.household ?? "" })} {tr("join.later")}</T> : null}
+      {joined ? (
+        <View style={{ gap: 8 }}>
+          <T size={13} color={t.ok}>{tr("join.joined", { household: joined.household ?? "" })}</T>
+          <Button small icon="login" label={tr("join.open", { household: joined.household ?? "" })} onPress={() => client.openHousehold(joined.household_id)} />
+        </View>
+      ) : null}
       <ErrorLine text={error} />
     </Card>
   );
@@ -301,7 +382,8 @@ function Privacy({ client, hid, desk }: { client: SpidyClient; hid: string; desk
   const { t: tr } = useI18n();
   const toast = useToast();
   const consents = useLoad(() => client.get<ConsentState[]>("/me/consents"), [client]);
-  const memories = useLoad(() => client.get<{ enabled: boolean; items: Memory[] }>(`/households/${hid}/memories`), [client, hid, desk.changes]);
+  const memories = useLoad(async () => (desk.can("memory.own") ? client.get<{ enabled: boolean; items: Memory[] }>(`/households/${hid}/memories`) : null),
+    [client, hid, desk.changes]);
   const undo = useUndo(client, hid, memories.reload);
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -363,7 +445,7 @@ function Privacy({ client, hid, desk }: { client: SpidyClient; hid: string; desk
           );
         })}
       </Card>
-      <Card title={tr("privacy.memoryTitle")} icon="psychology" right={<Tag label={enabled ? tr("privacy.on") : tr("privacy.off")} color={enabled ? t.ok : t.muted} />}>
+      {!desk.can("memory.own") ? null : <Card title={tr("privacy.memoryTitle")} icon="psychology" right={<Tag label={enabled ? tr("privacy.on") : tr("privacy.off")} color={enabled ? t.ok : t.muted} />}>
         <T size={13} muted>{enabled ? tr("privacy.memoryOn") : tr("privacy.memoryOff")}</T>
         {!memories.loading && !(memories.data?.items ?? []).length ? <Empty icon="psychology" text={tr("privacy.noMemories")} /> : null}
         <View>
@@ -383,10 +465,12 @@ function Privacy({ client, hid, desk }: { client: SpidyClient; hid: string; desk
             <Button small icon="bookmark-add" label={tr("privacy.remember")} disabled={!text.trim()} onPress={remember} />
           </>
         ) : null}
-        <View style={[styles.wrap, { marginTop: 4 }]}>
-          <Button small kind="danger" icon="delete-forever" label={tr("privacy.forgetAll")} onPress={() => propose(`/households/${hid}/memories/forget-all`)} />
-        </View>
-      </Card>
+        {desk.can("actions.approve") ? (
+          <View style={[styles.wrap, { marginTop: 4 }]}>
+            <Button small kind="danger" icon="delete-forever" label={tr("privacy.forgetAll")} onPress={() => propose(`/households/${hid}/memories/forget-all`)} />
+          </View>
+        ) : null}
+      </Card>}
       <Card title={tr("privacy.yourData")} icon="download">
         <T size={13} muted>{tr("privacy.exportNote")}</T>
         <View style={styles.wrap}>
@@ -528,6 +612,14 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut }: {
   const { t: tr } = i18n;
   const { wide } = useWide();
   const hid = desk.overview?.household?.id;
+  // The owner's cards (§10.7): members.read, household.invite, roles.manage.
+  const members = hid && desk.can("members.read") ? <Members client={client} hid={hid} desk={desk} /> : null;
+  const access = hid ? (
+    <>
+      {desk.can("household.invite") ? <HouseholdAccess client={client} hid={hid} desk={desk} /> : null}
+      {desk.can("roles.manage") ? <PeopleWithAccess client={client} hid={hid} desk={desk} /> : null}
+    </>
+  ) : null;
   const settings = (
     <Card title={tr("more.settings")} icon="settings">
       <View style={styles.wrap}>
@@ -546,11 +638,28 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut }: {
   return (
     <Screen title={tr("more.title")} subtitle={tr("more.subtitle")}>
       <Approvals desk={desk} deviceNote={deviceNote} />
-      {!hid ? <><Empty icon="family-restroom" text={tr("family.empty")} /><JoinHousehold client={client} /><NotificationSettings client={client} /><DeleteAccount client={client} desk={desk} /></> : wide ? (
+      {/* Wait for the household before choosing a layout: switching layouts would
+          remount the cards, and an invitation being joined would be lost. */}
+      {!desk.loaded ? <Empty icon="hourglass-empty" text={tr("more.loading")} /> : !hid ? (
+        <>
+          <Empty icon="family-restroom" text={tr("family.empty")} />
+          <JoinHousehold client={client} />
+          <NotificationSettings client={client} />
+          {settings}
+          <Passkeys client={client} />
+          <DeleteAccount client={client} desk={desk} />
+        </>
+      ) : wide ? (
         <View style={{ flexDirection: "row", gap: 20, alignItems: "flex-start" }}>
-          <View style={{ flex: 1, gap: 16 }}><Members client={client} hid={hid} desk={desk} /><NotificationSettings client={client} />{settings}<Passkeys client={client} /></View>
           <View style={{ flex: 1, gap: 16 }}>
-            <HouseholdAccess client={client} hid={hid} desk={desk} />
+            <YourHouseholds client={client} desk={desk} />
+            {members}
+            <NotificationSettings client={client} />
+            {settings}
+            <Passkeys client={client} />
+          </View>
+          <View style={{ flex: 1, gap: 16 }}>
+            {access}
             <JoinHousehold client={client} />
             <Privacy client={client} hid={hid} desk={desk} />
             <AiUsage client={client} changes={desk.changes} />
@@ -559,8 +668,9 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut }: {
         </View>
       ) : (
         <>
-          <Members client={client} hid={hid} desk={desk} />
-          <HouseholdAccess client={client} hid={hid} desk={desk} />
+          <YourHouseholds client={client} desk={desk} />
+          {members}
+          {access}
           <JoinHousehold client={client} />
           <Privacy client={client} hid={hid} desk={desk} />
           <AiUsage client={client} changes={desk.changes} />

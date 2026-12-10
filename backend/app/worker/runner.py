@@ -72,8 +72,15 @@ async def _on_document_saved(db: AsyncSession, event: DomainEvent, now: datetime
                       payload={"user_id": str(event.user_id), "trigger": event.type})
 
 
+async def _on_invitation_accepted(db: AsyncSession, event: DomainEvent, now: datetime) -> None:
+    # One job covers every acceptance not yet notified, so coalescing loses none.
+    if event.tenant_id is not None and event.user_id is not None:
+        await enqueue(db, kind="invitation_notice", tenant_id=event.tenant_id, now=now,
+                      payload={"user_id": str(event.user_id), "trigger": event.type})
+
+
 # event type -> subscriber. Events with no subscriber are marked dispatched.
-SUBSCRIBERS = {"document.saved": _on_document_saved}
+SUBSCRIBERS = {"document.saved": _on_document_saved, "invitation.accepted": _on_invitation_accepted}
 
 
 class Worker:

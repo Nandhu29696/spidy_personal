@@ -187,10 +187,17 @@ function localToday(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-/** Title and body in the UI language. A document reminder is worded from its
- * subject; anything else, or a member since removed, uses the server's English. */
+/** Title and body in the UI language. A document reminder and an accepted
+ * invitation are worded from their subject; anything else, or a document
+ * reminder for a member since removed, uses the server's English. */
 export function wording(n: AppNotification, i: I18n, members: MemberOverview[], today: string): { title: string; body: string; server: boolean } {
   const s = n.subject;
+  if (s && "invitation_id" in s) {  // W71 (ADR 0033)
+    const person = s.member_id ? members.find((m) => m.id === s.member_id) : undefined;
+    const role = i.t(`household.roleAs.${s.role === "viewer" ? "viewer" : "adult"}`);
+    return { title: i.t("notif.invite.title"),
+      body: person ? i.t("notif.invite.bodyAs", { name: person.name, role }) : i.t("notif.invite.body", { role }), server: false };
+  }
   const member = s ? members.find((m) => m.id === s.member_id) : undefined;
   if (!s || !member || !["expired", "urgent", "due"].includes(s.status)) return { title: n.title, body: n.body, server: true };
   return {

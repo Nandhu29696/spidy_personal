@@ -1,7 +1,7 @@
 import { SpidyError, uuid4, type SpidyClient } from "./client";
 import { limitMessage } from "./limits";
 import { isPasskeyCancel, passkeysAvailable } from "./passkey";
-import { Briefing, Overview, parseTime, PendingAction, TraceStep } from "./types";
+import { Briefing, HouseholdSummary, Overview, parseTime, PendingAction, TraceStep } from "./types";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useI18n } from "../i18n";
@@ -33,6 +33,11 @@ export type RunState = "idle" | "running" | "waiting" | "done" | "failed" | "dec
 export function useDesk(client: SpidyClient) {
   const { t: tr, date } = useI18n();
   const [overview, setOverview] = useState<Overview | null>(null);
+  /** The household open in the app and its role (ADR 0033); null without one. */
+  const [household, setHousehold] = useState<HouseholdSummary | null>(null);
+  const [households, setHouseholds] = useState<HouseholdSummary[]>([]);
+  /** The first household lookup has finished (or failed): screens can choose their layout. */
+  const [loaded, setLoaded] = useState(false);
   const [briefing, setBriefing] = useState<Briefing | null>(null);
   const [actions, setActions] = useState<PendingAction[]>([]);
   const [audit, setAudit] = useState<TraceStep[]>([]);
@@ -51,7 +56,16 @@ export function useDesk(client: SpidyClient) {
   const runStart = useRef<Date | null>(null);
   const running = useRef(false);
 
-  const loadOverview = useCallback(async () => setOverview(await client.overview()), [client]);
+  const loadOverview = useCallback(async () => {
+    try {
+      const next = await client.overview();
+      setHousehold(client.household);
+      setHouseholds(client.householdList);
+      setOverview(next);
+    } finally {
+      setLoaded(true);
+    }
+  }, [client]);
   const loadBriefing = useCallback(async () => setBriefing(await client.briefing()), [client]);
   const loadActions = useCallback(async () => setActions(await client.actions()), [client]);
   const loadAudit = useCallback(async () => setAudit(await client.activity(200)), [client]);
@@ -119,7 +133,7 @@ export function useDesk(client: SpidyClient) {
       setRunState(res.pending_action ? "waiting" : "done");
       setMeta(`${Date.now() - t0} ms end to end · run ${String(res.run_id).slice(0, 8)}`);
     } catch (e: any) {
-      const msg = limitMessage(e, tr, date) ?? e?.message ?? tr("ask.failed");
+      const msg = e?.code === "owner_only" ? tr("household.ownerOnly") : limitMessage(e, tr, date) ?? e?.message ?? tr("ask.failed");
       setReply(msg);
       setMessages((m) => [...m, { role: "spidy", text: msg, runId, failed: true }]);
       setRunState("failed");
@@ -205,8 +219,11 @@ export function useDesk(client: SpidyClient) {
     avgSeconds: totals.length ? (totals.reduce((a, b) => a + b, 0) / totals.length / 1000).toFixed(1) : null,
   };
 
+  /** What the role in the open household allows (§10.7). With no household, nothing is held back. */
+  const can = useCallback((permission: string) => !household || household.permissions.includes(permission), [household]);
+
   return {
-    overview, briefing, pending, expired, done, audit, steps, runState, setRunState, reply, meta, busyAction, metrics,
+    overview, briefing, household, households, can, loaded, pending, expired, done, audit, steps, runState, setRunState, reply, meta, busyAction, metrics,
     run, decide, seed, errorFor: (id: string) => (approvalError?.id === id ? approvalError.text : undefined), refreshAll, showRun, setReply, messages, transport, loadActions, changes, bump: () => setChanges((n) => n + 1),
   };
 }

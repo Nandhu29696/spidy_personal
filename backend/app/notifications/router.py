@@ -68,12 +68,15 @@ _HEARTBEAT_SECONDS = 15.0
 
 
 def subject_of(n: Notification) -> dict | None:
-    """The structured subject of a document reminder, read from its dedupe key
-    `doc:{member_id}:{doc_type}:{expiry_date}:{status}` (app/worker/handlers.py)."""
+    """The structured subject, read from the dedupe key (app/worker/handlers.py):
+    a document reminder `doc:{member_id}:{doc_type}:{expiry_date}:{status}`, or
+    an accepted invitation `invite:{invitation_id}:{role}:{member_id}`."""
     parts = n.dedupe_key.split(":")
-    if len(parts) != 5 or parts[0] != "doc":
-        return None
-    return {"member_id": parts[1], "doc_type": parts[2], "expiry_date": parts[3], "status": parts[4]}
+    if len(parts) == 5 and parts[0] == "doc":
+        return {"member_id": parts[1], "doc_type": parts[2], "expiry_date": parts[3], "status": parts[4]}
+    if len(parts) == 4 and parts[0] == "invite":
+        return {"invitation_id": parts[1], "role": parts[2], "member_id": parts[3] or None}
+    return None
 
 
 def notification_out(n: Notification) -> dict:

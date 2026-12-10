@@ -36,6 +36,7 @@ from app.db.models.household import (
 from app.db.membership import access_for
 from app.db.tenancy import set_context
 from app.household import invites
+from app.household import memberships
 from app.household import removal
 from app.household import service as hs
 from app.household.alarms import sync_alarms
@@ -853,6 +854,71 @@ MEMBER_REMOVE_TOOL = SimpleToolSpec(
 )
 
 
+async def _access_scope(args: dict, context: ToolContext, db: AsyncSession) -> uuid.UUID | None:
+    """The household in the args, put in scope, if this user may change roles in it."""
+    try:
+        household_id = uuid.UUID(str(args.get("household_id")))
+    except ValueError:
+        return None
+    access = await access_for(db, context.user_id, household_id)
+    if access is None or not access.can("roles.manage"):
+        return None
+    await set_context(db, context.user_id, household_id)
+    return household_id
+
+
+def _access_args(args: dict) -> tuple[uuid.UUID, str | None]:
+    return uuid.UUID(str(args.get("membership_id"))), args.get("role") or None
+
+
+async def _prepare_access(args: dict, context: ToolContext, db: AsyncSession) -> Proposal:
+    household_id = await _access_scope(args, context, db)
+    if household_id is None:
+        return Proposal(args=None, error={"error": "no_household"})
+    try:
+        membership_id, role = _access_args(args)
+        plan = await memberships.plan_change(db, household_id, membership_id, role, context.user_id)
+    except ValueError:
+        return Proposal(args=None, error={"error": "membership_not_found"})
+    except memberships.AccessError as e:
+        return Proposal(args=None, error={"error": e.code, "message": e.message})
+    return Proposal(args={"household_id": str(household_id), "membership_id": str(membership_id), "role": role,
+                          "from": plan.old, "who": plan.who},
+                    summary=memberships.describe(plan))
+
+
+async def _access(args: dict, context: ToolContext, db: AsyncSession) -> ToolResult:
+    household_id = await _access_scope(args, context, db)
+    if household_id is None:
+        return _fail("no_household", "You can no longer change who can open that household.")
+    membership_id, role = _access_args(args)
+    try:
+        data = await memberships.apply_change(db, household_id, membership_id, role, context.user_id, utcnow())
+    except memberships.AccessError as e:
+        return _fail(e.code, e.message)
+    await db.commit()
+    hint = (f"{args['who'][:1].upper()}{args['who'][1:]} can no longer open the household." if role is None
+            else f"{args['who'][:1].upper()}{args['who'][1:]} is now {'an' if role == 'adult' else 'a'} {role}.")
+    return ToolResult(ok=True, data=data, spoken_hint=hint)
+
+
+HOUSEHOLD_ACCESS_TOOL = SimpleToolSpec(
+    tool_id="household_access",
+    description="Change an invited account's role in the household, or end its access (app only).",
+    input_schema={"type": "object", "properties": {"household_id": {"type": "string"}, "membership_id": {"type": "string"},
+                                                   "role": {"type": ["string", "null"]}},
+                  "required": ["household_id", "membership_id"]},
+    # L4 (§5.13.1 PM-13 "change roles"): who sees official-document data, so
+    # the owner approves it on a signed device with a passkey step-up (ADR 0033).
+    risk_level=4,
+    handler=_access,
+    agent="guardian",
+    prepare=_prepare_access,
+    approval_ttl_seconds=300,
+    exposed_to_model=False,
+)
+
+
 async def _prepare_account_delete(args: dict, context: ToolContext, db: AsyncSession) -> Proposal:
     plan = await removal.plan_account_deletion(db, context.user_id)
     when = removal.erase_on(utcnow())
@@ -903,4 +969,4 @@ AGENT_TOOLS = (
     CALENDAR_ADD_TOOL, CALENDAR_LIST_TOOL, EXPENSE_ADD_TOOL, FINANCE_SUMMARY_TOOL, MEMORY_SAVE_TOOL,
 )
 APP_ONLY_TOOLS = (DOCUMENT_DELETE_TOOL, MEMORY_FORGET_ALL_TOOL, DATA_EXPORT_TOOL, HOUSEHOLD_INVITE_TOOL,
-                  MEMBER_REMOVE_TOOL, ACCOUNT_DELETE_TOOL)
+                  MEMBER_REMOVE_TOOL, ACCOUNT_DELETE_TOOL, HOUSEHOLD_ACCESS_TOOL)

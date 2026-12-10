@@ -38,8 +38,11 @@ function dueText(iso: string | null, date: (s: string, w?: boolean) => string): 
 
 // ---------------------------------------------------------------- tasks and bills
 
-function TaskList({ client, hid, kinds, members, changes, bills }: {
-  client: SpidyClient; hid: string; kinds: string[]; members: FamilyMember[]; changes: number; bills?: boolean;
+/** What the role allows in the open household (desk.can; §10.7, ADR 0033). */
+type Can = (permission: string) => boolean;
+
+function TaskList({ client, hid, kinds, members, changes, bills, can }: {
+  client: SpidyClient; hid: string; kinds: string[]; members: FamilyMember[]; changes: number; bills?: boolean; can: Can;
 }) {
   const t = useTheme();
   const { t: tr, date } = useI18n();
@@ -111,15 +114,17 @@ function TaskList({ client, hid, kinds, members, changes, bills }: {
                 <View style={[styles.row, { gap: 6 }]}>
                   {x.amount ? <T w={700} size={14}>{money(x.amount)}</T> : null}
                   {x.visibility === "household" ? <Icon name="group" size={17} color={t.violet} /> : null}
-                  <Pressable onPress={() => remove(x)} accessibilityRole="button" accessibilityLabel={tr("plan.remove", { title: x.title })} hitSlop={6}>
-                    <Icon name="close" size={19} color={t.muted} />
-                  </Pressable>
+                  {can("tasks.write") ? (
+                    <Pressable onPress={() => remove(x)} accessibilityRole="button" accessibilityLabel={tr("plan.remove", { title: x.title })} hitSlop={6}>
+                      <Icon name="close" size={19} color={t.muted} />
+                    </Pressable>
+                  ) : null}
                 </View>
               } />
           ))}
         </View>
       </Card>
-      <Card title={bills ? tr("plan.addBill") : tr("plan.addTask")} icon="add-task">
+      {!can("tasks.write") ? null : <Card title={bills ? tr("plan.addBill") : tr("plan.addTask")} icon="add-task">
         <Field label={tr("plan.what")} value={title} onChange={setTitle} placeholder={bills ? tr("plan.billHint") : tr("plan.taskHint")} />
         <View style={styles.wrap}>
           {kinds.map((k) => <Chip key={k} label={tr(`kind.${k}`)} selected={kind === k} onPress={() => setKind(k)} />)}
@@ -149,14 +154,14 @@ function TaskList({ client, hid, kinds, members, changes, bills }: {
         )}
         <T size={12} muted>{forOther ? tr("plan.levelL2") : tr("plan.levelL1")}</T>
         <ErrorLine text={error} />
-      </Card>
+      </Card>}
     </View>
   );
 }
 
 // ---------------------------------------------------------------- shopping
 
-function Shopping({ client, hid, changes }: { client: SpidyClient; hid: string; changes: number }) {
+function Shopping({ client, hid, changes, can }: { client: SpidyClient; hid: string; changes: number; can: Can }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const lists = useLoad(() => client.get<ShoppingListT[]>(`/households/${hid}/shopping-lists`), [client, hid, changes]);
@@ -202,14 +207,14 @@ function Shopping({ client, hid, changes }: { client: SpidyClient; hid: string; 
         {(list?.items ?? []).map((i, k) => (
           <Row key={i.id} first={k === 0} lead={<Check done={i.done} onPress={() => toggle(i.id, i.done)} label={tr("plan.markDone", { title: i.title })} />}
             title={i.title} sub={i.quantity ?? undefined}
-            trail={
+            trail={can("shopping.write") ? (
               <Pressable onPress={() => remove(i.id, i.title)} accessibilityRole="button" accessibilityLabel={tr("plan.remove", { title: i.title })} hitSlop={6}>
                 <Icon name="close" size={19} color={t.muted} />
               </Pressable>
-            } />
+            ) : undefined} />
         ))}
       </View>
-      {list ? (
+      {list && can("shopping.write") ? (
         <>
           <Field label={tr("plan.addItems")} value={text} onChange={setText} placeholder={tr("plan.itemsHint")} onSubmit={() => items.length && setConfirming(true)} />
           {confirming ? (
@@ -227,7 +232,7 @@ function Shopping({ client, hid, changes }: { client: SpidyClient; hid: string; 
 
 // ---------------------------------------------------------------- calendar
 
-function Calendar({ client, hid, members, changes }: { client: SpidyClient; hid: string; members: FamilyMember[]; changes: number }) {
+function Calendar({ client, hid, members, changes, can }: { client: SpidyClient; hid: string; members: FamilyMember[]; changes: number; can: Can }) {
   const t = useTheme();
   const { t: tr, date } = useI18n();
   const cal = useLoad(() => client.get<{ items: CalendarItem[] }>(`/households/${hid}/calendar`), [client, hid, changes]);
@@ -280,7 +285,7 @@ function Calendar({ client, hid, members, changes }: { client: SpidyClient; hid:
           </View>
         ))}
       </Card>
-      <Card title={tr("plan.addEvent")} icon="event">
+      {!can("calendar.write") ? null : <Card title={tr("plan.addEvent")} icon="event">
         <Field label={tr("plan.what")} value={title} onChange={setTitle} placeholder={tr("plan.eventHint")} />
         <View style={styles.wrap}>
           <Field label={tr("plan.day")} value={day} onChange={setDay} ltr placeholder="YYYY-MM-DD" />
@@ -298,7 +303,7 @@ function Calendar({ client, hid, members, changes }: { client: SpidyClient; hid:
           <Button icon="add" label={tr("plan.add")} disabled={!title.trim()} busy={busy} onPress={() => (who.length ? setConfirming(true) : add())} />
         )}
         <ErrorLine text={error} />
-      </Card>
+      </Card>}
     </View>
   );
 }
@@ -307,24 +312,28 @@ export function PlanScreen({ client, desk, deviceNote }: { client: SpidyClient; 
   const { t: tr } = useI18n();
   const { wide } = useWide();
   const hid = desk.overview?.household?.id;
-  const [seg, setSeg] = useState<Seg>("tasks");
-  const members = useMembers(client, hid);
+  const can = desk.can;
+  // The parts the role can open (§10.7): a viewer sees assigned chores and the lists.
+  const segs: { key: Seg; label: string; icon: any }[] = [
+    { key: "tasks" as Seg, label: tr("plan.seg.tasks"), icon: "checklist", ok: can("tasks.read") || can("tasks.assigned") },
+    { key: "bills" as Seg, label: tr("plan.seg.bills"), icon: "receipt-long", ok: can("tasks.read") },
+    { key: "shopping" as Seg, label: tr("plan.seg.shopping"), icon: "shopping-cart", ok: can("shopping.read") },
+    { key: "calendar" as Seg, label: tr("plan.seg.calendar"), icon: "calendar-month", ok: can("calendar.read") },
+  ].filter((x) => x.ok).map(({ ok: _ok, ...x }) => x);
+  const [chosen, setSeg] = useState<Seg>("tasks");
+  const seg = segs.some((x) => x.key === chosen) ? chosen : segs[0]?.key;
+  const members = useMembers(client, can("members.read") ? hid : undefined);
   const people = members.data ?? [];
   return (
     <Screen title={tr("plan.title")} subtitle={tr("plan.subtitle")}>
       <Approvals desk={desk} deviceNote={deviceNote} />
-      <Segments<Seg> value={seg} onChange={setSeg} options={[
-        { key: "tasks", label: tr("plan.seg.tasks"), icon: "checklist" },
-        { key: "bills", label: tr("plan.seg.bills"), icon: "receipt-long" },
-        { key: "shopping", label: tr("plan.seg.shopping"), icon: "shopping-cart" },
-        { key: "calendar", label: tr("plan.seg.calendar"), icon: "calendar-month" },
-      ]} />
+      <Segments<Seg> value={seg ?? "tasks"} onChange={setSeg} options={segs} />
       {!hid ? <Empty icon="family-restroom" text={tr("family.empty")} /> : (
         <View style={{ maxWidth: wide ? 860 : undefined, gap: 16 }}>
-          {seg === "tasks" ? <TaskList client={client} hid={hid} kinds={TASK_KINDS} members={people} changes={desk.changes} /> : null}
-          {seg === "bills" ? <TaskList client={client} hid={hid} kinds={["bill", "subscription"]} members={people} changes={desk.changes} bills /> : null}
-          {seg === "shopping" ? <Shopping client={client} hid={hid} changes={desk.changes} /> : null}
-          {seg === "calendar" ? <Calendar client={client} hid={hid} members={people} changes={desk.changes} /> : null}
+          {seg === "tasks" ? <TaskList client={client} hid={hid} kinds={TASK_KINDS} members={people} changes={desk.changes} can={can} /> : null}
+          {seg === "bills" ? <TaskList client={client} hid={hid} kinds={["bill", "subscription"]} members={people} changes={desk.changes} bills can={can} /> : null}
+          {seg === "shopping" ? <Shopping client={client} hid={hid} changes={desk.changes} can={can} /> : null}
+          {seg === "calendar" ? <Calendar client={client} hid={hid} members={people} changes={desk.changes} can={can} /> : null}
         </View>
       )}
     </Screen>

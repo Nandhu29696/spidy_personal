@@ -25,7 +25,7 @@ from app.core.outbox import emit
 from app.core.problems import ProblemException
 from app.core.time import as_aware_utc, utcnow
 from app.db.membership import Access, first_household_id
-from app.db.models.membership import Membership, Role
+from app.db.models.membership import Membership, Permission, Role, RolePermission
 from app.providers.gateway import allowance
 from app.db.tenancy import set_context, set_user_context
 from app.household.access import access_of, need
@@ -73,22 +73,29 @@ async def my_households(user: User = Depends(get_current_user), db: AsyncSession
     """The households this account can open (§14.10; ADR 0028): one entry per
     active membership, with the role. `primary` marks the account's own
     household, the one the routes with no household in the path act on
-    (ADR 0022); the app opens it first. Each name is read with that household
-    in scope (RLS), then the user's own scope returns."""
+    (ADR 0022); the app opens it first. `permissions` are the role's, so the
+    app shows only what the role allows (ADR 0033). Each name is read with
+    that household in scope (RLS), then the user's own scope returns."""
     rows = (await db.execute(
-        select(Membership.tenant_id, Membership.member_id, Role.code).join(Role, Role.id == Membership.role_id)
+        select(Membership.tenant_id, Membership.member_id, Role.code, Role.id).join(Role, Role.id == Membership.role_id)
         .where(Membership.user_id == user.id, Membership.status == "active"))).all()
+    grants: dict[uuid.UUID, list[str]] = {}
+    for role_uuid, code in (await db.execute(
+            select(RolePermission.role_id, Permission.code).join(Permission, Permission.id == RolePermission.permission_id)
+            .where(RolePermission.role_id.in_({r.id for r in rows})))).all():
+        grants.setdefault(role_uuid, []).append(code)
     primary = await first_household_id(db, user.id)
     out = []
     try:
-        for tenant_id, member_id, role in rows:
+        for tenant_id, member_id, role, role_uuid in rows:
             await set_context(db, user.id, tenant_id)
             household = await db.get(FamilyGroup, tenant_id)
             if household is None:
                 continue
             out.append({"id": str(household.id), "name": household.name, "emirate": household.emirate,
                         "synthetic": household.synthetic, "role": role,
-                        "member_id": str(member_id) if member_id else None, "primary": household.id == primary})
+                        "member_id": str(member_id) if member_id else None, "primary": household.id == primary,
+                        "permissions": sorted(grants.get(role_uuid, []))})
     finally:
         await set_user_context(db, user.id)
     out.sort(key=lambda h: (not h["primary"], h["name"].lower()))
