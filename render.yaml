@@ -15,6 +15,10 @@ services:
         value: production
       - key: SPIDY_JWT_SECRET
         generateValue: true
+      # ADR 0010: master secret for DC2 field encryption. Generated once; if it
+      # is lost or changed, every encrypted document number and phone is unreadable.
+      - key: SPIDY_DATA_KEY
+        generateValue: true
       - key: SPIDY_DATABASE_URL
         sync: false # Neon connection string (its own database)
       - key: GEMINI_API_KEY

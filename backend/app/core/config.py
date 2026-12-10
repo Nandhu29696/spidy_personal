@@ -44,6 +44,11 @@ class Settings(BaseSettings):
     nonce_cache_backend: Literal["redis", "memory"] = "redis"
 
     jwt_secret: str = "change-me-dev-only-not-a-real-secret"
+    # Master secret for field-level envelope encryption of DC2 data (ADR 0010).
+    # Two keys are derived from it: the key-encryption key that wraps each
+    # household's data key, and the HMAC key for exact lookups. Required in
+    # production; losing it makes every encrypted field unreadable.
+    data_key: str = "dev-only-data-key-not-a-real-secret-0000"
     jwt_algorithm: str = "HS256"
     access_token_ttl_minutes: int = 15
     refresh_token_ttl_days: int = 30
@@ -104,6 +109,7 @@ def normalize_database_url(url: str) -> str:
 
 
 _PLACEHOLDER_JWT_SECRET = "change-me-dev-only-not-a-real-secret"
+_PLACEHOLDER_DATA_KEY = "dev-only-data-key-not-a-real-secret-0000"
 
 
 def check_production_settings(settings: "Settings") -> None:
@@ -111,6 +117,14 @@ def check_production_settings(settings: "Settings") -> None:
         settings.jwt_secret == _PLACEHOLDER_JWT_SECRET or len(settings.jwt_secret) < 32
     ):
         raise RuntimeError("SPIDY_JWT_SECRET must be set to a random value of 32+ characters in production")
+
+
+def check_data_key(settings: "Settings") -> None:
+    """ADR 0010: production never encrypts DC2 data under the development placeholder."""
+    if settings.environment == "production" and (
+        settings.data_key == _PLACEHOLDER_DATA_KEY or len(settings.data_key) < 32
+    ):
+        raise RuntimeError("SPIDY_DATA_KEY must be set to a random value of 32+ characters in production")
 
 
 @lru_cache

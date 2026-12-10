@@ -10,7 +10,7 @@ field-level encryption is required before any real employee data is stored.
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Integer, String, Uuid, func
+from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Integer, LargeBinary, String, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.time import utcnow
@@ -29,6 +29,9 @@ class Company(Base):
     # True for the seeded demo company: every screen that shows it says "synthetic".
     synthetic: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
+    # ADR 0010: the household's data key, wrapped by the key-encryption key. Never stored unwrapped.
+    dek_wrapped: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    dek_key_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
 
 
 class Employee(Base):
@@ -47,9 +50,9 @@ class Employee(Base):
     sponsor_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("employees.id", ondelete="SET NULL"), nullable=True
     )
-    # Phase 2 (P6). KNOWN GAP: phone is plaintext; the target is phone_enc + phone_hmac (DC2).
     birth_date: Mapped[date | None] = mapped_column(Date, nullable=True)
-    phone: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    # Phase 2 (P6). DC2 contact data, envelope-encrypted (ADR 0010; app/household/sensitive.py).
+    phone_enc: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     is_emergency_contact: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
 
@@ -62,7 +65,11 @@ class EmployeeDocument(Base):
         Uuid, ForeignKey("employees.id", ondelete="CASCADE"), nullable=False, index=True
     )
     doc_type: Mapped[str] = mapped_column(String(32), nullable=False)  # passport | residence_visa | emirates_id
-    number: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # DC2 (ADR 0010): the number is stored only as AES-256-GCM ciphertext under the
+    # household's data key, a keyed hash for exact lookup, and the last 4 characters.
+    number_enc: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    number_hmac: Mapped[bytes | None] = mapped_column(LargeBinary(32), nullable=True, index=True)
+    number_last4: Mapped[str | None] = mapped_column(String(4), nullable=True)
     issue_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     expiry_date: Mapped[date] = mapped_column(Date, nullable=False)
     # "manual" | "scan" | "synthetic"

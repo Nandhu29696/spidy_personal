@@ -45,6 +45,7 @@ from app.db.session import get_db
 from app.household import service as hs
 from app.household.alarms import follow_alarm, sync_alarms
 from app.db.tenancy import set_context
+from app.household.sensitive import document_number, member_phone, set_document_number, set_member_phone
 from app.schemas.agent import PendingActionOut
 from app.security.signing import verify_device_signature
 from app.tools import ToolContext, ToolRegistry
@@ -99,10 +100,10 @@ async def _get_owned(db: AsyncSession, model, item_id: uuid.UUID, household: Com
 # --------------------------------------------------------------------------- members (P6)
 
 
-def _member_out(m: Employee) -> dict:
+async def _member_out(db: AsyncSession, m: Employee) -> dict:
     return {"id": str(m.id), "full_name": m.full_name, "relationship": m.relationship, "role": m.role,
             "nationality": m.nationality, "sponsor_id": str(m.sponsor_id) if m.sponsor_id else None,
-            "birth_date": m.birth_date.isoformat() if m.birth_date else None, "phone": m.phone,
+            "birth_date": m.birth_date.isoformat() if m.birth_date else None, "phone": await member_phone(db, m),
             "is_emergency_contact": m.is_emergency_contact}
 
 
@@ -128,7 +129,7 @@ class MemberPatch(BaseModel):
 
 @router.get(H + "/members")
 async def list_members(household: Company = Depends(owned_household), db: AsyncSession = Depends(get_db)) -> list[dict]:
-    return [_member_out(m) for m in await hs.members(db, household.id)]
+    return [await _member_out(db, m) for m in await hs.members(db, household.id)]
 
 
 @router.post(H + "/members", status_code=201)
@@ -143,13 +144,14 @@ async def add_member(
         raise HTTPException(status.HTTP_409_CONFLICT, "The household already has a 'self' member")
     member = Employee(company_id=household.id, full_name=" ".join(payload.full_name.split()),
                       relationship=payload.relationship, sponsor_id=payload.sponsor_id, nationality=payload.nationality,
-                      birth_date=payload.birth_date, phone=payload.phone, is_emergency_contact=payload.is_emergency_contact)
+                      birth_date=payload.birth_date, is_emergency_contact=payload.is_emergency_contact)
     db.add(member)
     await db.flush()
+    await set_member_phone(db, member, payload.phone)  # DC2: stored encrypted (ADR 0010)
     hs.log(db, user.id, "doer", "saved", f"Added {member.full_name} to the family (confirmed in the app)",
            {"member_id": str(member.id), "relationship": member.relationship, "level": 2})
     await db.commit()
-    return _member_out(member)
+    return await _member_out(db, member)
 
 
 @router.patch(H + "/members/{member_id}")
@@ -165,12 +167,14 @@ async def edit_member(
         if changes["sponsor_id"] == member.id:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "A person cannot sponsor themselves")
         await hs.member_in(db, household.id, changes["sponsor_id"])
+    if "phone" in changes:
+        await set_member_phone(db, member, changes.pop("phone"))
     for key, value in changes.items():
         setattr(member, key, " ".join(value.split()) if key == "full_name" else value)
     hs.log(db, user.id, "doer", "saved", f"Updated {member.full_name}'s details (confirmed in the app)",
            {"member_id": str(member.id), "fields": sorted(changes), "level": 2})
     await db.commit()
-    return _member_out(member)
+    return await _member_out(db, member)
 
 
 # --------------------------------------------------------------------------- document vault (P4)
@@ -224,7 +228,7 @@ async def get_document(
     document_id: uuid.UUID, household: Company = Depends(owned_household), db: AsyncSession = Depends(get_db),
 ) -> dict:
     doc, member = await _owned_document(db, household, document_id)
-    return {**hs.document_out(doc, member, uae_today()), "number": doc.number}
+    return {**hs.document_out(doc, member, uae_today()), "number": await document_number(db, doc, household.id)}
 
 
 @router.patch(H + "/documents/{document_id}")
@@ -243,6 +247,8 @@ async def edit_document(
     expiry = changes.get("expiry_date", doc.expiry_date)
     if issue is not None and expiry <= issue:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "expiry_date must be after issue_date")
+    if "number" in changes:
+        await set_document_number(db, doc, household.id, changes.pop("number"))
     for key, value in changes.items():
         setattr(doc, key, value)
     doc.updated_at = utcnow()
@@ -250,7 +256,7 @@ async def edit_document(
            f"Corrected {member.full_name}'s {doc.doc_type.replace('_', ' ')} (confirmed in the app)",
            {"document_id": str(doc.id), "fields": sorted(changes), "level": 2})
     await db.commit()
-    return {**hs.document_out(doc, member, uae_today()), "number": doc.number}
+    return {**hs.document_out(doc, member, uae_today()), "number": await document_number(db, doc, household.id)}
 
 
 @router.delete(H + "/documents/{document_id}", status_code=202, response_model=PendingActionOut)

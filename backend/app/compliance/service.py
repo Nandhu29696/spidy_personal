@@ -16,6 +16,7 @@ from app.compliance.rules import DOC_LABELS
 from app.db.models.compliance import AgentEvent, Company, Employee, EmployeeDocument
 from app.household.alarms import create_reminder_task
 from app.db.tenancy import set_context
+from app.household.sensitive import set_document_number
 
 # Dates are UAE dates (UTC+4, no daylight saving) — a fixed offset,
 # so no tz database is needed on Windows hosts.
@@ -98,7 +99,7 @@ def _latest_inputs(docs: list[EmployeeDocument]) -> list[DocInput]:
     for d in docs:
         if d.doc_type not in latest or d.expiry_date > latest[d.doc_type].expiry_date:
             latest[d.doc_type] = d
-    return [DocInput(doc_type=d.doc_type, expiry_date=d.expiry_date, number=d.number) for d in latest.values()]
+    return [DocInput(doc_type=d.doc_type, expiry_date=d.expiry_date) for d in latest.values()]
 
 
 def household_plans(rows: list[tuple[Employee, list[EmployeeDocument]]], today: date) -> list[tuple[Employee, MemberPlan]]:
@@ -195,10 +196,10 @@ async def _seed_household(db: AsyncSession, user_id: uuid.UUID, today: date) -> 
         await db.flush()
         ids[name] = member.id
         for doc_type, offset in offsets.items():
-            db.add(EmployeeDocument(
-                employee_id=member.id, doc_type=doc_type, number=f"DEMO-{doc_type[:2].upper()}-{2000 + i}",
-                expiry_date=today + timedelta(days=offset), source="synthetic",
-            ))
+            doc = EmployeeDocument(employee_id=member.id, doc_type=doc_type,
+                                   expiry_date=today + timedelta(days=offset), source="synthetic")
+            await set_document_number(db, doc, home.id, f"DEMO-{doc_type[:2].upper()}-{2000 + i}")
+            db.add(doc)
     await db.commit()
     return home
 

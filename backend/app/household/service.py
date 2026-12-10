@@ -27,6 +27,7 @@ from app.db.models.household import (
     ShoppingListItem,
     Task,
 )
+from app.household.sensitive import document_number, member_phone
 from app.db.models.reminder import Reminder
 
 RELATIONSHIPS = ("self", "spouse", "child", "parent", "domestic_worker", "other")
@@ -201,7 +202,6 @@ def document_status(doc_type: str, days_left: int) -> str:
 
 def document_out(doc: EmployeeDocument, member: Employee, today: date) -> dict:
     days_left = (doc.expiry_date - today).days
-    number = doc.number or ""
     return {
         "id": str(doc.id),
         "member_id": str(member.id),
@@ -209,7 +209,7 @@ def document_out(doc: EmployeeDocument, member: Employee, today: date) -> dict:
         "doc_type": doc.doc_type,
         "label": DOC_LABELS.get(doc.doc_type, doc.doc_type),
         # Lists show the last 4 characters only (DC2); the full number is shown on the detail view.
-        "number_last4": number[-4:] if number else None,
+        "number_last4": doc.number_last4,
         "issue_date": doc.issue_date.isoformat() if doc.issue_date else None,
         "expiry_date": doc.expiry_date.isoformat(),
         "days_left": days_left,
@@ -397,10 +397,13 @@ async def build_export(db: AsyncSession, user_id: uuid.UUID) -> dict:
     hid = household.id
     data["household"] = _row(household, ["id", "name", "emirate", "synthetic", "created_at"])
     rows = await list_employees_with_docs(db, hid)
+    # DC2 values are decrypted only into the export the owner approved (ADR 0010).
     data["members"] = [
-        {**_row(m, ["id", "full_name", "relationship", "nationality", "birth_date", "phone", "is_emergency_contact"]),
+        {**_row(m, ["id", "full_name", "relationship", "nationality", "birth_date", "is_emergency_contact"]),
+         "phone": await member_phone(db, m),
          "sponsor_id": str(m.sponsor_id) if m.sponsor_id else None,
-         "documents": [_row(d, ["id", "doc_type", "number", "issue_date", "expiry_date", "source"]) for d in docs]}
+         "documents": [{**_row(d, ["id", "doc_type", "issue_date", "expiry_date", "source"]),
+                        "number": await document_number(db, d, hid)} for d in docs]}
         for m, docs in rows
     ]
 

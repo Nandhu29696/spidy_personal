@@ -5,10 +5,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.api.v1 import api_router
-from app.core.config import check_production_settings, get_settings
+from app.core.config import check_data_key, check_production_settings, get_settings
 from app.mcp.server import router as mcp_router
 
 check_production_settings(get_settings())
+check_data_key(get_settings())
 
 app = FastAPI(title="SPIDY Backend", version="0.1.0")
 _origins = get_settings().cors_origin_list

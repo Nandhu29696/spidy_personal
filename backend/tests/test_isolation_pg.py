@@ -173,6 +173,10 @@ async def test_two_households_cannot_see_or_touch_each_other(pg) -> None:
             count = (await conn.execute(text(f"SELECT count(*) FROM {table} WHERE {column} = :h"), {"h": a.hid})).scalar()
             assert count > 0, table
 
+        # DC2 at rest (ADR 0010): not even the admin role sees a plaintext number.
+        dump = (await conn.execute(text("SELECT string_agg(d::text, ' ') FROM employee_documents d"))).scalar()
+        assert "DEMO-" not in dump and "\\x" in dump  # ciphertext only
+
     # ...but with no scope the app role sees nothing at all: RLS fails closed.
     async with _scoped(app_engine, None, None) as conn:
         for table in PROTECTED:

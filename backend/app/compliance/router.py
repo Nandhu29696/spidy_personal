@@ -22,6 +22,7 @@ from app.db.models.device import Device
 from app.db.models.pending_action import PendingAction
 from app.db.models.user import User
 from app.db.session import get_db
+from app.household.sensitive import set_document_number
 from app.household.service import seed_personal_extras
 from app.providers.gemini import GeminiProvider, get_llm_provider
 from app.schemas.agent import PendingActionOut, TraceStepOut
@@ -235,11 +236,11 @@ async def save_document(
     doc = EmployeeDocument(
         employee_id=employee.id,
         doc_type=payload.doc_type,
-        number=payload.number,
         issue_date=payload.issue_date,
         expiry_date=payload.expiry_date,
         source=payload.source,
     )
+    await set_document_number(db, doc, company.id, payload.number)  # DC2: stored encrypted (ADR 0010)
     db.add(doc)
     service.Trace(db, user.id).add(
         "reader", "saved", f"Saved {employee.full_name}'s {payload.doc_type.replace('_', ' ')} (confirmed by owner)",
