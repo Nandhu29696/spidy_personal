@@ -53,7 +53,7 @@ export function SessionProvider({ baseUrl, namespace, deviceName, children }: { 
       setNotice(null);
       setSignedIn(true);
     },
-    signOut: () => client.signOut(),
+    signOut: () => client.logout(),
     notice,
     householdKey,
   };

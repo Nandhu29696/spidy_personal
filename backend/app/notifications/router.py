@@ -32,7 +32,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.deps import get_current_user
+from app.auth.deps import get_current_user, session_ended
 from app.core import fanout, shared_state
 from app.core.config import get_settings
 from app.core.time import utcnow
@@ -163,15 +163,29 @@ async def notification_stream(
     mine = and_(Notification.tenant_id == hid, Notification.user_id == user_id)
     resume = request.headers.get("last-event-id")
 
-    async def poll() -> tuple[list[Notification], int]:
+    claims = request.state.access_claims
+    # The token is checked again on every look, not only when the stream opens
+    # (ADR 0038): the stream ends when the session ends (signed out, here or
+    # everywhere; the device revoked; the account closed), when the caller's
+    # access to the household is removed, and when the token itself expires.
+    token_left = float(claims["exp"]) - time.time()
+
+    async def poll() -> tuple[list[Notification], int, str | None]:
         async with session_factory() as session:
             copy_context(db, session)  # the same RLS scope (§12.7), applied on the session's first begin
+            ended = await session_ended(session, claims)
+            if ended is None:
+                still = await access_for(session, user_id, hid)
+                if still is None or not still.can("notifications.read"):
+                    ended = "access_removed"
+            if ended is not None:
+                return [], 0, ended
             window = (await session.scalars(select(Notification).where(mine)
                                             .order_by(Notification.created_at.desc(), Notification.id.desc())
                                             .limit(WINDOW))).all()
             unread = await session.scalar(select(func.count()).select_from(Notification)
                                           .where(mine, Notification.read_at.is_(None)))
-        return list(window), unread or 0
+        return list(window), unread or 0, None
 
     async def stream():
         async with fanout.subscribe(fanout.feed_channel(user_id)) as woken:
@@ -180,9 +194,13 @@ async def notification_stream(
 
     async def _stream(woken: fanout.Subscription):
         started = beat = time.monotonic()
+        limit = min(STREAM_MAX_SECONDS, max(0.0, token_left))
         wait = min(_poll_seconds(), _HEARTBEAT_SECONDS)
         yield f"retry: {STREAM_RETRY_MS}\n: stream open\n\n"
-        window, unread = await poll()
+        window, unread, ended = await poll()
+        if ended is not None:
+            yield _sse("end", {"reason": ended})
+            return
         ids = [str(n.id) for n in window]
         seen = set(ids)
         if resume:
@@ -192,16 +210,19 @@ async def notification_stream(
             else:
                 yield _sse("reset", {"household_id": str(hid)})
         yield _sse("unread", {"household_id": str(hid), "unread": unread})
-        while time.monotonic() - started < STREAM_MAX_SECONDS:
+        while time.monotonic() - started < limit:
             if await request.is_disconnected():
                 return
             if time.monotonic() - beat > _HEARTBEAT_SECONDS:
                 beat = time.monotonic()
                 yield ": keep-alive\n\n"
-            left = STREAM_MAX_SECONDS - (time.monotonic() - started)
+            left = limit - (time.monotonic() - started)
             if not await woken.wait(min(wait, max(0.0, left))) and wait >= left:
                 break  # time is up with nothing new signalled: the app's next stream resumes from Last-Event-ID
-            window, count = await poll()
+            window, count, ended = await poll()
+            if ended is not None:
+                yield _sse("end", {"reason": ended})
+                return
             for n in reversed(window):
                 if str(n.id) not in seen:
                     seen.add(str(n.id))
@@ -209,7 +230,8 @@ async def notification_stream(
             if count != unread:
                 unread = count
                 yield _sse("unread", {"household_id": str(hid), "unread": unread})
-        yield _sse("end", {"reason": "timeout"})
+        # The token's expiry came first: the app refreshes it and opens a new stream.
+        yield _sse("end", {"reason": "token_expired" if limit < STREAM_MAX_SECONDS else "timeout"})
 
     return StreamingResponse(
         stream(),

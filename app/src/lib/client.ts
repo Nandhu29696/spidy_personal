@@ -153,6 +153,26 @@ export class SpidyClient {
     await this.setTokens(d.access_token, d.refresh_token);
   }
 
+  /** Signs out on this device: the server first refuses this device's tokens
+   * and ends its open streams (ADR 0038), then the session here is cleared.
+   * Best effort: offline, the session is still cleared here, and the server
+   * refuses the old refresh token once it expires or the user signs out everywhere. */
+  async logout(): Promise<void> {
+    if (this.access) {
+      await fetch(`${this.opts.baseUrl}/api/v1/auth/logout`, { method: "POST", headers: { Authorization: `Bearer ${this.access}` } })
+        .catch(() => undefined);
+    }
+    await this.signOut();
+  }
+
+  /** "Sign out everywhere" (POST /auth/logout-all; ADR 0038): every device's
+   * tokens are refused and their open streams end; then this one is cleared. */
+  async logoutAll(notice?: string): Promise<void> {
+    const r = await this.raw("POST", "/auth/logout-all");
+    if (!r.ok) throw new SpidyError(await detail(r, `HTTP ${r.status}`), r.status);
+    await this.signOut(notice);
+  }
+
   async signOut(notice?: string): Promise<void> {
     this.forgetHousehold();
     await this.opts.store.remove(K_HOUSEHOLD);

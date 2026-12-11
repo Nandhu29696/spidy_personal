@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import service
@@ -59,6 +59,13 @@ async def refresh(payload: RefreshRequest, db: AsyncSession = Depends(get_auth_d
         db, raw_refresh_token=payload.refresh_token
     )
     return TokenPair(access_token=access_token, expires_in=expires_in, refresh_token=refresh_token)
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+async def logout(request: Request, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)) -> None:
+    """Sign out on this device (the one in the access token; ADR 0038)."""
+    device_id = request.state.access_claims.get("device_id")
+    await service.logout_device(db, user_id=user.id, device_id=uuid.UUID(device_id) if device_id else None)
 
 
 @router.post("/logout-all", status_code=status.HTTP_204_NO_CONTENT)

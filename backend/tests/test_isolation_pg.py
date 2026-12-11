@@ -1058,3 +1058,39 @@ async def test_memory_embeddings_under_rls(pg) -> None:
     assert (await a.approve(action)).json()["action"]["status"] == "executed"
     async with admin.connect() as conn:
         assert (await conn.execute(text("SELECT count(*) FROM memory_embeddings"))).scalar() == 0
+
+
+async def test_session_end_under_rls(pg, monkeypatch) -> None:
+    """ADR 0038: the session check reads the caller's own `users` and `devices`
+    rows as the app role, on each request and each look of an open stream.
+    Signing out everywhere ends a device's stream and token; another account
+    is untouched and cannot see the cut-off."""
+    from app.notifications import router as notif_router
+    from tests.test_household import _owner as _household_owner
+    from tests.test_run_stream import _events
+    from tests.test_session_end import _device
+
+    monkeypatch.setattr(notif_router, "STREAM_MAX_SECONDS", 5.0)
+    monkeypatch.setattr(notif_router, "STREAM_POLL_SECONDS", 0.05)
+    client, app_engine, admin = pg
+    email = f"se-{uuid.uuid4().hex[:8]}@example.com"
+    me = await _household_owner(client, email)
+    phone = await _device(client, email, me.token)
+    other = await _owner(client, "se-other")
+
+    async def later():
+        await asyncio.sleep(0.4)
+        return await client.post("/api/v1/auth/logout-all", headers=me.auth)
+
+    resp, done = await asyncio.gather(phone.get("/api/v1/notifications/stream"), later())
+    assert done.status_code == 204
+    events = _events(resp.text)
+    assert events[0][0] == "unread" and events[-1] == ("end", {"reason": "signed_out"})
+    assert (await phone.get("/api/v1/households")).status_code == 401
+    assert (await other.get("/api/v1/households")).status_code == 200
+
+    me_user, other_user = await _user_id(me), await _user_id(other)
+    async with _scoped(app_engine, other_user, other.hid) as conn:
+        seen = (await conn.execute(text("SELECT id FROM users WHERE sessions_revoked_at IS NOT NULL"))).all()
+        assert seen == []  # the other account sees no one's cut-off but its own (it has none)
+        assert (await conn.execute(text("SELECT count(*) FROM devices WHERE user_id = :u"), {"u": me_user})).scalar() == 0

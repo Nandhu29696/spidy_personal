@@ -71,7 +71,8 @@
     "synthetic": "Synthetic demo family: invented names and dates.",
     "trust": "SPIDY never pays, submits or sends anything on its own. Rules are SPIDY's planning policy, each with a link to the official source to check.",
     "upNext": "Coming up this week",
-    "openPlan": "Open plan"
+    "openPlan": "Open plan",
+    "signOutEverywhere": "Sign out everywhere"
   },
   "brief": {
     "eyebrow": "Today's brief",
@@ -520,7 +521,8 @@
     "open": "Open “{household}”"
   },
   "account": {
-    "closed": "Your account is closed. Everything is erased for good on {date}."
+    "closed": "Your account is closed. Everything is erased for good on {date}.",
+    "signedOutEverywhere": "You are signed out on every device."
   },
   "privacy": {
     "consents": "Consents",
@@ -742,5 +744,18 @@
     "failed": "Not approved. Nothing was changed.",
     "expired": "Expired. Ask SPIDY again to prepare a new one.",
     "tryAgain": "Try again"
+  },
+  "trace": {
+    "allowed": "Request is within SPIDY's allowed actions",
+    "refused": "Blocked: {category}",
+    "approval": "Approval needed: {tool}",
+    "chose": "Chose {tools}",
+    "composed": "Composed the answer",
+    "toolOk": "{tool}: ok",
+    "category": {
+      "payment": "payment",
+      "government_submission": "government_submission",
+      "destructive": "destructive"
+    }
   }
 }

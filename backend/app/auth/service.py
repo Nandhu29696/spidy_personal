@@ -5,6 +5,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import fanout
 from app.core.config import get_settings
 from app.core.security import (
     create_access_token,
@@ -16,6 +17,7 @@ from app.core.security import (
 from app.auth.oauth_google import GoogleUserInfo
 from app.core.time import is_past, utcnow
 from app.auth.device_key import DeviceKey, device_key
+from app.db.models.device import Device
 from app.db.models.oauth_account import OAuthAccount
 from app.db.models.refresh_token import RefreshToken
 from app.db.models.user import User
@@ -133,10 +135,37 @@ async def rotate_refresh_token(db: AsyncSession, *, raw_refresh_token: str) -> t
 
 
 async def logout_all(db: AsyncSession, *, user_id: uuid.UUID) -> None:
+    """Signs the account out everywhere: every refresh token is revoked and
+    every access token issued until now is refused (ADR 0038). Open
+    notification streams are woken, so they end at once."""
     result = await db.scalars(
         select(RefreshToken).where(RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None))
     )
     now = utcnow()
     for row in result:
         row.revoked_at = now
+    user = await db.get(User, user_id)
+    if user is not None:
+        user.sessions_revoked_at = now
     await db.commit()
+    await fanout.publish(fanout.feed_channel(user_id))
+
+
+async def logout_device(db: AsyncSession, *, user_id: uuid.UUID, device_id: uuid.UUID | None) -> None:
+    """Signs out on one device: its refresh tokens are revoked and its access
+    tokens issued until now are refused; the device stays registered, so
+    signing in again on it works (ADR 0038). A token with no device (issued
+    before the device was registered) has nothing to sign out of here; it
+    expires within its 15 minutes, or "sign out everywhere" ends it."""
+    if device_id is None:
+        return
+    device = await db.get(Device, device_id)
+    if device is None or device.user_id != user_id:
+        return
+    now = utcnow()
+    for row in await db.scalars(select(RefreshToken).where(
+            RefreshToken.user_id == user_id, RefreshToken.device_id == device_id, RefreshToken.revoked_at.is_(None))):
+        row.revoked_at = now
+    device.signed_out_at = now
+    await db.commit()
+    await fanout.publish(fanout.feed_channel(user_id))

@@ -613,6 +613,7 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut }: {
   const { t: tr } = i18n;
   const { wide } = useWide();
   const hid = desk.overview?.household?.id;
+  const [signOutError, setSignOutError] = useState<string | null>(null);
   // The owner's cards (§10.7): members.read, household.invite, roles.manage.
   const members = hid && desk.can("members.read") ? <Members client={client} hid={hid} desk={desk} /> : null;
   const access = hid ? (
@@ -626,7 +627,16 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut }: {
       <View style={styles.wrap}>
         <Button small kind="ghost" icon="translate" label={tr("lang.other")} onPress={i18n.toggle} />
         <Button small kind="ghost" icon="logout" label={tr("home.signOut")} onPress={onSignOut} />
+        <Button small kind="ghost" icon="devices" label={tr("home.signOutEverywhere")} onPress={async () => {
+          setSignOutError(null);
+          try {
+            await client.logoutAll(tr("account.signedOutEverywhere"));
+          } catch (e: any) {
+            setSignOutError(e?.message ?? tr("plan.failed"));
+          }
+        }} />
       </View>
+      <ErrorLine text={signOutError} />
       <T w={700} size={12} muted label style={{ marginTop: 4 }}>{tr("more.notYet")}</T>
       {["voice", "calendarSync", "push", "scans", "beta"].map((k) => (
         <View key={k} style={[styles.row, { alignItems: "flex-start" }]}>

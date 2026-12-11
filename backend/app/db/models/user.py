@@ -29,6 +29,8 @@ class User(Base):
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="active")  # active | deleted
     # When the account was deleted (L4; ADR 0032). The account_purge job erases it 30 days later.
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # "Sign out everywhere" (ADR 0038): access tokens issued before this are refused.
+    sessions_revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     locale: Mapped[str] = mapped_column(String(16), nullable=False, default="en")
     tier: Mapped[str] = mapped_column(String(32), nullable=False, default="free")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
