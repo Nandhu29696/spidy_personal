@@ -2,7 +2,7 @@
 
 - **Date:** 11 Dec 2026
 - **What this is:** an index of the architecture decision records (ADRs) in `docs/decisions/`, and of the places where the code knowingly differs from the blueprint (the DIS rows of [TRACEABILITY.md](TRACEABILITY.md)). Each ADR holds the context, the options weighed, the decision and its consequences; this page only points to them.
-- **Status counts:** 45 ADRs: 43 Accepted, 2 Proposed (0001 and 0005, waiting for the user).
+- **Status counts:** 46 ADRs: 44 Accepted, 2 Proposed (0001 and 0005, waiting for the user).
 
 ## Architecture decision records
 
@@ -53,6 +53,7 @@
 | [0043](docs/decisions/0043-terraform-for-render-neon-supabase.md) | Terraform for Render, Neon and Supabase: no generated secrets, destroy guards, tested offline with mocked providers, never applied | Accepted | W75, slice 34 |
 | [0044](docs/decisions/0044-object-store-with-supabase-storage.md) | An object store with local and Supabase Storage backends; objects encrypted before upload; fails closed | Accepted | W76, slice 35 |
 | [0045](docs/decisions/0045-supabase-postgres-no-sqlite.md) | Supabase PostgreSQL as the database, after backing up and clearing another app's tables; the app connects as `spidy_app` (no RLS bypass); Supabase's API roles hold no privilege; the app refuses SQLite | Accepted | The user's request of 11 Dec 2026 |
+| [0046](docs/decisions/0046-retrieval-over-household-records-with-pgvector.md) | Retrieval over the reader's visible tasks, events and documents into the prompt; pgvector ranking where the database has it (Supabase), in code elsewhere; Gemini embeddings as an option | Accepted | W34, W77 |
 
 ## Where the code differs from the blueprint
 
@@ -74,7 +75,7 @@ These are the DIS rows of TRACEABILITY.md (18 on 11 Dec 2026). "Open" means the 
 | DIS-12 | The gateway refuses calls without a tenant | An account with no household is metered to itself; cost goes to `core.usage_records` | Kept by design (ADR 0030) |
 | DIS-13 | Soft delete, purge after 30 days, key destroyed | A removed member is deleted at once; a deleted account is purged after 30 days; no crypto-shredding | Kept by design (ADR 0032) |
 | DIS-14 | Deleting a chat is L1 with a 24-hour undo | Deleted at once after a confirm | Kept by design (ADR 0034) |
-| DIS-15 | pgvector and PostgreSQL full-text search | JSON vectors and keyword ranking in code, merged by reciprocal rank | Open until pgvector is available (W34) |
+| DIS-15 | pgvector with an HNSW index, and PostgreSQL full-text search | Since ADR 0046: pgvector ranks memories and household records where the database has it (Supabase), without an ANN index; JSON vectors ranked in code elsewhere; keywords ranked in code | Narrowed: no ANN index, no full-text search |
 | DIS-16 | Arabic eval set by native speakers | A draft written by Claude, labelled as such | Open until native review (W53); cannot gate an Arabic release |
 | DIS-17 | Automated grounding check on replies | It measures and records; it does not block | Open until a live run gives a false-positive rate |
 | DIS-18 | Sign-out clears tokens on the device | `POST /auth/logout` also tells the server, which refuses that device's tokens (ADR 0038) | Open: add the route to blueprint §14.10 |

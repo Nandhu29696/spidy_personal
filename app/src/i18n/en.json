@@ -757,6 +757,10 @@
     "chose": "Chose {tools}",
     "composed": "Composed the answer",
     "toolOk": "{tool}: ok",
+    "retrieved": {
+      "one": "Found 1 household record matching this message",
+      "other": "Found {n} household records matching this message"
+    },
     "category": {
       "payment": "payment",
       "government_submission": "government_submission",

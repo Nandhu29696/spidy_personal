@@ -70,6 +70,9 @@ PRICES: tuple[Price, ...] = (
     # Embeddings: the OpenAI list price as a proxy (blueprint §21.4); the Azure
     # UAE North price is unverified. Embeddings have no output tokens.
     _p("text-embedding-3-small", "0.02", "0"),
+    # Gemini embeddings (ADR 0046): Google's paid-tier list price as last
+    # recorded here, an Assumption to check on the day; tokens are estimated.
+    _p("gemini-embedding-001", "0.15", "0"),
 )
 # A model missing from the table is charged at the highest listed prices, so a
 # new or renamed model can only make the meter cautious, never blind.

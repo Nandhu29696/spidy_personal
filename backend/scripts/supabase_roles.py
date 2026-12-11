@@ -91,6 +91,11 @@ async def check(conn: asyncpg.Connection) -> list[str]:
         """select grantee, table_schema, count(*) as n from information_schema.role_table_grants
            where grantee = any($1::text[]) and table_schema = any($2::text[]) group by 1, 2""",
         list(API_ROLES), list(SCHEMAS))
+    vector_schema = await conn.fetchval(
+        "SELECT n.nspname FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'vector'")
+    if vector_schema and role is not None and not await conn.fetchval(
+            "SELECT has_schema_privilege($1, $2, 'USAGE')", APP_ROLE, vector_schema):
+        problems.append(f"role {APP_ROLE} cannot use schema {vector_schema} (pgvector)")
     for leak in leaks:
         problems.append(f"{leak['grantee']} holds {leak['n']} privileges on tables in {leak['table_schema']}")
     return problems
@@ -123,6 +128,11 @@ async def apply(conn: asyncpg.Connection, owner_url: str) -> bool:
             await conn.execute(f"ALTER DEFAULT PRIVILEGES FOR ROLE {owner} IN SCHEMA {schema} REVOKE ALL ON TABLES FROM {api}")
             await conn.execute(f"ALTER DEFAULT PRIVILEGES FOR ROLE {owner} IN SCHEMA {schema} REVOKE ALL ON SEQUENCES FROM {api}")
             await conn.execute(f"ALTER DEFAULT PRIVILEGES FOR ROLE {owner} IN SCHEMA {schema} REVOKE ALL ON FUNCTIONS FROM {api}")
+        # pgvector's type and operators live in the extension's schema (ADR 0046).
+        vector_schema = await conn.fetchval(
+            "SELECT n.nspname FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'vector'")
+        if vector_schema:
+            await conn.execute(f'GRANT USAGE ON SCHEMA "{vector_schema}" TO {APP_ROLE}')
         if new_password:
             write_env(owner_url, new_password)
     return new_password is not None

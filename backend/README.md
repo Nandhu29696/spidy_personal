@@ -4,7 +4,7 @@ FastAPI app. Start with the [root README](../README.md) for how to run it, and [
 
 | Folder | What it holds |
 |---|---|
-| `app/agent` | The agent loop (Gemini function calling through the Model Gateway), stored conversations, memory recall (keywords and vectors), the grounding check |
+| `app/agent` | The agent loop (Gemini function calling through the Model Gateway), stored conversations, memory recall (keywords and vectors), retrieval over household records (`rag.py`, pgvector where the database has it, ADR 0046), the grounding check |
 | `app/tools` | The tool registry: 23 tools with risk levels L0 to L4 (L2 and above need a device-signed approval; L4 also a passkey) |
 | `app/compliance` | Rules (planning policy), planner, Guardian (English and Arabic), document reader, calendar files |
 | `app/actions` | Pending actions: payload-hash approval, TTL, run once |
@@ -29,4 +29,4 @@ Known gaps:
 - The Android device key is not hardware-backed yet.
 - Sign-in runs as the separate role `spidy_personal_auth` only when `SPIDY_AUTH_DATABASE_URL` is set and the role can log in (ADR 0020); until then it uses the main role with the `app.auth` flag (ADR 0014). Likewise the worker runs as `spidy_personal_worker` only when `SPIDY_WORKER_DATABASE_URL` is set and that role can log in (ADR 0021).
 - `SPIDY_DATA_KEY` encrypts document numbers and phones (ADR 0010). Back it up, check it and rotate it with `python -m app.ops.data_key` (ADR 0026); the steps are in `docs/ops/DATA_KEY_RUNBOOK.md`. Losing the key loses those values.
-- Memory vectors are JSON ranked in code, not pgvector, and the Azure embeddings client has not called Azure (ADR 0036).
+- Memory and record vectors are ranked by pgvector where the database has it (Supabase) and in code elsewhere (ADR 0046). The Gemini and Azure embeddings clients have not been called live; embeddings are off by default.

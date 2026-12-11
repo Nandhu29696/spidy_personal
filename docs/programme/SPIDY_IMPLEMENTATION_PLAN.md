@@ -67,7 +67,7 @@ The user asked for RAG, a vector database, Supabase, Kafka, Terraform and micros
 | 34 | **W75** | Terraform for Render, Neon and Supabase, tested offline with mocked providers (ADR 0043). **Done 11 Dec 2026.** |
 | 35 | **W76**: **done, slice 35 (ADR 0044)** | An object store interface with a Supabase Storage driver; objects encrypted before upload. Tested against a fake of the Storage API; a real run needs a free Supabase project and its service key from the user |
 | 36 | **W80**: **done, slice 36 (ADR 0045)** | Supabase PostgreSQL as the database (the user's request of 11 Dec 2026): another app's tables backed up and cleared, migrations as the owner, the app as `spidy_app` (NOBYPASSRLS), Supabase's API roles revoked, SQLite refused by the app |
-| 37 | **W34**, **W77** | pgvector and retrieval over documents, tasks, events and memories (ADR 0046). Supabase offers the `vector` extension (0.8.2), so the hosted side needs no install; the PostgreSQL tests still need pgvector on a local PostgreSQL on D: |
+| 37 | **W34**, **W77**: **done, slice 37 (ADR 0046)** | Retrieval over the reader's visible tasks, events and documents into the prompt; pgvector ranking where the database has it (Supabase), in code elsewhere; Gemini embeddings as an option, off by default. The PostgreSQL tests run without pgvector; pgvector was checked on Supabase with synthetic data |
 | 38 | **W78**, **W79** | An event bus with a Kafka driver; API, worker and notification services as separate processes; a local Kafka on D: (ADR 0047) |
 
 ## What is not planned

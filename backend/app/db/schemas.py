@@ -51,6 +51,7 @@ SCHEMA_OF: dict[str, str] = {
     "pending_actions": AI,
     "memory_records": AI,
     "memory_embeddings": AI,  # created in ai by migration 0022 (ADR 0036)
+    "item_embeddings": AI,  # created in ai by migration 0026 (ADR 0046)
     # personal (§12.5)
     "family_groups": PERSONAL,
     "family_members": PERSONAL,

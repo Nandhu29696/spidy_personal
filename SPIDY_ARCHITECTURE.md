@@ -59,13 +59,13 @@ SPIDY Personal is an AI agent for a family in the UAE. It keeps each family memb
 |---|---|
 | `api/v1.py` | The `/api/v1` router: auth, passkeys, devices, agent, conversations, actions, compliance, household, aliases, invitations, notifications, notification preferences |
 | `auth/` | Password sign-in (Argon2id), JWT access and refresh tokens, sign-out cut-offs checked on every request (ADR 0038), Google OAuth (optional), passkeys, device-key checks |
-| `agent/` | The agent loop (`service.py`), stored conversations, memory recall (`recall.py`), the grounding check (`grounding.py`), SPIDY's own sentences in Arabic (`arabic.py`, ADR 0039) |
+| `agent/` | The agent loop (`service.py`), stored conversations, memory recall (`recall.py`), retrieval over household records (`rag.py`) and pgvector ranking (`vectors.py`, ADR 0046), the grounding check (`grounding.py`), SPIDY's own sentences in Arabic (`arabic.py`, ADR 0039) |
 | `compliance/` | The Guardian (`guard.py`), the household planner and rules, the document reader, `.ics` calendar files |
 | `tools/` | The 23 tools, each with a risk level and an agent (section 4) |
 | `actions/` | Pending actions: approve, reject, run once |
 | `household/` | Members, documents, roles and permissions, invitations, member removal and account deletion, the household switcher |
 | `notifications/` | The feed, SSE, preferences and quiet hours |
-| `providers/` | Gemini, the Model Gateway (metering, prices, allowance), embeddings (Azure OpenAI client and a MOCK) |
+| `providers/` | Gemini, the Model Gateway (metering, prices, allowance), embeddings (Gemini and Azure OpenAI clients, off by default, and a MOCK) |
 | `security/` | Request signing, nonce cache, field encryption (`fieldcrypt.py`), integrity verifier |
 | `core/` | Settings, Problem Details, idempotency, rate limits, outbox, shared state, UAE time |
 | `db/` | Models, sessions, tenancy context for RLS, schema names |
@@ -108,7 +108,7 @@ A reminder is a task with an alarm (ADR 0008).
 **A turn, step by step.**
 1. The Guardian checks the request in code, before any model call. It refuses payments, government submissions and mass deletes in English and Arabic, and replies in the request's language (ADR 0037).
 2. The rate limit and the monthly AI allowance are checked (ADR 0030).
-3. The Listener loads the chat thread (ADR 0034) and, with memory consent, the most relevant memories: keyword ranking and vector ranking merged by reciprocal rank fusion, at most 20 memories and 4,000 characters (ADR 0036).
+3. The Listener loads the chat thread (ADR 0034) and, with memory consent, the most relevant memories: keyword ranking and vector ranking merged by reciprocal rank fusion, at most 20 memories and 4,000 characters (ADR 0036). Then the household's tasks, events and documents that the reader may see and that match the message, at most 8 (ADR 0046). Vectors are ranked by pgvector where the database has it.
 4. The model (Gemini `gemini-3.5-flash-lite`, fallback `gemini-3-flash-preview`) calls tools through the Model Gateway, which records tokens and cost per call.
 5. Writes at L2 and above become pending actions; nothing runs until approved.
 6. The grounding check lists the dates, amounts, day counts and percentages in the reply and records which are not in the turn's tool results or memories. It does not change or block the reply (DIS-17).

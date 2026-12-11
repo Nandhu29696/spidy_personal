@@ -36,6 +36,18 @@ from tests.test_household import _owner
 SCHOOL = "Adam's school ends at 14:30 on Thursdays"
 
 
+@pytest.fixture(autouse=True)
+def _memories_only(monkeypatch):
+    """These tests are about memory recall; household records have their own
+    retrieval and tests (tests/test_rag.py, ADR 0046)."""
+    from app.agent import service
+
+    async def no_records(*args, **kwargs) -> str:
+        return ""
+
+    monkeypatch.setattr(service, "_records_block", no_records)
+
+
 class PromptLLM:
     """Scripted chat model that keeps every system prompt it is given."""
 

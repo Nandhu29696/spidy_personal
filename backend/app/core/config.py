@@ -59,8 +59,12 @@ class Settings(BaseSettings):
     # Embeddings for memory recall (§7.6; ADR 0036). "off": keyword recall
     # only. "azure": Azure OpenAI text-embedding-3-small (UAE North in the
     # blueprint), not yet run against Azure. "mock": a word-hashing MOCK for
-    # tests and local checks, never for users.
-    embeddings_provider: Literal["off", "azure", "mock"] = "off"
+    # tests and local checks, never for users. "gemini": Google's Gemini
+    # embeddings with GEMINI_API_KEY (ADR 0046); household text leaves for
+    # Google, as chat already does.
+    embeddings_provider: Literal["off", "azure", "mock", "gemini"] = "off"
+    gemini_embeddings_model: str = "gemini-embedding-001"
+    gemini_embeddings_dims: int = 768
     azure_openai_endpoint: str | None = None
     azure_openai_api_key: str | None = None
     azure_embeddings_deployment: str = "text-embedding-3-small"

@@ -63,6 +63,8 @@ def _schema_metadata() -> MetaData:
 def _ours(obj, name, type_, reflected, compare_to) -> bool:
     if type_ == "table" and not reflected and obj.schema is None:
         return False  # a stand-in
+    if type_ == "column" and name == "embedding" and reflected and compare_to is None:
+        return False  # pgvector's column, made by migration 0026 only where the extension exists (ADR 0046)
     return True
 
 
@@ -74,6 +76,9 @@ def do_run_migrations(connection) -> None:
     placed = False
     if connection.dialect.name == "postgresql":
         placed = bool(connection.exec_driver_sql("SELECT count(*) FROM pg_namespace WHERE nspname = 'core'").scalar())
+        # The database's own search_path (migration 0018), for this session: a role
+        # setting can override it, as Supabase's `postgres` role does (ADR 0046).
+        connection.exec_driver_sql("SET search_path TO public, core, ai, personal")
         connection.commit()  # end the probe's transaction, or the migrations would run inside it and never commit
     if placed:
         context.configure(connection=connection, target_metadata=_schema_metadata(), include_schemas=True,

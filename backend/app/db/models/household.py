@@ -255,3 +255,30 @@ class MemoryEmbedding(Base):
     content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     vector: Mapped[list] = mapped_column(JSON, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
+
+
+class ItemEmbedding(Base):
+    """A household record's vector for retrieval (blueprint §7.6; ADR 0046):
+    a task, calendar event or document. One per record and model, with the
+    SHA-256 of the text it was made from, so an edited record is embedded
+    again before its vector is used. The text itself is not stored, and a
+    document's text never holds its number.
+
+    RLS scopes it to the household. Which records a person may see is decided
+    when retrieving: only vectors of records the reader can see are ranked.
+    No route returns these rows. Where the database has pgvector, migration
+    0026 adds an `embedding` column filled from `vector` by a trigger, and
+    ranking runs in SQL."""
+
+    __tablename__ = "item_embeddings"
+    __table_args__ = (UniqueConstraint("item_kind", "item_id", "model", name="uq_item_embeddings__item_model"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = _household_fk()
+    item_kind: Mapped[str] = mapped_column(String(16), nullable=False)  # task | event | document
+    item_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False)
+    model: Mapped[str] = mapped_column(String(64), nullable=False)
+    dims: Mapped[int] = mapped_column(Integer, nullable=False)
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    vector: Mapped[list] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())

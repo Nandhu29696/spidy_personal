@@ -74,6 +74,9 @@ function stepTitle(step: TraceStep, tn: (key: string, n: number, vars?: Record<s
   if (step.agent === "memory" && step.kind === "recalled" && typeof d.memories === "number") {
     return tn("privacy.memoryUsed", d.memories, { m: Number(d.relevant ?? 0) });
   }
+  if (step.agent === "memory" && step.kind === "retrieved" && typeof d.records === "number") {
+    return tn("trace.retrieved", d.records);  // ADR 0046: household records found for this message
+  }
   if (step.agent === "guardian" && step.kind === "grounding" && typeof d.claims === "number") {
     const missing = Array.isArray(d.ungrounded) ? d.ungrounded.length : 0;
     return tn(missing ? "grounding.missing" : "grounding.all", d.claims, { m: missing });

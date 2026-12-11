@@ -59,15 +59,16 @@ PROTECTED = {"family_groups", "family_members", "documents", "tasks", "calendar_
              "conversations",  # ADR 0034
              "memory_embeddings",  # ADR 0036
              "voice_consent_records", "voice_profiles", "voice_settings", "voice_keys",  # ADR 0041
-             "voice_recordings", "voice_quality_reports"}  # ADR 0042
+             "voice_recordings", "voice_quality_reports",  # ADR 0042
+             "item_embeddings"}  # ADR 0046
 LATER = ("('conversations', 'memory_embeddings', "  # tables created after 0018
          "'voice_consent_records', 'voice_profiles', 'voice_settings', 'voice_keys', "
-         "'voice_recordings', 'voice_quality_reports')")
+         "'voice_recordings', 'voice_quality_reports', 'item_embeddings')")
 IDENTITY = {"alembic_version", "roles", "permissions", "role_permissions"}  # outside RLS: global, fixed rows (ADR 0022, 0023)
 # Every household table keys the household as tenant_id since ADR 0019 (documents included).
 HOUSEHOLD_COLUMN = {t: "tenant_id" for t in ("family_members", "documents", "tasks", "calendar_events", "shopping_lists",
                                              "shopping_list_items", "expenses", "budgets", "memory_records",
-                                             "schedules", "memberships", "invitations")}
+                                             "schedules", "memberships", "invitations", "item_embeddings")}
 USER_COLUMN = {"reminders": "user_id", "pending_actions": "user_id", "agent_events": "user_id",
                "conversation_messages": "user_id", "consents": "user_id", "family_groups": "owner_user_id",
                "idempotency_keys": "user_id", "notifications": "user_id",
@@ -270,8 +271,9 @@ async def test_two_households_cannot_see_or_touch_each_other(pg) -> None:
     # The data exists (the admin role sees it)...
     async with admin.connect() as conn:
         for table, column in HOUSEHOLD_COLUMN.items():
-            if table in ("calendar_events", "budgets", "invitations"):
-                continue  # not every table gets rows from the seed (invitations: test_invitations_under_rls)
+            if table in ("calendar_events", "budgets", "invitations", "item_embeddings"):
+                continue  # not every table gets rows from the seed (invitations: test_invitations_under_rls;
+                # item_embeddings: test_item_embeddings_under_rls)
             count = (await conn.execute(text(f"SELECT count(*) FROM {table} WHERE {column} = :h"), {"h": a.hid})).scalar()
             assert count > 0, table
 
@@ -1113,6 +1115,39 @@ async def test_memory_embeddings_under_rls(pg) -> None:
     assert (await a.approve(action)).json()["action"]["status"] == "executed"
     async with admin.connect() as conn:
         assert (await conn.execute(text("SELECT count(*) FROM memory_embeddings"))).scalar() == 0
+
+
+async def test_item_embeddings_under_rls(pg) -> None:
+    """ADR 0046: retrieval writes record vectors as the app role, scoped to the
+    household; another household sees none and cannot write into it. A
+    member's retrieval ranks only the records they may see."""
+    from app.providers.embeddings import MockEmbeddings, set_embedding_provider
+
+    client, app_engine, admin = pg
+    a, b = await _owner(client, "item-a"), await _owner(client, "item-b")
+    a_user, b_user = await _user_id(a), await _user_id(b)
+    assert (await a.send("POST", a.h("/tasks"), {"title": "Pay the DEWA water bill"})).status_code == 201
+    set_embedding_provider(MockEmbeddings())
+    app.dependency_overrides[get_llm_provider] = lambda: ScriptedLLM([LLMResponse(text="Soon.", tool_calls=[])])
+    turn = await a.send("POST", a.h("/agent/messages"), {"text": "When is the DEWA bill due?"})
+    assert turn.status_code == 200, turn.text
+    assert any(s["agent"] == "memory" and s["kind"] == "retrieved" and s["detail"]["ranking"] == "in code"
+               for s in turn.json()["trace"])
+    async with admin.connect() as conn:
+        written = (await conn.execute(text("SELECT count(*) FROM item_embeddings WHERE tenant_id = :h"),
+                                      {"h": a.hid})).scalar()
+    assert written > 0
+    async with _scoped(app_engine, a_user, a.hid) as conn:
+        assert (await conn.execute(text("SELECT count(*) FROM item_embeddings"))).scalar() == written
+    async with _scoped(app_engine, b_user, b.hid) as conn:
+        assert (await conn.execute(text("SELECT count(*) FROM item_embeddings"))).scalar() == 0
+    with pytest.raises(Exception) as refused:
+        async with _scoped(app_engine, b_user, b.hid) as conn:
+            await conn.execute(text(
+                "INSERT INTO item_embeddings (id, tenant_id, item_kind, item_id, model, dims, content_hash, vector) "
+                "VALUES (:id, :h, 'task', :i, 'x', 1, 'h', '[1]')"),
+                {"id": str(uuid.uuid4()), "h": a.hid, "i": str(uuid.uuid4())})
+    assert "row-level security" in str(refused.value).lower()
 
 
 async def test_session_end_under_rls(pg, monkeypatch) -> None:

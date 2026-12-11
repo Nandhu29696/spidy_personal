@@ -18,9 +18,9 @@ Before this, the agent was given the user's 20 newest memories. Now:
 
 Only the user's own memories in this household are read (the same rule as
 the memory list, and RLS on PostgreSQL), only while memory consent is on.
-Both rankings run in code over at most 500 memories, so SQLite and
-PostgreSQL behave the same; PostgreSQL full-text search and pgvector are the
-path when that limit is reached (DIS-15).
+Keywords are ranked in code over at most 500 memories. Vectors are ranked
+by PostgreSQL with pgvector where migration 0026 found the extension (ADR
+0046), and in code elsewhere (SQLite, the test databases).
 """
 
 import hashlib
@@ -150,8 +150,19 @@ async def _vector_rank(db: AsyncSession, query: str, records: list[MemoryRecord]
             _fill(row, record, vector, embedder)
         stored[record.id] = row
         stats.embedded += 1
-    scored = [(by_id[memory_id], cosine(query_vector, e.vector)) for memory_id, e in stored.items()
-              if e.content_hash == content_hash(by_id[memory_id].content)]
+    current = {memory_id: content_hash(by_id[memory_id].content) for memory_id, e in stored.items()
+               if e.content_hash == content_hash(by_id[memory_id].content)}
+    from app.agent.vectors import nearest, pgvector_schema  # here: vectors imports nothing of recall's
+
+    schema = await pgvector_schema(db)
+    if schema is not None:  # ADR 0046: the database ranks
+        await db.flush()  # the trigger fills `embedding` for the rows just written
+        stats.ranking = "pgvector"
+        found = await nearest(db, schema, table="memory_embeddings", id_column="memory_id", current=current,
+                              model=embedder.model, query=query_vector, min_similarity=MIN_COSINE, limit=SCAN)
+        return [(by_id[i], score) for i, score in found]
+    stats.ranking = "in code"
+    scored = [(by_id[memory_id], cosine(query_vector, stored[memory_id].vector)) for memory_id in current]
     return sorted((pair for pair in scored if pair[1] >= MIN_COSINE), key=lambda pair: -pair[1])
 
 
@@ -170,6 +181,7 @@ class Recall:
     keyword_hits: int = 0
     vector_hits: int = 0
     embedded: int = 0      # memories given a vector this turn
+    ranking: str = "keywords"  # keywords | in code | pgvector (ADR 0046)
     vector_error: str | None = None
 
 
@@ -196,10 +208,11 @@ async def recall(db: AsyncSession, household_id: uuid.UUID, user_id: uuid.UUID, 
     by_vector: list[tuple[MemoryRecord, float]] = []
     if embedder is not None:
         try:
-            by_vector = await _vector_rank(db, query, records, embedder, result)
+            async with db.begin_nested():  # a failed vector query must not spoil the turn's transaction
+                by_vector = await _vector_rank(db, query, records, embedder, result)
         except Exception as exc:  # noqa: BLE001 — recall carries on with keywords
             logger.warning("embeddings failed, recall uses keywords only: %s", type(exc).__name__)
-            result.vector_error = type(exc).__name__
+            result.vector_error, result.ranking, result.embedded = type(exc).__name__, "keywords", 0
     result.keyword_hits, result.vector_hits = len(by_keyword), len(by_vector)
     relevant = fuse(by_keyword, by_vector)
     chosen_ids = {r.id for r in relevant}

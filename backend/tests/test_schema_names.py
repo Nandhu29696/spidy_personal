@@ -49,7 +49,8 @@ def test_every_table_has_a_schema_and_migration_0018_moves_it() -> None:
     # Tables added after 0018 are created in their schema by their own migration.
     created_later = {"conversations": "0021_conversations.py", "memory_embeddings": "0022_memory_embeddings.py",
                      **{t: "0024_voice.py" for t in ("voice_consent_records", "voice_profiles", "voice_settings", "voice_keys")},
-                     **{t: "0025_voice_recordings.py" for t in ("voice_recordings", "voice_quality_reports")}}
+                     **{t: "0025_voice_recordings.py" for t in ("voice_recordings", "voice_quality_reports")},
+                     "item_embeddings": "0026_item_embeddings_pgvector.py"}
     assert moved == {t: s for t, s in SCHEMA_OF.items() if t not in created_later}
     for table, migration in created_later.items():
         source = (path.parent / migration).read_text(encoding="utf-8")

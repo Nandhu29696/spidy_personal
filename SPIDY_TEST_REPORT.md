@@ -9,7 +9,7 @@
 
 | Check | Result on 11 Dec 2026 | How |
 |---|---|---|
-| Backend tests, SQLite | **281 passed, 21 skipped** | `cd backend; pytest -q`. The 21 skipped are the PostgreSQL tests |
+| Backend tests, SQLite | **293 passed, 22 skipped** | `cd backend; pytest -q`. The 22 skipped are the PostgreSQL tests |
 | Backend tests, PostgreSQL 17 | **21 passed** | `tests/test_isolation_pg.py` on a local PostgreSQL 17 (port 55432), as an app role without `BYPASSRLS`, with `SPIDY_REQUIRE_PG_TESTS=1` |
 | Lint | **Passes** | `ruff check app tests scripts alembic` |
 | App type check | **Passes** | `cd app; npx tsc --noEmit` |
@@ -25,7 +25,7 @@ All counts above were re-run on 11 Dec 2026 for this report, except the evals an
 
 ## 2. Backend tests
 
-35 test files in `backend/tests/`. They need no network and no secrets: the model, embeddings and Redis are fakes or MOCKs, and every database is a throwaway.
+36 test files in `backend/tests/`. They need no network and no secrets: the model, embeddings and Redis are fakes or MOCKs, and every database is a throwaway.
 
 | Area | Files |
 |---|---|
@@ -40,12 +40,13 @@ All counts above were re-run on 11 Dec 2026 for this report, except the evals an
 | Encryption and key rotation | `test_fieldcrypt.py`, `test_data_key_rotation.py` |
 | Personal voice (consent, analyser, encrypted store, profiles, takes, the L3 deletion) | `test_voice.py` |
 | Object store: the local and Supabase Storage backends, against a fake of the Storage API; voice on Supabase end to end; an outage commits nothing | `test_object_store.py` |
+| Retrieval over household records, visibility, vectors in code, the Gemini embeddings client (pgvector checked on Supabase, not in the suite) | `test_rag.py` |
 | Notifications, SSE, preferences | `test_notifications.py`, `test_notification_stream.py`, `test_notification_preferences.py` |
 | Worker, shared state | `test_worker.py`, `test_shared_state.py` (fakeredis) |
 | Schemas, deployment files | `test_schema_names.py`, `test_deploy.py` |
 | Tenant isolation on PostgreSQL | `test_isolation_pg.py` (skipped without the PostgreSQL URLs) |
 
-**Growth over the run.** The suite grew from 109 passed before slice 3 to 281 now:
+**Growth over the run.** The suite grew from 109 passed before slice 3 to 293 now:
 
 | After slice | SQLite: passed / skipped | PostgreSQL 17: passed |
 |---|---|---|
@@ -73,6 +74,8 @@ All counts above were re-run on 11 Dec 2026 for this report, except the evals an
 | 32 | 273 / 21 | 21 |
 | 33 | 276 / 21 | 21 |
 | 35 | 281 / 21 | 21 |
+| 36 | 282 / 21 | 21 |
+| 37 | 293 / 22 | 22 |
 
 **What the PostgreSQL suite proves.** With row-level security forced and the app connecting as a role without `BYPASSRLS`: one household cannot read or write another's rows, in every protected table; with no context set, nothing is visible; the separate sign-in and worker roles see only what their grants allow; migrations run up, down and up.
 
