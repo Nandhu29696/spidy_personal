@@ -82,6 +82,15 @@ export class SpidyClient {
     return this.opts.key.hardwareBacked;
   }
 
+  /** Whether this device has already shown a one-time note (e.g. the first-run "AI agent" note). */
+  async noteSeen(name: string): Promise<boolean> {
+    return (await this.opts.store.get(`spidy.note.${name}`)) === "1";
+  }
+
+  async markNoteSeen(name: string): Promise<void> {
+    await this.opts.store.set(`spidy.note.${name}`, "1");
+  }
+
   /** Restore a saved session (refresh token + device id). */
   async restore(): Promise<boolean> {
     this.forgetHousehold();

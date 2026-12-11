@@ -61,10 +61,11 @@ PROTECTED = {"family_groups", "family_members", "documents", "tasks", "calendar_
              "voice_consent_records", "voice_profiles", "voice_settings", "voice_keys",  # ADR 0041
              "voice_recordings", "voice_quality_reports",  # ADR 0042
              "item_embeddings",  # ADR 0046
-             "consumed_events"}  # ADR 0047
+             "consumed_events",  # ADR 0047
+             "insights"}  # ADR 0049
 LATER = ("('conversations', 'memory_embeddings', "  # tables created after 0018
          "'voice_consent_records', 'voice_profiles', 'voice_settings', 'voice_keys', "
-         "'voice_recordings', 'voice_quality_reports', 'item_embeddings', 'consumed_events')")
+         "'voice_recordings', 'voice_quality_reports', 'item_embeddings', 'consumed_events', 'insights')")
 IDENTITY = {"alembic_version", "roles", "permissions", "role_permissions"}  # outside RLS: global, fixed rows (ADR 0022, 0023)
 # Every household table keys the household as tenant_id since ADR 0019 (documents included).
 HOUSEHOLD_COLUMN = {t: "tenant_id" for t in ("family_members", "documents", "tasks", "calendar_events", "shopping_lists",
@@ -75,7 +76,7 @@ USER_COLUMN = {"reminders": "user_id", "pending_actions": "user_id", "agent_even
                "idempotency_keys": "user_id", "notifications": "user_id",
                "users": "id", "devices": "user_id", "refresh_tokens": "user_id", "passkeys": "user_id",
                "webauthn_challenges": "user_id", "notification_preferences": "user_id", "usage_records": "user_id",
-               "conversations": "user_id", "memory_embeddings": "owner_user_id",
+               "conversations": "user_id", "memory_embeddings": "owner_user_id", "insights": "user_id",
                **{t: "user_id" for t in ("voice_consent_records", "voice_profiles", "voice_settings", "voice_keys",
                                          "voice_recordings", "voice_quality_reports")}}
 
@@ -665,7 +666,7 @@ async def test_separate_worker_role(pg) -> None:
         for denied in ("SELECT email FROM users", "SELECT count(*) FROM devices", "SELECT count(*) FROM refresh_tokens",
                        "SELECT count(*) FROM tasks", "SELECT count(*) FROM expenses", "SELECT count(*) FROM memory_records",
                        "SELECT count(*) FROM conversation_messages", "SELECT count(*) FROM conversations",
-                       "SELECT count(*) FROM memory_embeddings",
+                       "SELECT count(*) FROM memory_embeddings", "SELECT count(*) FROM insights",
                        "SELECT response_body FROM idempotency_keys",
                        "UPDATE documents SET expiry_date = expiry_date", "UPDATE family_groups SET name = name",
                        "DELETE FROM jobs", "DELETE FROM notifications"):
@@ -1046,6 +1047,50 @@ async def test_demo_accounts_under_rls(pg, monkeypatch) -> None:
         assert (await conn.execute(text("SELECT count(*) FROM users WHERE id IN (:a, :b)"),
                                    {"a": running_id, "b": real_id})).scalar() == 2
     assert len((await running.get(running.h("/documents"))).json()) > 0
+
+
+async def test_insights_under_rls(pg) -> None:
+    """ADR 0049: SPIDY learns writes suggestions as the app role, in the person's
+    own scope. Another adult in the same household sees none and cannot write
+    one for them; the worker role cannot read them."""
+    client, app_engine, admin = pg
+    a, c = await _owner(client, "learn-a"), await _owner(client, "learn-c")
+    a_user, c_user = await _user_id(a), await _user_id(c)
+    assert (await a.send("PUT", "/api/v1/me/consents/learning", {"granted": True})).status_code == 200
+    found = (await a.get(a.h("/insights"))).json()
+    assert found["enabled"] and {i["kind"] for i in found["items"]} == {"repeating_bill", "late_payment", "renewal_lead"}
+    async with admin.connect() as conn:
+        assert (await conn.execute(text("SELECT count(*) FROM insights WHERE user_id = :u"), {"u": a_user})).scalar() == 3
+        assert (await conn.execute(text(
+            "SELECT n.nspname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relname = 'insights'"
+        ))).scalar() == "ai"
+    async with _scoped(app_engine, a_user, a.hid) as conn:
+        assert (await conn.execute(text("SELECT count(*) FROM insights"))).scalar() == 3
+    async with _scoped(app_engine, a_user, c.hid) as conn:  # A's own scope, the wrong household
+        assert (await conn.execute(text("SELECT count(*) FROM insights"))).scalar() == 0
+
+    async with admin.begin() as conn:  # C joins A's household as an adult
+        await conn.execute(text(
+            "INSERT INTO memberships (id, tenant_id, user_id, role_id, member_id, status) "
+            "SELECT :id, :h, :u, r.id, m.id, 'active' FROM roles r, family_members m "
+            "WHERE r.code = 'adult' AND m.tenant_id = :h AND m.full_name = 'Lina Haddad'"),
+            {"id": str(uuid.uuid4()), "h": a.hid, "u": c_user})
+    async with _scoped(app_engine, c_user, a.hid) as conn:
+        assert (await conn.execute(text("SELECT count(*) FROM insights"))).scalar() == 0
+    with pytest.raises(Exception) as refused:
+        async with _scoped(app_engine, c_user, a.hid) as conn:
+            await conn.execute(text(
+                "INSERT INTO insights (id, tenant_id, user_id, kind, key, params, proposal, status) "
+                "VALUES (:id, :h, :owner, 'repeating_bill', 'x', '{}', '{}', 'open')"),
+                {"id": str(uuid.uuid4()), "h": a.hid, "owner": a_user})
+    assert "row-level security" in str(refused.value).lower()
+
+    # Accepting saves the task as the app role and keeps the answer.
+    item = next(i for i in found["items"] if i["kind"] == "repeating_bill")
+    accepted = await a.send("POST", a.h(f"/insights/{item['id']}/accept"))
+    assert accepted.status_code == 201, accepted.text
+    async with admin.connect() as conn:
+        assert (await conn.execute(text("SELECT status FROM insights WHERE id = :i"), {"i": item["id"]})).scalar() == "accepted"
 
 
 async def test_data_key_rotation_under_forced_rls(pg, monkeypatch) -> None:

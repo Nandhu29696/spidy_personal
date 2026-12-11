@@ -8,10 +8,11 @@ import { Pressable, ScrollView, View } from "react-native";
 
 import { useI18n } from "../i18n";
 import { Button, CommandBar, Icon, IconButton, Orb, Skeleton, styles, T, Tag, TraceTimeline, useTheme, WorkflowGraph } from "../ui";
-import { useOnline } from "../lib";
+import { useOnline, useSession } from "../lib";
 import { canListen, listenOnce } from "../home/voice";
 import { Bell, ConfirmInline, Empty, ErrorLine, useToast, useWide } from "./kit";
 import { Approvals, Desk } from "./Shell";
+import { AiNote, AiTag } from "./Trust";
 
 /** The stored chats: open one, start a new one, delete one (inline confirm, no undo). */
 function ChatList({ desk, onOpened }: { desk: Desk; onOpened?: () => void }) {
@@ -86,6 +87,7 @@ function ChatList({ desk, onOpened }: { desk: Desk; onOpened?: () => void }) {
 
 export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: string }) {
   const t = useTheme();
+  const { client } = useSession();
   const i18n = useI18n();
   const { t: tr } = i18n;
   const { wide } = useWide();
@@ -114,6 +116,7 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
 
   const conversation = (
     <View style={{ gap: 12 }}>
+      <AiNote client={client} />
       {desk.threadLoading && !desk.messages.length ? <Skeleton shape="bubbles" count={4} /> : !desk.messages.length ? (
         <View style={{ backgroundColor: t.panel, borderColor: t.line, borderWidth: 1, borderRadius: 20, padding: 18, gap: 8 }}>
           <View style={[styles.row, { gap: 8 }]}>
@@ -137,6 +140,7 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
                 <View style={[styles.row, { gap: 6 }]}>
                   <Orb size={14} />
                   <T w={800} size={11} color={t.accent} label>SPIDY</T>
+                  <AiTag small />
                 </View>
               ) : null}
               <T size={15} style={{ lineHeight: 23 }}>{m.text}</T>

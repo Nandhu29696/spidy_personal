@@ -477,6 +477,29 @@ async def _voice_export(db: AsyncSession, user_id: uuid.UUID) -> dict:
 _BIRTHDAYS = {"Omar Haddad": (1984, -40), "Lina Haddad": (1988, 120), "Adam Haddad": (2015, 6)}
 
 
+DEWA_BILL = "Electricity and water bill (pay in the DEWA app)"
+
+
+def _learning_history(hid: uuid.UUID, user_id: uuid.UUID, at) -> list[Task]:
+    """Synthetic past, for "SPIDY learns" (ADR 0049): a toll top-up paid by
+    hand three months running, an electricity bill paid late twice in three,
+    and last year's residence visa renewal, which took 19 days."""
+
+    def done(kind: str, title: str, due: int | None, paid: int, created: int | None = None, **kw) -> Task:
+        return Task(tenant_id=hid, created_by=user_id, kind=kind, title=title, status="done",
+                    due_at=at(due) if due is not None else None, done_at=at(paid, 18),
+                    created_at=at(created if created is not None else min(paid, due if due is not None else paid) - 7),
+                    source="synthetic", **kw)
+
+    return [
+        *(done("bill", "Top up Salik (road tolls)", None, day, amount=Decimal("100.00")) for day in (-90, -61, -30)),
+        done("bill", DEWA_BILL, -86, -83, amount=Decimal("610.00")),
+        done("bill", DEWA_BILL, -56, -52, amount=Decimal("625.00")),
+        done("bill", DEWA_BILL, -25, -26, amount=Decimal("640.00")),
+        done("task", "Renew Omar Haddad's residence visa", None, -381, created=-400, priority=1),
+    ]
+
+
 async def seed_personal_extras(db: AsyncSession, household: FamilyGroup, user_id: uuid.UUID, today: date) -> bool:
     """Adds synthetic tasks, lists, money and events to the synthetic demo
     household, once. Never touches a household that is not synthetic."""
@@ -505,7 +528,7 @@ async def seed_personal_extras(db: AsyncSession, household: FamilyGroup, user_id
                     due_at=at(days) if days is not None else None, source="synthetic", **kw)
 
     db.add_all([
-        task("bill", "Electricity and water bill (pay in the DEWA app)", 5, amount=Decimal("640.00"), recurrence="monthly"),
+        task("bill", DEWA_BILL, 5, amount=Decimal("640.00"), recurrence="monthly"),
         task("bill", "Rent cheque 2 of 4", 24, amount=Decimal("21250.00"), visibility="household"),
         task("subscription", "Video streaming subscription", 12, amount=Decimal("55.00"), recurrence="monthly"),
         task("subscription", "Mobile plan", 18, amount=Decimal("199.00"), recurrence="monthly"),
@@ -516,6 +539,7 @@ async def seed_personal_extras(db: AsyncSession, household: FamilyGroup, user_id
         task("task", "Book a passport photo for Adam", 0, priority=1),
         task("note", "Ask the landlord about the AC service before summer", None),
     ])
+    db.add_all(_learning_history(hid, user_id, at))
     groceries = ShoppingList(tenant_id=hid, owner_user_id=user_id, name="Family groceries", visibility="household")
     db.add(groceries)
     await db.flush()

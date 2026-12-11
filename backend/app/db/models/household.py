@@ -40,7 +40,9 @@ from app.db.base import Base
 TASK_KINDS = ("task", "note", "chore", "bill", "subscription", "birthday", "routine", "school")
 RECURRENCES = ("none", "daily", "weekly", "monthly", "yearly")
 VISIBILITIES = ("private", "household")
-CONSENT_PURPOSES = ("memory_long_term", "cross_border_model_calls", "scan_storage", "calendar_sync", "voice")
+CONSENT_PURPOSES = ("memory_long_term", "cross_border_model_calls", "scan_storage", "calendar_sync", "voice", "learning")
+INSIGHT_KINDS = ("repeating_bill", "late_payment", "renewal_lead")
+INSIGHT_STATUSES = ("open", "accepted", "dismissed")
 MEMORY_KINDS = ("preference", "fact", "routine", "episodic_summary")
 
 
@@ -282,3 +284,38 @@ class ItemEmbedding(Base):
     content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     vector: Mapped[list] = mapped_column(JSON, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
+
+
+class Insight(Base):
+    """Something SPIDY noticed in a person's own household records, offered as
+    a suggestion (ADR 0049; blueprint §7.6 "patterns"). Found by fixed rules
+    in code, never by a model, and only while the person's `learning` consent
+    is granted. `params` hold the facts the card shows (dates, counts) and
+    `proposal` the task that accepting creates; the app words both itself,
+    in English or Arabic.
+
+    One row per person and pattern (`key`): an accepted or dismissed key is
+    never offered again, and dismissals of one kind make SPIDY ask for more
+    evidence before offering that kind again. Private to its person under
+    forced RLS; no model ever sees these rows."""
+
+    __tablename__ = "insights"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "user_id", "key", name="uq_insights__tenant_user_key"),
+        CheckConstraint("kind IN ('repeating_bill', 'late_payment', 'renewal_lead')", name="ck_insights__kind"),
+        CheckConstraint("status IN ('open', 'accepted', 'dismissed')", name="ck_insights__status"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = _household_fk()
+    user_id: Mapped[uuid.UUID] = _user_fk()
+    kind: Mapped[str] = mapped_column(String(24), nullable=False)
+    key: Mapped[str] = mapped_column(String(200), nullable=False)
+    params: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    proposal: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="open")
+    task_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("tasks.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

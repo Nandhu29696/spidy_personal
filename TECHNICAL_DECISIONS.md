@@ -2,7 +2,7 @@
 
 - **Date:** 11 Dec 2026
 - **What this is:** an index of the architecture decision records (ADRs) in `docs/decisions/`, and of the places where the code knowingly differs from the blueprint (the DIS rows of [TRACEABILITY.md](TRACEABILITY.md)). Each ADR holds the context, the options weighed, the decision and its consequences; this page only points to them.
-- **Status counts:** 48 ADRs: 46 Accepted, 2 Proposed (0001 and 0005, waiting for the user).
+- **Status counts:** 49 ADRs: 47 Accepted, 2 Proposed (0001 and 0005, waiting for the user).
 
 ## Architecture decision records
 
@@ -56,6 +56,7 @@
 | [0046](docs/decisions/0046-retrieval-over-household-records-with-pgvector.md) | Retrieval over the reader's visible tasks, events and documents into the prompt; pgvector ranking where the database has it (Supabase), in code elsewhere; Gemini embeddings as an option | Accepted | W34, W77 |
 | [0047](docs/decisions/0047-event-bus-kafka-and-split-services.md) | An event bus with a Kafka driver (off by default; the outbox stays the source of truth); a notifications service that acts on each event once; the API, worker and notifications as separate processes; local Kafka on D: | Accepted | W78, W79 |
 | [0048](docs/decisions/0048-judge-demo-without-sign-in.md) | A judge demo that opens with no sign-in: `SPIDY_DEMO_MODE` (off by default), `POST /demo/start` makes a 24-hour account with no password; the app registers its own key and seeds the synthetic family; ended demos refused at once and erased by the daily purge (migration 0028); per-address and running caps; low AI caps on the demo service | Accepted | W81 |
+| [0049](docs/decisions/0049-spidy-learns.md) | SPIDY learns: three fixed rules in code (repeating bills, late payments, renewal lead times) find patterns in a person's own records, only with the new `learning` consent (off by default); suggestions in `ai.insights` (migration 0029, private to the person under RLS); Accept saves the task through the approval levels (L1 with undo, L2 for the household), Not now is remembered and raises the bar; no model call | Accepted | W82 |
 
 ## Where the code differs from the blueprint
 

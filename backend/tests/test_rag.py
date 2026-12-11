@@ -158,6 +158,10 @@ async def test_vectors_are_stored_reused_and_redone_after_an_edit(client: AsyncC
     assert await db_session.scalar(select(func.count()).select_from(ItemEmbedding).where(
         ItemEmbedding.item_id == uuid.UUID(task["id"]), ItemEmbedding.item_kind == "task")) == 1
 
+    for _ in range(3):  # a turn embeds at most EMBED_BATCH records; the synthetic family may hold more
+        if (await _step(db_session, (await _turn(me, llm, "DEWA bill?"))["run_id"]))["embedded"] == 0:
+            break
+    stored = await db_session.scalar(select(func.count()).select_from(ItemEmbedding))
     before = len(embedder.calls)
     await _turn(me, llm, "DEWA bill?")
     record_calls = [c for c in embedder.calls[before:] if any(t.startswith(("Task:", "Event:", "Document:")) for t in c)]

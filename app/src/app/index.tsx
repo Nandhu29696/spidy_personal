@@ -14,6 +14,8 @@ import { ChatScreen } from "../screens/Chat";
 import { Bell, BellProvider, Empty, money, Row, ToastHost, useLoad, useWide } from "../screens/kit";
 import { MoneyScreen } from "../screens/Money";
 import { inviteFromUrl, MoreScreen } from "../screens/More";
+import { Noticed } from "../screens/Noticed";
+import { AiNote, AiTag } from "../screens/Trust";
 import { NotificationsPanel, useInbox } from "../screens/Notifications";
 import { PlanScreen } from "../screens/Plan";
 import { Desk, Shell, Tab, tabsFor } from "../screens/Shell";
@@ -260,7 +262,10 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
       style={{ backgroundColor: t.hero, borderRadius: 28, borderWidth: 1, borderColor: "#1E6B60", padding: 22, gap: 14, overflow: "hidden" }}>
       {heroSize.w ? <StarPattern width={heroSize.w} height={heroSize.h} color={t.heroMuted} /> : null}
       <View style={[styles.row, { justifyContent: "space-between" }]}>
-        <T w={800} size={12} color={t.heroMuted} label>{tr("brief.eyebrow")}</T>
+        <View style={[styles.row, { gap: 6 }]}>
+          <T w={800} size={12} color={t.heroMuted} label>{tr("brief.eyebrow")}</T>
+          <AiTag small color={t.heroMuted} />
+        </View>
         <Orb size={34} />
       </View>
       <T w={700} size={21} style={{ lineHeight: rtl ? 34 : 30 }} accessibilityLiveRegion="polite">{sentence ?? tr("brief.checking")}</T>
@@ -314,6 +319,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
         <Orb size={24} />
         <T w={800} size={17} style={{ flex: 1 }} accessibilityRole="header">{tr("ask.title")}</T>
       </View>
+      <AiNote client={client} />
       <CommandBar onSubmit={desk.run} busy={desk.runState === "running"} suggestions={i18n.list("ask.suggestions")} onMic={mic} listening={listening}
         disabledNote={online ? undefined : tr("chat.needsConnection")} />
       {desk.reply ? (
@@ -321,6 +327,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
           <View style={[styles.row, { gap: 6 }]}>
             <Orb size={16} />
             <T w={800} size={12} color={t.accent} label>SPIDY</T>
+            <AiTag small />
           </View>
           <T size={16} style={{ lineHeight: 25 }} accessibilityLiveRegion="polite">{desk.reply}</T>
         </View>
@@ -368,6 +375,10 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
     </Card>
   );
 
+  // SPIDY learns (ADR 0049): suggestions from patterns in this person's own records.
+  const noticed = home && desk.can("tasks.write") ? (
+    <Noticed client={client} hid={home.id} changes={desk.changes} onChanged={desk.refreshAll} />
+  ) : null;
   const upNext = home && desk.can("calendar.read") ? <UpNext client={client} hid={home.id} changes={desk.changes} onOpen={() => go("plan")} /> : null;
   // In a household shared with this account (ADR 0033): what the role can do,
   // and a way back to the account's own household.
@@ -406,6 +417,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
           <View style={{ flex: 1.1, gap: 16 }}>
             {brief}
             {approvals}
+            {noticed}
             {ask}
             {done}
           </View>
@@ -421,6 +433,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
         <>
           {brief}
           {approvals}
+          {noticed}
           {readinessCard}
           {upNext}
           {ask}

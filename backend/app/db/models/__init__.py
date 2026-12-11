@@ -5,6 +5,7 @@ from app.db.models.household import (
     CalendarEvent,
     Consent,
     Expense,
+    Insight,
     ItemEmbedding,
     MemoryEmbedding,
     MemoryRecord,
@@ -33,6 +34,6 @@ __all__ = [
     "ConversationMessage",
     "FamilyMember",
     "Document",
-    "Budget", "CalendarEvent", "Consent", "Expense", "ItemEmbedding", "MemoryEmbedding", "MemoryRecord", "ShoppingList", "ShoppingListItem", "Task",
+    "Budget", "CalendarEvent", "Consent", "Expense", "Insight", "ItemEmbedding", "MemoryEmbedding", "MemoryRecord", "ShoppingList", "ShoppingListItem", "Task",
     "ConsumedEvent", "Device", "DomainEvent", "IdempotencyKey", "Invitation", "Job", "Membership", "Permission", "Role", "RolePermission", "Notification", "NotificationPreference", "Schedule", "OAuthAccount", "Passkey", "PendingAction", "RefreshToken", "Reminder", "UsageRecord", "User", "WebAuthnChallenge",
     "VoiceConsentRecord", "VoiceKey", "VoiceProfile", "VoiceQualityReport", "VoiceRecording", "VoiceSettings"]

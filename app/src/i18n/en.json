@@ -552,6 +552,10 @@
       "voice": {
         "title": "Voice in the cloud",
         "body": "Send voice recordings for transcription."
+      },
+      "learning": {
+        "title": "SPIDY learns",
+        "body": "Spot patterns in your own tasks and documents and suggest reminders. Fixed rules on your records, never used to train AI models."
       }
     },
     "notBuilt": "Not available yet.",
@@ -877,5 +881,42 @@
     "retry": "Try again",
     "banner": "Judge demo: this family is synthetic and resets after 24 hours. Approvals are real: nothing happens without your tap.",
     "startOver": "Start over"
+  },
+  "learn": {
+    "title": "SPIDY noticed",
+    "inviteTitle": "Let SPIDY learn your household's habits?",
+    "inviteBody": "With your OK, SPIDY looks for patterns in your own tasks and documents, such as a bill you pay by hand every month or how long a renewal took, and suggests a reminder. It uses fixed rules, not an AI model. Your records stay in your household and are never used to train AI models.",
+    "turnOn": "Turn on",
+    "offLater": "You can turn it off any time in More → Privacy.",
+    "none": "Nothing new to suggest. SPIDY keeps an eye on your records for patterns.",
+    "how": "Found in your own records by fixed rules, not by an AI model. SPIDY only suggests: nothing is paid, sent or submitted.",
+    "notNow": "Not now",
+    "why": "Why?",
+    "added": "Added “{title}”",
+    "strict": "You said “not now” to {n} suggestions like this, so SPIDY now waits for stronger evidence before suggesting one.",
+    "confirmShared": "Add “{title}” for {date}? Everyone in your household will see it.",
+    "repeating": {
+      "headline": "You paid “{title}” by hand {n} months running.",
+      "offer": "Make it a monthly reminder, next on {date}{amount}?",
+      "evidence": "Paid on {dates}, about every {days} days.",
+      "accept": "Add monthly reminder"
+    },
+    "late": {
+      "headline": "“{title}” was paid late {late} of the last {of} times, about {days} days after the due date.",
+      "offer": "Remind you on {remind}, before it is due on {due}?",
+      "evidence": "Due {due} · paid {paid}",
+      "accept": "Add early reminder"
+    },
+    "renewal": {
+      "headline": "Your last {doc} renewal took {days} days.",
+      "offer": "{names}: {doc} expires from {expiry}. Start by {start} ({lead} days plus {buffer} to spare)?",
+      "evidence": "“{title}”: started {started}, done {done}.",
+      "accept": "Add renewal task"
+    }
+  },
+  "trust": {
+    "aiAgent": "AI agent",
+    "firstRun": "You're talking to SPIDY, an AI agent. It can make mistakes, and it never pays, sends or submits anything without your approval.",
+    "gotIt": "Got it"
   }
 }

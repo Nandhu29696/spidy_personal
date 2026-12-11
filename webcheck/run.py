@@ -39,7 +39,7 @@ sys.path.insert(0, str(ROOT))
 
 from webcheck.harness import Chrome, Context, open_page  # noqa: E402
 
-CHECKS = ["core", "chat", "session", "voice", "demo"]
+CHECKS = ["core", "chat", "session", "voice", "learn", "demo"]
 # "demo" needs the judge-demo build and server (ADR 0048), so it runs on its own.
 DEMO_CHECK = "demo"
 WINDOWS_CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe"
