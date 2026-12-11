@@ -36,7 +36,7 @@ npx expo start                    # Android: run a development build on the phon
 
 [SPIDY_DEPLOYMENT_GUIDE.md](SPIDY_DEPLOYMENT_GUIDE.md) has the steps for Render and Neon: the settings Render asks for (the Neon connection string, `GEMINI_API_KEY`, `SPIDY_WEBAUTHN_RP_ID`, `SPIDY_WEBAUTHN_ORIGINS`), the data key and its backup, migrations and the optional database roles. The image serves the web app at `/` and the API at `/api/v1`; health checks are `/health` and `/readyz`.
 
-`runapp.txt` has the local steps on Windows in more detail (ports 8001 and 8081, the SQLite database).
+`runapp.txt` has the local steps on Windows in more detail (ports 8001 and 8081, the Supabase database).
 
 ## Layout
 

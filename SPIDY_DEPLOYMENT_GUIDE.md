@@ -126,7 +126,7 @@ Idempotency keys already work across processes (they are claimed in a table, DIS
 
 ## 8. Local development
 
-`runapp.txt` has the local steps (ports 8001 and 8081, the SQLite database, two ways to run the app). For an existing local database, run `alembic upgrade head` from `backend/` after each pull that adds a migration.
+`runapp.txt` has the local steps (ports 8001 and 8081, the Supabase database, two ways to run the app). After each pull that adds a migration, run `alembic upgrade head` from `backend/` (it connects as the owner, `SPIDY_OPS_DATABASE_URL`), then `python -m scripts.supabase_roles --apply` (ADR 0045).
 
 ## 9. Not covered by this deployment
 

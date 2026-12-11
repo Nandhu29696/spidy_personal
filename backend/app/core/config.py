@@ -4,7 +4,7 @@ variables / a git-ignored .env file — never bundled into a client build."""
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import AliasChoices, Field, field_validator
+from pydantic import AliasChoices, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -36,10 +36,12 @@ class Settings(BaseSettings):
     # only the household tables the expiry scan reads. Unset: the worker uses
     # the main connection with the worker flag (ADR 0012).
     worker_database_url: str | None = None
-    # For `python -m app.ops.data_key` only (ADR 0026): a connection as the role
-    # that owns the household tables (the one migrations run as). Unset: the
-    # main connection. The API and the worker never use it.
+    # A connection as the role that owns the household tables: migrations
+    # (`alembic upgrade`) and `python -m app.ops.data_key` (ADR 0026) use it.
+    # Unset: the main connection. The API and the worker never use it.
     ops_database_url: str | None = None
+    # For the web checks' throwaway database only; the app refuses SQLite otherwise.
+    allow_sqlite: bool = False
 
     # Per-user cap on model-backed requests (agent turns + document reads), so a
     # public demo URL cannot exhaust the model quota. 0 disables the cap.
@@ -176,6 +178,15 @@ class Settings(BaseSettings):
         """Accept the plain URLs hosted Postgres providers hand out
         (postgres://... ?sslmode=require) and turn them into asyncpg form."""
         return normalize_database_url(value) if value else None
+
+    @model_validator(mode="after")
+    def _postgres_only(self) -> "Settings":
+        """The app runs on PostgreSQL only (ADR 0045). A throwaway SQLite file is
+        allowed for the web checks, which set SPIDY_ALLOW_SQLITE."""
+        urls = (self.database_url, self.auth_database_url, self.worker_database_url, self.ops_database_url)
+        if not self.allow_sqlite and any(u and u.startswith("sqlite") for u in urls):
+            raise ValueError("SQLite is not supported: set SPIDY_DATABASE_URL to a PostgreSQL URL (ADR 0045)")
+        return self
 
 
 def normalize_database_url(url: str) -> str:

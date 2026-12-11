@@ -76,7 +76,7 @@ SPIDY Personal is an AI agent for a family in the UAE. It keeps each family memb
 
 ### 3.3 Data
 
-- **PostgreSQL** in production (Neon); SQLite for local development and the main test run.
+- **PostgreSQL** only (ADR 0045): Neon for the Render demo; Supabase (Seoul, `ap-northeast-2`) for local development, where the app connects as `spidy_app` (no RLS bypass) and Supabase's API roles hold no privilege on SPIDY's tables. The app refuses SQLite; only the tests' in-memory database and the web checks' throwaway file still use it.
 - **25 Alembic migrations** (`backend/alembic/versions/0001` to `0025`). The container runs `alembic upgrade head` at start.
 - **Schemas** (ADR 0031): `core` (users, devices, passkeys, memberships, roles, invitations, consents, notifications, usage records, jobs and the outbox), `ai` (conversations and messages, the trace, pending actions, memories and their embeddings), `personal` (family groups and members, documents, tasks, calendar, expenses, budgets, shopping). Tables are found through the database's `search_path`.
 - **Row-level security, forced** (ADR 0009, 0014): every request sets the user and tenant with `set_context`; policies use `app_current_user()` and `app_current_tenant()`; with no context, nothing is visible (fail closed). The app connects as a role without `BYPASSRLS`. Optional separate roles exist for sign-in (`spidy_personal_auth`, ADR 0020) and the worker (`spidy_personal_worker`, ADR 0021); they are not turned on in Render yet.

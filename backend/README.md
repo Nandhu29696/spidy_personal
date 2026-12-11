@@ -19,7 +19,7 @@ FastAPI app. Start with the [root README](../README.md) for how to run it, and [
 | `app/mcp` | MCP server (propose-only) |
 | `alembic` | Migrations `0001` to `0025`; the container runs `alembic upgrade head` at start |
 | `tests` | `pytest -q` (in-memory SQLite; the PostgreSQL isolation suite runs when `SPIDY_TEST_PG_ADMIN_URL` and `SPIDY_TEST_PG_APP_URL` are set) |
-| `scripts` | Evals and the restore drill (`restore_drill`, docs/ops/RESTORE_DRILL.md). `guardian_eval` runs offline; `live_agent_eval` and `live_reader_eval` call the real Gemini API (they need `GEMINI_API_KEY`) |
+| `scripts` | Evals, the restore drill (`restore_drill`, docs/ops/RESTORE_DRILL.md) and `supabase_roles` (the app role and API-role revokes on Supabase, ADR 0045; `--apply` to change, else it only checks). `guardian_eval` runs offline; `live_agent_eval` and `live_reader_eval` call the real Gemini API (they need `GEMINI_API_KEY`) |
 | `eval_results` | Every eval run, with a README of the human review |
 
 Known gaps:

@@ -2,7 +2,7 @@
 
 - **Date:** 11 Dec 2026
 - **What this is:** an index of the architecture decision records (ADRs) in `docs/decisions/`, and of the places where the code knowingly differs from the blueprint (the DIS rows of [TRACEABILITY.md](TRACEABILITY.md)). Each ADR holds the context, the options weighed, the decision and its consequences; this page only points to them.
-- **Status counts:** 44 ADRs: 42 Accepted, 2 Proposed (0001 and 0005, waiting for the user).
+- **Status counts:** 45 ADRs: 43 Accepted, 2 Proposed (0001 and 0005, waiting for the user).
 
 ## Architecture decision records
 
@@ -52,6 +52,7 @@
 | [0042](docs/decisions/0042-personal-voice-v2.md) | Personal voice V2: takes of the script lines checked at once, the progress meter, deleting a voice with takes at L3 | Accepted | W72, slice 33 |
 | [0043](docs/decisions/0043-terraform-for-render-neon-supabase.md) | Terraform for Render, Neon and Supabase: no generated secrets, destroy guards, tested offline with mocked providers, never applied | Accepted | W75, slice 34 |
 | [0044](docs/decisions/0044-object-store-with-supabase-storage.md) | An object store with local and Supabase Storage backends; objects encrypted before upload; fails closed | Accepted | W76, slice 35 |
+| [0045](docs/decisions/0045-supabase-postgres-no-sqlite.md) | Supabase PostgreSQL as the database, after backing up and clearing another app's tables; the app connects as `spidy_app` (no RLS bypass); Supabase's API roles hold no privilege; the app refuses SQLite | Accepted | The user's request of 11 Dec 2026 |
 
 ## Where the code differs from the blueprint
 
@@ -81,6 +82,7 @@ These are the DIS rows of TRACEABILITY.md (18 on 11 Dec 2026). "Open" means the 
 | DIS-20 | Voice API spec: a take is answered 202 and analysed by a `voice.analyse` job | Analysed while the request waits; 201 with the verdict (ADR 0042) | Open until a heavier analyser (speaker check, V4) needs a job |
 | DIS-21 | Terraform `azurerm` on Azure UAE North, remote locked state | Terraform for Render, Neon and Supabase, local state, never applied (ADR 0043) | Open: by the user's Render and Neon decision; remote state before team use |
 | DIS-22 | Azure Blob in UAE North behind Key Vault | Supabase Storage (no UAE region), objects encrypted before upload with keys wrapped by a Render secret (ADR 0044) | Open: acceptable only with synthetic data (W59) |
+| DIS-23 | PostgreSQL in UAE North (§9) | The local development database on Supabase in Seoul (`ap-northeast-2`); Render still on Neon (ADR 0045) | Open: acceptable only with synthetic data (W59) |
 
 ## Assumptions in the code
 

@@ -27,28 +27,32 @@ Frontend (Node 22):
   npm install
 
 
-Database (each new local database)
-----------------------------------
-A local SQLite file is enough for the web app. Settings come from backend\.env;
-a variable set in the shell overrides it. *.db files are git-ignored.
+Database (Supabase PostgreSQL; SQLite is no longer used, ADR 0045)
+------------------------------------------------------------------
+Settings come from backend\.env; a variable set in the shell overrides it.
+backend\.env holds two URLs, both on the Supabase session pooler (port 5432):
+  SPIDY_DATABASE_URL      the app's role spidy_app, which cannot bypass RLS
+  SPIDY_OPS_DATABASE_URL  the owner (postgres), for migrations and ops tools
+The app refuses a SQLite URL. If an old terminal still has one set, clear it:
+
+  Remove-Item Env:SPIDY_DATABASE_URL -ErrorAction SilentlyContinue
+
+After every git pull that adds a migration (alembic uses the owner URL):
 
   cd backend
   .\.venv\Scripts\Activate.ps1
-  $env:SPIDY_DATABASE_URL = "sqlite+aiosqlite:///./spidy_personal_dev.db"
   alembic upgrade head            # creates or updates the tables
   alembic current                 # should end in "(head)"
+  python -m scripts.supabase_roles --apply   # grants for new tables; checks RLS and the API roles; prints OK
 
-Run "alembic upgrade head" again after every git pull that adds a migration.
+The first time on a new Supabase project: put the owner's URL in
+SPIDY_DATABASE_URL, run "alembic upgrade head", then
+"python -m scripts.supabase_roles --apply". It makes spidy_app and rewrites
+both URLs in backend\.env (a copy of the old file is kept as
+backend\.env.before-supabase-roles). The password is never printed.
 
-Two rules (break either and sign-up fails with "no such table: users"):
-  1. Alembic and the server must use the same database. Both read
-     SPIDY_DATABASE_URL from the shell, or from backend\.env if the shell has none.
-     Set it to the same value in both terminals, or in neither.
-  2. Run both from the backend folder. "./spidy_personal_dev.db" is relative to
-     the current folder; started elsewhere, the server makes a new, empty file.
-
-Start again with an empty database: stop the server, delete
-backend\spidy_personal_dev.db, run "alembic upgrade head". It holds only synthetic data.
+The old backend\spidy_personal_dev.db is no longer read; it is left on disk.
+Only synthetic data: Supabase has no UAE region (DIS-22, DIS-23).
 
 
 Option A - backend and Expo dev server (live reload while editing the app)
@@ -57,7 +61,6 @@ Terminal 1, backend:
 
   cd backend
   .\.venv\Scripts\Activate.ps1
-  $env:SPIDY_DATABASE_URL  = "sqlite+aiosqlite:///./spidy_personal_dev.db"
   $env:SPIDY_WORKER_MODE   = "inline"                  # background worker: expiry scans, notifications
   $env:SPIDY_CORS_ORIGINS  = "http://localhost:8081"   # let the Expo web page call the API
   uvicorn app.main:app --host 127.0.0.1 --port 8001
@@ -83,7 +86,6 @@ Run:
 
   cd backend
   .\.venv\Scripts\Activate.ps1
-  $env:SPIDY_DATABASE_URL  = "sqlite+aiosqlite:///./spidy_personal_dev.db"
   $env:SPIDY_WEB_DIST      = "D:/Suga S AI Tech/spidy_personal/app/dist"
   $env:SPIDY_WORKER_MODE   = "inline"
   $env:SPIDY_CORS_ORIGINS  = "http://localhost:8001"
@@ -107,7 +109,7 @@ Android (phone over USB, not an emulator)
 
 Tests
 -----
-  cd backend ; .\.venv\Scripts\Activate.ps1 ; pytest -q          # SQLite; the PostgreSQL tests skip
+  cd backend ; .\.venv\Scripts\Activate.ps1 ; pytest -q          # an in-memory test database, never Supabase; the PostgreSQL tests skip
   cd app ; npx tsc --noEmit                                       # app type check
 
   PostgreSQL isolation tests (local cluster on 127.0.0.1:55432; see docs\decisions\0009-*.md):

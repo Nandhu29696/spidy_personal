@@ -23,7 +23,11 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-config.set_main_option("sqlalchemy.url", get_settings().database_url)
+# Migrations run as the role that owns the tables: SPIDY_OPS_DATABASE_URL when
+# set (on Supabase the app's own role cannot run DDL), else the main URL.
+# `%` is doubled because the option goes through configparser interpolation.
+_settings = get_settings()
+config.set_main_option("sqlalchemy.url", (_settings.ops_database_url or _settings.database_url).replace("%", "%%"))
 
 target_metadata = Base.metadata
 

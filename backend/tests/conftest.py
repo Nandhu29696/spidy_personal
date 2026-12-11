@@ -1,7 +1,18 @@
+# ruff: noqa: E402  (the environment guard below must run before the app is imported)
 """Test fixtures. Runs against an in-memory SQLite database (via aiosqlite),
 never against the real Postgres/Redis config — that lets the auth + device
 registration flow be verified even without Docker installed (§25.0), while
 staying isolated from the dev .env entirely."""
+
+import os
+
+# Before the app is imported: whatever the local .env names (ADR 0045, a hosted
+# database), no test reaches it. The main URL points at a closed local port,
+# so an accidental use fails at once; the owner, sign-in and worker URLs are
+# unset, so Alembic in the PostgreSQL tests follows their own admin URL.
+os.environ["SPIDY_DATABASE_URL"] = "postgresql+asyncpg://tests-never-connect@127.0.0.1:9/none"
+for _name in ("SPIDY_OPS_DATABASE_URL", "SPIDY_AUTH_DATABASE_URL", "SPIDY_WORKER_DATABASE_URL"):
+    os.environ[_name] = ""
 
 from collections.abc import AsyncGenerator
 

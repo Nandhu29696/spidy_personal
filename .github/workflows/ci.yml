@@ -43,6 +43,7 @@ jobs:
       - name: Migrations on SQLite (head, check, base, head, check)
         env:
           SPIDY_DATABASE_URL: sqlite+aiosqlite:///${{ runner.temp }}/migrations.db
+          SPIDY_ALLOW_SQLITE: "true"  # the web checks' throwaway database still migrates on SQLite (ADR 0045)
         run: |
           alembic upgrade head
           alembic check

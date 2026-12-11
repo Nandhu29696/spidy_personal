@@ -63,6 +63,14 @@ def _server_env(db: Path, web: Path, port: int) -> dict:
             "GEMINI_API_KEY": "",  # the model is a MOCK; never the real key
             "SPIDY_EMBEDDINGS_PROVIDER": "off",
             "SPIDY_DATABASE_URL": f"sqlite+aiosqlite:///{db.as_posix()}",
+            # A throwaway SQLite file, allowed for checks only (ADR 0045). Whatever the
+            # local .env names, migrations and the server stay on it, never on the
+            # hosted database, and objects stay in the local folder, never in Supabase.
+            "SPIDY_ALLOW_SQLITE": "true",
+            "SPIDY_OPS_DATABASE_URL": "",
+            "SPIDY_AUTH_DATABASE_URL": "",
+            "SPIDY_WORKER_DATABASE_URL": "",
+            "SPIDY_OBJECT_STORE": "local",
             "SPIDY_WEB_DIST": str(web),
             "SPIDY_CORS_ORIGINS": origin,
             "SPIDY_WEBAUTHN_ORIGINS": origin,
