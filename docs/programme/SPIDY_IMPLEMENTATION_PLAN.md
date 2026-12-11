@@ -68,7 +68,7 @@ The user asked for RAG, a vector database, Supabase, Kafka, Terraform and micros
 | 35 | **W76**: **done, slice 35 (ADR 0044)** | An object store interface with a Supabase Storage driver; objects encrypted before upload. Tested against a fake of the Storage API; a real run needs a free Supabase project and its service key from the user |
 | 36 | **W80**: **done, slice 36 (ADR 0045)** | Supabase PostgreSQL as the database (the user's request of 11 Dec 2026): another app's tables backed up and cleared, migrations as the owner, the app as `spidy_app` (NOBYPASSRLS), Supabase's API roles revoked, SQLite refused by the app |
 | 37 | **W34**, **W77**: **done, slice 37 (ADR 0046)** | Retrieval over the reader's visible tasks, events and documents into the prompt; pgvector ranking where the database has it (Supabase), in code elsewhere; Gemini embeddings as an option, off by default. The PostgreSQL tests run without pgvector; pgvector was checked on Supabase with synthetic data |
-| 38 | **W78**, **W79** | An event bus with a Kafka driver; API, worker and notification services as separate processes; a local Kafka on D: (ADR 0047) |
+| 38 | **W78**, **W79**: **done, slice 38 (ADR 0047)** | An event bus with a Kafka driver, off by default (the outbox stays the source of truth); a notifications service that acts on each event once; API, worker and notifications as separate processes; Kafka 4.4 and Java 21 on D:. Checked live on Supabase with the broker stopped and started again |
 
 ## What is not planned
 

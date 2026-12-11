@@ -7,7 +7,10 @@ One `run_once()` does three things, each in its own short transactions:
    `FOR UPDATE SKIP LOCKED`, so two workers never enqueue the same run.
 2. **Outbox.** Undispatched `domain_events` are handled and marked
    `dispatched_at` in the same transaction as the jobs they create, so each
-   event is acted on once ("exactly-once intent").
+   event is acted on once ("exactly-once intent"). With SPIDY_EVENT_BUS=kafka
+   the worker instead relays them to Kafka and marks them dispatched once
+   Kafka has acknowledged them; the notifications service runs the
+   subscribers (`app/services/notifications.py`, ADR 0047).
 3. **Jobs.** A due job is claimed (`SKIP LOCKED`; status `running`, a lease
    in `locked_at`), then run in a second transaction that also marks it
    `done`. If the handler fails, the transaction rolls back and the job goes
@@ -38,6 +41,7 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import fanout
+from app.core.bus import BusError, EventBus, Message
 from app.core.time import as_aware_utc, utcnow
 from app.db.models.jobs import DomainEvent, Job, Schedule
 from app.db.tenancy import set_context
@@ -80,13 +84,16 @@ async def _on_invitation_accepted(db: AsyncSession, event: DomainEvent, now: dat
 
 
 # event type -> subscriber. Events with no subscriber are marked dispatched.
+# A subscriber reads only `type`, `tenant_id` and `user_id`, so it takes a
+# DomainEvent here or a bus Message in the notifications service.
 SUBSCRIBERS = {"document.saved": _on_document_saved, "invitation.accepted": _on_invitation_accepted}
 
 
 class Worker:
     def __init__(self, session_factory: SessionFactory, *, worker_id: str | None = None, lease: timedelta = LEASE,
-                 clock: Callable[[], datetime] = utcnow) -> None:
+                 clock: Callable[[], datetime] = utcnow, bus: EventBus | None = None) -> None:
         self.sessions = session_factory
+        self.bus = bus  # None: run the subscribers here (outbox mode)
         self.id = worker_id or f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:6]}"
         self.lease = lease
         self.clock = clock
@@ -127,6 +134,8 @@ class Worker:
                 select(DomainEvent).where(DomainEvent.dispatched_at.is_(None))
                 .order_by(DomainEvent.created_at).limit(BATCH).with_for_update(skip_locked=True)
             )).all()
+            if self.bus is not None:
+                return await self._relay(db, events, now)
             for event in events:
                 subscriber = SUBSCRIBERS.get(event.type)
                 if subscriber is not None:
@@ -134,6 +143,21 @@ class Worker:
                 event.dispatched_at = now
             await db.commit()
             return len(events)
+
+    async def _relay(self, db: AsyncSession, events, now: datetime) -> int:
+        """Send to the bus, then mark dispatched. If the bus fails, nothing is marked."""
+        if not events:
+            return 0
+        try:
+            await self.bus.publish([Message.of(e) for e in events])
+        except BusError as exc:
+            await db.rollback()
+            logger.warning("event bus unavailable, %d events wait in the outbox: %s", len(events), exc)
+            return 0
+        for event in events:
+            event.dispatched_at = now
+        await db.commit()
+        return len(events)
 
     async def claim(self) -> uuid.UUID | None:
         """Take one due job, or one whose lease ran out (its worker died)."""
@@ -206,9 +230,10 @@ class Worker:
 
 
 async def run_forever(session_factory: SessionFactory, *, poll_seconds: float = 30.0,
-                      stop: asyncio.Event | None = None) -> None:
-    worker = Worker(session_factory)
-    logger.info("worker %s started (poll every %ss)", worker.id, poll_seconds)
+                      stop: asyncio.Event | None = None, bus: EventBus | None = None) -> None:
+    worker = Worker(session_factory, bus=bus)
+    logger.info("worker %s started (poll every %ss, events %s)", worker.id, poll_seconds,
+                "relayed to the bus" if bus is not None else "handled here")
     stop = stop or asyncio.Event()
     while not stop.is_set():
         try:

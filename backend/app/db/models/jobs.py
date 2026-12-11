@@ -8,6 +8,7 @@ RLS (migration 0007):
   writes them in the same transaction as the change).
 - `notifications`: the household and its owner, like the rest of the data.
 - `notification_preferences` (migration 0016, ADR 0027): the user's own rows only.
+- `consumed_events` (migration 0027, ADR 0047): the worker only.
 """
 
 import uuid
@@ -80,6 +81,18 @@ class DomainEvent(Base):
     payload: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     dispatched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ConsumedEvent(Base):
+    """Which bus messages a consumer has acted on (ADR 0047). Written in the
+    same transaction as the jobs the event makes, so a message Kafka delivers
+    twice is acted on once."""
+
+    __tablename__ = "consumed_events"
+
+    consumer: Mapped[str] = mapped_column(String(64), primary_key=True)
+    event_id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    consumed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class Notification(Base):

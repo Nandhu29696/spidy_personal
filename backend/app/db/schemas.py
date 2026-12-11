@@ -43,6 +43,7 @@ SCHEMA_OF: dict[str, str] = {
     "jobs": CORE,
     "schedules": CORE,
     "domain_events": CORE,
+    "consumed_events": CORE,  # created in core by migration 0027 (ADR 0047)
     "idempotency_keys": CORE,
     # ai (§12.4)
     "agent_events": AI,  # §12.10: becomes ai.agent_execution_steps

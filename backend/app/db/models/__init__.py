@@ -13,7 +13,7 @@ from app.db.models.household import (
     Task,
 )
 from app.db.models.idempotency import IdempotencyKey
-from app.db.models.jobs import DomainEvent, Job, Notification, NotificationPreference, Schedule
+from app.db.models.jobs import ConsumedEvent, DomainEvent, Job, Notification, NotificationPreference, Schedule
 from app.db.models.membership import Invitation, Membership, Permission, Role, RolePermission
 from app.db.models.oauth_account import OAuthAccount
 from app.db.models.passkey import Passkey, WebAuthnChallenge
@@ -34,5 +34,5 @@ __all__ = [
     "FamilyMember",
     "Document",
     "Budget", "CalendarEvent", "Consent", "Expense", "ItemEmbedding", "MemoryEmbedding", "MemoryRecord", "ShoppingList", "ShoppingListItem", "Task",
-    "Device", "DomainEvent", "IdempotencyKey", "Invitation", "Job", "Membership", "Permission", "Role", "RolePermission", "Notification", "NotificationPreference", "Schedule", "OAuthAccount", "Passkey", "PendingAction", "RefreshToken", "Reminder", "UsageRecord", "User", "WebAuthnChallenge",
+    "ConsumedEvent", "Device", "DomainEvent", "IdempotencyKey", "Invitation", "Job", "Membership", "Permission", "Role", "RolePermission", "Notification", "NotificationPreference", "Schedule", "OAuthAccount", "Passkey", "PendingAction", "RefreshToken", "Reminder", "UsageRecord", "User", "WebAuthnChallenge",
     "VoiceConsentRecord", "VoiceKey", "VoiceProfile", "VoiceQualityReport", "VoiceRecording", "VoiceSettings"]

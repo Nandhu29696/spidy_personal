@@ -7,6 +7,7 @@ Everything installs to D: (npm cache D:\npm-cache). Demo data is synthetic only.
 Ports
   8001  backend API (the app's default API address is http://127.0.0.1:8001)
   8081  Expo dev server for the web app (option A only)
+  9092  Kafka (option C only; localhost only)
 
 
 One-time setup
@@ -94,6 +95,37 @@ Run:
 Open http://localhost:8001  (use "localhost", not 127.0.0.1: passkeys need a host name).
 
 
+Option C - three services with Kafka (optional; ADR 0047)
+-----------------------------------------------------------
+The API, the worker and the notifications service run as separate processes,
+and events go from the outbox through Kafka. Options A and B do not need this:
+there the worker handles events itself (SPIDY_EVENT_BUS=outbox, the default).
+
+Installed once on D: (11 Dec 2026, checksums verified):
+  D:\dev\jdk21        Java 21 runtime (Eclipse Temurin 21.0.13.1)
+  D:\dev\kafka        Apache Kafka 4.4.0, KRaft mode, one node, localhost only
+  D:\dev\kafka-data   its data (the storage was formatted once with kafka-storage)
+
+Terminal 1, Kafka (wait for "Kafka Server started"):
+
+  cd D:\dev\kafka
+  $env:JAVA_HOME = "D:\dev\jdk21"
+  .\bin\windows\kafka-server-start.bat .\config\server.properties
+
+Terminal 2, the three services (the worker relays to Kafka; Ctrl+C stops all three):
+
+  cd backend
+  .\.venv\Scripts\Activate.ps1
+  $env:SPIDY_CORS_ORIGINS  = "http://localhost:8081"   # as in option A, if the Expo dev server is used
+  python scripts\run_services.py --port 8001
+
+  Each line is prefixed [api], [worker] or [notifications]. If Kafka stops,
+  events wait in the database and go through when it is back.
+
+Stop Kafka: Ctrl+C in terminal 1, or
+  cd D:\dev\kafka ; $env:JAVA_HOME = "D:\dev\jdk21" ; .\bin\windows\kafka-server-stop.bat
+
+
 Check it works
 --------------
   http://127.0.0.1:8001/health     ->  {"status":"ok","product":"personal"}
@@ -116,6 +148,10 @@ Tests
   $env:SPIDY_TEST_PG_ADMIN_URL = "postgresql+asyncpg://spidy@127.0.0.1:55432/spidy_test"
   $env:SPIDY_TEST_PG_APP_URL   = "postgresql+asyncpg://spidy_app:local-test-only@127.0.0.1:55432/spidy_test"
   pytest -q tests/test_isolation_pg.py
+
+  The Kafka test (Kafka running, option C):
+  $env:SPIDY_TEST_KAFKA_BOOTSTRAP = "localhost:9092"
+  pytest -q tests/test_event_bus.py
 
 
 Stop

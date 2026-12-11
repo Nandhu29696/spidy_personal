@@ -104,6 +104,14 @@ class Settings(BaseSettings):
     # and the worker catches up when it wakes).
     worker_mode: Literal["off", "inline"] = "off"
     worker_poll_seconds: float = 30.0
+    # Where outbox events go (ADR 0047). "outbox": the worker runs the
+    # subscribers itself, as before. "kafka": the worker relays each event to
+    # the topic below once Kafka has it, and the notifications service
+    # (`python -m app.services.notifications`) consumes it and runs them.
+    event_bus: Literal["outbox", "kafka"] = "outbox"
+    kafka_bootstrap: str = "localhost:9092"
+    kafka_topic: str = "spidy.domain-events"
+    kafka_group: str = "spidy-notifications"
 
     # Passkeys (WebAuthn; ADR 0016). The relying-party id is the site's domain
     # (never an IP address), and every origin the app runs on must be listed:

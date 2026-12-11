@@ -36,6 +36,7 @@ from contextlib import asynccontextmanager
 import pytest
 
 from app.core import shared_state
+from app.core.bus import reset_bus, set_bus
 from app.core.config import get_settings
 from app.core.rate_limit import reset_rate_limits
 from app.db.session import enforce_sqlite_foreign_keys, get_db, get_session_factory
@@ -116,3 +117,12 @@ def _embeddings_off():
     set_embedding_provider(None)
     yield
     reset_embedding_provider()
+
+
+@pytest.fixture(autouse=True)
+def _bus_off():
+    """No test reaches Kafka, whatever SPIDY_EVENT_BUS says locally (ADR 0047):
+    tests that want a bus hand the worker one."""
+    set_bus(None)
+    yield
+    reset_bus()

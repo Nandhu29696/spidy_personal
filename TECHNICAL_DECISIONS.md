@@ -2,7 +2,7 @@
 
 - **Date:** 11 Dec 2026
 - **What this is:** an index of the architecture decision records (ADRs) in `docs/decisions/`, and of the places where the code knowingly differs from the blueprint (the DIS rows of [TRACEABILITY.md](TRACEABILITY.md)). Each ADR holds the context, the options weighed, the decision and its consequences; this page only points to them.
-- **Status counts:** 46 ADRs: 44 Accepted, 2 Proposed (0001 and 0005, waiting for the user).
+- **Status counts:** 47 ADRs: 45 Accepted, 2 Proposed (0001 and 0005, waiting for the user).
 
 ## Architecture decision records
 
@@ -54,10 +54,11 @@
 | [0044](docs/decisions/0044-object-store-with-supabase-storage.md) | An object store with local and Supabase Storage backends; objects encrypted before upload; fails closed | Accepted | W76, slice 35 |
 | [0045](docs/decisions/0045-supabase-postgres-no-sqlite.md) | Supabase PostgreSQL as the database, after backing up and clearing another app's tables; the app connects as `spidy_app` (no RLS bypass); Supabase's API roles hold no privilege; the app refuses SQLite | Accepted | The user's request of 11 Dec 2026 |
 | [0046](docs/decisions/0046-retrieval-over-household-records-with-pgvector.md) | Retrieval over the reader's visible tasks, events and documents into the prompt; pgvector ranking where the database has it (Supabase), in code elsewhere; Gemini embeddings as an option | Accepted | W34, W77 |
+| [0047](docs/decisions/0047-event-bus-kafka-and-split-services.md) | An event bus with a Kafka driver (off by default; the outbox stays the source of truth); a notifications service that acts on each event once; the API, worker and notifications as separate processes; local Kafka on D: | Accepted | W78, W79 |
 
 ## Where the code differs from the blueprint
 
-These are the DIS rows of TRACEABILITY.md (18 on 11 Dec 2026). "Open" means the difference stands and has a stated reason or a decision waiting.
+These are the DIS rows of TRACEABILITY.md (24 on 11 Dec 2026). "Open" means the difference stands and has a stated reason or a decision waiting.
 
 | Id | Blueprint says | The code | State |
 |---|---|---|---|
@@ -84,6 +85,7 @@ These are the DIS rows of TRACEABILITY.md (18 on 11 Dec 2026). "Open" means the 
 | DIS-21 | Terraform `azurerm` on Azure UAE North, remote locked state | Terraform for Render, Neon and Supabase, local state, never applied (ADR 0043) | Open: by the user's Render and Neon decision; remote state before team use |
 | DIS-22 | Azure Blob in UAE North behind Key Vault | Supabase Storage (no UAE region), objects encrypted before upload with keys wrapped by a Render secret (ADR 0044) | Open: acceptable only with synthetic data (W59) |
 | DIS-23 | PostgreSQL in UAE North (§9) | The local development database on Supabase in Seoul (`ap-northeast-2`); Render still on Neon (ADR 0045) | Open: acceptable only with synthetic data (W59) |
+| DIS-24 | The transactional outbox dispatched by the worker; Kafka or any message broker postponed until after the MVP (§8.1, §24.10) | An optional Kafka bus between the outbox and a notifications service, off by default; three local processes (ADR 0047) | Kept by design: the user's request of 11 Dec 2026; Render and CI stay on the outbox |
 
 ## Assumptions in the code
 

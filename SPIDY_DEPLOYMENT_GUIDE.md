@@ -58,6 +58,7 @@ Secrets are never written in `render.yaml` or the repository. Render asks for th
 | `SPIDY_EMBEDDINGS_PROVIDER=azure`, `SPIDY_AZURE_OPENAI_ENDPOINT`, `SPIDY_AZURE_OPENAI_API_KEY`, `SPIDY_AZURE_EMBEDDINGS_DEPLOYMENT` (default `text-embedding-3-small`), `SPIDY_AZURE_OPENAI_API_VERSION` (default `2024-10-21`) | To add vector recall to memory (ADR 0036). Azure OpenAI is a paid service and **this client has never called Azure**. With `off` (the default), recall uses keywords only. Never set `mock` for users |
 | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI` | To offer Google sign-in |
 | `SPIDY_CORS_ORIGINS` | Not needed in production: the app and the API share an origin |
+| `SPIDY_EVENT_BUS=kafka`, `SPIDY_KAFKA_BOOTSTRAP` (default `localhost:9092`), `SPIDY_KAFKA_TOPIC` (default `spidy.domain-events`), `SPIDY_KAFKA_GROUP` (default `spidy-notifications`) | Only with a Kafka broker and the notifications service running as its own process (section 6, ADR 0047). Leave unset on Render: the default `outbox` needs neither |
 | `SPIDY_OBJECT_STORE=supabase`, `SPIDY_SUPABASE_URL`, `SPIDY_SUPABASE_SERVICE_KEY`, `SPIDY_SUPABASE_BUCKET` (default `spidy-objects`) | To keep encrypted voice objects in a private Supabase Storage bucket instead of a local folder (ADR 0044). Only useful with voice on, which stays off until the data gate. Not yet run against a real Supabase project |
 
 ## 3. First deployment
@@ -113,6 +114,7 @@ Today's settings are right for **one** process. Before a second instance or a se
 1. Add a Redis (for example Render Key Value; a paid resource) and set `SPIDY_STATE_BACKEND=redis` and `SPIDY_REDIS_URL` (ADR 0029). Otherwise replay nonces, rate limits and the live feed would be per process.
 2. Move the worker out of the web service (`SPIDY_WORKER_MODE=off` on the web service; `python -m app.worker` as its own service).
 3. Check Neon's connection limit: the API pool, plus up to 5 connections for the sign-in pool and 4 for the worker pool.
+4. Optional, with a Kafka broker (ADR 0047): set `SPIDY_EVENT_BUS=kafka` and `SPIDY_KAFKA_BOOTSTRAP` on the worker, and run `python -m app.services.notifications` as a third service with the same settings. It also uses the worker pool. Without Kafka, leave the default `outbox`: the worker runs the subscribers itself. Locally, `backend/scripts/run_services.py` starts all three (`runapp.txt`).
 
 Idempotency keys already work across processes (they are claimed in a table, DIS-11).
 
@@ -131,6 +133,7 @@ Idempotency keys already work across processes (they are claimed in a table, DIS
 ## 9. Not covered by this deployment
 
 - No Azure, Key Vault, Terraform or Blob storage: hosting stays on Render and Neon by the user's decision.
+- No hosted Kafka and no separate services on Render: both need paid plans. Kafka runs locally only (ADR 0047).
 - No push notifications (W51), calendar sync (W50), speech-to-text (W49) or voice cloning (W72).
 - No Play Store or App Store release. The Android app has not been checked on a phone in this run (W42).
 - No payment processor. SPIDY never pays, submits or sends anything on its own.

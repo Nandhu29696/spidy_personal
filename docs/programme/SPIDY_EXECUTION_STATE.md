@@ -7,9 +7,9 @@ This is the running state of the engineering run. It is updated after each slice
 | | |
 |---|---|
 | Date | 11 Dec 2026 |
-| Branch | `phase-1-foundation`, through slice 37. Nothing is pushed |
+| Branch | `phase-1-foundation`, through slice 38. Nothing is pushed |
 | Stage | Engineering execution: Priority 1, 2 and 3 done where they need no outside step; final documents updated for slices 29 to 31 |
-| Next slice | 38: an event bus with a Kafka driver and the split services (W78, W79). It needs Java and Kafka on D:, which wait for the user's word (the permission check refused the first download) |
+| Next slice | None planned. The user's platform requests (slices 34 to 38) are done; what is left is in `SPIDY_BLOCKERS_AND_PENDING_ITEMS.md` and waits on an outside step or the user's word |
 | Waiting on you | Back up the Render `SPIDY_DATA_KEY` (runbook section 1); the items in `SPIDY_BLOCKERS_AND_PENDING_ITEMS.md` |
 
 ## Done in this run
@@ -57,7 +57,8 @@ Written after the slices they describe were built, from the ADRs, the slice log,
 | 34 | W75 Terraform for Render, Neon and Supabase, tested offline with mocked providers, never applied (ADR 0043) | c671ed6 | Terraform validate, test 4/4; no code outside infra/ and CI changed | Not needed (no app change) | DIS-21 |
 | 35 | W76 an object store with a Supabase Storage driver, objects encrypted before upload; tested against a fake of the Storage API, never a real project (ADR 0044) | 4cbf4be | SQLite 281 passed, 21 skipped; PostgreSQL 21 passed; test_object_store 5 | voice 17/17 | DIS-22 |
 | 36 | W80 Supabase PostgreSQL as the database and Supabase storage from .env; another app's tables backed up and cleared; `spidy_app` (NOBYPASSRLS), API roles revoked; the app refuses SQLite (ADR 0045) | b36c2b5 | SQLite 282 passed, 21 skipped; PostgreSQL 21 passed; RLS checked on Supabase with synthetic accounts, then removed | voice 17/17 | DIS-23 |
-| 37 | W34, W77 retrieval over household records into the prompt; pgvector where the database has it (Supabase); Gemini embeddings as an option (ADR 0046) | (this commit) | SQLite 293 passed, 22 skipped; PostgreSQL 22 passed; pgvector checked on Supabase | chat and voice 25/25 | DIS-15 narrowed |
+| 37 | W34, W77 retrieval over household records into the prompt; pgvector where the database has it (Supabase); Gemini embeddings as an option (ADR 0046) | 3394983 | SQLite 293 passed, 22 skipped; PostgreSQL 22 passed; pgvector checked on Supabase | chat and voice 25/25 | DIS-15 narrowed |
+| 38 | W78, W79 an event bus with a Kafka driver, off by default; a notifications service that acts on each event once (`consumed_events`); API, worker and notifications as three processes; Kafka 4.4 on D: (ADR 0047) | (this commit) | SQLite 301 passed, 24 skipped; PostgreSQL 23 passed; real Kafka test passed; checked live on Supabase and local Kafka, with the broker stopped and started again | not needed (no app change) | DIS-24 |
 
 ## Local environment notes for resuming
 

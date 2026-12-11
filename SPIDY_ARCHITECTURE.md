@@ -36,8 +36,9 @@ SPIDY Personal is an AI agent for a family in the UAE. It keeps each family memb
          Approval gate: PendingAction (payload hash, TTL, runs once, L2 to L4)
            L4 adds a passkey step-up (WebAuthn)
                                    │
-         PostgreSQL (Neon) with forced row-level security · schemas core / ai / personal
+         PostgreSQL (Supabase locally, Neon on Render) with forced row-level security · schemas core / ai / personal
          Jobs, schedules, transactional outbox · worker (inline on Render)
+         Optional: outbox → Kafka → notifications service (ADR 0047, off by default)
          Notification feed, live over SSE · shared state in memory or Redis
 ```
 
@@ -67,9 +68,10 @@ SPIDY Personal is an AI agent for a family in the UAE. It keeps each family memb
 | `notifications/` | The feed, SSE, preferences and quiet hours |
 | `providers/` | Gemini, the Model Gateway (metering, prices, allowance), embeddings (Gemini and Azure OpenAI clients, off by default, and a MOCK) |
 | `security/` | Request signing, nonce cache, field encryption (`fieldcrypt.py`), integrity verifier |
-| `core/` | Settings, Problem Details, idempotency, rate limits, outbox, shared state, UAE time |
+| `core/` | Settings, Problem Details, idempotency, rate limits, outbox, the event bus (`bus.py`: Kafka or an in-process stand-in, ADR 0047), object store, shared state, UAE time |
 | `db/` | Models, sessions, tenancy context for RLS, schema names |
-| `worker/` | Job runner, cron schedules, handlers (daily expiry scan, purges) |
+| `worker/` | Job runner, cron schedules, handlers (daily expiry scan, purges); with the Kafka bus on, it relays the outbox to Kafka |
+| `services/` | The notifications service (`python -m app.services.notifications`): consumes Kafka and acts on each event once (ADR 0047) |
 | `ops/` | `data_key.py`: back up, check and rotate `SPIDY_DATA_KEY` (household and voice data keys) |
 | `voice/` | Personal voice V1 and V2 (ADR 0041, ADR 0042): consent, voices, takes with quality reports and progress, `VoiceCloneProvider` with a MOCK, the WAV quality analyser, `LocalEncryptedStore`, the L3 `voice_profile_delete` tool. Off unless `SPIDY_VOICE_ENABLED` is set |
 | `mcp/` | The MCP server, propose-only |
@@ -118,6 +120,7 @@ A reminder is a task with an alarm (ADR 0008).
 
 - **Jobs, schedules and a transactional outbox** (ADR 0012). The worker runs the daily expiry scan and the 30-day purge of deleted accounts (ADR 0032). On Render it runs inside the web service (`SPIDY_WORKER_MODE=inline`), because a separate worker is not free; a free service sleeps when idle, so due jobs run when it wakes.
 - **Notification feed** (ADR 0015), live over Server-Sent Events (ADR 0018), with preferences and quiet hours (ADR 0027). An open stream checks the session and household access on every look, and ends on sign-out, device revocation, account closure, removal or token expiry (ADR 0038). Push delivery to phones is not built (W51).
+- **Event bus** (ADR 0047): with `SPIDY_EVENT_BUS=kafka`, the worker relays outbox events to Kafka once acknowledged, and the notifications service runs the subscribers, recording each event in `core.consumed_events` so it is acted on once. If Kafka is down, events wait in the outbox. Off by default.
 - **Shared state** (ADR 0029): device nonces, rate-limit counters and live-feed signals live in process memory (right for one instance) or in Redis (`SPIDY_STATE_BACKEND=redis`). Redis is tested with fakeredis only; no Redis is provisioned (W74).
 
 ## 6. Deployment shape
@@ -125,7 +128,8 @@ A reminder is a task with an alarm (ADR 0008).
 - **One Docker image** (`Dockerfile`): the Expo web export is served by FastAPI at `/`, on the same origin as the API at `/api/v1`. One process.
 - **Render free plan** (`render.yaml`, `autoDeploy: false`) with a **Neon** PostgreSQL database. The user decided on 10 Dec 2026 to stay on Render and Neon, so the blueprint's "before any real user data" gate stays open and only synthetic data is allowed.
 - **CI** (`.github/workflows/`, ADR 0013): lint, dependency scan, tests on SQLite and on PostgreSQL 17, migration round trips, the browser checks in `webcheck/` (ADR 0040), a secret scan of the whole history (gitleaks). It has never run, because nothing has been pushed.
-- **Object storage** (`app/core/objects.py`, ADR 0044): encrypted objects in a local folder or a private Supabase Storage bucket; sealed before upload, so the store holds ciphertext only. The Supabase driver is tested against a fake; not yet run against a real project.
+- **Object storage** (`app/core/objects.py`, ADR 0044): encrypted objects in a local folder or a private Supabase Storage bucket; sealed before upload, so the store holds ciphertext only. The Supabase driver is tested against a fake, and was run against the user's Supabase project with a synthetic object (ADR 0045).
+- **Separate services, locally** (ADR 0047): with `SPIDY_EVENT_BUS=kafka`, `backend/scripts/run_services.py` runs the API, the worker and the notifications service as three processes, with Kafka 4.4 (KRaft, one node) on D:. Render stays one process on the outbox: separate services and hosted Kafka are not free.
 - **Terraform** (`infra/terraform/`, ADR 0043): the Render service, the Neon project and an optional Supabase storage project as code. Written and tested offline with mocked providers; never applied.
 
 Details are in [SPIDY_DEPLOYMENT_GUIDE.md](SPIDY_DEPLOYMENT_GUIDE.md).
@@ -146,7 +150,8 @@ Details are in [SPIDY_DEPLOYMENT_GUIDE.md](SPIDY_DEPLOYMENT_GUIDE.md).
 | Field encryption, key backup and rotation | Built | The Render key backup is the user's step (W73) |
 | Households, roles, invitations, removal, deletion, export | Built | |
 | Stored conversations, memory recall | Built | |
-| Embeddings | Partly built | MOCK embeddings tested; the Azure client has never called Azure; vectors are JSON ranked in code, no pgvector (DIS-15, W34) |
+| Embeddings, retrieval, pgvector | Built, embeddings off by default | pgvector ranks memories and records on Supabase, in code elsewhere; no ANN index (DIS-15). The Gemini and Azure clients have never been called live (ADR 0046) |
+| Event bus with Kafka, separate services | Built locally, off by default | Checked live with a local Kafka; Render and CI on the outbox (DIS-24, ADR 0047) |
 | Model Gateway metering and allowance | Built | Prices are list prices (Assumptions); no fallback provider beyond Gemini (W45) |
 | Shared state in Redis | Built, not provisioned | W74 |
 | Notification feed, SSE, preferences | Built | Push delivery not built (W51) |

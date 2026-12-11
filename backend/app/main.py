@@ -35,16 +35,21 @@ async def lifespan(_app: FastAPI):
     if settings.worker_mode != "inline":
         yield
         return
+    from app.core.bus import get_bus
     from app.db.session import get_worker_session_factory
     from app.worker.runner import run_forever
 
     stop = asyncio.Event()
-    task = asyncio.create_task(run_forever(get_worker_session_factory(), poll_seconds=settings.worker_poll_seconds, stop=stop))
+    bus = get_bus()  # SPIDY_EVENT_BUS=kafka: relay events, the notifications service handles them (ADR 0047)
+    task = asyncio.create_task(run_forever(get_worker_session_factory(), poll_seconds=settings.worker_poll_seconds,
+                                           stop=stop, bus=bus))
     try:
         yield
     finally:
         stop.set()
         await task
+        if bus is not None:
+            await bus.close()
 
 
 app = FastAPI(title="SPIDY Backend", version="0.1.0", lifespan=lifespan)

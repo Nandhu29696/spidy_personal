@@ -9,8 +9,9 @@
 
 | Check | Result on 11 Dec 2026 | How |
 |---|---|---|
-| Backend tests, SQLite | **293 passed, 22 skipped** | `cd backend; pytest -q`. The 22 skipped are the PostgreSQL tests |
-| Backend tests, PostgreSQL 17 | **21 passed** | `tests/test_isolation_pg.py` on a local PostgreSQL 17 (port 55432), as an app role without `BYPASSRLS`, with `SPIDY_REQUIRE_PG_TESTS=1` |
+| Backend tests, SQLite | **301 passed, 24 skipped** | `cd backend; pytest -q`. The 24 skipped are the 23 PostgreSQL tests and the real-Kafka test |
+| Backend tests, PostgreSQL 17 | **23 passed** | `tests/test_isolation_pg.py` on a local PostgreSQL 17 (port 55432), as an app role without `BYPASSRLS`, with `SPIDY_REQUIRE_PG_TESTS=1` |
+| Backend test, real Kafka | **1 passed** (11 Dec 2026) | `tests/test_event_bus.py` with `SPIDY_TEST_KAFKA_BOOTSTRAP=localhost:9092`, against the local Kafka 4.4 on D: (ADR 0047). Skipped otherwise, and in CI |
 | Lint | **Passes** | `ruff check app tests scripts alembic` |
 | App type check | **Passes** | `cd app; npx tsc --noEmit` |
 | Traceability | **0 missing** | `python docs/scripts/trace_check.py` |
@@ -25,7 +26,7 @@ All counts above were re-run on 11 Dec 2026 for this report, except the evals an
 
 ## 2. Backend tests
 
-36 test files in `backend/tests/`. They need no network and no secrets: the model, embeddings and Redis are fakes or MOCKs, and every database is a throwaway.
+37 test files in `backend/tests/`. They need no network and no secrets: the model, embeddings and Redis are fakes or MOCKs, and every database is a throwaway.
 
 | Area | Files |
 |---|---|
@@ -43,10 +44,11 @@ All counts above were re-run on 11 Dec 2026 for this report, except the evals an
 | Retrieval over household records, visibility, vectors in code, the Gemini embeddings client (pgvector checked on Supabase, not in the suite) | `test_rag.py` |
 | Notifications, SSE, preferences | `test_notifications.py`, `test_notification_stream.py`, `test_notification_preferences.py` |
 | Worker, shared state | `test_worker.py`, `test_shared_state.py` (fakeredis) |
+| The event bus: relay, consumer, a message delivered twice, Kafka down, a failed handler, a send that never ends (in-process stand-in); one test against a real Kafka when `SPIDY_TEST_KAFKA_BOOTSTRAP` is set | `test_event_bus.py` |
 | Schemas, deployment files | `test_schema_names.py`, `test_deploy.py` |
 | Tenant isolation on PostgreSQL | `test_isolation_pg.py` (skipped without the PostgreSQL URLs) |
 
-**Growth over the run.** The suite grew from 109 passed before slice 3 to 293 now:
+**Growth over the run.** The suite grew from 109 passed before slice 3 to 301 now:
 
 | After slice | SQLite: passed / skipped | PostgreSQL 17: passed |
 |---|---|---|
@@ -76,6 +78,7 @@ All counts above were re-run on 11 Dec 2026 for this report, except the evals an
 | 35 | 281 / 21 | 21 |
 | 36 | 282 / 21 | 21 |
 | 37 | 293 / 22 | 22 |
+| 38 | 301 / 24 | 23 |
 
 **What the PostgreSQL suite proves.** With row-level security forced and the app connecting as a role without `BYPASSRLS`: one household cannot read or write another's rows, in every protected table; with no context set, nothing is visible; the separate sign-in and worker roles see only what their grants allow; migrations run up, down and up.
 

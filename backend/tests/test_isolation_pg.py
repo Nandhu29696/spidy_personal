@@ -60,10 +60,11 @@ PROTECTED = {"family_groups", "family_members", "documents", "tasks", "calendar_
              "memory_embeddings",  # ADR 0036
              "voice_consent_records", "voice_profiles", "voice_settings", "voice_keys",  # ADR 0041
              "voice_recordings", "voice_quality_reports",  # ADR 0042
-             "item_embeddings"}  # ADR 0046
+             "item_embeddings",  # ADR 0046
+             "consumed_events"}  # ADR 0047
 LATER = ("('conversations', 'memory_embeddings', "  # tables created after 0018
          "'voice_consent_records', 'voice_profiles', 'voice_settings', 'voice_keys', "
-         "'voice_recordings', 'voice_quality_reports', 'item_embeddings')")
+         "'voice_recordings', 'voice_quality_reports', 'item_embeddings', 'consumed_events')")
 IDENTITY = {"alembic_version", "roles", "permissions", "role_permissions"}  # outside RLS: global, fixed rows (ADR 0022, 0023)
 # Every household table keys the household as tenant_id since ADR 0019 (documents included).
 HOUSEHOLD_COLUMN = {t: "tenant_id" for t in ("family_members", "documents", "tasks", "calendar_events", "shopping_lists",
@@ -1148,6 +1149,62 @@ async def test_item_embeddings_under_rls(pg) -> None:
                 "VALUES (:id, :h, 'task', :i, 'x', 1, 'h', '[1]')"),
                 {"id": str(uuid.uuid4()), "h": a.hid, "i": str(uuid.uuid4())})
     assert "row-level security" in str(refused.value).lower()
+
+
+async def test_consumed_events_under_rls(pg) -> None:
+    """ADR 0047: the notifications service records what it acted on as the
+    worker; the API's scope sees none of it and cannot write it. With the
+    separate worker role, that role reads and writes it and a replayed
+    message is skipped."""
+    from app.core.bus import MemoryBus
+    from app.services.notifications import NotificationsService
+    from app.worker.runner import Worker
+
+    client, app_engine, admin = pg
+    a = await _owner(client, "bus-a")
+    a_user = await _user_id(a)
+    doc = (await a.get(a.h("/documents"))).json()[0]
+    assert (await a.send("PATCH", a.h(f"/documents/{doc['id']}"), {"number": "SYN-PG-BUS"})).status_code == 200
+
+    bus = MemoryBus()
+    app_maker = async_sessionmaker(bind=app_engine, expire_on_commit=False, class_=AsyncSession)
+    assert (await Worker(app_maker, worker_id="relay", bus=bus).run_once())["dispatched"] >= 1
+    stats = await NotificationsService(app_maker, bus).run_once()
+    assert stats["handled"] == len(bus.log) >= 1 and stats["failed"] == 0, stats
+    async with admin.connect() as conn:
+        consumed = (await conn.execute(text("SELECT count(*) FROM consumed_events"))).scalar()
+        assert consumed == len(bus.log)
+        assert (await conn.execute(text(
+            "SELECT count(*) FROM jobs WHERE kind = 'expiry_scan' AND tenant_id = :h AND status = 'queued'"),
+            {"h": a.hid})).scalar() == 1
+    async with _scoped(app_engine, a_user, a.hid) as conn:
+        assert (await conn.execute(text("SELECT count(*) FROM consumed_events"))).scalar() == 0
+    with pytest.raises(Exception) as refused:
+        async with _scoped(app_engine, a_user, a.hid) as conn:
+            await conn.execute(text("INSERT INTO consumed_events (consumer, event_id) VALUES ('x', :e)"),
+                               {"e": str(uuid.uuid4())})
+    assert "row-level security" in str(refused.value).lower()
+
+    worker_url = "postgresql+asyncpg://spidy_personal_worker:local-test-only@" + APP_URL.split("@", 1)[1]
+    async with admin.begin() as conn:
+        await conn.execute(text("ALTER ROLE spidy_personal_worker LOGIN PASSWORD 'local-test-only'"))
+    worker_engine = create_async_engine(worker_url, poolclass=NullPool)
+    try:
+        bus.committed = 0  # as if the offsets were never committed: every message comes again
+        bus.restart()
+        maker = async_sessionmaker(bind=worker_engine, expire_on_commit=False, class_=AsyncSession)
+        again = await NotificationsService(maker, bus).run_once()
+        assert again["duplicates"] == len(bus.log) and again["handled"] == 0, again
+        async with _as_worker(worker_engine) as conn:
+            assert (await conn.execute(text("SELECT count(*) FROM consumed_events"))).scalar() == consumed
+        with pytest.raises(Exception) as denied:
+            async with _as_worker(worker_engine) as conn:
+                await conn.execute(text("DELETE FROM consumed_events"))
+        assert "permission denied" in str(denied.value).lower()
+    finally:
+        async with admin.begin() as conn:
+            await conn.execute(text("ALTER ROLE spidy_personal_worker NOLOGIN PASSWORD NULL"))
+        await worker_engine.dispose()
 
 
 async def test_session_end_under_rls(pg, monkeypatch) -> None:
