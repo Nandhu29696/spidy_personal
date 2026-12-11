@@ -26,7 +26,7 @@ Deadline: **Tue 15 Dec 2026**, SPIDY Personal entry.
 - Deck: 7-second one-liner, vision first, then built today → next → after that; Arabic shown; "SPIDY learns" slide; one line on duplicate protection (approvals run once, `core.consumed_events`, outbox).
 - 2-minute video script; the user records it.
 - Built, next and planned stay clearly separate in every claim. Weather, news, medical and travel agents are roadmap items.
-- The user decides team titles.
+- Team titles (user, 12 Dec 2026): **Sugasini M**, founder and CEO; **Nandhakumar M**, CTO.
 
 ## Schedule
 
@@ -35,4 +35,14 @@ Deadline: **Tue 15 Dec 2026**, SPIDY Personal entry.
 | Sat 12 | Slice 39 |
 | Sun 13 | Slices 40 and 41 |
 | Mon 14 | Deploy (with the user's OK), check the live link, deck and script; the user records |
-| Tue 15 | Buffer, slice 42 if time, submit |
+| Tue 15 | Buffer, submit |
+
+## Status (12 Dec 2026)
+
+| Slice | Status | Notes |
+|---|---|---|
+| 39 | Built (98732a9), ADR 0048 | Not deployed: needs the user |
+| 40 | Built, ADR 0049 | Differs from the plan above: suggestions are found when Home opens, not by a daily job; 3 months of synthetic history, not 6; the code is in `app/household/insights.py`. ADR 0049 says why |
+| 41 | Built | "AI agent" tag on SPIDY's replies (Home and Chat), the brief and the suggestions card; a first-run note, once per device; the `learning` consent wording (EN, draft AR) |
+| 42 | Built | MCP `family_outlook`: read-only; renewals without numbers, dated tasks, and what SPIDY noticed (only with consent, computed without writing) |
+| Deck and script | Done (untracked, `deliverables/`) | The deck has the one-liner with names, a vision slide, "built today, next, later", a SPIDY learns slide and the runs-once line. The 2-minute script is in `deliverables/SPIDY_2min_Video_Script.md` |

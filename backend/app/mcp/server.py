@@ -2,7 +2,8 @@
 JSON responses only — no server-initiated streams are needed).
 
 Lets any MCP client (another AI agent, an IDE assistant, a desktop chat app)
-use SPIDY's compliance skills. The trust model doesn't change for outside
+use SPIDY's compliance skills, and read the family's outlook (`family_outlook`:
+renewals, dated tasks and what SPIDY noticed; read-only, tracker W84). The trust model doesn't change for outside
 agents: they can read status and *propose* a renewal pack, but a proposal
 only runs after the owner approves it on one of their own signed devices.
 No MCP tool can execute an action.
@@ -18,21 +19,32 @@ from datetime import datetime, timedelta, timezone
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.tenancy import set_context, set_user_context
 from app.agent.service import create_proposal
-from app.compliance.service import Trace
+from app.compliance.rules import DOC_LABELS
+from app.compliance.service import Trace, uae_today
 from app.core.config import get_settings
 from app.core.time import as_aware_utc
+from app.db.membership import access_for, first_household_id
+from app.db.models.compliance import Document, FamilyGroup, FamilyMember
 from app.db.models.device import Device
+from app.db.models.household import Task
 from app.db.models.pending_action import PendingAction
 from app.db.models.user import User
 from app.db.session import get_db
+from app.household import insights as learn
+from app.household import service as hs
+from app.household.visibility import document_members, visible_tasks
 from app.tools import ToolContext, ToolRegistry, build_default_registry
 
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 MCP_TOKEN_TTL = timedelta(hours=24)
+
+OUTLOOK_DAYS = (1, 120, 60)  # least, most, default
+OUTLOOK_LIMIT = 20
 
 # Exposed over MCP. Everything else in the registry stays internal.
 _EXPOSED = ("compliance_overview", "renewal_plan", "prepare_renewal_pack")
@@ -87,6 +99,15 @@ def _tool_list() -> list[dict]:
         "inputSchema": {"type": "object", "properties": {"action_id": {"type": "string"}}, "required": ["action_id"]},
         "annotations": {"readOnlyHint": True},
     })
+    tools.append({
+        "name": "family_outlook",
+        "description": "Read-only. What is coming up for the family in the next `days` (1-120, default 60): documents "
+                       "to renew (never their numbers), dated tasks and bills, and what SPIDY noticed in the family's "
+                       "own records, if the person turned on 'SPIDY learns'. Changes nothing.",
+        "inputSchema": {"type": "object", "properties": {"days": {"type": "integer", "minimum": OUTLOOK_DAYS[0],
+                                                                   "maximum": OUTLOOK_DAYS[1]}}},
+        "annotations": {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False},
+    })
     return tools
 
 
@@ -113,6 +134,12 @@ async def _call_tool(name: str, args: dict, context: ToolContext, db: AsyncSessi
         await db.commit()
         return _text({"action_id": str(action.id), "status": "expired" if expired else action.status,
                       "summary": action.spoken_summary})
+
+    if name == "family_outlook":
+        data, failed = await _family_outlook(args, context, db)
+        trace.add("reader", "tool_result", f"family_outlook: {'failed' if failed else 'ok'}", {"via": "mcp"})
+        await db.commit()
+        return _text(data, is_error=failed)
 
     spec = _registry.get(name)
     if spec is None or name not in _EXPOSED or not spec.exposed_to_model:
@@ -141,6 +168,56 @@ async def _call_tool(name: str, args: dict, context: ToolContext, db: AsyncSessi
               {"via": "mcp"})
     await db.commit()
     return _text(result.data, is_error=not result.ok)
+
+
+async def _family_outlook(args: dict, context: ToolContext, db: AsyncSession) -> tuple[dict, bool]:
+    """Read-only: nothing is written but the trace of the call."""
+    days = args.get("days", OUTLOOK_DAYS[2])
+    if isinstance(days, bool) or not isinstance(days, int) or not OUTLOOK_DAYS[0] <= days <= OUTLOOK_DAYS[1]:
+        return {"error": "invalid_days", "message": f"days must be a whole number from {OUTLOOK_DAYS[0]} to {OUTLOOK_DAYS[1]}"}, True
+    hid = await first_household_id(db, context.user_id)
+    access = await access_for(db, context.user_id, hid) if hid else None
+    household = await db.get(FamilyGroup, hid) if hid else None
+    if access is None or household is None:
+        return {"error": "no_household"}, True
+    today = uae_today()
+    end = today + timedelta(days=days)
+
+    renewals = []
+    whose = document_members(access)
+    if whose is not False:
+        query = (select(Document, FamilyMember).join(FamilyMember, FamilyMember.id == Document.member_id)
+                 .where(Document.tenant_id == hid, Document.deleted_at.is_(None), Document.expiry_date.is_not(None),
+                        Document.expiry_date <= end).order_by(Document.expiry_date))
+        if whose is not True:
+            query = query.where(Document.member_id == whose)
+        for doc, member in (await db.execute(query.limit(OUTLOOK_LIMIT))).all():
+            renewals.append({"member": member.full_name, "document": DOC_LABELS.get(doc.doc_type, doc.doc_type),
+                             "expires": doc.expiry_date.isoformat(), "days_left": (doc.expiry_date - today).days})
+
+    coming = []
+    tasks = (await db.scalars(select(Task).where(
+        Task.tenant_id == hid, Task.deleted_at.is_(None), Task.status == "open", Task.due_at.is_not(None),
+        visible_tasks(access)).order_by(Task.due_at))).all()
+    for t in tasks:
+        due = learn._day(t.due_at)
+        if today <= due <= end and len(coming) < OUTLOOK_LIMIT:
+            coming.append({"title": t.title, "kind": t.kind, "due": due.isoformat(), "repeats": t.recurrence,
+                           "amount_aed": str(t.amount) if t.amount is not None else None})
+
+    consent = await hs.consent_state(db, context.user_id, "learning")
+    noticed = None
+    if consent is not None and consent.granted:
+        noticed = [{"pattern": c.kind, "suggestion": c.proposal["title"], "suggested_date": c.proposal["due"],
+                    "facts": {k: v for k, v in c.params.items() if k not in ("strict", "dismissed_before", "needed")}}
+                   for c in await learn.preview(db, hid, access, today)]
+    return {
+        "household": household.name, "synthetic_demo_data": bool(household.synthetic), "today": today.isoformat(),
+        "days": days, "renewals": renewals, "coming_up": coming,
+        "spidy_noticed": noticed if noticed is not None else "off: the person has not turned on 'SPIDY learns'",
+        "note": "Read-only; nothing was changed. Suggestions are accepted in the SPIDY app. To act on renewals, "
+                "prepare_renewal_pack only proposes, and the owner approves on their own device.",
+    }, False
 
 
 def _rpc_result(msg_id, result: dict) -> dict:

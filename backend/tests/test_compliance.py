@@ -376,7 +376,7 @@ async def test_mcp_lists_tools_reads_and_only_proposes(client: AsyncClient, db_s
     assert notified.status_code == 202
 
     names = [t["name"] for t in (await _mcp(client, mcp_token, "tools/list")).json()["result"]["tools"]]
-    assert names == ["compliance_overview", "renewal_plan", "prepare_renewal_pack", "action_status"]
+    assert names == ["compliance_overview", "renewal_plan", "prepare_renewal_pack", "action_status", "family_outlook"]
     assert "reminder_delete" not in names
 
     overview = (await _mcp(client, mcp_token, "tools/call", {"name": "compliance_overview", "arguments": {}})).json()
@@ -401,6 +401,39 @@ async def test_mcp_lists_tools_reads_and_only_proposes(client: AsyncClient, db_s
     status_call = (await _mcp(client, mcp_token, "tools/call",
                               {"name": "action_status", "arguments": {"action_id": payload["action_id"]}})).json()
     assert '"executed"' in status_call["result"]["content"][0]["text"]
+
+
+async def test_mcp_family_outlook_reads_and_changes_nothing(client: AsyncClient, db_session) -> None:
+    """W84: the outlook over MCP: renewals without numbers, dated tasks, and what
+    SPIDY noticed only with the person's consent. It writes nothing but the trace."""
+    import json as jsonlib
+
+    from app.db.models.household import Insight, Task
+
+    token, key, device_id = await _setup(client, "mcp-outlook@example.com")
+    mcp_token = (await _post_signed(client, "/api/v1/compliance/mcp-token", key, device_id, token, {})).json()["token"]
+
+    async def outlook(args: dict) -> dict:
+        r = (await _mcp(client, mcp_token, "tools/call", {"name": "family_outlook", "arguments": args})).json()
+        return {**jsonlib.loads(r["result"]["content"][0]["text"]), "is_error": r["result"]["isError"]}
+
+    tasks_before = len((await db_session.scalars(select(Task))).all())
+    first = await outlook({})
+    assert first["is_error"] is False and first["synthetic_demo_data"] is True and first["days"] == 60
+    assert any(r["member"] == "Adam Haddad" and r["document"] == "passport" and r["days_left"] < 0 for r in first["renewals"])
+    assert "DEMO-" not in jsonlib.dumps(first)  # never a document number
+    assert any(t["title"].startswith("Electricity and water bill") for t in first["coming_up"])
+    assert str(first["spidy_noticed"]).startswith("off")
+
+    from tests.test_household import Owner
+
+    me = Owner(client, token, key, device_id, None)
+    assert (await me.send("PUT", "/api/v1/me/consents/learning", {"granted": True})).status_code == 200
+    on = await outlook({"days": 30})
+    assert {n["pattern"] for n in on["spidy_noticed"]} == {"repeating_bill", "late_payment", "renewal_lead"}
+    assert (await db_session.scalars(select(Insight))).all() == []  # read-only: nothing stored
+    assert len((await db_session.scalars(select(Task))).all()) == tasks_before
+    assert (await outlook({"days": 0}))["is_error"] is True and (await outlook({"days": "60"}))["is_error"] is True
 
 
 async def test_mcp_rejects_normal_access_tokens_and_garbage(client: AsyncClient) -> None:

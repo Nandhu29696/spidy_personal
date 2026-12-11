@@ -1162,3 +1162,23 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
   - Limits: 5 new demos an hour per address, 200 running at once; low AI caps on the demo service (`render.yaml`, Terraform).
 - **Tests as run on 12 Dec 2026:** SQLite 308 passed, 25 skipped; PostgreSQL 24 passed; migration 0028 down and up on `spidy_mig` and SQLite; `alembic check` clean; ruff clean; `tsc` clean; Terraform test 4/4; web check `demo` 10/10.
 - **Not done:** deployment (the user sets the secrets and the Gemini spending limit).
+
+## What slices 40 to 42 changed
+
+From the mentor session of 11 Dec 2026 (`docs/programme/MENTOR_ACTIONS_PLAN.md`).
+
+- **Slice 40, tracker W82, ADR 0049: SPIDY learns.**
+  - Three fixed rules in `app/household/insights.py`, with no model call: bills paid by hand every month, bills paid late in 2 of the last 3, and how long a past renewal took.
+  - Only with the new `learning` consent, off by default. Home invites the person to turn it on; More → Privacy has the switch.
+  - `ai.insights` (migration 0029) is private to the person under forced RLS.
+  - `GET/POST /households/{id}/insights`: Accept saves the task through the approval levels (L1 with undo, L2 for a household task); Not now is remembered, and two of them raise the evidence bar.
+  - The synthetic seed gains the past these rules read (Salik top-ups, DEWA bills, last year's visa renewal).
+  - Differs from the plan: no daily job, 3 months of history instead of 6. ADR 0049 says why.
+- **Slice 41, tracker W83: trust labels.** An "AI agent" tag on SPIDY's replies (Home and Chat), the brief and the suggestions card; a first-run note, once per device ("You're talking to SPIDY, an AI agent…"); EN and draft AR.
+- **Slice 42, tracker W84: MCP `family_outlook`.** Read-only: documents to renew (never their numbers), dated tasks the caller may see, and what SPIDY noticed (only with consent, computed without writing).
+- **Tests as run on 12 Dec 2026:**
+  - SQLite 320 passed, 26 skipped; PostgreSQL 25 passed;
+  - migration 0029 down and up on `spidy_mig`; `alembic check` clean;
+  - ruff clean; `tsc` clean;
+  - web checks 61/61, including `learn` 16/16.
+- **Not done:** deployment (needs the user). The Arabic wording is still a draft.
