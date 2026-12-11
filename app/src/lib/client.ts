@@ -280,6 +280,20 @@ export class SpidyClient {
   actions = (status?: string) => this.inHousehold(
     (hid) => this.request<PendingAction[]>("GET", `/households/${hid}/actions${status ? `?status=${status}` : ""}`),
     () => this.request<PendingAction[]>("GET", `/compliance/actions${status ? `?status=${status}` : ""}`), ALL_RECORDS);
+  /**
+   * The judge demo (ADR 0048): no sign-in. The server makes a short-lived
+   * account; this device registers its own key exactly as after a sign-in, so
+   * approvals stay signed; then the synthetic family is seeded.
+   */
+  async startDemo(): Promise<void> {
+    this.forgetHousehold();
+    const r = await this.post("/demo/start", {});
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new SpidyError(typeof data.detail === "string" ? data.detail : "The demo could not start", r.status, data.code);
+    this.access = data.access_token;
+    await this.registerThisDevice();
+    await this.seedDemo();
+  }
   async seedDemo(): Promise<any> {
     const made = await this.request<any>("POST", "/compliance/demo/seed", {}, { signed: true });
     this.forgetHousehold();

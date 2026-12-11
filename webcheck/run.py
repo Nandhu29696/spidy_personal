@@ -39,23 +39,25 @@ sys.path.insert(0, str(ROOT))
 
 from webcheck.harness import Chrome, Context, open_page  # noqa: E402
 
-CHECKS = ["core", "chat", "session", "voice"]
+CHECKS = ["core", "chat", "session", "voice", "demo"]
+# "demo" needs the judge-demo build and server (ADR 0048), so it runs on its own.
+DEMO_CHECK = "demo"
 WINDOWS_CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe"
 
 
-def _export(out: Path) -> Path:
+def _export(out: Path, demo: bool = False) -> Path:
     web = out / "web"
     npx = shutil.which("npx") or shutil.which("npx.cmd")
     if npx is None:
         raise SystemExit("npx not found: install Node 22, or pass --web with an existing export")
-    env = {**os.environ, "EXPO_PUBLIC_SPIDY_API_URL": "same-origin"}
+    env = {**os.environ, "EXPO_PUBLIC_SPIDY_API_URL": "same-origin", "EXPO_PUBLIC_SPIDY_DEMO": "1" if demo else "0"}
     print("Exporting the web app ...", flush=True)
     subprocess.run([npx, "expo", "export", "--platform", "web", "--output-dir", str(web)],
                    cwd=ROOT / "app", env=env, check=True, stdout=subprocess.DEVNULL)
     return web
 
 
-def _server_env(db: Path, web: Path, port: int) -> dict:
+def _server_env(db: Path, web: Path, port: int, demo: bool = False) -> dict:
     origin = f"http://localhost:{port}"
     voice_store = db.parent / "voice_store"  # under --out, which must be outside the repository
     return {**os.environ,
@@ -82,6 +84,7 @@ def _server_env(db: Path, web: Path, port: int) -> dict:
             "SPIDY_VOICE_ENABLED": "true",
             "SPIDY_VOICE_STORE_DIR": str(voice_store),
             "SPIDY_VOICE_PROVIDER": "fake",
+            "SPIDY_DEMO_MODE": "true" if demo else "false",
             "WEBCHECK_PORT": str(port)}
 
 
@@ -148,13 +151,18 @@ def main() -> int:
     unknown = [c for c in args.checks if c not in CHECKS]
     if unknown:
         raise SystemExit(f"unknown checks: {unknown}; choose from {CHECKS}")
+    if args.checks == CHECKS:  # the default: every check that runs on the ordinary build
+        args.checks = [c for c in CHECKS if c != DEMO_CHECK]
+    demo = DEMO_CHECK in args.checks
+    if demo and len(args.checks) > 1:
+        raise SystemExit("run the demo check on its own: it needs the judge-demo build (ADR 0048)")
 
     out = (args.out or Path(tempfile.gettempdir()) / f"spidy-webcheck-{time.strftime('%Y%m%d-%H%M%S')}").resolve()
     out.mkdir(parents=True, exist_ok=True)
-    web = args.web.resolve() if args.web else _export(out)
+    web = args.web.resolve() if args.web else _export(out, demo)
     db = out / "webcheck.db"
     db.unlink(missing_ok=True)
-    env = _server_env(db, web, args.port)
+    env = _server_env(db, web, args.port, demo)
     print("Migrating a new database ...", flush=True)
     subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=ROOT / "backend", env=env, check=True,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

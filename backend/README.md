@@ -14,6 +14,7 @@ FastAPI app. Start with the [root README](../README.md) for how to run it, and [
 | `app/providers` | Gemini, the Model Gateway (metering and the monthly allowance), embeddings (Gemini and Azure OpenAI clients, off by default, and a MOCK) |
 | `app/core`, `app/db` | Settings, Problem Details, idempotency, rate limits, outbox, the event bus (Kafka or an in-process stand-in; ADR 0047), shared state, object storage backends (local, Supabase; ADR 0044); models, sessions, RLS context, schema names |
 | `app/worker` | Jobs and schedules: the daily expiry scan, the 30-day account purge; with `SPIDY_EVENT_BUS=kafka` it relays the outbox to Kafka |
+| `app/demo` | `POST /demo/start`: the judge demo with no sign-in, only with `SPIDY_DEMO_MODE` (ADR 0048) |
 | `app/services` | `python -m app.services.notifications`: consumes Kafka and acts on each event once (`consumed_events`; ADR 0047) |
 | `app/ops` | `python -m app.ops.data_key`: back up, check and rotate `SPIDY_DATA_KEY` |
 | `app/voice` | Personal voice V1 and V2 (ADR 0041, ADR 0042): consent, voices, takes of the script lines with their quality reports and the progress meter, the provider interface with a MOCK provider, the WAV quality analyser, the encrypted voice store over the object backends, the L3 `voice_profile_delete` tool. Off unless `SPIDY_VOICE_ENABLED` is set |

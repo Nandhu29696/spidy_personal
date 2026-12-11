@@ -20,7 +20,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.compliance.service import UAE_TZ
@@ -154,13 +154,20 @@ async def close_account(db: AsyncSession, user: User, now: datetime) -> dict:
             "accounts_shut_out": plan.others_shut_out, "households_left": len(plan.joined)}
 
 
+def _due(now: datetime):
+    """Accounts deleted at least GRACE ago, and judge-demo accounts that have ended (ADR 0048)."""
+    deleted = and_(User.status == "deleted", User.deleted_at.is_not(None), User.deleted_at <= now - GRACE)
+    demo_ended = and_(User.demo_expires_at.is_not(None), User.demo_expires_at <= now)
+    return or_(deleted, demo_ended)
+
+
 async def purge_due(db: AsyncSession, now: datetime) -> int:
-    """Erases accounts deleted at least GRACE ago. Worker scope: on PostgreSQL the
-    worker sees only accounts whose status is `deleted` (migration 0019)."""
-    due = list((await db.scalars(select(User.id).where(User.status == "deleted", User.deleted_at.is_not(None),
-                                                         User.deleted_at <= now - GRACE))).all())
+    """Erases accounts deleted at least GRACE ago and demo accounts that have ended.
+    Worker scope: on PostgreSQL the worker sees only those accounts (migrations
+    0019 and 0028)."""
+    due = list((await db.scalars(select(User.id).where(_due(now)))).all())
     if due:
-        await db.execute(delete(User).where(User.id.in_(due), User.status == "deleted")
+        await db.execute(delete(User).where(User.id.in_(due), _due(now))
                          .execution_options(synchronize_session=False))
         await _erase_voice_objects(due)
     return len(due)

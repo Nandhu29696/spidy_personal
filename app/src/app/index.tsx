@@ -5,7 +5,7 @@ import {
   SignInCard, Skeleton, StarPattern, Status, styles, T, Timeline90, TraceTimeline, useTheme, Wordmark, WorkflowGraph,
 } from "../ui";
 import * as Clipboard from "expo-clipboard";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Linking, Platform, ScrollView, useWindowDimensions, View } from "react-native";
 
 import { FamilyWallet, sortMembers } from "../home/Family";
@@ -18,6 +18,9 @@ import { NotificationsPanel, useInbox } from "../screens/Notifications";
 import { PlanScreen } from "../screens/Plan";
 import { Desk, Shell, Tab, tabsFor } from "../screens/Shell";
 import { VaultScreen } from "../screens/Vault";
+
+// The judge-demo build (ADR 0048): no sign-in, straight into the synthetic family.
+const DEMO = process.env.EXPO_PUBLIC_SPIDY_DEMO === "1";
 
 const PERSONAL_DOC_TYPES = [
   "passport", "residence_visa", "emirates_id", "health_insurance", "driving_licence",
@@ -35,12 +38,47 @@ export default function Home() {
       </View>
     );
   }
+  if (!session.signedIn && DEMO) return <DemoStart />;
   if (!session.signedIn) {
     return <SignInCard title={tr("app.name")} subtitle={tr("signin.subtitle")} footnote={tr("signin.footnote")} notice={session.notice}
       onSignIn={session.signIn} onPasskey={session.signInWithPasskey} />;
   }
   // Opening another household starts the signed-in screens again in it (ADR 0033).
   return <SignedIn key={session.householdKey} />;
+}
+
+/** Starts a judge demo at once; on failure says why and offers to try again. */
+function DemoStart() {
+  const session = useSession();
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const started = useRef(-1);
+  useEffect(() => {
+    if (started.current === attempt) return; // one demo per attempt, even if the effect runs twice
+    started.current = attempt;
+    setError(null);
+    session.startDemo().catch((e: unknown) => setError(e instanceof Error && e.message ? e.message : tr("demo.failed")));
+  }, [attempt]);
+  return (
+    <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 14, padding: 24, backgroundColor: t.bg }}>
+      <Wordmark />
+      {error ? (
+        <>
+          <T w={700} size={16} style={{ textAlign: "center" }}>{tr("demo.failed")}</T>
+          <T size={14} muted style={{ textAlign: "center", maxWidth: 420 }}>{error}</T>
+          <Button label={tr("demo.retry")} onPress={() => setAttempt((n) => n + 1)} />
+        </>
+      ) : (
+        <>
+          <ActivityIndicator color={t.accent} />
+          <T w={700} size={16} accessibilityRole="header" style={{ textAlign: "center" }}>{tr("demo.opening")}</T>
+          <T size={14} muted style={{ textAlign: "center", maxWidth: 420 }}>{tr("demo.openingSub")}</T>
+        </>
+      )}
+    </View>
+  );
 }
 
 /** Signed in: one shared desk (runs, approvals, records) behind the rail or bottom bar. */
@@ -204,7 +242,8 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
       {home?.synthetic ? (
         <View style={[styles.row, { backgroundColor: t.dueTint, borderColor: "#5C4A1A", borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 8 }]}>
           <Icon name="science" size={17} color={t.due} />
-          <T size={13} style={{ flex: 1 }}>{tr("home.synthetic")}</T>
+          <T size={13} style={{ flex: 1 }}>{tr(DEMO ? "demo.banner" : "home.synthetic")}</T>
+          {DEMO ? <Button small kind="quiet" label={tr("demo.startOver")} onPress={() => void signOut()} /> : null}
         </View>
       ) : null}
       {rtl ? (

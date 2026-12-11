@@ -7,6 +7,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auth.demo import DEMO_OVER, demo_over
 from app.core.security import decode_access_token
 from app.core.time import as_aware_utc
 from app.db.models.device import Device
@@ -74,6 +75,8 @@ async def get_current_user(
     user = await db.get(User, user_id)
     if user is None or user.status != "active":
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Account not active")
+    if demo_over(user):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, DEMO_OVER)
     ended = await session_ended(db, payload)
     if ended is not None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, ENDED_DETAIL[ended])

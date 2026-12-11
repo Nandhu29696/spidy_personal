@@ -869,5 +869,13 @@
       "low_sample_rate": "low quality",
       "multiple_speakers": "more than one voice"
     }
+  },
+  "demo": {
+    "opening": "Opening the synthetic demo family…",
+    "openingSub": "No sign-in needed. Names, documents and dates are invented.",
+    "failed": "The demo could not start.",
+    "retry": "Try again",
+    "banner": "Judge demo: this family is synthetic and resets after 24 hours. Approvals are real: nothing happens without your tap.",
+    "startOver": "Start over"
   }
 }

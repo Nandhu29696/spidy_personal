@@ -2,7 +2,7 @@
 
 - **Date:** 11 Dec 2026
 - **What this is:** an index of the architecture decision records (ADRs) in `docs/decisions/`, and of the places where the code knowingly differs from the blueprint (the DIS rows of [TRACEABILITY.md](TRACEABILITY.md)). Each ADR holds the context, the options weighed, the decision and its consequences; this page only points to them.
-- **Status counts:** 47 ADRs: 45 Accepted, 2 Proposed (0001 and 0005, waiting for the user).
+- **Status counts:** 48 ADRs: 46 Accepted, 2 Proposed (0001 and 0005, waiting for the user).
 
 ## Architecture decision records
 
@@ -55,6 +55,7 @@
 | [0045](docs/decisions/0045-supabase-postgres-no-sqlite.md) | Supabase PostgreSQL as the database, after backing up and clearing another app's tables; the app connects as `spidy_app` (no RLS bypass); Supabase's API roles hold no privilege; the app refuses SQLite | Accepted | The user's request of 11 Dec 2026 |
 | [0046](docs/decisions/0046-retrieval-over-household-records-with-pgvector.md) | Retrieval over the reader's visible tasks, events and documents into the prompt; pgvector ranking where the database has it (Supabase), in code elsewhere; Gemini embeddings as an option | Accepted | W34, W77 |
 | [0047](docs/decisions/0047-event-bus-kafka-and-split-services.md) | An event bus with a Kafka driver (off by default; the outbox stays the source of truth); a notifications service that acts on each event once; the API, worker and notifications as separate processes; local Kafka on D: | Accepted | W78, W79 |
+| [0048](docs/decisions/0048-judge-demo-without-sign-in.md) | A judge demo that opens with no sign-in: `SPIDY_DEMO_MODE` (off by default), `POST /demo/start` makes a 24-hour account with no password; the app registers its own key and seeds the synthetic family; ended demos refused at once and erased by the daily purge (migration 0028); per-address and running caps; low AI caps on the demo service | Accepted | W81 |
 
 ## Where the code differs from the blueprint
 

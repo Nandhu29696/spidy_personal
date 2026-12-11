@@ -110,8 +110,10 @@ class RedisSlidingWindow:
 
 _ai = SlidingWindow(3600)
 _writes = SlidingWindow(60)
+_demo = SlidingWindow(3600)
 _ai_shared = RedisSlidingWindow("ai", 3600)
 _writes_shared = RedisSlidingWindow("writes", 60)
+_demo_shared = RedisSlidingWindow("demo", 3600)
 
 
 def _note(request: Request, window: Window) -> None:
@@ -152,10 +154,20 @@ async def signed_write_limit(request: Request, device_id: str) -> None:
            f"Too many changes from this device: the limit is {limit} a minute. Please wait a moment.")
 
 
+async def demo_start_limit(request: Request) -> None:
+    """New judge demos per client address an hour (ADR 0048). Behind Render's
+    proxy the address is the forwarded one (uvicorn --proxy-headers)."""
+    limit = get_settings().demo_starts_per_hour
+    address = request.client.host if request.client else "unknown"
+    await _check(request, _demo, _demo_shared, address, limit,
+           f"Limit of {limit} new demos an hour from one address reached. Please try again later.")
+
+
 def reset_rate_limits() -> None:
     """Clears the in-memory counters (tests). Redis counters expire on their own."""
     _ai.clear()
     _writes.clear()
+    _demo.clear()
 
 
 class RateLimitHeaders:

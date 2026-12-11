@@ -16,6 +16,7 @@ from app.core.security import (
 )
 from app.auth.oauth_google import GoogleUserInfo
 from app.core.time import is_past, utcnow
+from app.auth.demo import DEMO_OVER, demo_over
 from app.auth.device_key import DeviceKey, device_key
 from app.db.models.device import Device
 from app.db.models.oauth_account import OAuthAccount
@@ -115,6 +116,8 @@ async def rotate_refresh_token(db: AsyncSession, *, raw_refresh_token: str) -> t
     user = await db.get(User, row.user_id)
     if user is None or user.status != "active":
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Account not active")
+    if demo_over(user):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, DEMO_OVER)
 
     # Rotation: revoke the old token, issue a new one linked via rotated_from.
     row.revoked_at = utcnow()

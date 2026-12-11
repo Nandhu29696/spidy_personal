@@ -56,6 +56,16 @@ class Settings(BaseSettings):
     ai_monthly_actions: int = 600
     ai_monthly_budget_usd: float = 5.0
 
+    # The judge demo (ADR 0048): `POST /demo/start` makes a short-lived account
+    # with the synthetic family and no sign-in. Off unless SPIDY_DEMO_MODE is set,
+    # and only for a deployment that holds no real data. A demo account ends
+    # after `demo_hours` and is erased by the next daily purge. Limits: new demos
+    # per client address an hour, and demos running at once.
+    demo_mode: bool = False
+    demo_hours: int = 24
+    demo_starts_per_hour: int = 5
+    demo_max_running: int = 200
+
     # Embeddings for memory recall (§7.6; ADR 0036). "off": keyword recall
     # only. "azure": Azure OpenAI text-embedding-3-small (UAE North in the
     # blueprint), not yet run against Azure. "mock": a word-hashing MOCK for

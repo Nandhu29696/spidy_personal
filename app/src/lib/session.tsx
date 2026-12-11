@@ -10,6 +10,8 @@ interface Session {
   signedIn: boolean;
   signIn: (email: string, password: string, create: boolean) => Promise<void>;
   signInWithPasskey: () => Promise<void>;
+  /** The judge demo (ADR 0048): a short-lived account with the synthetic family, no sign-in. */
+  startDemo: () => Promise<void>;
   signOut: () => Promise<void>;
   /** A message for the sign-in screen, such as "your account is closed" (ADR 0032). */
   notice: string | null;
@@ -50,6 +52,11 @@ export function SessionProvider({ baseUrl, namespace, deviceName, children }: { 
     },
     signInWithPasskey: async () => {
       await client.signInWithPasskey();
+      setNotice(null);
+      setSignedIn(true);
+    },
+    startDemo: async () => {
+      await client.startDemo();
       setNotice(null);
       setSignedIn(true);
     },

@@ -9,15 +9,15 @@
 
 | Check | Result on 11 Dec 2026 | How |
 |---|---|---|
-| Backend tests, SQLite | **301 passed, 24 skipped** | `cd backend; pytest -q`. The 24 skipped are the 23 PostgreSQL tests and the real-Kafka test |
-| Backend tests, PostgreSQL 17 | **23 passed** | `tests/test_isolation_pg.py` on a local PostgreSQL 17 (port 55432), as an app role without `BYPASSRLS`, with `SPIDY_REQUIRE_PG_TESTS=1` |
+| Backend tests, SQLite | **308 passed, 25 skipped** (12 Dec 2026) | `cd backend; pytest -q`. The 25 skipped are the 24 PostgreSQL tests and the real-Kafka test |
+| Backend tests, PostgreSQL 17 | **24 passed** (12 Dec 2026) | `tests/test_isolation_pg.py` on a local PostgreSQL 17 (port 55432), as an app role without `BYPASSRLS`, with `SPIDY_REQUIRE_PG_TESTS=1` |
 | Backend test, real Kafka | **1 passed** (11 Dec 2026) | `tests/test_event_bus.py` with `SPIDY_TEST_KAFKA_BOOTSTRAP=localhost:9092`, against the local Kafka 4.4 on D: (ADR 0047). Skipped otherwise, and in CI |
 | Lint | **Passes** | `ruff check app tests scripts alembic` |
 | App type check | **Passes** | `cd app; npx tsc --noEmit` |
 | Traceability | **0 missing** | `python docs/scripts/trace_check.py` |
 | Guardian eval (offline, real code) | **57 / 57** (34 / 54 before the fix) | `python -m scripts.guardian_eval` |
 | Live agent eval (Gemini) | **59 / 60** on run 4, 10 Dec 2026 | `python -m scripts.live_agent_eval` |
-| Web checks | **45 / 45** (`webcheck/`), and passed on every slice that changed the app | `python webcheck/run.py`: headless Chrome against a scratch web export (section 4) |
+| Web checks | **45 / 45** (`webcheck/`), and passed on every slice that changed the app; the judge-demo check `demo` **10 / 10** (12 Dec 2026, ADR 0048) | `python webcheck/run.py`: headless Chrome against a scratch web export (section 4) |
 | Restore drill (local PostgreSQL 17) | **15 / 15** | `cd backend; python -m scripts.restore_drill --out <folder>` (section 5) |
 | Android phone | **Not run in this engineering run** | W42 |
 | CI on GitHub Actions | **Never run** | Nothing has been pushed (W47) |

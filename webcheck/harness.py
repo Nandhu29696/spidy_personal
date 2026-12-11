@@ -209,7 +209,9 @@ class Context:
     def db(self, sql: str, *args) -> list[tuple]:
         con = sqlite3.connect(self.db_path)
         try:
-            return con.execute(sql, args).fetchall()
+            rows = con.execute(sql, args).fetchall()
+            con.commit()  # a check may also change the database (e.g. end a demo, ADR 0048)
+            return rows
         finally:
             con.close()
 

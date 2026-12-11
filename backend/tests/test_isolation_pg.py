@@ -1005,6 +1005,49 @@ async def test_account_purge_under_rls(pg) -> None:
     assert len((await kept.get(kept.h("/documents"))).json()) > 0
 
 
+async def test_demo_accounts_under_rls(pg, monkeypatch) -> None:
+    """ADR 0048: POST /demo/start works under the auth scope; with the worker flag a
+    demo account is visible only once it has ended, and the purge erases it with
+    its household. A running demo and a real account stay."""
+    from app.core.config import get_settings
+    from app.core.time import utcnow
+    from app.db.tenancy import set_context
+    from app.worker.runner import Worker, enqueue
+    from tests.test_demo import _start
+
+    client, app_engine, admin = pg
+    monkeypatch.setattr(get_settings(), "demo_mode", True)
+    ended, running = await _start(client), await _start(client)
+    real = await _owner(client, "demo-real")
+    ended_id, running_id, real_id = await _user_id(ended), await _user_id(running), await _user_id(real)
+
+    async with _as_worker(app_engine) as conn:  # nothing has ended yet
+        visible = {str(u) for u in (await conn.execute(text("SELECT id FROM users"))).scalars()}
+        assert not visible & {ended_id, running_id, real_id}
+    async with admin.connect() as conn:
+        await conn.execute(text("UPDATE users SET demo_expires_at = now() - interval '1 minute' WHERE id = :u"),
+                           {"u": ended_id})
+        await conn.commit()
+    async with _as_worker(app_engine) as conn:
+        visible = {str(u) for u in (await conn.execute(text("SELECT id FROM users"))).scalars()}
+        assert ended_id in visible and not visible & {running_id, real_id}
+        assert (await conn.execute(text("DELETE FROM users WHERE id = :r"), {"r": running_id})).rowcount == 0
+
+    maker = async_sessionmaker(bind=app_engine, expire_on_commit=False, class_=AsyncSession)
+    async with maker() as db:
+        await set_context(db, None, worker=True)
+        await enqueue(db, kind="account_purge", tenant_id=None, payload={}, now=utcnow())
+        await db.commit()
+    result = await Worker(maker, worker_id="demo-purge").run_once()
+    assert result["failed"] == 0 and result["retried"] == 0, result
+    async with admin.connect() as conn:
+        assert (await conn.execute(text("SELECT count(*) FROM users WHERE id = :u"), {"u": ended_id})).scalar() == 0
+        assert (await conn.execute(text("SELECT count(*) FROM family_groups WHERE id = :h"), {"h": ended.hid})).scalar() == 0
+        assert (await conn.execute(text("SELECT count(*) FROM users WHERE id IN (:a, :b)"),
+                                   {"a": running_id, "b": real_id})).scalar() == 2
+    assert len((await running.get(running.h("/documents"))).json()) > 0
+
+
 async def test_data_key_rotation_under_forced_rls(pg, monkeypatch) -> None:
     """ADR 0026. The rotation tool needs the table owner: the app role is refused and
     nothing changes. A non-superuser owner, which FORCE RLS would otherwise blind,
