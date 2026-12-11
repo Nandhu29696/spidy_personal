@@ -4,7 +4,7 @@ variables / a git-ignored .env file — never bundled into a client build."""
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -77,10 +77,15 @@ class Settings(BaseSettings):
     # `local` uses the folder above; `supabase` a private Supabase Storage
     # bucket over REST with the project's service key. Objects are encrypted
     # before upload, so the store holds ciphertext only.
-    object_store: Literal["local", "supabase"] = "local"
-    supabase_url: str | None = None
-    supabase_service_key: str | None = None
-    supabase_bucket: str = "spidy-objects"
+    # Unset: `supabase` when its URL and key are both set, else `local`.
+    # The Supabase names from the project's dashboard work as well as ours.
+    object_store: Literal["local", "supabase"] | None = None
+    supabase_url: str | None = Field(
+        default=None, validation_alias=AliasChoices("SPIDY_SUPABASE_URL", "SUPABASE_URL"))
+    supabase_service_key: str | None = Field(
+        default=None, validation_alias=AliasChoices("SPIDY_SUPABASE_SERVICE_KEY", "SUPABASE_SECRET_KEY"))
+    supabase_bucket: str = Field(
+        default="spidy-objects", validation_alias=AliasChoices("SPIDY_SUPABASE_BUCKET", "SUPABASE_S3_BUCKET_NAME"))
 
     # Comma-separated browser origins allowed to call the API (the Expo web
     # apps when they are not served from this backend), e.g.

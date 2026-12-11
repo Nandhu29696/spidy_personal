@@ -55,7 +55,7 @@ Written after the slices they describe were built, from the ADRs, the slice log,
 | 32 | W72 voice V1: consent, draft voices, a MOCK provider, the WAV analyser, an encrypted store; off by default (ADR 0041, migration 0024) | 7605cee | 273 passed / 21 skipped; PostgreSQL 21 passed | 39/39 (core 11, chat 8, session 9, voice 11) | DIS-19. Also fixed a flaky slice-29 test (it read the adult's id after the join) |
 | 33 | W72 voice V2: takes of the script lines checked at once, their quality reports, the progress meter, deleting a voice with takes at L3; off by default (ADR 0042, migration 0025) | b8b6530 | 276 passed / 21 skipped; PostgreSQL 21 passed | 45/45 (core 11, chat 8, session 9, voice 17) | DIS-20; DIS-19 closed |
 | 34 | W75 Terraform for Render, Neon and Supabase, tested offline with mocked providers, never applied (ADR 0043) | c671ed6 | Terraform validate, test 4/4; no code outside infra/ and CI changed | Not needed (no app change) | DIS-21 |
-| 35 | W76 an object store with a Supabase Storage driver, objects encrypted before upload; tested against a fake of the Storage API, never a real project (ADR 0044) | (this commit) | SQLite 281 passed, 21 skipped; PostgreSQL 21 passed; test_object_store 5 | voice 17/17 | DIS-22 |
+| 35 | W76 an object store with a Supabase Storage driver, objects encrypted before upload; tested against a fake of the Storage API, never a real project (ADR 0044) | 4cbf4be | SQLite 281 passed, 21 skipped; PostgreSQL 21 passed; test_object_store 5 | voice 17/17 | DIS-22 |
 
 ## Local environment notes for resuming
 

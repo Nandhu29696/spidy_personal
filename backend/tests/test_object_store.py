@@ -160,7 +160,8 @@ async def test_the_local_backend(tmp_path) -> None:
 def voice_on_supabase(monkeypatch, fake_supabase):
     settings = get_settings()
     for name, value in (("voice_enabled", True), ("object_store", "supabase"), ("supabase_url", URL),
-                        ("supabase_service_key", KEY), ("voice_store_dir", None)):
+                        ("supabase_service_key", KEY), ("supabase_bucket", "spidy-objects"),
+                        ("voice_store_dir", None)):
         monkeypatch.setattr(settings, name, value)
     return fake_supabase
 
@@ -208,3 +209,22 @@ async def test_a_supabase_outage_changes_nothing(client, db_session, voice_on_su
     assert r.status_code == 503 and r.json()["code"] == "voice_store_unconfigured"
     with pytest.raises(ValueError):
         store_if_configured()
+
+
+def test_the_store_follows_the_supabase_names(monkeypatch) -> None:
+    """The dashboard's names work; Supabase is chosen only with both its URL and its key."""
+    from app.core.config import Settings
+    from app.core.objects import object_store_kind
+
+    for name in ("SPIDY_OBJECT_STORE", "SPIDY_SUPABASE_URL", "SPIDY_SUPABASE_SERVICE_KEY", "SPIDY_SUPABASE_BUCKET",
+                 "SUPABASE_URL", "SUPABASE_SECRET_KEY", "SUPABASE_S3_BUCKET_NAME"):
+        monkeypatch.delenv(name, raising=False)
+    assert object_store_kind(Settings(_env_file=None)) == "local"
+    monkeypatch.setenv("SUPABASE_URL", URL)
+    assert object_store_kind(Settings(_env_file=None)) == "local"  # no key: not half a store
+    monkeypatch.setenv("SUPABASE_SECRET_KEY", KEY)
+    monkeypatch.setenv("SUPABASE_S3_BUCKET_NAME", "my-bucket")
+    s = Settings(_env_file=None)
+    assert (object_store_kind(s), s.supabase_url, s.supabase_bucket) == ("supabase", URL, "my-bucket")
+    monkeypatch.setenv("SPIDY_OBJECT_STORE", "local")  # an explicit choice wins
+    assert object_store_kind(Settings(_env_file=None)) == "local"

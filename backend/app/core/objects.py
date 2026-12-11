@@ -201,10 +201,17 @@ class SupabaseBackend:
         await self.delete(keys)
 
 
+def object_store_kind(settings) -> str:
+    """`SPIDY_OBJECT_STORE` if set; otherwise Supabase when its URL and key are both set, else local."""
+    if settings.object_store:
+        return settings.object_store
+    return "supabase" if settings.supabase_url and settings.supabase_service_key else "local"
+
+
 def object_backend() -> ObjectBackend | None:
     """The configured backend, or None when none is configured (then no object was ever kept)."""
     settings = get_settings()
-    if settings.object_store == "supabase":
+    if object_store_kind(settings) == "supabase":
         return SupabaseBackend(settings.supabase_url or "", settings.supabase_service_key or "",
                                settings.supabase_bucket)
     return LocalBackend(settings.voice_store_dir) if settings.voice_store_dir else None
