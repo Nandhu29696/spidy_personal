@@ -111,6 +111,10 @@
     "notNow": "Not now",
     "forMember": "For {name}",
     "forgetCount": "{n} saved memories",
+    "voiceTakes": {
+      "one": "{name} · 1 kept recording",
+      "other": "{name} · {n} kept recordings"
+    },
     "exportWhat": "Family, documents, tasks, lists, money, memories and consents, as JSON",
     "tool": {
       "task_create": "Add a shared item",
@@ -118,6 +122,7 @@
       "calendar_add": "Add to the family calendar",
       "document_delete": "Delete a document record",
       "memory_forget_all": "Forget everything",
+      "voice_profile_delete": "Delete a personal voice",
       "data_export": "Export your data",
       "reminder_delete": "Delete a reminder",
       "prepare_renewal_pack": "Renewal pack"
@@ -785,9 +790,30 @@
     "create": "Make a draft",
     "created": "Draft voice made.",
     "delete": "Delete",
-    "deleteConfirm": "Delete “{name}”? It has no recordings yet, so nothing else is lost.",
+    "deleteConfirm": "Delete “{name}”? It keeps no recordings, so nothing else is lost.",
+    "deleteConfirmTakes": {
+      "one": "Delete “{name}” and erase its kept recording? You approve this above, on this device.",
+      "other": "Delete “{name}” and erase its {n} kept recordings? You approve this above, on this device."
+    },
+    "approveAbove": "Approve the deletion above to erase the recordings.",
     "deleted": "Voice deleted.",
-    "next": "Recording takes, training and speaking replies come in the next steps.",
+    "next": "Training and speaking replies come in the next steps, with a voice provider.",
+    "progress": "{s} s of {target} s of accepted speech · {c} of {need} kinds of line",
+    "recordTakes": "Record lines",
+    "closeTakes": "Close",
+    "lineOf": "Line {n} of {total} · {category}",
+    "recordLine": "Record this line",
+    "stopAndSend": "Stop and check",
+    "nextLine": "Next line",
+    "takeAccepted": "Kept: {s} s of clear speech.",
+    "takeRejected": "Not kept ({reasons}). Record it again.",
+    "takes": "Takes",
+    "noTakes": "No takes yet. Read the line above aloud.",
+    "noLine": "Free speech",
+    "kept": "Kept, encrypted",
+    "notKept": "Not kept: {reasons}",
+    "deleteTake": "Delete",
+    "readyNote": "Enough speech to train this voice. Training comes with a voice provider, in the next step.",
     "withdraw": "Withdraw consent",
     "withdrawConfirm": "Withdraw your voice consent? Every voice is switched off at once.",
     "withdrawn": "Consent withdrawn. Every voice is off.",
@@ -811,7 +837,22 @@
       "voice_profile_limit": "You can keep up to 2 voices.",
       "unsupported_audio": "That audio could not be read. Record it again.",
       "recording_too_large": "That recording is too long.",
-      "microphone": "The microphone could not be used. Check the browser's permission."
+      "microphone": "The microphone could not be used. Check the browser's permission.",
+      "recording_duplicate": "That take was already sent.",
+      "voice_profile_locked": "This voice takes no more recordings now.",
+      "script_line_unknown": "That line is not in the script."
+    },
+    "category": {
+      "statement": "Statement",
+      "question": "Question",
+      "numbers": "Numbers",
+      "dates": "Dates",
+      "excited": "Excited",
+      "calm": "Calm",
+      "fast": "Fast",
+      "slow": "Slow",
+      "pauses": "Pauses",
+      "names": "Names"
     },
     "reason": {
       "too_quiet": "too quiet",

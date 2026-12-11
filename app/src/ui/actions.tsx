@@ -55,7 +55,7 @@ function Guarantee({ icon, label }: { icon: IconName; label: string }) {
 /** Plain-language lines for the payload of a Phase 2 action (never raw JSON for known tools). */
 function PayloadLines({ action }: { action: PendingAction }) {
   const t = useTheme();
-  const { t: tr, date, docLabel } = useI18n();
+  const { t: tr, tn, date, docLabel } = useI18n();
   const a = action.args;
   const lines: { icon: IconName; text: string }[] = [];
   if (action.tool_id === "task_create") {
@@ -71,6 +71,8 @@ function PayloadLines({ action }: { action: PendingAction }) {
     lines.push({ icon: "delete-outline", text: `${a.member} · ${docLabel(a.doc_type)} · ${date(a.expiry_date)}` });
   } else if (action.tool_id === "memory_forget_all") {
     lines.push({ icon: "psychology", text: tr("approval.forgetCount", { n: a.count ?? 0 }) });
+  } else if (action.tool_id === "voice_profile_delete") {
+    lines.push({ icon: "record-voice-over", text: tn("approval.voiceTakes", a.recordings ?? 0, { name: a.name }) });
   } else if (action.tool_id === "data_export") {
     lines.push({ icon: "download", text: tr("approval.exportWhat") });
   } else {

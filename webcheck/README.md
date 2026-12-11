@@ -33,7 +33,7 @@ The runner:
 | `core` | Sign-up, the demo family, every tab wide and compact, the household in the database |
 | `chat` | The grounding step in English and Arabic; payment and mass-delete requests refused in the request's language (ADR 0037) |
 | `session` | Sign out and Sign out everywhere reach the server: device cut-off, refresh tokens revoked, the notice, signing in again (ADR 0038) |
-| `voice` | Personal voice V1 (ADR 0041): consent with the typed name and a line recorded from Chrome's fake microphone, which plays a generated tone (no voice is recorded); the clip stored encrypted; a draft voice; withdrawal switches it off. The server runs with `SPIDY_VOICE_ENABLED` and a store under `--out`, so `--out` must be outside the repository |
+| `voice` | Personal voice V1 and V2 (ADR 0041, ADR 0042): consent with the typed name and a line recorded from Chrome's fake microphone, which plays a generated tone (no voice is recorded); the clip stored encrypted; a draft voice; a take of a script line checked, counted on the meter and stored encrypted (V2, ADR 0042); deleting the voice through the L3 approval card erases the take; withdrawal switches the voices off. The server runs with `SPIDY_VOICE_ENABLED` and a store under `--out`, so `--out` must be outside the repository |
 
 Every check also fails on any page error (uncaught exception or rejected promise).
 

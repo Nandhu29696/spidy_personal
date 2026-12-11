@@ -15,9 +15,9 @@ FastAPI app. Start with the [root README](../README.md) for how to run it, and [
 | `app/core`, `app/db` | Settings, Problem Details, idempotency, rate limits, outbox, shared state; models, sessions, RLS context, schema names |
 | `app/worker` | Jobs and schedules: the daily expiry scan, the 30-day account purge |
 | `app/ops` | `python -m app.ops.data_key`: back up, check and rotate `SPIDY_DATA_KEY` |
-| `app/voice` | Personal voice V1 (ADR 0041): consent, draft voices, the provider interface with a MOCK provider, the WAV quality analyser, the encrypted voice store. Off unless `SPIDY_VOICE_ENABLED` is set |
+| `app/voice` | Personal voice V1 and V2 (ADR 0041, ADR 0042): consent, voices, takes of the script lines with their quality reports and the progress meter, the provider interface with a MOCK provider, the WAV quality analyser, the encrypted voice store, the L3 `voice_profile_delete` tool. Off unless `SPIDY_VOICE_ENABLED` is set |
 | `app/mcp` | MCP server (propose-only) |
-| `alembic` | Migrations `0001` to `0024`; the container runs `alembic upgrade head` at start |
+| `alembic` | Migrations `0001` to `0025`; the container runs `alembic upgrade head` at start |
 | `tests` | `pytest -q` (in-memory SQLite; the PostgreSQL isolation suite runs when `SPIDY_TEST_PG_ADMIN_URL` and `SPIDY_TEST_PG_APP_URL` are set) |
 | `scripts` | Evals and the restore drill (`restore_drill`, docs/ops/RESTORE_DRILL.md). `guardian_eval` runs offline; `live_agent_eval` and `live_reader_eval` call the real Gemini API (they need `GEMINI_API_KEY`) |
 | `eval_results` | Every eval run, with a README of the human review |

@@ -7,6 +7,7 @@ from app.tools.compliance import (
 from app.tools.datetime_tool import DATETIME_NOW_TOOL
 from app.tools.household import AGENT_TOOLS, APP_ONLY_TOOLS
 from app.tools.reminders import REMINDER_CREATE_TOOL, REMINDER_DELETE_TOOL
+from app.voice.tools import VOICE_PROFILE_DELETE_TOOL
 
 
 def build_default_registry() -> ToolRegistry:
@@ -19,6 +20,8 @@ def build_default_registry() -> ToolRegistry:
         # Phase 2: daily life, finance and memory (model-visible) and the
         # app-only L3 tools behind the vault and privacy screens.
         *AGENT_TOOLS, *APP_ONLY_TOOLS,
+        # Personal voice V2: deleting a voice with recordings (ADR 0042).
+        VOICE_PROFILE_DELETE_TOOL,
     ):
         registry.register(tool)
     return registry

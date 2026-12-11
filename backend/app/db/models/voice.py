@@ -17,7 +17,8 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
-    Boolean, CheckConstraint, DateTime, Float, ForeignKey, Index, LargeBinary, SmallInteger, String, Uuid, func, text,
+    Boolean, CheckConstraint, DateTime, Float, ForeignKey, Index, Integer, LargeBinary, SmallInteger, String,
+    UniqueConstraint, Uuid, func, text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -110,4 +111,56 @@ class VoiceKey(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     dek_wrapped: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
     dek_key_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+RECORDING_STATUSES = ("analysing", "accepted", "rejected", "deleted")
+
+
+class VoiceRecording(Base):
+    """One take of a script line (V2, ADR 0042). The audio is an encrypted object named by
+    `object_key`; only accepted takes are kept, and erasing a take clears the key."""
+    __tablename__ = "voice_recordings"
+    __table_args__ = (
+        CheckConstraint(_in("status", RECORDING_STATUSES), name="ck_voice_recordings__status"),
+        UniqueConstraint("profile_id", "sha256", name="uq_voice_recordings__profile_id_sha256"),
+        Index("ix_voice_recordings__profile_id", "profile_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    profile_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("voice_profiles.id", ondelete="CASCADE"),
+                                                  nullable=False)
+    script_line_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    object_key: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    mime: Mapped[str] = mapped_column(String(40), nullable=False)
+    duration_ms: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    used_for_training: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class VoiceQualityReport(Base):
+    """The analyser's report on one take; `user_id` is there for RLS."""
+    __tablename__ = "voice_quality_reports"
+    __table_args__ = (
+        CheckConstraint(_in("verdict", ("accepted", "rejected")), name="ck_voice_quality_reports__verdict"),
+    )
+
+    recording_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("voice_recordings.id", ondelete="CASCADE"),
+                                                    primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    sample_rate: Mapped[int] = mapped_column(Integer, nullable=False)
+    channels: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    rms_dbfs: Mapped[float] = mapped_column(Float, nullable=False)
+    peak_dbfs: Mapped[float] = mapped_column(Float, nullable=False)
+    clipped_ratio: Mapped[float] = mapped_column(Float, nullable=False)
+    snr_db: Mapped[float] = mapped_column(Float, nullable=False)
+    speech_ratio: Mapped[float] = mapped_column(Float, nullable=False)
+    single_speaker: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    verdict: Mapped[str] = mapped_column(String(16), nullable=False)
+    reasons: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    analyser_version: Mapped[str] = mapped_column(String(16), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)

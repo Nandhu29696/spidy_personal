@@ -58,9 +58,11 @@ PROTECTED = {"family_groups", "family_members", "documents", "tasks", "calendar_
              "usage_records",  # ADR 0030
              "conversations",  # ADR 0034
              "memory_embeddings",  # ADR 0036
-             "voice_consent_records", "voice_profiles", "voice_settings", "voice_keys"}  # ADR 0041
+             "voice_consent_records", "voice_profiles", "voice_settings", "voice_keys",  # ADR 0041
+             "voice_recordings", "voice_quality_reports"}  # ADR 0042
 LATER = ("('conversations', 'memory_embeddings', "  # tables created after 0018
-         "'voice_consent_records', 'voice_profiles', 'voice_settings', 'voice_keys')")
+         "'voice_consent_records', 'voice_profiles', 'voice_settings', 'voice_keys', "
+         "'voice_recordings', 'voice_quality_reports')")
 IDENTITY = {"alembic_version", "roles", "permissions", "role_permissions"}  # outside RLS: global, fixed rows (ADR 0022, 0023)
 # Every household table keys the household as tenant_id since ADR 0019 (documents included).
 HOUSEHOLD_COLUMN = {t: "tenant_id" for t in ("family_members", "documents", "tasks", "calendar_events", "shopping_lists",
@@ -72,7 +74,8 @@ USER_COLUMN = {"reminders": "user_id", "pending_actions": "user_id", "agent_even
                "users": "id", "devices": "user_id", "refresh_tokens": "user_id", "passkeys": "user_id",
                "webauthn_challenges": "user_id", "notification_preferences": "user_id", "usage_records": "user_id",
                "conversations": "user_id", "memory_embeddings": "owner_user_id",
-               **{t: "user_id" for t in ("voice_consent_records", "voice_profiles", "voice_settings", "voice_keys")}}
+               **{t: "user_id" for t in ("voice_consent_records", "voice_profiles", "voice_settings", "voice_keys",
+                                         "voice_recordings", "voice_quality_reports")}}
 
 
 async def _grant_app_role() -> None:
@@ -864,10 +867,11 @@ async def test_notification_preferences_under_rls(pg) -> None:
 
 
 async def test_voice_under_rls(pg, monkeypatch, tmp_path) -> None:
-    """ADR 0041: every voice table is the user's own. Consent, a profile and the voice key are
-    written through the API as the app role; another user reads and writes none of them."""
+    """ADR 0041, ADR 0042: every voice table is the user's own. Consent, a profile, a take with its
+    quality report and the voice key are written through the API as the app role; another user
+    reads and writes none of them. Deleting the voice is an L3 approval that runs as the app role."""
     from app.core.config import get_settings
-    from tests.test_voice import consent_body
+    from tests.test_voice import consent_body, take
 
     settings = get_settings()
     monkeypatch.setattr(settings, "voice_enabled", True)
@@ -879,9 +883,11 @@ async def test_voice_under_rls(pg, monkeypatch, tmp_path) -> None:
     made = await a.send("POST", "/api/v1/me/voice/profiles", {"name": "Synthetic"})
     assert made.status_code == 201, made.text
     profile = made.json()["id"]
+    added = await a.send("POST", f"/api/v1/me/voice/profiles/{profile}/recordings", take("en-sta-01"))
+    assert added.status_code == 201 and added.json()["recording"]["status"] == "accepted", added.text
     # B has given no consent: refused before any lookup, so A's profile is not revealed either way.
     assert (await b.get(f"/api/v1/me/voice/profiles/{profile}")).status_code == 409
-    tables = ("voice_consent_records", "voice_profiles", "voice_keys")
+    tables = ("voice_consent_records", "voice_profiles", "voice_keys", "voice_recordings", "voice_quality_reports")
     async with admin.connect() as conn:
         for table in tables:
             assert (await conn.execute(text(f"SELECT count(*) FROM {table} WHERE user_id = :u"),
@@ -897,6 +903,16 @@ async def test_voice_under_rls(pg, monkeypatch, tmp_path) -> None:
                                     "replay_cache_hours, language_routes) VALUES (:u, true, 1.0, 'balanced', 0, '')"),
                                {"u": a_user})
     assert "row-level security" in str(refused.value).lower()
+    # With consent, B still cannot reach A's takes; A's L3 deletion erases them as the app role.
+    assert (await b.send("POST", "/api/v1/me/voice/consent", consent_body())).status_code == 201
+    assert (await b.get(f"/api/v1/me/voice/profiles/{profile}/recordings")).status_code == 404
+    action = await a.send("DELETE", f"/api/v1/me/voice/profiles/{profile}")
+    assert action.status_code == 202, action.text
+    assert (await a.approve(action.json())).json()["action"]["status"] == "executed"
+    async with admin.connect() as conn:
+        row = (await conn.execute(text("SELECT status, object_key FROM voice_recordings WHERE user_id = :u"),
+                                  {"u": a_user})).one()
+        assert row.status == "deleted" and row.object_key is None
 
 
 async def test_usage_records_under_rls(pg) -> None:

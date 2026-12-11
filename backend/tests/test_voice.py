@@ -1,21 +1,23 @@
-"""Personal voice V1 (ADR 0025, ADR 0041): the analyser, consent, profiles, the store.
+"""Personal voice V1 and V2 (ADR 0025, ADR 0041, ADR 0042): the analyser, consent, profiles,
+the store, takes of the script lines and their quality, the progress meter.
 Synthetic audio and synthetic accounts only: no real voice is used (D-V2)."""
 
 import base64
 import math
 import os
 import random
+import uuid
 
 import pytest
 from sqlalchemy import select
 
 from app.core.config import get_settings
-from app.db.models.voice import VoiceConsentRecord, VoiceKey, VoiceProfile
+from app.db.models.voice import VoiceConsentRecord, VoiceKey, VoiceProfile, VoiceQualityReport, VoiceRecording
 from app.household.service import build_export
 from app.ops.data_key import rotate, verify
 from app.security import fieldcrypt
 from app.security.fieldcrypt import KeyRing, LocalKeyProvider
-from app.voice import audio
+from app.voice import audio, recordings
 from app.voice.audio import analyse, make_wav, read_wav
 from app.voice.consent import STATEMENT
 from app.voice.fake import FakeVoiceProvider
@@ -189,7 +191,7 @@ async def test_profiles_need_consent_and_stay_their_owners(client, voice_on) -> 
     profile = made.json()
     assert profile["state"] == "draft" and profile["languages"] == ["en", "ar"] and profile["provider"] == "fake"
     assert profile["progress"] == {"accepted_seconds": 0, "target_seconds": 180, "categories_covered": 0,
-                                   "categories_total": 10}
+                                   "categories_needed": 8, "categories_total": 10, "accepted_takes": 0, "covered": []}
     assert (await me.send("POST", f"{V}/profiles", {"name": "Second"})).status_code == 201
     third = await me.send("POST", f"{V}/profiles", {"name": "Third"})
     assert third.status_code == 409 and third.json()["code"] == "voice_profile_limit"
@@ -250,3 +252,131 @@ async def test_rotation_rewraps_voice_keys(client, db_session, voice_on, monkeyp
     db_session.info.pop("voice.deks", None)
     assert read_wav(await LocalEncryptedStore(voice_on).get(db_session, user_id, object_key))
     assert (await rotate(_factory(db_session), KeyRing(b), apply=True)).voice_rewrapped == 0
+
+
+# --------------------------------------------------------------------------- V2: takes (ADR 0042)
+
+def take(line_id: str | None, seconds: float = 3.0, hz: int = 220, rate: int = 16_000, **over) -> dict:
+    body = {"mime_type": "audio/wav", "base64": wav_b64(tone_with_pauses(seconds, rate=rate, hz=hz), rate),
+            "script_line_id": line_id}
+    body.update(over)
+    return body
+
+
+async def _consented_profile(me, name: str = "My voice") -> tuple[str, list[dict]]:
+    assert (await me.send("POST", f"{V}/consent", consent_body())).status_code == 201
+    profile = (await me.send("POST", f"{V}/profiles", {"name": name})).json()
+    return profile["id"], (await me.get(f"{V}/script")).json()["lines"]
+
+
+async def test_takes_are_analysed_kept_encrypted_and_counted(client, db_session, voice_on, monkeypatch) -> None:
+    monkeypatch.setattr(recordings, "TARGET_SECONDS", 20)  # 8 short takes instead of 3 minutes
+    me = await _owner(client, "voice-takes@example.com")
+    other = await _owner(client, "voice-takes2@example.com")
+    pid, lines = await _consented_profile(me)
+    first = {}
+    for line in lines:  # the first line of each category
+        first.setdefault(line["category"], line)
+    path = f"{V}/profiles/{pid}/recordings"
+
+    r = await me.send("POST", path, take(first["statement"]["id"]))
+    assert r.status_code == 201, r.text
+    got = r.json()
+    assert got["recording"]["status"] == "accepted" and got["recording"]["kept"]
+    assert got["recording"]["category"] == "statement" and got["recording"]["quality"]["verdict"] == "accepted"
+    assert got["profile"]["state"] == "collecting"
+    assert got["profile"]["progress"]["accepted_seconds"] == 3.0 and got["profile"]["progress"]["covered"] == ["statement"]
+
+    # The audio is kept encrypted, bound to its name, and opens to the bytes sent.
+    row = await db_session.get(VoiceRecording, uuid.UUID(got["recording"]["id"]))
+    user_id, object_key, sent = row.user_id, row.object_key, base64.b64decode(take(first["statement"]["id"])["base64"])
+    stored = (voice_on / object_key).read_bytes()
+    assert b"RIFF" not in stored and await LocalEncryptedStore(voice_on).get(db_session, user_id, object_key) == sent
+
+    async def refused(body, status, code):
+        out = await me.send("POST", path, body)
+        assert out.status_code == status and out.json()["code"] == code, out.text
+
+    await refused(take(first["statement"]["id"]), 409, "recording_duplicate")  # the same bytes again
+    await refused(take("en-xyz-99"), 422, "script_line_unknown")
+    await refused(take(None, base64=base64.b64encode(b"y" * 64).decode()), 415, "unsupported_audio")
+
+    # A rejected take keeps its row and report, never its audio.
+    silent = {"mime_type": "audio/wav", "base64": wav_b64([0] * 16_000 * 3, 16_000), "script_line_id": None}
+    bad = await me.send("POST", path, silent)
+    assert bad.status_code == 201 and bad.json()["recording"]["status"] == "rejected"
+    assert not bad.json()["recording"]["kept"] and "too_quiet" in bad.json()["recording"]["quality"]["reasons"]
+    assert bad.json()["profile"]["progress"]["accepted_takes"] == 1
+
+    # Seven more categories, 3 s each: 24 s over 8 categories meets the (lowered) targets.
+    hz = 240
+    for category in ("question", "numbers", "dates", "excited", "calm", "fast", "slow"):
+        hz += 20
+        last = await me.send("POST", path, take(first[category]["id"], hz=hz))
+        assert last.status_code == 201, last.text
+    profile = last.json()["profile"]
+    assert profile["state"] == "ready_to_train" and profile["progress"]["categories_covered"] == 8
+    listed = (await me.get(path)).json()
+    assert len(listed) == 9 and [t["status"] for t in listed].count("rejected") == 1
+
+    # Another account sees none of it.
+    assert (await other.send("POST", f"{V}/consent", consent_body())).status_code == 201
+    assert (await other.get(path)).status_code == 404
+    assert (await other.send("POST", path, take(first["calm"]["id"], hz=999))).status_code == 404
+    assert (await other.send("DELETE", f"{path}/{listed[0]['id']}")).status_code == 404
+
+    # Deleting one take removes its audio and row at once and the profile goes back to collecting.
+    gone = await me.send("DELETE", f"{path}/{listed[0]['id']}")
+    assert gone.status_code == 204
+    assert not (voice_on / object_key).exists()
+    assert await db_session.get(VoiceQualityReport, uuid.UUID(listed[0]["id"])) is None
+    assert (await me.get(f"{V}/profiles/{pid}")).json()["state"] == "collecting"
+
+    # Training and later states are locked against new takes.
+    prof = await db_session.get(VoiceProfile, uuid.UUID(pid))
+    prof.state = "training"
+    await db_session.commit()
+    locked = await me.send("POST", path, take(first["names"]["id"], hz=880))
+    assert locked.status_code == 409 and locked.json()["code"] == "voice_profile_locked"
+
+
+async def test_deleting_a_voice_with_takes_is_an_l3_approval(client, db_session, voice_on) -> None:
+    me = await _owner(client, "voice-del@example.com")
+    pid, lines = await _consented_profile(me)
+    assert (await me.send("POST", f"{V}/profiles/{pid}/recordings", take(lines[0]["id"]))).status_code == 201
+    proposal = await me.send("DELETE", f"{V}/profiles/{pid}")
+    assert proposal.status_code == 202, proposal.text
+    action = proposal.json()
+    assert action["tool_id"] == "voice_profile_delete" and action["level"] == 3
+    assert action["args"]["recordings"] == 1 and "cannot be recovered" in action["spoken_summary"]
+    assert (await me.get(f"{V}/profiles/{pid}")).json()["state"] == "collecting"  # nothing happened yet
+    key = (await db_session.scalars(select(VoiceRecording))).one().object_key
+    assert (voice_on / key).exists()
+
+    done = await me.approve(action)
+    assert done.json()["action"]["status"] == "executed", done.text
+    assert (await me.get(f"{V}/profiles/{pid}")).status_code == 404
+    assert not (voice_on / key).exists()
+    db_session.expire_all()
+    row = (await db_session.scalars(select(VoiceRecording))).one()
+    assert row.status == "deleted" and row.object_key is None and row.deleted_at is not None  # metadata stays
+
+
+async def test_withdrawal_erases_every_take(client, db_session, voice_on) -> None:
+    me = await _owner(client, "voice-wd2@example.com")
+    pid, lines = await _consented_profile(me)
+    assert (await me.send("POST", f"{V}/profiles/{pid}/recordings", take(lines[0]["id"]))).status_code == 201
+    assert (await me.send("POST", f"{V}/profiles/{pid}/recordings", take(lines[1]["id"], hz=330))).status_code == 201
+    keys = [r.object_key for r in (await db_session.scalars(select(VoiceRecording))).all()]
+    out = await me.send("DELETE", f"{V}/consent/voice_clone")
+    assert out.status_code == 200 and out.json()["recordings_erased"] == 2
+    assert not any((voice_on / k).exists() for k in keys)
+    db_session.expire_all()
+    rows = (await db_session.scalars(select(VoiceRecording))).all()
+    assert {r.status for r in rows} == {"deleted"} and all(r.object_key is None for r in rows)
+    data = (await build_export(db_session, rows[0].user_id))["voice"]
+    assert len(data["recordings"]) == 2 and not any(r["audio_kept"] for r in data["recordings"])
+    assert {r["verdict"] for r in data["recordings"]} == {"accepted"}
+    # An inactive voice with erased takes deletes at once: nothing is left to lose.
+    gone = await me.send("DELETE", f"{V}/profiles/{pid}")
+    assert gone.status_code == 200 and gone.json()["state"] == "deleted"

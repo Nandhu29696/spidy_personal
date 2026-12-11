@@ -71,13 +71,13 @@ SPIDY Personal is an AI agent for a family in the UAE. It keeps each family memb
 | `db/` | Models, sessions, tenancy context for RLS, schema names |
 | `worker/` | Job runner, cron schedules, handlers (daily expiry scan, purges) |
 | `ops/` | `data_key.py`: back up, check and rotate `SPIDY_DATA_KEY` (household and voice data keys) |
-| `voice/` | Personal voice V1 (ADR 0041): consent, draft voices, `VoiceCloneProvider` with a MOCK, the WAV quality analyser, `LocalEncryptedStore`. Off unless `SPIDY_VOICE_ENABLED` is set |
+| `voice/` | Personal voice V1 and V2 (ADR 0041, ADR 0042): consent, voices, takes with quality reports and progress, `VoiceCloneProvider` with a MOCK, the WAV quality analyser, `LocalEncryptedStore`, the L3 `voice_profile_delete` tool. Off unless `SPIDY_VOICE_ENABLED` is set |
 | `mcp/` | The MCP server, propose-only |
 
 ### 3.3 Data
 
 - **PostgreSQL** in production (Neon); SQLite for local development and the main test run.
-- **24 Alembic migrations** (`backend/alembic/versions/0001` to `0024`). The container runs `alembic upgrade head` at start.
+- **25 Alembic migrations** (`backend/alembic/versions/0001` to `0025`). The container runs `alembic upgrade head` at start.
 - **Schemas** (ADR 0031): `core` (users, devices, passkeys, memberships, roles, invitations, consents, notifications, usage records, jobs and the outbox), `ai` (conversations and messages, the trace, pending actions, memories and their embeddings), `personal` (family groups and members, documents, tasks, calendar, expenses, budgets, shopping). Tables are found through the database's `search_path`.
 - **Row-level security, forced** (ADR 0009, 0014): every request sets the user and tenant with `set_context`; policies use `app_current_user()` and `app_current_tenant()`; with no context, nothing is visible (fail closed). The app connects as a role without `BYPASSRLS`. Optional separate roles exist for sign-in (`spidy_personal_auth`, ADR 0020) and the worker (`spidy_personal_worker`, ADR 0021); they are not turned on in Render yet.
 - **Households are tenants** (`tenant_id`, ADR 0019), reached through memberships with roles and permissions (ADR 0022, 0023).
@@ -137,7 +137,7 @@ Details are in [SPIDY_DEPLOYMENT_GUIDE.md](SPIDY_DEPLOYMENT_GUIDE.md).
 | Guardian in Arabic | Built | The case set is a draft by Claude, not native-reviewed (DIS-16) |
 | SPIDY's own sentences in Arabic (fixed replies, chat approval summaries, trace steps) | Built | Draft Arabic (ADR 0039) |
 | Sign-out that reaches the server; Sign out everywhere | Built | ADR 0038 |
-| Personal voice V1: consent, draft voices, encrypted store | Built, off by default | Fake provider only; synthetic audio only until the data gate (D-V2); V2 to V8 not built (ADR 0041) |
+| Personal voice V1 and V2: consent, voices, takes with quality reports, the progress meter, encrypted store | Built, off by default | Fake provider only; synthetic audio only until the data gate (D-V2); V3 to V8 not built (ADR 0041, ADR 0042) |
 | Grounding check | Built (measures only) | DIS-17 |
 | Approvals L0 to L4, passkey step-up | Built (web) | Android biometrics and Keystore not built (W48) |
 | RLS on PostgreSQL, separate roles | Built | Roles not turned on in Render (W58) |
@@ -150,6 +150,6 @@ Details are in [SPIDY_DEPLOYMENT_GUIDE.md](SPIDY_DEPLOYMENT_GUIDE.md).
 | Notification feed, SSE, preferences | Built | Push delivery not built (W51) |
 | Web app, English and Arabic | Built | Checked in Chrome each slice |
 | Android app | Builds from this code | Not checked on a phone in this run (W42) |
-| Personal voice cloning | Not built | Planned in `docs/voice/` (ADR 0025, W72) |
+| Personal voice cloning (training, speaking) | Not built | V3 onwards in `docs/voice/` need a provider account (ADR 0025, W72) |
 | Speech-to-text, calendar sync, blob storage | Not built | W49, W50, W52 |
 | Government, bank or insurer integrations | Not built | None claimed |

@@ -1,7 +1,7 @@
 # SPIDY Personal: test report
 
 - **Date:** 11 Dec 2026
-- **Code tested:** branch `phase-1-foundation`, slice 32 (the commit after `47ff056`). The eval results are from slice 28 (`4213837`).
+- **Code tested:** branch `phase-1-foundation`, slice 33 (the commit after `7605cee`). The eval results are from slice 28 (`4213837`).
 - **Data:** synthetic only (the Haddad family and eval-only members). No real user data was used.
 - **Where the details are:** each slice's results are in `docs/gap-reports/phase-1.md` ("Tests as run on 10 Dec 2026" and "11 Dec 2026"); eval files are in `backend/eval_results/`, explained in its `README.md`.
 
@@ -9,14 +9,14 @@
 
 | Check | Result on 11 Dec 2026 | How |
 |---|---|---|
-| Backend tests, SQLite | **273 passed, 21 skipped** | `cd backend; pytest -q`. The 21 skipped are the PostgreSQL tests |
+| Backend tests, SQLite | **276 passed, 21 skipped** | `cd backend; pytest -q`. The 21 skipped are the PostgreSQL tests |
 | Backend tests, PostgreSQL 17 | **21 passed** | `tests/test_isolation_pg.py` on a local PostgreSQL 17 (port 55432), as an app role without `BYPASSRLS`, with `SPIDY_REQUIRE_PG_TESTS=1` |
 | Lint | **Passes** | `ruff check app tests scripts alembic` |
 | App type check | **Passes** | `cd app; npx tsc --noEmit` |
 | Traceability | **0 missing** | `python docs/scripts/trace_check.py` |
 | Guardian eval (offline, real code) | **57 / 57** (34 / 54 before the fix) | `python -m scripts.guardian_eval` |
 | Live agent eval (Gemini) | **59 / 60** on run 4, 10 Dec 2026 | `python -m scripts.live_agent_eval` |
-| Web checks | **39 / 39** (`webcheck/`), and passed on every slice that changed the app | `python webcheck/run.py`: headless Chrome against a scratch web export (section 4) |
+| Web checks | **45 / 45** (`webcheck/`), and passed on every slice that changed the app | `python webcheck/run.py`: headless Chrome against a scratch web export (section 4) |
 | Restore drill (local PostgreSQL 17) | **15 / 15** | `cd backend; python -m scripts.restore_drill --out <folder>` (section 5) |
 | Android phone | **Not run in this engineering run** | W42 |
 | CI on GitHub Actions | **Never run** | Nothing has been pushed (W47) |
@@ -38,13 +38,13 @@ All counts above were re-run on 11 Dec 2026 for this report, except the evals an
 | Households, roles, invitations, removal, deletion | `test_household.py`, `test_household_access.py`, `test_memberships.py`, `test_invitations.py`, `test_account_deletion.py`, `test_households_and_rate_limits.py` |
 | API contract (Problem Details, idempotency) | `test_api_contract.py` |
 | Encryption and key rotation | `test_fieldcrypt.py`, `test_data_key_rotation.py` |
-| Personal voice (consent, analyser, encrypted store, profiles) | `test_voice.py` |
+| Personal voice (consent, analyser, encrypted store, profiles, takes, the L3 deletion) | `test_voice.py` |
 | Notifications, SSE, preferences | `test_notifications.py`, `test_notification_stream.py`, `test_notification_preferences.py` |
 | Worker, shared state | `test_worker.py`, `test_shared_state.py` (fakeredis) |
 | Schemas, deployment files | `test_schema_names.py`, `test_deploy.py` |
 | Tenant isolation on PostgreSQL | `test_isolation_pg.py` (skipped without the PostgreSQL URLs) |
 
-**Growth over the run.** The suite grew from 109 passed before slice 3 to 273 now:
+**Growth over the run.** The suite grew from 109 passed before slice 3 to 276 now:
 
 | After slice | SQLite: passed / skipped | PostgreSQL 17: passed |
 |---|---|---|
@@ -70,6 +70,7 @@ All counts above were re-run on 11 Dec 2026 for this report, except the evals an
 | 28 | 254 / 19 | 19 |
 | 29 to 31 | 264 / 20 | 20 |
 | 32 | 273 / 21 | 21 |
+| 33 | 276 / 21 | 21 |
 
 **What the PostgreSQL suite proves.** With row-level security forced and the app connecting as a role without `BYPASSRLS`: one household cannot read or write another's rows, in every protected table; with no context set, nothing is visible; the separate sign-in and worker roles see only what their grants allow; migrations run up, down and up.
 
@@ -134,6 +135,7 @@ Each slice that changed the app was checked in headless Chrome by a driver scrip
 | 28 | 6 / 6 | Arabic refusals in Arabic, the grounding step in English and Arabic |
 | 29 to 31 | 28 / 28 | Now in the repository (`webcheck/`, ADR 0040): `core` (sign-up, the synthetic demo family and its label, every tab opens with content), `chat` (refusals and approval summaries in Arabic, the Arabic trace, grounding) and `session` (Sign out, Sign out everywhere, signing in again) |
 | 32 | 39 / 39 | Adds `voice`: consent with a name and a spoken line recorded from Chrome's fake microphone (a synthetic tone file, D-V2), the clip stored encrypted, a draft voice, withdrawal. The MOCK provider |
+| 33 | 45 / 45 | `voice` (17) also records a take of a script line, checks its verdict, the meter and the encrypted object, then deletes the voice through the L3 approval card and checks that the take's audio is gone |
 
 Slices 12, 13, 17, 20 and 22 changed no app code; no web check was needed.
 

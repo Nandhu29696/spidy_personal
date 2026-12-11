@@ -7,9 +7,9 @@ This is the running state of the engineering run. It is updated after each slice
 | | |
 |---|---|
 | Date | 11 Dec 2026 |
-| Branch | `phase-1-foundation`, through slice 32. Nothing is pushed |
+| Branch | `phase-1-foundation`, through slice 33. Nothing is pushed |
 | Stage | Engineering execution: Priority 1, 2 and 3 done where they need no outside step; final documents updated for slices 29 to 31 |
-| Next slice | 33: personal voice V2 (W72): recordings of the script lines, their quality reports, the progress meter. V3 onwards needs a provider account. Everything else waits on you (blockers) |
+| Next slice | None that needs no outside step. Voice V3 onwards needs a provider account (W72); everything else waits on you (blockers) |
 | Waiting on you | Back up the Render `SPIDY_DATA_KEY` (runbook section 1); the items in `SPIDY_BLOCKERS_AND_PENDING_ITEMS.md` |
 
 ## Done in this run
@@ -52,7 +52,8 @@ Written after the slices they describe were built, from the ADRs, the slice log,
 | 29 | W63: sign-out ends sessions and open streams; Sign out everywhere (ADR 0038, migration 0023) | 2aab805 | 264 passed / 20 skipped; PostgreSQL 20 passed | session 9/9 | DIS-18: `POST /auth/logout`. Phone check pending (W42) |
 | 30 | W64: SPIDY's own sentences in Arabic (ADR 0039) | 4b1909f | as above | chat 8/8 | Draft Arabic, not native-reviewed (W53) |
 | 31 | W62 web checks in `webcheck/` (ADR 0040); W65 README audit; W37 pitch numbers sheet; W39 restore drill | 47ff056 | as above | 28/28 (core, chat, session) | Restore drill 15/15 on the local PostgreSQL. W37 waits on the deck; W39's Neon restore, billing and beta need you |
-| 32 | W72 voice V1: consent, draft voices, a MOCK provider, the WAV analyser, an encrypted store; off by default (ADR 0041, migration 0024) | (this commit) | 273 passed / 21 skipped; PostgreSQL 21 passed | 39/39 (core 11, chat 8, session 9, voice 11) | DIS-19. Also fixed a flaky slice-29 test (it read the adult's id after the join) |
+| 32 | W72 voice V1: consent, draft voices, a MOCK provider, the WAV analyser, an encrypted store; off by default (ADR 0041, migration 0024) | 7605cee | 273 passed / 21 skipped; PostgreSQL 21 passed | 39/39 (core 11, chat 8, session 9, voice 11) | DIS-19. Also fixed a flaky slice-29 test (it read the adult's id after the join) |
+| 33 | W72 voice V2: takes of the script lines checked at once, their quality reports, the progress meter, deleting a voice with takes at L3; off by default (ADR 0042, migration 0025) | (this commit) | 276 passed / 21 skipped; PostgreSQL 21 passed | 45/45 (core 11, chat 8, session 9, voice 17) | DIS-20; DIS-19 closed |
 
 ## Local environment notes for resuming
 

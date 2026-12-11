@@ -657,7 +657,7 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut }: {
           <Empty icon="family-restroom" text={tr("family.empty")} />
           <JoinHousehold client={client} />
           <NotificationSettings client={client} />
-          <PersonalVoice client={client} />
+          <PersonalVoice client={client} desk={desk} />
           {settings}
           <Passkeys client={client} />
           <DeleteAccount client={client} desk={desk} />
@@ -668,7 +668,7 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut }: {
             <YourHouseholds client={client} desk={desk} />
             {members}
             <NotificationSettings client={client} />
-          <PersonalVoice client={client} />
+            <PersonalVoice client={client} desk={desk} />
             {settings}
             <Passkeys client={client} />
           </View>
@@ -689,7 +689,7 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut }: {
           <Privacy client={client} hid={hid} desk={desk} />
           <AiUsage client={client} changes={desk.changes} />
           <NotificationSettings client={client} />
-          <PersonalVoice client={client} />
+          <PersonalVoice client={client} desk={desk} />
           {settings}
           <Passkeys client={client} />
           <DeleteAccount client={client} desk={desk} />

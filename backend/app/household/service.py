@@ -449,18 +449,26 @@ async def build_export(db: AsyncSession, user_id: uuid.UUID) -> dict:
 
 
 async def _voice_export(db: AsyncSession, user_id: uuid.UUID) -> dict:
-    """Voice consent records and profiles (ADR 0041). The audio itself stays encrypted in the voice store."""
-    from app.db.models.voice import VoiceConsentRecord, VoiceProfile
+    """Voice consent records, profiles and the metadata of their takes with each quality verdict
+    (ADR 0041, ADR 0042). The audio itself stays encrypted in the voice store."""
+    from app.db.models.voice import VoiceConsentRecord, VoiceProfile, VoiceQualityReport, VoiceRecording
 
     consents = (await db.scalars(select(VoiceConsentRecord).where(VoiceConsentRecord.user_id == user_id)
                                  .order_by(VoiceConsentRecord.created_at))).all()
     profiles = (await db.scalars(select(VoiceProfile).where(VoiceProfile.user_id == user_id)
                                  .order_by(VoiceProfile.created_at))).all()
+    takes = (await db.execute(
+        select(VoiceRecording, VoiceQualityReport.verdict, VoiceQualityReport.reasons)
+        .outerjoin(VoiceQualityReport, VoiceQualityReport.recording_id == VoiceRecording.id)
+        .where(VoiceRecording.user_id == user_id).order_by(VoiceRecording.created_at))).all()
     return {
         "consents": [{**_row(c, ["purpose", "granted", "statement_version", "statement_sha256", "typed_name",
                                  "created_at"]), "spoken_clip_kept": c.spoken_object_key is not None} for c in consents],
         "profiles": [_row(p, ["id", "name", "state", "languages", "provider", "tier", "created_at", "deleted_at"])
                      for p in profiles],
+        "recordings": [{**_row(r, ["profile_id", "script_line_id", "duration_ms", "status", "created_at", "deleted_at"]),
+                        "verdict": verdict, "reasons": [x for x in (reasons or "").split(",") if x],
+                        "audio_kept": r.object_key is not None} for r, verdict, reasons in takes],
     }
 
 

@@ -45,6 +45,8 @@ V1 and V2 need none of these decisions: they use a fake provider and synthetic a
 
 ### V2: Recordings and the quality analyser
 
+**Built on 11 Dec 2026 (slice 33, ADR 0042).** It differs from this plan where ADR 0042 says: a take is analysed while the request waits and answered 201, not by a job (DIS-20); only accepted takes keep audio; deleting a voice that keeps takes is the L3 proposal `voice_profile_delete`. The thresholds are still checked only on synthetic signals.
+
 - **Objectives:**
   - upload, encrypted storage and the quality report;
   - the guided script;

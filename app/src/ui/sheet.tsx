@@ -20,7 +20,7 @@ type Phase = "review" | "busy" | "stepUp" | "done" | "declined" | "failed";
 /** Who an action affects, in words, or null when the payload does not say. */
 function whoOf(action: PendingAction, tr: (k: string, v?: Record<string, string | number>) => string): string | null {
   const a = action.args ?? {};
-  if (["data_export", "account_delete"].includes(action.tool_id)) return tr("sheet.whoYou");
+  if (["data_export", "account_delete", "voice_profile_delete"].includes(action.tool_id)) return tr("sheet.whoYou");
   if (action.tool_id === "memory_forget_all") return tr("sheet.whoHousehold");
   if (action.tool_id === "household_invite") return tr("sheet.whoInvited");
   if (typeof a.who === "string" && a.who) return a.who;

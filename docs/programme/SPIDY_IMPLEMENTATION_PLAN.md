@@ -54,7 +54,7 @@ W25 is marked Completed in the updated tracker (code done). Turning it on in Ren
 ### Voice (after the decisions)
 
 As in `docs/voice/VOICE_AI_IMPLEMENTATION_ROADMAP.md`:
-- **V1 and V2:** these need no decision and use synthetic audio. **V1 done 11 Dec 2026 (slice 32, ADR 0041)**, off by default.
+- **V1 and V2:** these need no decision and use synthetic audio. **V1 done 11 Dec 2026 (slice 32, ADR 0041); V2 done 11 Dec 2026 (slice 33, ADR 0042)**, off by default.
 - **V3 onwards:** these wait on D-V1 (provider) and a provider account.
 - **Real voices:** any real voice waits on D-V2 and the data gate.
 
