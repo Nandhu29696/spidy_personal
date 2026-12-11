@@ -26,7 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.compliance.guard import check_request
 from app.compliance.service import Trace, payload_hash, uae_today
 from app.core.time import is_past, utcnow
-from app.agent import conversations
+from app.agent import arabic, conversations
 from app.agent.grounding import check as check_grounding
 from app.agent.recall import recall
 from app.db.models.compliance import Conversation, ConversationMessage
@@ -194,7 +194,8 @@ def _brief(data: dict) -> dict:
 
 
 async def create_proposal(
-    spec, tool_id: str, raw_args: dict, context: ToolContext, db: AsyncSession, trace: Trace, level: int | None = None
+    spec, tool_id: str, raw_args: dict, context: ToolContext, db: AsyncSession, trace: Trace, level: int | None = None,
+    lang: str = "en",
 ):
     """Level 2+: never execute. Build the exact payload (via the tool's
     `prepare`), bind it to its hash and create (or reuse) a PendingAction.
@@ -209,6 +210,8 @@ async def create_proposal(
         args, summary = proposal.args, proposal.summary
     if summary is None:
         summary = await _confirmation_summary(tool_id, args, db)
+    if lang == "ar":  # a request in Arabic gets the approval summary in Arabic (W64)
+        summary = await arabic.proposal_summary(tool_id, args, db) or summary
 
     digest = payload_hash(tool_id, args) if spec.prepare is not None else None
     pending = await _existing_pending(db, context.user_id, digest) if digest else None
@@ -265,6 +268,7 @@ async def run_agent_turn(
             conversation_id=conversation.id,
         )
 
+    lang = arabic.language_of(user_text)
     decision = check_request(user_text)
     if decision.blocked:
         trace.add("guardian", "refused", f"Blocked: {decision.category}", {"category": decision.category})
@@ -292,7 +296,7 @@ async def run_agent_turn(
         except Exception as exc:  # noqa: BLE001 — any provider failure degrades the same way
             trace.add("spidy", "model_error", "The reasoning model was unavailable",
                       {"error": type(exc).__name__, "message": str(getattr(exc, "detail", "") or exc)[:200]})
-            result = finish("I couldn't reach my reasoning model just now. Nothing was changed; please try again.")
+            result = finish(arabic.fixed("model_error", lang))
             await db.commit()
             return result
         think_ms = int((time.perf_counter() - started) * 1000)
@@ -301,7 +305,7 @@ async def run_agent_turn(
             trace.add("spidy", "thought", "Composed the answer", {"usage": response.usage}, duration_ms=think_ms)
             if response.text:
                 _check_grounding(trace, response.text, history, memories)
-            result = finish(response.text or "I don't have a response for that.")
+            result = finish(response.text or arabic.fixed("no_response", lang))
             await db.commit()
             return result
 
@@ -327,7 +331,8 @@ async def run_agent_turn(
             if level >= 2:
                 # L2 (one-tap confirm) and L3+ (approval) both become a
                 # PendingAction; nothing runs until a device-signed authorize.
-                pending, summary, error = await create_proposal(spec, call.name, call.args, context, db, trace, level)
+                pending, summary, error = await create_proposal(spec, call.name, call.args, context, db, trace, level,
+                                                                lang)
                 if error is not None:
                     history.append(ConversationTurn(role="tool", tool_name=call.name, tool_response=error))
                     continue
@@ -348,6 +353,6 @@ async def run_agent_turn(
             history.append(ConversationTurn(role="tool", tool_name=call.name, tool_response=tool_result.data))
             await db.commit()
 
-    result = finish("I'm having trouble finishing that -- could you rephrase?")
+    result = finish(arabic.fixed("rephrase", lang))
     await db.commit()
     return result
