@@ -2,7 +2,7 @@
 
 - **Date:** 11 Dec 2026
 - **For:** whoever deploys and runs SPIDY Personal on Render and Neon.
-- **Code:** branch `phase-1-foundation`, commit `4213837`. **This branch has not been pushed or deployed.** Nothing in this guide has been carried out on the live Render service or the live Neon database during this engineering run; the steps come from the code, `render.yaml`, the `Dockerfile` and the ADRs.
+- **Code:** branch `phase-1-foundation`, through slice 31. **This branch has not been pushed or deployed.** Nothing in this guide has been carried out on the live Render service or the live Neon database during this engineering run; the steps come from the code, `render.yaml`, the `Dockerfile` and the ADRs.
 - **Data rule:** the user decided on 10 Dec 2026 to stay on Render and Neon. The blueprint's gate "before any real user data" (§25.5) therefore stays open: **synthetic data only**, including any voice recordings.
 
 ## 1. What gets deployed
@@ -64,7 +64,7 @@ Secrets are never written in `render.yaml` or the repository. Render asks for th
 1. **Neon:** create a project and a database for SPIDY Personal; copy its connection string, changing the scheme to `postgresql+asyncpg://`.
 2. **Render:** choose **New > Blueprint** and point it at the repository and branch. `render.yaml` defines the service.
 3. Enter the `sync: false` values (section 2.1). `SPIDY_WEBAUTHN_RP_ID` and `SPIDY_WEBAUTHN_ORIGINS` need the service's host name, which Render shows after the service is created; set them, then redeploy.
-4. **Deploy** by hand (`autoDeploy` is off). Watch the log for the Alembic steps, ending at revision `0022`.
+4. **Deploy** by hand (`autoDeploy` is off). Watch the log for the Alembic steps, ending at revision `0023`.
 5. **Check:** `GET /health` returns OK; `GET /readyz` checks the database and shared state; the web app opens at `/`.
 6. **Back up `SPIDY_DATA_KEY`** (section 5) before any data is entered.
 
@@ -72,13 +72,14 @@ Secrets are never written in `render.yaml` or the repository. Render asks for th
 
 ### 4.1 Migrations
 
-The next deploy of this branch applies every migration the Neon database does not have yet, up to `0022`, at container start. Points to know:
+The next deploy of this branch applies every migration the Neon database does not have yet, up to `0023`, at container start. Points to know:
 
 - **0010** renames the household tables and keys to `tenant_id` (ADR 0019).
 - **0017** adds the AI usage ledger; the monthly allowance needs it (ADR 0030).
 - **0018** moves the tables into the `core`, `ai` and `personal` schemas and sets the database's `search_path` (ADR 0031). This needs the connecting role to own the database. After a restore by any means other than a Neon branch or `pg_dump --create`, run as the owner: `ALTER DATABASE <db> SET search_path TO public, core, ai, personal`.
 - **0021** puts each user's earlier chat turns into one conversation (ADR 0034).
 - **0022** adds `ai.memory_embeddings`, with RLS (ADR 0036). It does not need pgvector.
+- **0023** adds the sign-out cut-offs, `users.sessions_revoked_at` and `devices.signed_out_at` (ADR 0038). Access tokens issued before the deploy keep working until they expire.
 - Migrations 0011 and 0012 try to create the sign-in and worker roles. If the Neon owner lacks `CREATEROLE`, they log a NOTICE and carry on; the service works without the roles.
 
 Before deploying a branch with new migrations, take a Neon branch (a copy) of the database, so that a bad migration can be rolled back by switching to it.

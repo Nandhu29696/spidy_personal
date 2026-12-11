@@ -2,7 +2,7 @@
 
 - **Date:** 11 Dec 2026
 - **What this is:** an index of the architecture decision records (ADRs) in `docs/decisions/`, and of the places where the code knowingly differs from the blueprint (the DIS rows of [TRACEABILITY.md](TRACEABILITY.md)). Each ADR holds the context, the options weighed, the decision and its consequences; this page only points to them.
-- **Status counts:** 37 ADRs: 35 Accepted, 2 Proposed (0001 and 0005, waiting for the user).
+- **Status counts:** 40 ADRs: 38 Accepted, 2 Proposed (0001 and 0005, waiting for the user).
 
 ## Architecture decision records
 
@@ -45,10 +45,13 @@
 | [0035](docs/decisions/0035-skeletons-offline-banner-approval-sheet.md) | Skeletons, the offline banner and the full-screen ApprovalSheet | Accepted | W35, slice 26 |
 | [0036](docs/decisions/0036-memory-recall-and-embeddings.md) | Memory recall by keyword and vector ranking; stored embeddings | Accepted, **partly done** (no pgvector, no real embeddings call) | W34, slice 27 |
 | [0037](docs/decisions/0037-evals-guardian-arabic-grounding.md) | The Guardian in Arabic and its eval; a grounding check on replies; the reader eval on all 8 types | Accepted, **partly done** (no live runs, no native review) | W36, slice 28 |
+| [0038](docs/decisions/0038-sign-out-ends-sessions-and-streams.md) | Signing out ends sessions and open notification streams: sign-out cut-offs, `POST /auth/logout`, Sign out everywhere in the app | Accepted | W63, slice 29 |
+| [0039](docs/decisions/0039-spidy-sentences-in-arabic.md) | SPIDY's own sentences (fixed replies, chat approval summaries, trace steps) in the request's language | Accepted (draft Arabic) | W64, slice 30 |
+| [0040](docs/decisions/0040-web-checks-in-the-repository.md) | The web checks live in `webcheck/` and run in CI | Accepted | W62, slice 31 |
 
 ## Where the code differs from the blueprint
 
-These are the DIS rows of TRACEABILITY.md. "Open" means the difference stands and has a stated reason or a decision waiting.
+These are the DIS rows of TRACEABILITY.md (18 on 11 Dec 2026). "Open" means the difference stands and has a stated reason or a decision waiting.
 
 | Id | Blueprint says | The code | State |
 |---|---|---|---|
@@ -69,6 +72,7 @@ These are the DIS rows of TRACEABILITY.md. "Open" means the difference stands an
 | DIS-15 | pgvector and PostgreSQL full-text search | JSON vectors and keyword ranking in code, merged by reciprocal rank | Open until pgvector is available (W34) |
 | DIS-16 | Arabic eval set by native speakers | A draft written by Claude, labelled as such | Open until native review (W53); cannot gate an Arabic release |
 | DIS-17 | Automated grounding check on replies | It measures and records; it does not block | Open until a live run gives a false-positive rate |
+| DIS-18 | Sign-out clears tokens on the device | `POST /auth/logout` also tells the server, which refuses that device's tokens (ADR 0038) | Open: add the route to blueprint §14.10 |
 
 ## Assumptions in the code
 

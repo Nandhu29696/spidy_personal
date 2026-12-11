@@ -2,7 +2,7 @@
 
 ## Engineering build of 11 Dec 2026
 
-- **Branch and commit:** `phase-1-foundation`, `4213837`.
+- **Branch:** `phase-1-foundation`, through slice 31.
 - **Status: not released.** This build is not pushed, not deployed and not published to any app store. It runs on synthetic data only: the "before any real user data" gate is open, because hosting stays on Render and Neon by the user's decision of 10 Dec 2026.
 - **Compared with:** the Phase 0 competition build on `phase-0-competition`, which is frozen until 3 Jan 2027.
 - **Evidence:** [SPIDY_TEST_REPORT.md](SPIDY_TEST_REPORT.md). Design: [SPIDY_ARCHITECTURE.md](SPIDY_ARCHITECTURE.md). Decisions: [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md).
@@ -24,6 +24,7 @@
 **Signing in and approving**
 - Passkeys on the web for sign-in and for the most sensitive approvals (L4) (ADR 0016, 0017).
 - A full-screen approval sheet that shows what will happen before you approve (ADR 0035).
+- **Sign out** now tells the server, so that device's session ends at once; **Sign out everywhere** on More ends every session and live feed (ADR 0038).
 
 **Chat and memory**
 - Chats are kept: start a new one, see the list, open an old one or delete it (ADR 0034).
@@ -33,7 +34,7 @@
 **Arabic**
 - The app is in English and Arabic, with right-to-left layout.
 - Requests to pay, submit an application or delete everything are refused in Arabic as well as English, and the refusal comes in the language of the request (ADR 0037).
-- SPIDY replies in the language you write in.
+- SPIDY replies in the language you write in. Its own sentences follow too: the approval summary of what it proposes in chat, its fallback replies, and the steps shown under each answer (ADR 0039).
 - The Arabic wording has not yet been reviewed by native speakers.
 
 **Notifications**
@@ -53,12 +54,14 @@
 - **Background work:** jobs, schedules, a transactional outbox and a worker, with a daily expiry scan (ADR 0012).
 - **Shared state:** nonces, rate limits and the live-feed signal can live in Redis; `/readyz` reports readiness (ADR 0029).
 - **Model Gateway:** every model and embeddings call is metered, with cost logged and a monthly allowance per household (ADR 0030).
-- **Database layout:** tables in the `core`, `ai` and `personal` schemas (ADR 0031). Migrations go up to `0022`.
-- **CI:** a GitHub Actions workflow with lint, tests on SQLite and PostgreSQL, dependency and secret scans (ADR 0013). It has not run yet.
+- **Database layout:** tables in the `core`, `ai` and `personal` schemas (ADR 0031). Migrations go up to `0023`.
+- **Sessions:** sign-out cut-offs per account and per device; every request and every open notification stream checks them (ADR 0038, migration 0023).
+- **CI:** a GitHub Actions workflow with lint, tests on SQLite and PostgreSQL, browser checks (`webcheck/`, ADR 0040), dependency and secret scans (ADR 0013). It has not run yet.
+- **Restore drill:** `python -m scripts.restore_drill` dumps and restores a synthetic database on a local PostgreSQL and checks the copy (`docs/ops/RESTORE_DRILL.md`).
 
 ## Upgrade notes
 
-- At start, the container applies every migration the database does not have yet, up to `0022`. Which revision the live Neon database is at has not been checked. Read [SPIDY_DEPLOYMENT_GUIDE.md](SPIDY_DEPLOYMENT_GUIDE.md) section 4 first, and take a Neon branch before deploying.
+- At start, the container applies every migration the database does not have yet, up to `0023`. Which revision the live Neon database is at has not been checked. Read [SPIDY_DEPLOYMENT_GUIDE.md](SPIDY_DEPLOYMENT_GUIDE.md) section 4 first, and take a Neon branch before deploying.
 - New settings to add in Render before deploying: `SPIDY_DATA_KEY` (and back it up), `SPIDY_WORKER_MODE=inline`, `SPIDY_WEBAUTHN_RP_ID`, `SPIDY_WEBAUTHN_ORIGINS`.
 - Local development databases: run `alembic upgrade head` from `backend/`.
 

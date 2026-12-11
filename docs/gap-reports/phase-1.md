@@ -2,8 +2,8 @@
 
 - **Date:** 11 Dec 2026
 - **Branch:** `phase-1-foundation`, branched from `phase-2-personal-mvp` (Phase 2 ran first, ADR 0007). Nothing has been pushed.
-- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI), ADR 0014 (identity-table RLS) ADR 0015 (the notification feed in the app) ADR 0016 (passkeys and L4 step-up), ADR 0017 (passkeys in the app, export at L4), ADR 0018 (the live notification feed over SSE) ADR 0019 (family tables and `tenant_id`), ADR 0020 (the separate sign-in role), ADR 0021 (the separate worker role), ADR 0022 (household roles and memberships), ADR 0023 (role permissions), ADR 0024 (household invitations), ADR 0026 (`SPIDY_DATA_KEY` backup and rotation), ADR 0027 (notification preferences and quiet hours) ADR 0028 (the app's `Idempotency-Key`, household paths and RateLimit headers) ADR 0029 (shared state in Redis) ADR 0030 (Model Gateway metering and the monthly AI allowance), ADR 0031 (the `core`, `ai` and `personal` schemas), ADR 0032 (member removal and account deletion), ADR 0033 (the household switcher, role changes and the acceptance notice), ADR 0034 (stored conversations), ADR 0035 (skeletons, the offline banner and the approval sheet), ADR 0036 (memory recall and embeddings) and ADR 0037 (the Guardian in Arabic, the grounding check and the eval sets). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
-- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16); 8, passkeys and L4 step-up, server side; 9, passkeys in the web app and data export at L4; 10, the live notification feed over SSE; 11, the family tables and `tenant_id` (DIS-01); 12, the separate sign-in role `spidy_personal_auth`; 13, the separate worker role `spidy_personal_worker`; 14, household roles and memberships; 15, role permissions on the household routes; 16, household invitations at L4; 17, `SPIDY_DATA_KEY` backup and rotation (tracker W29); 18, notification preferences and quiet hours (W30); 19, the app sends `Idempotency-Key` and uses the household paths, with RateLimit headers and the per-device write limit (W28); 20, shared state in Redis: nonces, rate limits and the live-feed signal (W27); 21, Model Gateway metering, cost logging and a monthly AI allowance (W26); 22, the tables moved into the `core`, `ai` and `personal` schemas (W24); 23, removing a member and deleting an account, both at L4 (W31); 24, opening a joined household, role changes at L4 and the owner told when an invitation is accepted (W32: W70, roles.manage, W71); 25, stored conversations: chat threads, memory per chat, list, open and delete (W33); 26, skeletons, the offline banner and the approval sheet (W35); 27, memory recall by keywords and vectors, with stored embeddings (W34, partly: no pgvector, no real embeddings call); 28, the Guardian in Arabic with its eval, a grounding check on replies, Arabic agent scenarios and the reader eval on all 8 types (W36, partly: no live runs, no native review).
+- **Scope decisions:** ADR 0009 (Phase 1 in slices), ADR 0010 (encryption, key on Render), ADR 0011 (API contract), ADR 0012 (jobs, outbox, worker), ADR 0013 (CI), ADR 0014 (identity-table RLS) ADR 0015 (the notification feed in the app) ADR 0016 (passkeys and L4 step-up), ADR 0017 (passkeys in the app, export at L4), ADR 0018 (the live notification feed over SSE) ADR 0019 (family tables and `tenant_id`), ADR 0020 (the separate sign-in role), ADR 0021 (the separate worker role), ADR 0022 (household roles and memberships), ADR 0023 (role permissions), ADR 0024 (household invitations), ADR 0026 (`SPIDY_DATA_KEY` backup and rotation), ADR 0027 (notification preferences and quiet hours) ADR 0028 (the app's `Idempotency-Key`, household paths and RateLimit headers) ADR 0029 (shared state in Redis) ADR 0030 (Model Gateway metering and the monthly AI allowance), ADR 0031 (the `core`, `ai` and `personal` schemas), ADR 0032 (member removal and account deletion), ADR 0033 (the household switcher, role changes and the acceptance notice), ADR 0034 (stored conversations), ADR 0035 (skeletons, the offline banner and the approval sheet), ADR 0036 (memory recall and embeddings) ADR 0037 (the Guardian in Arabic, the grounding check and the eval sets), ADR 0038 (sign-out ends sessions and streams), ADR 0039 (SPIDY's sentences in Arabic) and ADR 0040 (web checks in the repository). On 10 Dec 2026 the user decided to **stay on Render and Neon**.
+- **Slices done:** 1, tenant isolation on PostgreSQL; 2, DC2 envelope encryption; 3, Problem Details errors, `Idempotency-Key` and household-scoped aliases; 4, jobs, schedules, outbox, worker and the daily expiry scan; 5, CI on GitHub Actions with dependency and secret scans; 6, RLS on the identity tables; 7, the notification feed in the app (Screen 16); 8, passkeys and L4 step-up, server side; 9, passkeys in the web app and data export at L4; 10, the live notification feed over SSE; 11, the family tables and `tenant_id` (DIS-01); 12, the separate sign-in role `spidy_personal_auth`; 13, the separate worker role `spidy_personal_worker`; 14, household roles and memberships; 15, role permissions on the household routes; 16, household invitations at L4; 17, `SPIDY_DATA_KEY` backup and rotation (tracker W29); 18, notification preferences and quiet hours (W30); 19, the app sends `Idempotency-Key` and uses the household paths, with RateLimit headers and the per-device write limit (W28); 20, shared state in Redis: nonces, rate limits and the live-feed signal (W27); 21, Model Gateway metering, cost logging and a monthly AI allowance (W26); 22, the tables moved into the `core`, `ai` and `personal` schemas (W24); 23, removing a member and deleting an account, both at L4 (W31); 24, opening a joined household, role changes at L4 and the owner told when an invitation is accepted (W32: W70, roles.manage, W71); 25, stored conversations: chat threads, memory per chat, list, open and delete (W33); 26, skeletons, the offline banner and the approval sheet (W35); 27, memory recall by keywords and vectors, with stored embeddings (W34, partly: no pgvector, no real embeddings call); 28, the Guardian in Arabic with its eval, a grounding check on replies, Arabic agent scenarios and the reader eval on all 8 types (W36, partly: no live runs, no native review); 29, sign-out that ends sessions and open streams, and Sign out everywhere (W63); 30, SPIDY's own sentences in Arabic (W64); 31, web checks in the repository, the README audit, the pitch numbers sheet and a restore drill (W62, W65, W37 partly, W39 partly).
 - **Verdict:** Phase 1 is **not finished**. The phase gate ("Before any real user data", §25.5) needs:
 
 | Gate item | State |
@@ -17,7 +17,7 @@
 Command: `python docs/scripts/trace_check.py`
 
 ```
-By status: Done 15, In progress 203, Built 63, Not started 71, Deferred 38, N/A 235
+By status: Done 15, In progress 204, Built 63, Not started 70, Deferred 38, N/A 235
 Missing: 0
 No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is justified.
 ```
@@ -85,6 +85,31 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 
   Each checks the household first. The old paths stay, and the app still uses them.
 - **App:** the client's `SpidyError` now keeps `code` and `trace_id`. It sends no keys yet.
+
+## What slice 31 changed
+
+- **Tracker W62, ADR 0040:** the web checks are in the repository, in `webcheck/`: a harness over the Chrome DevTools protocol, a backend launcher with a MOCK chat model, a runner (export to a scratch folder, new SQLite database, port 8002, one Chrome profile per check, results and screenshots, exit 1 on failure), and three checks: `core`, `chat` and `session`. Every check also fails on a page error. A CI job `webcheck` runs them; it has not run yet, because nothing is pushed. The earlier slice drivers are not ported.
+- **Tracker W65:** READMEs audited.
+  - The root README said "60 tests", port 8000 and "Render asks for two values". It now points to the final documents, uses port 8001 like the app and `runapp.txt`, and sends deployment to the guide. `app/.env.example` uses 8001.
+  - `backend/README.md` lists every package, migrations to 0023, and drops "no Redis fan-out", which ADR 0029 made untrue.
+  - `backend/eval_results/README.md`: "Not covered yet" now says what has code and what has no live run. One figure was wrong: run 3's refusals took 9 to 11 ms in the results file, not 9 to 16 ms. It is corrected, with a note.
+- **Tracker W37 (PP-6):** `competition/PERSONAL_PITCH_NUMBERS.md` lists every number the Personal pitch may use, each read from its results file, and the mentor-brief numbers that are Business runs and must not be used for Personal. The deck and demo script are not written yet, so the check of the pitch itself stays open.
+- **Tracker W39, part:** a backup and restore drill, `backend/scripts/restore_drill.py`, on the local PostgreSQL 17. It dumps a synthetic database with `pg_dump -Fc`, restores it, and checks the revision, row counts, RLS, policies, grants, `search_path`, every encrypted field with the right key and none with a wrong one, and sign-in on the copy. 15/15 on 11 Dec 2026 (`docs/ops/RESTORE_DRILL.md`). Neon's own restore, billing and the paid beta still need the user.
+
+## What slice 30 changed
+
+- **Tracker W64, ADR 0039:** SPIDY's own sentences follow the request's language.
+  - The fixed replies (model unavailable, no answer, too many rounds) are in English or Arabic.
+  - The approval summary of a chat proposal (`task_create`, `shopping_add`, `calendar_add`, `prepare_renewal_pack`, `reminder_delete`) is written in Arabic for an Arabic request, in the reply and on the approval card.
+  - Draft Arabic, not native-reviewed (W53). App-only proposals keep the English summary; their card titles are already in the app's language.
+
+## What slice 29 changed
+
+- **Tracker W63, ADR 0038:** signing out ends sessions and open notification streams.
+  - Migration `0023`: `users.sessions_revoked_at` and `devices.signed_out_at`. An access token issued before either cut-off is refused on every request; `iat` is now sub-second.
+  - `POST /auth/logout` signs out on the token's device (DIS-18); `POST /auth/logout-all` also sets the account's cut-off; revoking a device ends its tokens.
+  - The notification stream checks the session and household access on every look and ends with `signed_out`, `device_revoked`, `account_closed`, `access_removed` or `token_expired`. Sign-outs and revocations wake it at once.
+  - App: Sign out calls `POST /auth/logout` first, and More has **Sign out everywhere**, which returns to sign-in with a notice (English and Arabic).
 
 ## What slice 28 changed
 
@@ -536,6 +561,15 @@ No gaps: every blueprint item has a row, and every Done/Deferred/N-A row is just
 
 ## Tests as run on 11 Dec 2026
 
+- **After slices 29 to 31:**
+  - **Backend (SQLite):** 264 passed, 20 skipped. New tests:
+    - `test_session_end.py` (5): Sign out on one device; Sign out everywhere; device revocation; an open stream ends at token expiry; a removed member's stream ends;
+    - `test_arabic_replies.py` (5): the fixed replies and the chat approval summaries in Arabic for an Arabic request, in English for an English one.
+  - **PostgreSQL 17:** 20 passed (new: `test_session_end_under_rls`). Migration `0023` up, down and up with `alembic check` clean, on SQLite and on the local PostgreSQL.
+  - **App:** `npx tsc --noEmit` passes; en and ar keys match.
+  - **Lint:** `ruff check app tests scripts alembic` and `ruff check webcheck` pass.
+  - **Web checks, 11 Dec 2026** (`python webcheck/run.py`, Chrome, synthetic data, MOCK model): 28/28 with a fresh export (core 11, chat 8 with the Arabic-trace check, session 9; then the chat check alone again, 8/8).
+  - **Restore drill** (local PostgreSQL 17): 14/15 on the first run (the RLS step wrongly expected RLS on the global role catalog), 15/15 after the script was corrected. `docs/ops/RESTORE_DRILL.md`.
 - **After slice 28:**
   - **Backend (SQLite):** 254 passed, 19 skipped. New tests:
     - `test_guardian_eval.py` (3): every case passes; Arabic requests are refused in Arabic and English ones in English; diacritics no longer hide a request, but hamza still counts;

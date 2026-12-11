@@ -7,9 +7,9 @@ This is the running state of the engineering run. It is updated after each slice
 | | |
 |---|---|
 | Date | 11 Dec 2026 |
-| Branch | `phase-1-foundation`; the final documents follow slice 28 (W36). Nothing is pushed |
-| Stage | Engineering execution: Priority 1 and 2 done (W34 and W36 partly); final documents written |
-| Next slice | None left in this run. Priority 1 and 2 are through (W34 and W36 partly; see the blockers), and the final documents are written. What is left waits on you (below and in the blockers) |
+| Branch | `phase-1-foundation`, through slice 31. Nothing is pushed |
+| Stage | Engineering execution: Priority 1, 2 and 3 done where they need no outside step; final documents updated for slices 29 to 31 |
+| Next slice | 32: personal voice V1 (W72): consent, draft profiles, the provider interface with a fake provider, encrypted voice store. V2 (recordings and the quality analyser) after it. Everything else waits on you (blockers) |
 | Waiting on you | Back up the Render `SPIDY_DATA_KEY` (runbook section 1); the items in `SPIDY_BLOCKERS_AND_PENDING_ITEMS.md` |
 
 ## Done in this run
@@ -23,7 +23,7 @@ This is the running state of the engineering run. It is updated after each slice
 | Tracker | `SPIDY_PERSONAL_PROJECT_TRACKER_UPDATED.xlsx` in the repo root. Untracked, like the original; the original is unchanged |
 | Voice decisions | D-V1, D-V2 and D-V3 approved by the user on 10 Dec 2026 (ADR 0025) |
 
-## Final documents (written 11 Dec 2026)
+## Final documents (written 11 Dec 2026, commit 2e07947)
 
 Written after the slices they describe were built, from the ADRs, the slice log, the gap report and test runs repeated on 11 Dec 2026, all in the repo root:
 - `SPIDY_ARCHITECTURE.md`: the architecture as built, with a built, partly built and not built table
@@ -49,6 +49,9 @@ Written after the slices they describe were built, from the ADRs, the slice log,
 | 26 | W35: skeletons, the offline banner and the full-screen ApprovalSheet (ADR 0035) | b69c319 | No backend change: 234 passed / 18 skipped; PostgreSQL 18 passed | 20/20 | App only. Offline copy differs from the spec (no device cache); inline approval cards stay on Home and Chat |
 | 27 | W34, partly: memory recall by keywords and vectors, stored embeddings (ADR 0036) | f35519e | 245 passed / 19 skipped; PostgreSQL 19 passed | 10/10 | MOCK chat model and MOCK embeddings. DIS-15: vectors as JSON, ranked in code, no pgvector. The Azure client has not run against Azure. Chat list times now UAE time |
 | 28 | W36, partly: the Guardian in Arabic and its eval, a grounding check, Arabic scenarios, the reader eval on all 8 types (ADR 0037) | 4213837 | 254 passed / 19 skipped; PostgreSQL 19 passed | 6/6 | Guardian eval 34/54 before, 57/57 after (offline, real code). DIS-16: the Arabic sets are a draft by Claude. DIS-17: grounding measures, does not block. Live runs not made |
+| 29 | W63: sign-out ends sessions and open streams; Sign out everywhere (ADR 0038, migration 0023) | (this commit series) | 264 passed / 20 skipped; PostgreSQL 20 passed | session 9/9 | DIS-18: `POST /auth/logout`. Phone check pending (W42) |
+| 30 | W64: SPIDY's own sentences in Arabic (ADR 0039) | (this commit series) | as above | chat 8/8 | Draft Arabic, not native-reviewed (W53) |
+| 31 | W62 web checks in `webcheck/` (ADR 0040); W65 README audit; W37 pitch numbers sheet; W39 restore drill | (this commit series) | as above | 28/28 (core, chat, session) | Restore drill 15/15 on the local PostgreSQL. W37 waits on the deck; W39's Neon restore, billing and beta need you |
 
 ## Local environment notes for resuming
 

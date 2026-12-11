@@ -43,12 +43,13 @@ W25 is marked Completed in the updated tracker (code done). Turning it on in Ren
 
 | Order | Item | Outline |
 |---|---|---|
-| 13 | **W63** | Close open SSE streams on sign-out and device revocation |
-| 14 | **W62** | Move the headless-Chrome web checks into `app/e2e/` and run them in CI |
-| 15 | **W65** | README audit |
-| 16 | **W64** | Agent replies in Arabic when the UI is Arabic |
+| 13 | **W63**: **done, slice 29 (ADR 0038)** | Close open SSE streams on sign-out and device revocation. **Done 11 Dec 2026 (slice 29, ADR 0038):** session cut-offs per account and per device (migration 0023) checked on every request; `POST /auth/logout`; the stream ends on sign-out, revocation, closure, removal or token expiry; Sign out everywhere on More |
+| 14 | **W62**: **done, slice 31 (ADR 0040)** | Move the headless-Chrome web checks into the repository and run them in CI. **Done 11 Dec 2026 (slice 31, ADR 0040):** in `webcheck/` rather than `app/e2e/`, because they drive the backend too; three checks (core, chat, session), 28/28; a CI job that has not run, because nothing is pushed |
+| 15 | **W65**: **done, slice 31** | README audit. **Done 11 Dec 2026:** the root, backend and eval-results READMEs and `app/.env.example` corrected |
+| 16 | **W64**: **done, slice 30 (ADR 0039)** | Agent replies in Arabic when the UI is Arabic. **Done 11 Dec 2026 (slice 30, ADR 0039):** fixed replies, chat approval summaries and the trace steps follow the request's language. Draft Arabic, not native-reviewed (W53) |
 | 17 | **W61** | Android live feed: native SSE. Needs the phone (W42) to verify |
-| 18 | **W37, W38** | Pitch numbers checked against results files; DIS-04. These touch the competition branch: only after the 15 Dec submission or with the user's word |
+| 18 | **W37** partly, **W38** open | Pitch numbers checked against results files; DIS-04. These touch the competition branch: only after the 15 Dec submission or with the user's word. **Done 11 Dec 2026 (slice 31):** `competition/PERSONAL_PITCH_NUMBERS.md` on this branch, the competition branch untouched. **Open:** checking the deck itself once it is written; W38's decision |
+| 19 | **W39**, part | **Done 11 Dec 2026 (slice 31):** a restore drill on the local PostgreSQL, 15/15 (`docs/ops/RESTORE_DRILL.md`). **Open:** Neon's restore, billing, the paid beta |
 
 ### Voice (after the decisions)
 

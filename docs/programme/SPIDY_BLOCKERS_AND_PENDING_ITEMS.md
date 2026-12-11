@@ -37,4 +37,6 @@
 | W34 on Neon | Whether pgvector is enabled | Check in the Neon console; until then vectors are JSON compared in code (DIS-15) |
 | W36 live runs | Using the Gemini key for eval runs | Run only when you say so. Ready: `python -m scripts.live_reader_eval --repeats 3` (10 specimens, all 8 types) and `python -m scripts.live_agent_eval --set all --repeats 3 --pause 6` (20 family + 10 Arabic draft scenarios, grounding totals) |
 | W36 Arabic set | Native speakers to write or review the Arabic scenarios and Guardian cases (DIS-16) | Until then the set is a draft and cannot gate an Arabic release |
-| W37, W38 | Changes near the competition branch | Wait until after 15 Dec 2026 |
+| W37, rest | The deck and demo script, then a check of every number in them against `competition/PERSONAL_PITCH_NUMBERS.md` | The sheet is done (11 Dec 2026, on `phase-1-foundation`); the competition branch is untouched |
+| W38 | Your decision on DIS-04, near the competition branch | Wait until after 15 Dec 2026, or your word |
+| W39, rest | Neon's own restore (point in time or a branch) on your Neon account; production environment, billing, paid beta | The local restore drill passes 15/15 (`docs/ops/RESTORE_DRILL.md`) |

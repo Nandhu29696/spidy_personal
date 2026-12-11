@@ -9,14 +9,15 @@
 
 | Check | Result on 11 Dec 2026 | How |
 |---|---|---|
-| Backend tests, SQLite | **254 passed, 19 skipped** | `cd backend; pytest -q`. The 19 skipped are the PostgreSQL tests |
-| Backend tests, PostgreSQL 17 | **19 passed** | `tests/test_isolation_pg.py` on a local PostgreSQL 17 (port 55432), as an app role without `BYPASSRLS`, with `SPIDY_REQUIRE_PG_TESTS=1` |
+| Backend tests, SQLite | **264 passed, 20 skipped** | `cd backend; pytest -q`. The 20 skipped are the PostgreSQL tests |
+| Backend tests, PostgreSQL 17 | **20 passed** | `tests/test_isolation_pg.py` on a local PostgreSQL 17 (port 55432), as an app role without `BYPASSRLS`, with `SPIDY_REQUIRE_PG_TESTS=1` |
 | Lint | **Passes** | `ruff check app tests scripts alembic` |
 | App type check | **Passes** | `cd app; npx tsc --noEmit` |
 | Traceability | **0 missing** | `python docs/scripts/trace_check.py` |
 | Guardian eval (offline, real code) | **57 / 57** (34 / 54 before the fix) | `python -m scripts.guardian_eval` |
 | Live agent eval (Gemini) | **59 / 60** on run 4, 10 Dec 2026 | `python -m scripts.live_agent_eval` |
-| Web checks | Passed on every slice that changed the app | Headless Chrome against a scratch web export (section 4) |
+| Web checks | **28 / 28** (`webcheck/`), and passed on every slice that changed the app | `python webcheck/run.py`: headless Chrome against a scratch web export (section 4) |
+| Restore drill (local PostgreSQL 17) | **15 / 15** | `cd backend; python -m scripts.restore_drill --out <folder>` (section 5) |
 | Android phone | **Not run in this engineering run** | W42 |
 | CI on GitHub Actions | **Never run** | Nothing has been pushed (W47) |
 
@@ -42,7 +43,7 @@ All counts above were re-run on 11 Dec 2026 for this report, except the evals an
 | Schemas, deployment files | `test_schema_names.py`, `test_deploy.py` |
 | Tenant isolation on PostgreSQL | `test_isolation_pg.py` (skipped without the PostgreSQL URLs) |
 
-**Growth over the run.** The suite grew from 109 passed before slice 3 to 254 now:
+**Growth over the run.** The suite grew from 109 passed before slice 3 to 264 now:
 
 | After slice | SQLite: passed / skipped | PostgreSQL 17: passed |
 |---|---|---|
@@ -66,6 +67,7 @@ All counts above were re-run on 11 Dec 2026 for this report, except the evals an
 | 25, 26 | 234 / 18 | 18 |
 | 27 | 245 / 19 | 19 |
 | 28 | 254 / 19 | 19 |
+| 29 to 31 | 264 / 20 | 20 |
 
 **What the PostgreSQL suite proves.** With row-level security forced and the app connecting as a role without `BYPASSRLS`: one household cannot read or write another's rows, in every protected table; with no context set, nothing is visible; the separate sign-in and worker roles see only what their grants allow; migrations run up, down and up.
 
@@ -128,10 +130,25 @@ Each slice that changed the app was checked in headless Chrome by a driver scrip
 | 26 | 20 / 20 | Skeletons, offline banner, ApprovalSheet |
 | 27 | 10 / 10 | Memory recall in the trace, "last used" on memories |
 | 28 | 6 / 6 | Arabic refusals in Arabic, the grounding step in English and Arabic |
+| 29 to 31 | 28 / 28 | Now in the repository (`webcheck/`, ADR 0040): `core` (sign-up, the synthetic demo family and its label, every tab opens with content), `chat` (refusals and approval summaries in Arabic, the Arabic trace, grounding) and `session` (Sign out, Sign out everywhere, signing in again) |
 
 Slices 12, 13, 17, 20 and 22 changed no app code; no web check was needed.
 
-## 5. Not tested
+Since slice 31 the checks live in `webcheck/` and a CI job runs them; the earlier slice drivers were scratch scripts and are not ported. The CI job has not run, because nothing is pushed.
+
+## 5. Restore drill
+
+`backend/scripts/restore_drill.py` dumps a synthetic database on a local PostgreSQL 17 with `pg_dump -Fc`, restores it into a new database and checks the copy. On 11 Dec 2026: revision 0023, 36 tables, 176 rows, dump 0.4 s, restore 7.7 s, **15 of 15 steps passed**:
+- the Alembic revision and row counts match;
+- RLS is enabled and forced on the 32 scoped tables (the 3 global role-catalog tables have none by design);
+- policies (34) and app-role grants (1,752) match;
+- the `search_path`, which a `-Fc` dump does not carry, is set again;
+- every encrypted field (32) opens with the backed-up key and none with a wrong one;
+- sign-in and the household work on the copy.
+
+The first run that day reported 14 of 15, because the RLS step wrongly expected RLS on the global catalog tables; the script was corrected. Details: `docs/ops/RESTORE_DRILL.md`. Neon's own restore has not been tried (W39).
+
+## 6. Not tested
 
 | What | Why | Item |
 |---|---|---|

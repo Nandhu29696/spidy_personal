@@ -1,8 +1,8 @@
 # SPIDY Personal: architecture as built
 
 - **Date:** 11 Dec 2026
-- **Branch:** `phase-1-foundation` at commit `4213837` (slice 28). Nothing is pushed or deployed from this branch.
-- **Scope:** what is in the code today, after Phase 2 (personal MVP) and slices 1 to 28 of Phases 1 and 2. The Phase 0 competition design stays in [ARCHITECTURE.md](ARCHITECTURE.md) and on the `phase-0-competition` branch.
+- **Branch:** `phase-1-foundation`, through slice 31. Nothing is pushed or deployed from this branch.
+- **Scope:** what is in the code today, after Phase 2 (personal MVP) and slices 1 to 31 of Phases 1 and 2. The Phase 0 competition design stays in [ARCHITECTURE.md](ARCHITECTURE.md) and on the `phase-0-competition` branch.
 - **Sources:** the ADRs in `docs/decisions/` (indexed in [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md)), [TRACEABILITY.md](TRACEABILITY.md) and `docs/gap-reports/phase-1.md`.
 
 Status words: **Built** means it is in the code and covered by tests. **Partly built** means part of it is built and the rest is listed. **Not built** means only planned.
@@ -58,8 +58,8 @@ SPIDY Personal is an AI agent for a family in the UAE. It keeps each family memb
 | Package | What it holds |
 |---|---|
 | `api/v1.py` | The `/api/v1` router: auth, passkeys, devices, agent, conversations, actions, compliance, household, aliases, invitations, notifications, notification preferences |
-| `auth/` | Password sign-in (Argon2id), JWT access and refresh tokens, Google OAuth (optional), passkeys, device-key checks |
-| `agent/` | The agent loop (`service.py`), stored conversations, memory recall (`recall.py`), the grounding check (`grounding.py`) |
+| `auth/` | Password sign-in (Argon2id), JWT access and refresh tokens, sign-out cut-offs checked on every request (ADR 0038), Google OAuth (optional), passkeys, device-key checks |
+| `agent/` | The agent loop (`service.py`), stored conversations, memory recall (`recall.py`), the grounding check (`grounding.py`), SPIDY's own sentences in Arabic (`arabic.py`, ADR 0039) |
 | `compliance/` | The Guardian (`guard.py`), the household planner and rules, the document reader, `.ics` calendar files |
 | `tools/` | The 23 tools, each with a risk level and an agent (section 4) |
 | `actions/` | Pending actions: approve, reject, run once |
@@ -76,7 +76,7 @@ SPIDY Personal is an AI agent for a family in the UAE. It keeps each family memb
 ### 3.3 Data
 
 - **PostgreSQL** in production (Neon); SQLite for local development and the main test run.
-- **22 Alembic migrations** (`backend/alembic/versions/0001` to `0022`). The container runs `alembic upgrade head` at start.
+- **23 Alembic migrations** (`backend/alembic/versions/0001` to `0023`). The container runs `alembic upgrade head` at start.
 - **Schemas** (ADR 0031): `core` (users, devices, passkeys, memberships, roles, invitations, consents, notifications, usage records, jobs and the outbox), `ai` (conversations and messages, the trace, pending actions, memories and their embeddings), `personal` (family groups and members, documents, tasks, calendar, expenses, budgets, shopping). Tables are found through the database's `search_path`.
 - **Row-level security, forced** (ADR 0009, 0014): every request sets the user and tenant with `set_context`; policies use `app_current_user()` and `app_current_tenant()`; with no context, nothing is visible (fail closed). The app connects as a role without `BYPASSRLS`. Optional separate roles exist for sign-in (`spidy_personal_auth`, ADR 0020) and the worker (`spidy_personal_worker`, ADR 0021); they are not turned on in Render yet.
 - **Households are tenants** (`tenant_id`, ADR 0019), reached through memberships with roles and permissions (ADR 0022, 0023).
@@ -116,14 +116,14 @@ A reminder is a task with an alarm (ADR 0008).
 ## 5. Background work and notifications
 
 - **Jobs, schedules and a transactional outbox** (ADR 0012). The worker runs the daily expiry scan and the 30-day purge of deleted accounts (ADR 0032). On Render it runs inside the web service (`SPIDY_WORKER_MODE=inline`), because a separate worker is not free; a free service sleeps when idle, so due jobs run when it wakes.
-- **Notification feed** (ADR 0015), live over Server-Sent Events (ADR 0018), with preferences and quiet hours (ADR 0027). Push delivery to phones is not built (W51).
+- **Notification feed** (ADR 0015), live over Server-Sent Events (ADR 0018), with preferences and quiet hours (ADR 0027). An open stream checks the session and household access on every look, and ends on sign-out, device revocation, account closure, removal or token expiry (ADR 0038). Push delivery to phones is not built (W51).
 - **Shared state** (ADR 0029): device nonces, rate-limit counters and live-feed signals live in process memory (right for one instance) or in Redis (`SPIDY_STATE_BACKEND=redis`). Redis is tested with fakeredis only; no Redis is provisioned (W74).
 
 ## 6. Deployment shape
 
 - **One Docker image** (`Dockerfile`): the Expo web export is served by FastAPI at `/`, on the same origin as the API at `/api/v1`. One process.
 - **Render free plan** (`render.yaml`, `autoDeploy: false`) with a **Neon** PostgreSQL database. The user decided on 10 Dec 2026 to stay on Render and Neon, so the blueprint's "before any real user data" gate stays open and only synthetic data is allowed.
-- **CI** (`.github/workflows/`, ADR 0013): lint, dependency scan, tests on SQLite and on PostgreSQL 17, migration round trips, a secret scan of the whole history (gitleaks). It has never run, because nothing has been pushed.
+- **CI** (`.github/workflows/`, ADR 0013): lint, dependency scan, tests on SQLite and on PostgreSQL 17, migration round trips, the browser checks in `webcheck/` (ADR 0040), a secret scan of the whole history (gitleaks). It has never run, because nothing has been pushed.
 
 Details are in [SPIDY_DEPLOYMENT_GUIDE.md](SPIDY_DEPLOYMENT_GUIDE.md).
 
@@ -134,6 +134,8 @@ Details are in [SPIDY_DEPLOYMENT_GUIDE.md](SPIDY_DEPLOYMENT_GUIDE.md).
 | Household planner, 8 document types, gates, sponsor link | Built | Rules are SPIDY's planning policy, not official rules |
 | Agent loop, Guardian, Planner, Reader, Doer, Memory | Built | |
 | Guardian in Arabic | Built | The case set is a draft by Claude, not native-reviewed (DIS-16) |
+| SPIDY's own sentences in Arabic (fixed replies, chat approval summaries, trace steps) | Built | Draft Arabic (ADR 0039) |
+| Sign-out that reaches the server; Sign out everywhere | Built | ADR 0038 |
 | Grounding check | Built (measures only) | DIS-17 |
 | Approvals L0 to L4, passkey step-up | Built (web) | Android biometrics and Keystore not built (W48) |
 | RLS on PostgreSQL, separate roles | Built | Roles not turned on in Render (W58) |

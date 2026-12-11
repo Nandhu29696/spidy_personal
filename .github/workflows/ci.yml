@@ -124,6 +124,41 @@ jobs:
       - name: Dependency scan (runtime packages; fails on high or critical)
         run: npm audit --omit=dev --audit-level=high
 
+  webcheck:
+    name: Web checks (headless Chrome, MOCK model)
+    # Tracker W62: the browser checks in webcheck/, against a scratch export of
+    # the app and a backend with a MOCK chat model. Synthetic data; no secrets
+    # and no outside service. The results folder is kept as an artifact.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: npm ci --no-audit --no-fund
+        working-directory: app
+      - run: pip install -r backend/requirements.txt
+      - name: Run the web checks
+        run: python webcheck/run.py --chrome google-chrome --out "${{ runner.temp }}/webcheck"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: webcheck-results
+          path: |
+            ${{ runner.temp }}/webcheck/*.md
+            ${{ runner.temp }}/webcheck/*.json
+            ${{ runner.temp }}/webcheck/*.log
+            ${{ runner.temp }}/webcheck/*/*.png
+            ${{ runner.temp }}/webcheck/*/*.txt
+
   secrets:
     name: Secret scan (gitleaks, whole history)
     runs-on: ubuntu-latest

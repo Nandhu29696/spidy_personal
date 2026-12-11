@@ -1,23 +1,31 @@
 # SPIDY Personal: backend
 
-FastAPI app. Start with the [root README](../README.md) for how to run it, and [ARCHITECTURE.md](../ARCHITECTURE.md) for the design.
+FastAPI app. Start with the [root README](../README.md) for how to run it, and [SPIDY_ARCHITECTURE.md](../SPIDY_ARCHITECTURE.md) for the design as built.
 
 | Folder | What it holds |
 |---|---|
-| `app/agent` | Agent loop: Gemini function calling, short-term memory, proposals |
-| `app/tools` | Tool registry with risk levels (0 = read, 3 = needs signed approval) |
-| `app/compliance` | Rules (planning policy), planner, Guardian, reader validation, calendar, API |
+| `app/agent` | The agent loop (Gemini function calling through the Model Gateway), stored conversations, memory recall (keywords and vectors), the grounding check |
+| `app/tools` | The tool registry: 23 tools with risk levels L0 to L4 (L2 and above need a device-signed approval; L4 also a passkey) |
+| `app/compliance` | Rules (planning policy), planner, Guardian (English and Arabic), document reader, calendar files |
 | `app/actions` | Pending actions: payload-hash approval, TTL, run once |
-| `app/security`, `app/devices`, `app/auth` | Device-signed requests, device registry, accounts |
+| `app/household` | Members, documents, roles and permissions, invitations, member removal and account deletion |
+| `app/notifications` | The feed, its live stream (SSE), preferences and quiet hours |
+| `app/auth`, `app/devices`, `app/security` | Accounts, tokens and sign-out cut-offs, passkeys, the device registry, signed requests, field encryption |
+| `app/providers` | Gemini, the Model Gateway (metering and the monthly allowance), embeddings (Azure OpenAI client and a MOCK) |
+| `app/core`, `app/db` | Settings, Problem Details, idempotency, rate limits, outbox, shared state; models, sessions, RLS context, schema names |
+| `app/worker` | Jobs and schedules: the daily expiry scan, the 30-day account purge |
+| `app/ops` | `python -m app.ops.data_key`: back up, check and rotate `SPIDY_DATA_KEY` |
 | `app/mcp` | MCP server (propose-only) |
-| `alembic` | Migrations (`0001` is the initial schema) |
+| `alembic` | Migrations `0001` to `0023`; the container runs `alembic upgrade head` at start |
 | `tests` | `pytest -q` (in-memory SQLite; the PostgreSQL isolation suite runs when `SPIDY_TEST_PG_ADMIN_URL` and `SPIDY_TEST_PG_APP_URL` are set) |
-| `scripts` | Live evals against the real Gemini API (needs `GEMINI_API_KEY`) |
+| `scripts` | Evals. `guardian_eval` runs offline; `live_agent_eval` and `live_reader_eval` call the real Gemini API (they need `GEMINI_API_KEY`) |
+| `eval_results` | Every eval run, with a README of the human review |
 
 Known gaps:
 - Play Integrity is not implemented (`SPIDY_INTEGRITY_VERIFIER=dev`). Passkeys work on the server and in the web app (ADR 0016, ADR 0017); Android passkeys need the phone.
 - Document numbers and member phones are envelope-encrypted (ADR 0010); other stored fields, expiry dates included, are plaintext.
-- The live notification feed (`GET /api/v1/notifications/stream`, ADR 0018) polls the database from each open stream; there is no Redis fan-out, so it suits one API instance.
+- Shared state (nonces, rate limits, the live-feed signal) is in process memory unless `SPIDY_STATE_BACKEND=redis` (ADR 0029); with memory, run one API instance.
 - The Android device key is not hardware-backed yet.
 - Sign-in runs as the separate role `spidy_personal_auth` only when `SPIDY_AUTH_DATABASE_URL` is set and the role can log in (ADR 0020); until then it uses the main role with the `app.auth` flag (ADR 0014). Likewise the worker runs as `spidy_personal_worker` only when `SPIDY_WORKER_DATABASE_URL` is set and that role can log in (ADR 0021).
 - `SPIDY_DATA_KEY` encrypts document numbers and phones (ADR 0010). Back it up, check it and rotate it with `python -m app.ops.data_key` (ADR 0026); the steps are in `docs/ops/DATA_KEY_RUNBOOK.md`. Losing the key loses those values.
+- Memory vectors are JSON ranked in code, not pgvector, and the Azure embeddings client has not called Azure (ADR 0036).
