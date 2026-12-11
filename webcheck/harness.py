@@ -32,11 +32,15 @@ _ERRORS_HOOK = (
 class Chrome:
     """A headless Chrome with its own throwaway profile, ended on close."""
 
-    def __init__(self, exe: str, profile: Path, port: int) -> None:
+    def __init__(self, exe: str, profile: Path, port: int, fake_audio: Path | None = None) -> None:
+        """`fake_audio`: a WAV file Chrome plays as the microphone, with the permission granted, so a
+        check records synthetic audio and never a real voice (ADR 0041, D-V2)."""
         self.port = port
+        audio = ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
+                 f"--use-file-for-fake-audio-capture={fake_audio.as_posix()}"] if fake_audio else []
         self.proc = subprocess.Popen([exe, "--headless=new", f"--remote-debugging-port={port}",
                                       f"--user-data-dir={profile}", "--window-size=1440,1000", "--no-first-run",
-                                      "--no-default-browser-check", "--hide-scrollbars", "about:blank"],
+                                      "--no-default-browser-check", "--hide-scrollbars", *audio, "about:blank"],
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def page_url(self) -> str:

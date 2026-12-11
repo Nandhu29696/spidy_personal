@@ -64,7 +64,7 @@ Secrets are never written in `render.yaml` or the repository. Render asks for th
 1. **Neon:** create a project and a database for SPIDY Personal; copy its connection string, changing the scheme to `postgresql+asyncpg://`.
 2. **Render:** choose **New > Blueprint** and point it at the repository and branch. `render.yaml` defines the service.
 3. Enter the `sync: false` values (section 2.1). `SPIDY_WEBAUTHN_RP_ID` and `SPIDY_WEBAUTHN_ORIGINS` need the service's host name, which Render shows after the service is created; set them, then redeploy.
-4. **Deploy** by hand (`autoDeploy` is off). Watch the log for the Alembic steps, ending at revision `0023`.
+4. **Deploy** by hand (`autoDeploy` is off). Watch the log for the Alembic steps, ending at revision `0024`.
 5. **Check:** `GET /health` returns OK; `GET /readyz` checks the database and shared state; the web app opens at `/`.
 6. **Back up `SPIDY_DATA_KEY`** (section 5) before any data is entered.
 
@@ -72,7 +72,7 @@ Secrets are never written in `render.yaml` or the repository. Render asks for th
 
 ### 4.1 Migrations
 
-The next deploy of this branch applies every migration the Neon database does not have yet, up to `0023`, at container start. Points to know:
+The next deploy of this branch applies every migration the Neon database does not have yet, up to `0024`, at container start. Points to know:
 
 - **0010** renames the household tables and keys to `tenant_id` (ADR 0019).
 - **0017** adds the AI usage ledger; the monthly allowance needs it (ADR 0030).
@@ -80,6 +80,7 @@ The next deploy of this branch applies every migration the Neon database does no
 - **0021** puts each user's earlier chat turns into one conversation (ADR 0034).
 - **0022** adds `ai.memory_embeddings`, with RLS (ADR 0036). It does not need pgvector.
 - **0023** adds the sign-out cut-offs, `users.sessions_revoked_at` and `devices.signed_out_at` (ADR 0038). Access tokens issued before the deploy keep working until they expire.
+- **0024** adds the personal voice tables, `voice_consent_records`, `voice_profiles`, `voice_settings` and `voice_keys`, in schema `personal`, with RLS (ADR 0041). Leave `SPIDY_VOICE_ENABLED` unset on Render: until the data gate, only synthetic voices may be recorded (ADR 0025, D-V2). The role that runs `data_key rotate` must own `voice_keys` too; the migration owner does.
 - Migrations 0011 and 0012 try to create the sign-in and worker roles. If the Neon owner lacks `CREATEROLE`, they log a NOTICE and carry on; the service works without the roles.
 
 Before deploying a branch with new migrations, take a Neon branch (a copy) of the database, so that a bad migration can be rolled back by switching to it.

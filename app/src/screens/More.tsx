@@ -16,6 +16,7 @@ import { Avatar, Button, Card, Chip, Icon, Skeleton, styles, T, Tag, useTheme } 
 import { ConfirmInline, Empty, ErrorLine, Field, Row, Screen, useLoad, useToast, useUndo, useWide } from "./kit";
 import { AiUsage } from "./AiUsage";
 import { NotificationSettings } from "./NotificationSettings";
+import { PersonalVoice } from "./PersonalVoice";
 import { Approvals, Desk } from "./Shell";
 
 const RELATIONSHIPS = ["spouse", "child", "parent", "domestic_worker", "other"];
@@ -656,6 +657,7 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut }: {
           <Empty icon="family-restroom" text={tr("family.empty")} />
           <JoinHousehold client={client} />
           <NotificationSettings client={client} />
+          <PersonalVoice client={client} />
           {settings}
           <Passkeys client={client} />
           <DeleteAccount client={client} desk={desk} />
@@ -666,6 +668,7 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut }: {
             <YourHouseholds client={client} desk={desk} />
             {members}
             <NotificationSettings client={client} />
+          <PersonalVoice client={client} />
             {settings}
             <Passkeys client={client} />
           </View>
@@ -686,6 +689,7 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut }: {
           <Privacy client={client} hid={hid} desk={desk} />
           <AiUsage client={client} changes={desk.changes} />
           <NotificationSettings client={client} />
+          <PersonalVoice client={client} />
           {settings}
           <Passkeys client={client} />
           <DeleteAccount client={client} desk={desk} />

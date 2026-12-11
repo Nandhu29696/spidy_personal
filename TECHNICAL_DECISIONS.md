@@ -2,7 +2,7 @@
 
 - **Date:** 11 Dec 2026
 - **What this is:** an index of the architecture decision records (ADRs) in `docs/decisions/`, and of the places where the code knowingly differs from the blueprint (the DIS rows of [TRACEABILITY.md](TRACEABILITY.md)). Each ADR holds the context, the options weighed, the decision and its consequences; this page only points to them.
-- **Status counts:** 40 ADRs: 38 Accepted, 2 Proposed (0001 and 0005, waiting for the user).
+- **Status counts:** 41 ADRs: 39 Accepted, 2 Proposed (0001 and 0005, waiting for the user).
 
 ## Architecture decision records
 
@@ -48,6 +48,7 @@
 | [0038](docs/decisions/0038-sign-out-ends-sessions-and-streams.md) | Signing out ends sessions and open notification streams: sign-out cut-offs, `POST /auth/logout`, Sign out everywhere in the app | Accepted | W63, slice 29 |
 | [0039](docs/decisions/0039-spidy-sentences-in-arabic.md) | SPIDY's own sentences (fixed replies, chat approval summaries, trace steps) in the request's language | Accepted (draft Arabic) | W64, slice 30 |
 | [0040](docs/decisions/0040-web-checks-in-the-repository.md) | The web checks live in `webcheck/` and run in CI | Accepted | W62, slice 31 |
+| [0041](docs/decisions/0041-personal-voice-v1.md) | Personal voice V1: off by default, consent, draft voices, a MOCK provider, encrypted objects with per-user keys | Accepted | W72, slice 32 |
 
 ## Where the code differs from the blueprint
 
@@ -73,6 +74,7 @@ These are the DIS rows of TRACEABILITY.md (18 on 11 Dec 2026). "Open" means the 
 | DIS-16 | Arabic eval set by native speakers | A draft written by Claude, labelled as such | Open until native review (W53); cannot gate an Arabic release |
 | DIS-17 | Automated grounding check on replies | It measures and records; it does not block | Open until a live run gives a false-positive rate |
 | DIS-18 | Sign-out clears tokens on the device | `POST /auth/logout` also tells the server, which refuses that device's tokens (ADR 0038) | Open: add the route to blueprint §14.10 |
+| DIS-19 | Voice API spec: audio as multipart; deleting a profile is L3 | Audio is base64 WAV in JSON, as document scans are; a draft with no recordings and no provider voice is deleted at once (ADR 0041) | Open: L3 deletion comes with recordings in V2 |
 
 ## Assumptions in the code
 

@@ -410,6 +410,7 @@ async def build_export(db: AsyncSession, user_id: uuid.UUID) -> dict:
         for c in (await db.scalars(select(Conversation).where(Conversation.user_id == user_id)
                                    .order_by(Conversation.created_at))).all()
     ]
+    data["voice"] = await _voice_export(db, user_id)
     if household is None:
         return data
     hid = household.id
@@ -445,6 +446,22 @@ async def build_export(db: AsyncSession, user_id: uuid.UUID) -> dict:
     data["memories"] = [_row(m, ["id", "kind", "content", "source", "visibility", "created_at"])
                         for m in await all_of(MemoryRecord, MemoryRecord.owner_user_id == user_id)]
     return data
+
+
+async def _voice_export(db: AsyncSession, user_id: uuid.UUID) -> dict:
+    """Voice consent records and profiles (ADR 0041). The audio itself stays encrypted in the voice store."""
+    from app.db.models.voice import VoiceConsentRecord, VoiceProfile
+
+    consents = (await db.scalars(select(VoiceConsentRecord).where(VoiceConsentRecord.user_id == user_id)
+                                 .order_by(VoiceConsentRecord.created_at))).all()
+    profiles = (await db.scalars(select(VoiceProfile).where(VoiceProfile.user_id == user_id)
+                                 .order_by(VoiceProfile.created_at))).all()
+    return {
+        "consents": [{**_row(c, ["purpose", "granted", "statement_version", "statement_sha256", "typed_name",
+                                 "created_at"]), "spoken_clip_kept": c.spoken_object_key is not None} for c in consents],
+        "profiles": [_row(p, ["id", "name", "state", "languages", "provider", "tier", "created_at", "deleted_at"])
+                     for p in profiles],
+    }
 
 
 # --------------------------------------------------------------------------- synthetic seed (Phase 2 extras)

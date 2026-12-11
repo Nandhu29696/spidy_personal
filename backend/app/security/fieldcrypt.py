@@ -49,6 +49,9 @@ _VERSION = b"\x01"
 # The key version stored before key ids existed (ADR 0010). It does not say
 # which master wrapped the data key, so every key in the ring is tried.
 LEGACY_KEY_VERSION = "local-v1"
+# What a wrapped data key is bound to, besides its owner's id.
+HOUSEHOLD_DEK = b"dek|"
+VOICE_DEK = b"voice-dek|"  # a user's voice data key (ADR 0041)
 
 
 class DataKeyUnavailable(Exception):
@@ -68,14 +71,16 @@ class LocalKeyProvider:
         self._hmac_key = derive(b"lookup-hmac/v1")
         self._records = AESGCM(derive(b"idempotency-records/v1"))
 
-    def wrap(self, dek: bytes, household_id: uuid.UUID) -> bytes:
+    def wrap(self, dek: bytes, owner_id: uuid.UUID, label: bytes = HOUSEHOLD_DEK) -> bytes:
+        """`label` says whose key it is: a household's (the default) or a user's voice key (ADR 0041),
+        so a wrapped key copied from one kind of row to the other does not open."""
         nonce = os.urandom(12)
-        return _VERSION + nonce + self._kek.encrypt(nonce, dek, b"dek|" + household_id.bytes)
+        return _VERSION + nonce + self._kek.encrypt(nonce, dek, label + owner_id.bytes)
 
-    def unwrap(self, wrapped: bytes, household_id: uuid.UUID) -> bytes:
+    def unwrap(self, wrapped: bytes, owner_id: uuid.UUID, label: bytes = HOUSEHOLD_DEK) -> bytes:
         if not wrapped or wrapped[:1] != _VERSION:
             raise ValueError("unknown wrapped-key format")
-        return self._kek.decrypt(wrapped[1:13], wrapped[13:], b"dek|" + household_id.bytes)
+        return self._kek.decrypt(wrapped[1:13], wrapped[13:], label + owner_id.bytes)
 
     def hmac_key(self) -> bytes:
         return self._hmac_key
@@ -100,13 +105,14 @@ class KeyRing:
         self.previous = tuple(p for p in previous if p.key_version != current.key_version)
         self.providers = (current, *self.previous)
 
-    def unwrap(self, wrapped: bytes, household_id: uuid.UUID, key_version: str | None) -> tuple[bytes, LocalKeyProvider]:
-        """The household's data key and the provider that opened it."""
+    def unwrap(self, wrapped: bytes, household_id: uuid.UUID, key_version: str | None,
+               label: bytes = HOUSEHOLD_DEK) -> tuple[bytes, LocalKeyProvider]:
+        """The household's (or, with VOICE_DEK, the user's voice) data key and the provider that opened it."""
         known = [p for p in self.providers if p.key_version == key_version]
         candidates = known or list(self.providers)  # legacy `local-v1`, or a version this ring lacks
         for provider in candidates:
             try:
-                return provider.unwrap(wrapped, household_id), provider
+                return provider.unwrap(wrapped, household_id, label), provider
             except InvalidTag:
                 continue
         raise DataKeyUnavailable(

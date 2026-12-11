@@ -39,7 +39,7 @@ sys.path.insert(0, str(ROOT))
 
 from webcheck.harness import Chrome, Context, open_page  # noqa: E402
 
-CHECKS = ["core", "chat", "session"]
+CHECKS = ["core", "chat", "session", "voice"]
 WINDOWS_CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe"
 
 
@@ -57,6 +57,7 @@ def _export(out: Path) -> Path:
 
 def _server_env(db: Path, web: Path, port: int) -> dict:
     origin = f"http://localhost:{port}"
+    voice_store = db.parent / "voice_store"  # under --out, which must be outside the repository
     return {**os.environ,
             "PYTHONPATH": str(ROOT / "backend"),
             "GEMINI_API_KEY": "",  # the model is a MOCK; never the real key
@@ -69,7 +70,29 @@ def _server_env(db: Path, web: Path, port: int) -> dict:
             "SPIDY_WORKER_MODE": "inline",
             "SPIDY_NONCE_CACHE_BACKEND": "memory",
             "SPIDY_STATE_BACKEND": "memory",
+            # Personal voice on, with synthetic audio only (ADR 0041, D-V2) and the MOCK provider.
+            "SPIDY_VOICE_ENABLED": "true",
+            "SPIDY_VOICE_STORE_DIR": str(voice_store),
+            "SPIDY_VOICE_PROVIDER": "fake",
             "WEBCHECK_PORT": str(port)}
+
+
+def synthetic_microphone(out: Path) -> Path:
+    """A 6-second WAV for Chrome to play as the microphone: a 220 Hz tone in half-second
+    bursts with short gaps. Synthetic: no voice is recorded (D-V2)."""
+    import math
+    import wave
+    from array import array
+
+    rate, path = 48_000, out / "synthetic-microphone.wav"
+    samples = array("h", (int(6000 * math.sin(2 * math.pi * 220 * i / rate)) if (i / rate) % 0.75 < 0.5 else 0
+                          for i in range(6 * rate)))
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(samples.tobytes())
+    return path
 
 
 def _wait_healthy(port: int, proc: subprocess.Popen) -> None:
@@ -88,7 +111,7 @@ async def _run_check(name: str, chrome_exe: str, url: str, db: Path, out: Path, 
     module = importlib.import_module(f"webcheck.checks.{name}")
     check_out = out / name
     check_out.mkdir(parents=True, exist_ok=True)
-    chrome = Chrome(chrome_exe, check_out / "profile", port)
+    chrome = Chrome(chrome_exe, check_out / "profile", port, fake_audio=synthetic_microphone(out))
     ctx = None
     try:
         ws, page = await open_page(chrome, check_out)

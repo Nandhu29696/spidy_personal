@@ -54,14 +54,15 @@
 - **Background work:** jobs, schedules, a transactional outbox and a worker, with a daily expiry scan (ADR 0012).
 - **Shared state:** nonces, rate limits and the live-feed signal can live in Redis; `/readyz` reports readiness (ADR 0029).
 - **Model Gateway:** every model and embeddings call is metered, with cost logged and a monthly allowance per household (ADR 0030).
-- **Database layout:** tables in the `core`, `ai` and `personal` schemas (ADR 0031). Migrations go up to `0023`.
+- **Database layout:** tables in the `core`, `ai` and `personal` schemas (ADR 0031). Migrations go up to `0024`.
 - **Sessions:** sign-out cut-offs per account and per device; every request and every open notification stream checks them (ADR 0038, migration 0023).
+- **Personal voice, V1 (off by default):** consent with a typed name and a recorded line, draft voices, a MOCK voice provider, a WAV quality check, and recordings kept encrypted with a per-user key (ADR 0041, migration 0024). It is turned on only for tests with synthetic audio until the data gate (ADR 0025).
 - **CI:** a GitHub Actions workflow with lint, tests on SQLite and PostgreSQL, browser checks (`webcheck/`, ADR 0040), dependency and secret scans (ADR 0013). It has not run yet.
 - **Restore drill:** `python -m scripts.restore_drill` dumps and restores a synthetic database on a local PostgreSQL and checks the copy (`docs/ops/RESTORE_DRILL.md`).
 
 ## Upgrade notes
 
-- At start, the container applies every migration the database does not have yet, up to `0023`. Which revision the live Neon database is at has not been checked. Read [SPIDY_DEPLOYMENT_GUIDE.md](SPIDY_DEPLOYMENT_GUIDE.md) section 4 first, and take a Neon branch before deploying.
+- At start, the container applies every migration the database does not have yet, up to `0024`. Which revision the live Neon database is at has not been checked. Read [SPIDY_DEPLOYMENT_GUIDE.md](SPIDY_DEPLOYMENT_GUIDE.md) section 4 first, and take a Neon branch before deploying.
 - New settings to add in Render before deploying: `SPIDY_DATA_KEY` (and back it up), `SPIDY_WORKER_MODE=inline`, `SPIDY_WEBAUTHN_RP_ID`, `SPIDY_WEBAUTHN_ORIGINS`.
 - Local development databases: run `alembic upgrade head` from `backend/`.
 

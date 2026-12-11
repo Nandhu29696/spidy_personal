@@ -65,6 +65,15 @@ class Settings(BaseSettings):
     azure_openai_api_version: str = "2024-10-21"
     embeddings_timeout_seconds: float = 10.0
 
+    # Personal voice (ADR 0025, ADR 0041). Off by default: until the data gate
+    # (W59) clears, only synthetic voices may be recorded (D-V2), so it is
+    # turned on only for local checks with synthetic audio. The recordings go
+    # to `voice_store_dir`, encrypted; it must be outside the repository.
+    # The only provider is "fake", a MOCK that returns a tone.
+    voice_enabled: bool = False
+    voice_store_dir: str | None = None
+    voice_provider: Literal["fake"] = "fake"
+
     # Comma-separated browser origins allowed to call the API (the Expo web
     # apps when they are not served from this backend), e.g.
     # "http://localhost:8081,https://spidy-personal.example". Empty = same origin only.

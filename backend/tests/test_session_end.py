@@ -148,8 +148,8 @@ async def test_a_stream_ends_when_its_token_expires(client: AsyncClient) -> None
 async def test_a_removed_member_stream_ends(client: AsyncClient, db_session, maker) -> None:
     me = await _owner(client, "se5-owner@example.com")
     adult = await _owner(client, "se5-adult@example.com")
+    adult_id = await _user_id(db_session, adult)  # before joining: then the household has two memberships
     await _join(db_session, me, adult, "adult", "Lina Haddad")
-    adult_id = await _user_id(db_session, adult)
 
     async def remove():
         async with maker() as db:

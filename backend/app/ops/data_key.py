@@ -18,11 +18,13 @@ Rules:
 - **Run it as the table owner.** On PostgreSQL it must run as the role that owns the household tables
   (SPIDY_OPS_DATABASE_URL, else SPIDY_DATABASE_URL), because the tables have FORCE ROW LEVEL
   SECURITY.
-- **How it reaches every household.** It lifts FORCE on `family_groups`, `family_members` and
-  `documents` inside each of its own transactions and puts it back before the transaction ends,
+- **How it reaches every household.** It lifts FORCE on `family_groups`, `family_members`,
+  `documents` and `voice_keys` inside each of its own transactions and puts it back before the transaction ends,
   as migration 0005 does. Other sessions wait on those tables for the length of one batch. After
   each batch it checks that FORCE is on again.
 - **A household that fails a check is left unchanged.**
+- **Voice keys (ADR 0041).** Each user's voice data key is checked and, by `rotate`, re-wrapped
+  too. `--new-deks` leaves voice keys as they are.
 
 Exit status: 0 when every check passes, 1 when something failed, 2 for a usage error.
 """
@@ -44,11 +46,12 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models.compliance import Document, FamilyGroup, FamilyMember
+from app.db.models.voice import VoiceKey
 from app.security import fieldcrypt
-from app.security.fieldcrypt import DataKeyUnavailable, KeyRing, LocalKeyProvider
+from app.security.fieldcrypt import VOICE_DEK, DataKeyUnavailable, KeyRing, LocalKeyProvider
 
 SessionFactory = Callable[[], AbstractAsyncContextManager[AsyncSession]]
-TABLES = ("family_groups", "family_members", "documents")
+TABLES = ("family_groups", "family_members", "documents", "voice_keys")
 DOC_FIELD, PHONE_FIELD = "documents.number", "members.phone"  # the associated-data names in app/household/sensitive.py
 CACHE = "fieldcrypt.deks"
 
@@ -67,11 +70,17 @@ class Report:
     rewrapped: int = 0
     rekeyed: int = 0
     rehashed: int = 0
+    voice_keys: int = 0
+    voice_rewrapped: int = 0
     failures: list[str] = field(default_factory=list)
 
     @property
     def ok(self) -> bool:
         return not self.failures
+
+    @property
+    def voice_failures(self) -> int:
+        return sum(1 for line in self.failures if line.startswith("voice key"))
 
     def lines(self) -> list[str]:
         out = [
@@ -85,6 +94,8 @@ class Report:
         if self.rewrapped or self.rekeyed or self.rehashed:
             out.append(f"Data keys re-wrapped: {self.rewrapped}; new data keys: {self.rekeyed}; "
                        f"lookup hashes recomputed: {self.rehashed}")
+        out.append(f"Voice data keys opened: {self.voice_keys - self.voice_failures}"
+                   + (f"; re-wrapped: {self.voice_rewrapped}" if self.voice_rewrapped else ""))
         out.extend(f"FAILED {line}" for line in self.failures)
         return out
 
@@ -103,8 +114,8 @@ async def _force(db: AsyncSession, on: bool) -> None:
 async def _check_forced(factory: SessionFactory) -> None:
     async with factory() as db:
         rows = (await db.execute(text(
-            "SELECT relname FROM pg_class WHERE oid IN (to_regclass('family_groups'), "
-            "to_regclass('family_members'), to_regclass('documents')) AND NOT relforcerowsecurity"))).scalars().all()
+            "SELECT relname FROM pg_class WHERE oid IN ("
+            + ", ".join(f"to_regclass('{t}')" for t in TABLES) + ") AND NOT relforcerowsecurity"))).scalars().all()
         await db.rollback()
     if rows:
         raise OpsError("FORCE ROW LEVEL SECURITY is off on " + ", ".join(rows)
@@ -191,6 +202,29 @@ async def _open(db: AsyncSession, household: FamilyGroup, ring: KeyRing, report:
     return dek, provider, docs, members, values
 
 
+async def _voice_keys(factory: SessionFactory, ring: KeyRing, report: Report, *, write: bool, rewrap: bool) -> None:
+    """Each user's voice data key (ADR 0041): it must open, and `rewrap` moves it onto the current key.
+    `--new-deks` does not change voice keys: their objects are files, which would need re-encrypting.
+    The objects themselves are not opened here; the key that seals them is."""
+    async with _every_household(factory, write=write) as db:
+        query = select(VoiceKey).order_by(VoiceKey.user_id)
+        if write:
+            query = query.with_for_update()
+        for row in (await db.scalars(query.execution_options(populate_existing=True))).all():
+            report.voice_keys += 1
+            try:
+                dek, provider = ring.unwrap(row.dek_wrapped, row.user_id, row.dek_key_version, VOICE_DEK)
+            except DataKeyUnavailable:
+                report.failures.append(f"voice key of user {row.user_id}: no configured key opens it "
+                                       f"(stored version {row.dek_key_version})")
+                continue
+            if rewrap and (provider is not ring.current or row.dek_key_version != ring.current.key_version):
+                row.dek_wrapped = ring.current.wrap(dek, row.user_id, VOICE_DEK)
+                row.dek_key_version = ring.current.key_version
+                report.voice_rewrapped += 1
+        await db.flush()
+
+
 async def verify(factory: SessionFactory, ring: KeyRing, *, batch: int = 100) -> Report:
     report = Report()
 
@@ -199,6 +233,7 @@ async def verify(factory: SessionFactory, ring: KeyRing, *, batch: int = 100) ->
             await _open(db, household, ring, report, lock=False)
 
     await _each_batch(factory, batch, write=False, step=step)
+    await _voice_keys(factory, ring, report, write=False, rewrap=False)
     return report
 
 
@@ -222,6 +257,7 @@ async def check_backup(factory: SessionFactory, candidate: LocalKeyProvider, *, 
                                        f"(stored version {household.dek_key_version})")
 
     await _each_batch(factory, batch, write=False, step=step)
+    await _voice_keys(factory, ring, report, write=False, rewrap=False)
     return report
 
 
@@ -259,6 +295,7 @@ async def rotate(factory: SessionFactory, ring: KeyRing, *, apply: bool, new_dek
         await db.flush()
 
     await _each_batch(factory, batch, write=apply, step=step)
+    await _voice_keys(factory, ring, report, write=apply, rewrap=True)
     return report
 
 

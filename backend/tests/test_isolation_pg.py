@@ -57,8 +57,10 @@ PROTECTED = {"family_groups", "family_members", "documents", "tasks", "calendar_
              "notification_preferences",  # ADR 0027
              "usage_records",  # ADR 0030
              "conversations",  # ADR 0034
-             "memory_embeddings"}  # ADR 0036
-LATER = "('conversations', 'memory_embeddings')"  # tables created after 0018
+             "memory_embeddings",  # ADR 0036
+             "voice_consent_records", "voice_profiles", "voice_settings", "voice_keys"}  # ADR 0041
+LATER = ("('conversations', 'memory_embeddings', "  # tables created after 0018
+         "'voice_consent_records', 'voice_profiles', 'voice_settings', 'voice_keys')")
 IDENTITY = {"alembic_version", "roles", "permissions", "role_permissions"}  # outside RLS: global, fixed rows (ADR 0022, 0023)
 # Every household table keys the household as tenant_id since ADR 0019 (documents included).
 HOUSEHOLD_COLUMN = {t: "tenant_id" for t in ("family_members", "documents", "tasks", "calendar_events", "shopping_lists",
@@ -69,7 +71,8 @@ USER_COLUMN = {"reminders": "user_id", "pending_actions": "user_id", "agent_even
                "idempotency_keys": "user_id", "notifications": "user_id",
                "users": "id", "devices": "user_id", "refresh_tokens": "user_id", "passkeys": "user_id",
                "webauthn_challenges": "user_id", "notification_preferences": "user_id", "usage_records": "user_id",
-               "conversations": "user_id", "memory_embeddings": "owner_user_id"}
+               "conversations": "user_id", "memory_embeddings": "owner_user_id",
+               **{t: "user_id" for t in ("voice_consent_records", "voice_profiles", "voice_settings", "voice_keys")}}
 
 
 async def _grant_app_role() -> None:
@@ -860,6 +863,42 @@ async def test_notification_preferences_under_rls(pg) -> None:
     assert "row-level security" in str(refused.value).lower()
 
 
+async def test_voice_under_rls(pg, monkeypatch, tmp_path) -> None:
+    """ADR 0041: every voice table is the user's own. Consent, a profile and the voice key are
+    written through the API as the app role; another user reads and writes none of them."""
+    from app.core.config import get_settings
+    from tests.test_voice import consent_body
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "voice_enabled", True)
+    monkeypatch.setattr(settings, "voice_store_dir", str(tmp_path / "voice"))
+    client, app_engine, admin = pg
+    a, b = await _owner(client, "voice-a"), await _owner(client, "voice-b")
+    a_user, b_user = await _user_id(a), await _user_id(b)
+    assert (await a.send("POST", "/api/v1/me/voice/consent", consent_body())).status_code == 201
+    made = await a.send("POST", "/api/v1/me/voice/profiles", {"name": "Synthetic"})
+    assert made.status_code == 201, made.text
+    profile = made.json()["id"]
+    # B has given no consent: refused before any lookup, so A's profile is not revealed either way.
+    assert (await b.get(f"/api/v1/me/voice/profiles/{profile}")).status_code == 409
+    tables = ("voice_consent_records", "voice_profiles", "voice_keys")
+    async with admin.connect() as conn:
+        for table in tables:
+            assert (await conn.execute(text(f"SELECT count(*) FROM {table} WHERE user_id = :u"),
+                                       {"u": a_user})).scalar() == 1, table
+    async with _scoped(app_engine, b_user, b.hid) as conn:
+        for table in (*tables, "voice_settings"):
+            assert (await conn.execute(text(f"SELECT count(*) FROM {table}"))).scalar() == 0, table
+        assert (await conn.execute(text("UPDATE voice_profiles SET state = 'inactive' WHERE id = :p"),
+                                   {"p": profile})).rowcount == 0
+    with pytest.raises(Exception) as refused:
+        async with _scoped(app_engine, b_user, b.hid) as conn:
+            await conn.execute(text("INSERT INTO voice_settings (user_id, personal_voice_mode, speed, latency_mode, "
+                                    "replay_cache_hours, language_routes) VALUES (:u, true, 1.0, 'balanced', 0, '')"),
+                               {"u": a_user})
+    assert "row-level security" in str(refused.value).lower()
+
+
 async def test_usage_records_under_rls(pg) -> None:
     """ADR 0030: the meter writes as the app role, in the household's scope.
     The rows are append-only (no update or delete policy) and another
@@ -962,7 +1001,7 @@ async def test_data_key_rotation_under_forced_rls(pg, monkeypatch) -> None:
     old = fieldcrypt.key_provider()
     new = LocalKeyProvider("test-only-rotation-key-" + "r" * 32)
     ring = KeyRing(new, (old,))
-    tables = ("family_groups", "family_members", "documents")
+    tables = ("family_groups", "family_members", "documents", "voice_keys")  # voice keys since ADR 0041
 
     async def forced() -> set[str]:
         async with admin.connect() as conn:

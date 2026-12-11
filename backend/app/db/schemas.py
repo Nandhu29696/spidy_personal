@@ -61,6 +61,11 @@ SCHEMA_OF: dict[str, str] = {
     "budgets": PERSONAL,
     "shopping_lists": PERSONAL,
     "shopping_list_items": PERSONAL,
+    # personal voice (ADR 0041): created in personal by migration 0024, as the voice database design says
+    "voice_consent_records": PERSONAL,
+    "voice_profiles": PERSONAL,
+    "voice_settings": PERSONAL,
+    "voice_keys": PERSONAL,
 }
 
 

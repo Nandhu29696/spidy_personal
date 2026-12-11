@@ -20,6 +20,8 @@ V1 and V2 need none of these decisions: they use a fake provider and synthetic a
 
 ### V1: Consent, profiles and the provider abstraction
 
+**Built on 11 Dec 2026 (slice 32, ADR 0041).** Off by default. It differs from this plan where ADR 0041 says: audio as base64 WAV in JSON, a draft deleted at once (DIS-19), the encrypted store and the analyser brought forward for the consent clip, and English script only.
+
 - **Objectives:**
   - the consent capture, append-only;
   - profile states;
