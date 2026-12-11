@@ -119,6 +119,10 @@ Idempotency keys already work across processes (they are claimed in a table, DIS
 
 `.github/workflows/` runs on every push and pull request: ruff, `pip-audit`, the tests on SQLite, the RLS suite on PostgreSQL 17, migration round trips on both, the app type check, and a gitleaks scan of the whole history (ADR 0013). It never deploys. It has not run yet, because nothing has been pushed; branch protection is to be set after the first green run (W47).
 
+### Terraform
+
+`infra/terraform/` describes the same deployment as code (ADR 0043): it is checked by `terraform validate` and `terraform test` with mocked providers, and has never been applied. Read `infra/terraform/README.md` before any `plan`: the existing service and project must be imported first, and `spidy_data_key` must be the existing key from its backup.
+
 ## 8. Local development
 
 `runapp.txt` has the local steps (ports 8001 and 8081, the SQLite database, two ways to run the app). For an existing local database, run `alembic upgrade head` from `backend/` after each pull that adds a migration.

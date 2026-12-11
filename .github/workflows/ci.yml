@@ -188,6 +188,25 @@ jobs:
             echo "::notice::Skipped: SPIDY_PERSONAL_BLUEPRINT.md is not committed, so the gap check cannot run here."
           fi
 
+  terraform:
+    name: Terraform (format, validate, offline tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: infra/terraform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.17.3"
+      # No credentials: providers are mocked in tests/, and nothing is planned
+      # against or applied to a real account (ADR 0043).
+      - run: terraform fmt -check -recursive
+      - run: terraform init -backend=false -input=false
+      - run: terraform validate
+      - run: terraform test
+
   image:
     name: Docker image (build and smoke test)
     runs-on: ubuntu-latest

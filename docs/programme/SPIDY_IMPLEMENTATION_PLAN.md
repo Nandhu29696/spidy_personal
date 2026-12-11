@@ -58,6 +58,17 @@ As in `docs/voice/VOICE_AI_IMPLEMENTATION_ROADMAP.md`:
 - **V3 onwards:** these wait on D-V1 (provider) and a provider account.
 - **Real voices:** any real voice waits on D-V2 and the data gate.
 
+### Platform requests (the user, 11 Dec 2026)
+
+The user asked for RAG, a vector database, Supabase, Kafka, Terraform and microservices, and chose: Supabase for storage only (Neon stays the database), local first and production later, free tiers only, Terraform written and planned only, and no Docker (its disk is on C:).
+
+| Slice | Items | What |
+|---|---|---|
+| 34 | **W75** | Terraform for Render, Neon and Supabase, tested offline with mocked providers (ADR 0043). **Done 11 Dec 2026.** |
+| 35 | **W76** | An object store interface with a Supabase Storage driver; objects encrypted before upload (ADR 0044) |
+| 36 | **W34**, **W77** | pgvector on a local PostgreSQL on D: (conda-forge, no Docker); retrieval over documents, tasks, events and memories (ADR 0045) |
+| 37 | **W78**, **W79** | An event bus with a Kafka driver; API, worker and notification services as separate processes; a local Kafka on D: (ADR 0046) |
+
 ## What is not planned
 
 The following stay as they are:

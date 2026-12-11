@@ -2,7 +2,7 @@
 
 - **Date:** 11 Dec 2026
 - **What this is:** an index of the architecture decision records (ADRs) in `docs/decisions/`, and of the places where the code knowingly differs from the blueprint (the DIS rows of [TRACEABILITY.md](TRACEABILITY.md)). Each ADR holds the context, the options weighed, the decision and its consequences; this page only points to them.
-- **Status counts:** 42 ADRs: 40 Accepted, 2 Proposed (0001 and 0005, waiting for the user).
+- **Status counts:** 43 ADRs: 41 Accepted, 2 Proposed (0001 and 0005, waiting for the user).
 
 ## Architecture decision records
 
@@ -50,6 +50,7 @@
 | [0040](docs/decisions/0040-web-checks-in-the-repository.md) | The web checks live in `webcheck/` and run in CI | Accepted | W62, slice 31 |
 | [0041](docs/decisions/0041-personal-voice-v1.md) | Personal voice V1: off by default, consent, draft voices, a MOCK provider, encrypted objects with per-user keys | Accepted | W72, slice 32 |
 | [0042](docs/decisions/0042-personal-voice-v2.md) | Personal voice V2: takes of the script lines checked at once, the progress meter, deleting a voice with takes at L3 | Accepted | W72, slice 33 |
+| [0043](docs/decisions/0043-terraform-for-render-neon-supabase.md) | Terraform for Render, Neon and Supabase: no generated secrets, destroy guards, tested offline with mocked providers, never applied | Accepted | W75, slice 34 |
 
 ## Where the code differs from the blueprint
 
@@ -77,6 +78,7 @@ These are the DIS rows of TRACEABILITY.md (18 on 11 Dec 2026). "Open" means the 
 | DIS-18 | Sign-out clears tokens on the device | `POST /auth/logout` also tells the server, which refuses that device's tokens (ADR 0038) | Open: add the route to blueprint §14.10 |
 | DIS-19 | Voice API spec: audio as multipart; deleting a profile is L3 | Audio is base64 WAV in JSON, as document scans are; a voice that keeps no audio is deleted at once (ADR 0041, ADR 0042) | Kept by design: a voice with kept takes is the L3 proposal since V2 |
 | DIS-20 | Voice API spec: a take is answered 202 and analysed by a `voice.analyse` job | Analysed while the request waits; 201 with the verdict (ADR 0042) | Open until a heavier analyser (speaker check, V4) needs a job |
+| DIS-21 | Terraform `azurerm` on Azure UAE North, remote locked state | Terraform for Render, Neon and Supabase, local state, never applied (ADR 0043) | Open: by the user's Render and Neon decision; remote state before team use |
 
 ## Assumptions in the code
 

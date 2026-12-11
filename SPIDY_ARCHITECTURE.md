@@ -125,6 +125,7 @@ A reminder is a task with an alarm (ADR 0008).
 - **One Docker image** (`Dockerfile`): the Expo web export is served by FastAPI at `/`, on the same origin as the API at `/api/v1`. One process.
 - **Render free plan** (`render.yaml`, `autoDeploy: false`) with a **Neon** PostgreSQL database. The user decided on 10 Dec 2026 to stay on Render and Neon, so the blueprint's "before any real user data" gate stays open and only synthetic data is allowed.
 - **CI** (`.github/workflows/`, ADR 0013): lint, dependency scan, tests on SQLite and on PostgreSQL 17, migration round trips, the browser checks in `webcheck/` (ADR 0040), a secret scan of the whole history (gitleaks). It has never run, because nothing has been pushed.
+- **Terraform** (`infra/terraform/`, ADR 0043): the Render service, the Neon project and an optional Supabase storage project as code. Written and tested offline with mocked providers; never applied.
 
 Details are in [SPIDY_DEPLOYMENT_GUIDE.md](SPIDY_DEPLOYMENT_GUIDE.md).
 

@@ -31,3 +31,12 @@ ios/
 .claude/
 .DS_Store
 Thumbs.db
+
+# Terraform (ADR 0043): provider downloads, state (it holds secrets) and real
+# variable files stay local. The lock file and the example are committed.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
