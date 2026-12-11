@@ -13,12 +13,11 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import get_settings
 from app.core.time import utcnow
 from app.db.models.voice import VoiceProfile
 from app.tools.base import Proposal, SimpleToolSpec, ToolContext, ToolResult
 from app.voice import recordings
-from app.voice.store import LocalEncryptedStore
+from app.voice.store import store_if_configured
 
 
 async def _own_profile(db: AsyncSession, user_id: uuid.UUID, profile_id: str) -> VoiceProfile | None:
@@ -58,8 +57,7 @@ async def _delete(args: dict, context: ToolContext, db: AsyncSession) -> ToolRes
     if profile.provider_voice_id is not None:  # cannot happen before V3 trains a voice
         return ToolResult(ok=False, data={"error": "provider_delete_unavailable"},
                           spoken_hint="This voice is held by the provider; deleting it there comes with training.")
-    root = get_settings().voice_store_dir
-    erased = await recordings.erase(db, LocalEncryptedStore(root) if root else None, context.user_id, [profile.id])
+    erased = await recordings.erase(db, store_if_configured(), context.user_id, [profile.id])
     now = utcnow()
     profile.state, profile.deleted_at, profile.updated_at = "deleted", now, now
     await db.commit()

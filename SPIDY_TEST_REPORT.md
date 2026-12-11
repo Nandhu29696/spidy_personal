@@ -9,7 +9,7 @@
 
 | Check | Result on 11 Dec 2026 | How |
 |---|---|---|
-| Backend tests, SQLite | **276 passed, 21 skipped** | `cd backend; pytest -q`. The 21 skipped are the PostgreSQL tests |
+| Backend tests, SQLite | **281 passed, 21 skipped** | `cd backend; pytest -q`. The 21 skipped are the PostgreSQL tests |
 | Backend tests, PostgreSQL 17 | **21 passed** | `tests/test_isolation_pg.py` on a local PostgreSQL 17 (port 55432), as an app role without `BYPASSRLS`, with `SPIDY_REQUIRE_PG_TESTS=1` |
 | Lint | **Passes** | `ruff check app tests scripts alembic` |
 | App type check | **Passes** | `cd app; npx tsc --noEmit` |
@@ -25,7 +25,7 @@ All counts above were re-run on 11 Dec 2026 for this report, except the evals an
 
 ## 2. Backend tests
 
-34 test files in `backend/tests/`. They need no network and no secrets: the model, embeddings and Redis are fakes or MOCKs, and every database is a throwaway.
+35 test files in `backend/tests/`. They need no network and no secrets: the model, embeddings and Redis are fakes or MOCKs, and every database is a throwaway.
 
 | Area | Files |
 |---|---|
@@ -39,12 +39,13 @@ All counts above were re-run on 11 Dec 2026 for this report, except the evals an
 | API contract (Problem Details, idempotency) | `test_api_contract.py` |
 | Encryption and key rotation | `test_fieldcrypt.py`, `test_data_key_rotation.py` |
 | Personal voice (consent, analyser, encrypted store, profiles, takes, the L3 deletion) | `test_voice.py` |
+| Object store: the local and Supabase Storage backends, against a fake of the Storage API; voice on Supabase end to end; an outage commits nothing | `test_object_store.py` |
 | Notifications, SSE, preferences | `test_notifications.py`, `test_notification_stream.py`, `test_notification_preferences.py` |
 | Worker, shared state | `test_worker.py`, `test_shared_state.py` (fakeredis) |
 | Schemas, deployment files | `test_schema_names.py`, `test_deploy.py` |
 | Tenant isolation on PostgreSQL | `test_isolation_pg.py` (skipped without the PostgreSQL URLs) |
 
-**Growth over the run.** The suite grew from 109 passed before slice 3 to 276 now:
+**Growth over the run.** The suite grew from 109 passed before slice 3 to 281 now:
 
 | After slice | SQLite: passed / skipped | PostgreSQL 17: passed |
 |---|---|---|
@@ -71,6 +72,7 @@ All counts above were re-run on 11 Dec 2026 for this report, except the evals an
 | 29 to 31 | 264 / 20 | 20 |
 | 32 | 273 / 21 | 21 |
 | 33 | 276 / 21 | 21 |
+| 35 | 281 / 21 | 21 |
 
 **What the PostgreSQL suite proves.** With row-level security forced and the app connecting as a role without `BYPASSRLS`: one household cannot read or write another's rows, in every protected table; with no context set, nothing is visible; the separate sign-in and worker roles see only what their grants allow; migrations run up, down and up.
 
@@ -136,6 +138,7 @@ Each slice that changed the app was checked in headless Chrome by a driver scrip
 | 29 to 31 | 28 / 28 | Now in the repository (`webcheck/`, ADR 0040): `core` (sign-up, the synthetic demo family and its label, every tab opens with content), `chat` (refusals and approval summaries in Arabic, the Arabic trace, grounding) and `session` (Sign out, Sign out everywhere, signing in again) |
 | 32 | 39 / 39 | Adds `voice`: consent with a name and a spoken line recorded from Chrome's fake microphone (a synthetic tone file, D-V2), the clip stored encrypted, a draft voice, withdrawal. The MOCK provider |
 | 33 | 45 / 45 | `voice` (17) also records a take of a script line, checks its verdict, the meter and the encrypted object, then deletes the voice through the L3 approval card and checks that the take's audio is gone |
+| 35 | 17 / 17 (voice) | The voice flow on the new store layer (local backend). The meter step now waits for the meter, which updates just after the verdict |
 
 Slices 12, 13, 17, 20 and 22 changed no app code; no web check was needed.
 

@@ -65,7 +65,7 @@ The user asked for RAG, a vector database, Supabase, Kafka, Terraform and micros
 | Slice | Items | What |
 |---|---|---|
 | 34 | **W75** | Terraform for Render, Neon and Supabase, tested offline with mocked providers (ADR 0043). **Done 11 Dec 2026.** |
-| 35 | **W76** | An object store interface with a Supabase Storage driver; objects encrypted before upload (ADR 0044) |
+| 35 | **W76**: **done, slice 35 (ADR 0044)** | An object store interface with a Supabase Storage driver; objects encrypted before upload. Tested against a fake of the Storage API; a real run needs a free Supabase project and its service key from the user |
 | 36 | **W34**, **W77** | pgvector on a local PostgreSQL on D: (conda-forge, no Docker); retrieval over documents, tasks, events and memories (ADR 0045) |
 | 37 | **W78**, **W79** | An event bus with a Kafka driver; API, worker and notification services as separate processes; a local Kafka on D: (ADR 0046) |
 

@@ -16,7 +16,7 @@
 | W49 | Speech-to-text (Arabic, Android) | Web voice from Phase 0 | STT provider | **You:** an Azure OpenAI account (or another STT decision). Voice V7 depends on this |
 | W50 | Calendar sync | None | All | App registrations; Google verification |
 | W51 | Push notifications | W30 preferences and quiet hours | Delivery | A push provider (FCM) and the phone |
-| W52 | Blob storage | `LocalEncryptedStore` for dev (voice V1 and V2, ADR 0041) | Cloud storage | **You:** a storage account |
+| W52 | Blob storage | `LocalEncryptedStore` for dev (voice V1 and V2, ADR 0041); since slice 35 a Supabase Storage driver, objects encrypted before upload, tested against a fake of the Storage API (W76, ADR 0044) | A run against a real Supabase project; keeping document scans | **You:** a free Supabase project and its service key (set `SPIDY_OBJECT_STORE=supabase`, `SPIDY_SUPABASE_URL`, `SPIDY_SUPABASE_SERVICE_KEY`); Supabase has no UAE region (DIS-22) |
 | W53 | Native Arabic review | None | Review | **You** or a native reviewer |
 | W54 | R-27 | None | Decision | **You** |
 | W55 | ADR 0005 | None | Decision | **You.** Proposed: keep Expo and FastAPI |
@@ -27,6 +27,7 @@
 | W60 | Local clean-up | None (Claude does not read your `.env`) | A 32-byte JWT secret; delete `D:/spidy-venvs` | **You** |
 | W72 | Personal voice cloning | Decisions approved 10 Dec 2026 (ADR 0025). V1 and V2 built on 11 Dec 2026 (slices 32 and 33, ADR 0041, ADR 0042), off by default, with the fake provider and synthetic audio | V3 onwards | **You:** an ElevenLabs account (paid) before V3; the data gate before any real voice |
 | W34 | Memory embeddings | Recall by keywords and vectors, stored vectors, the Azure client tested against a stand-in (ADR 0036) | pgvector and full-text indexes (DIS-15); a real embeddings call | **You:** an Azure OpenAI resource in UAE North (paid) and its key, set as `SPIDY_EMBEDDINGS_PROVIDER=azure` with the endpoint and key; whether pgvector is enabled on Neon. Locally, pgvector would have to be installed under C:/Program Files/PostgreSQL |
+| W77, W78, W79 | pgvector and RAG; Kafka; the split services (the user's request of 11 Dec 2026) | Plan in the implementation plan (slices 36 and 37) | Local installs on D: | **You:** allow the download of PostgreSQL with pgvector (from conda-forge, through micromamba, to D:), and of a Java runtime and Apache Kafka to D:. The permission check refused the micromamba download, so Claude stopped there. No Docker, by your choice |
 | W73 | Back up the Render `SPIDY_DATA_KEY` | The tool and runbook (ADR 0026) | Recording the backup and proving it | **You:** `docs/ops/DATA_KEY_RUNBOOK.md` section 1; Claude does not handle the key |
 
 ## Items that need a decision before they start

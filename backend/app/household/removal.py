@@ -162,20 +162,19 @@ async def purge_due(db: AsyncSession, now: datetime) -> int:
     if due:
         await db.execute(delete(User).where(User.id.in_(due), User.status == "deleted")
                          .execution_options(synchronize_session=False))
-        _erase_voice_objects(due)
+        await _erase_voice_objects(due)
     return len(due)
 
 
-def _erase_voice_objects(user_ids: list[uuid.UUID]) -> None:
-    """The voice rows go with the user (FK cascade); their encrypted objects are files (ADR 0041)."""
-    from app.core.config import get_settings
-    from app.voice.store import LocalEncryptedStore
+async def _erase_voice_objects(user_ids: list[uuid.UUID]) -> None:
+    """The voice rows go with the user (FK cascade); their encrypted objects are in the object store
+    (a local folder or Supabase Storage; ADR 0041, ADR 0044)."""
+    from app.voice.store import store_if_configured
 
-    root = get_settings().voice_store_dir
-    if root:
-        store = LocalEncryptedStore(root)
+    store = store_if_configured()
+    if store is not None:
         for user_id in user_ids:
-            store.delete_user(user_id)
+            await store.delete_user(user_id)
 
 
 class _scopes:

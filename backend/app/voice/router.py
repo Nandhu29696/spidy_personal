@@ -50,7 +50,7 @@ from app.voice import recordings as takes
 from app.voice.audio import AudioUnreadable, analyse, read_wav
 from app.voice.provider import get_voice_provider
 from app.voice.script import CATEGORIES, SCRIPTS
-from app.voice.store import LocalEncryptedStore, consent_key, get_store, recording_key
+from app.voice.store import consent_key, get_store, recording_key, store_if_configured
 
 MAX_CONSENT_CLIP_BYTES = 2 * 1024 * 1024
 CONSENT_CLIP_SECONDS = (2.0, 20.0)  # Target
@@ -204,15 +204,10 @@ async def withdraw_consent(
             VoiceProfile.user_id == user.id, VoiceProfile.state.notin_(("inactive", "deleting", "deleted"))))).all():
         profile.state, profile.deactivated_at, profile.updated_at = "inactive", now, now
         deactivated.append(str(profile.id))
-    erased = await takes.erase(db, _store_if_configured(), user.id) if purpose == "voice_clone" else 0
+    erased = await takes.erase(db, store_if_configured(), user.id) if purpose == "voice_clone" else 0
     await db.commit()
     return {"purpose": purpose, "granted": False, "deactivated_profiles": deactivated, "recordings_erased": erased}
 
-
-def _store_if_configured() -> LocalEncryptedStore | None:
-    """For erasing: with no store configured, no audio was ever kept."""
-    root = get_settings().voice_store_dir
-    return LocalEncryptedStore(root) if root else None
 
 
 # --------------------------------------------------------------------------- script
@@ -412,7 +407,7 @@ async def delete_recording(
     if recording is None:
         raise ProblemException(404, "Recording not found", code="not_found")
     if recording.object_key:
-        get_store().delete(recording.object_key)
+        await get_store().delete(recording.object_key)
     await db.delete(recording)  # its quality report goes with it (FK cascade)
     await db.flush()
     await takes.settle_state(db, profile)

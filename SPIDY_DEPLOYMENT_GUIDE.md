@@ -58,6 +58,7 @@ Secrets are never written in `render.yaml` or the repository. Render asks for th
 | `SPIDY_EMBEDDINGS_PROVIDER=azure`, `SPIDY_AZURE_OPENAI_ENDPOINT`, `SPIDY_AZURE_OPENAI_API_KEY`, `SPIDY_AZURE_EMBEDDINGS_DEPLOYMENT` (default `text-embedding-3-small`), `SPIDY_AZURE_OPENAI_API_VERSION` (default `2024-10-21`) | To add vector recall to memory (ADR 0036). Azure OpenAI is a paid service and **this client has never called Azure**. With `off` (the default), recall uses keywords only. Never set `mock` for users |
 | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI` | To offer Google sign-in |
 | `SPIDY_CORS_ORIGINS` | Not needed in production: the app and the API share an origin |
+| `SPIDY_OBJECT_STORE=supabase`, `SPIDY_SUPABASE_URL`, `SPIDY_SUPABASE_SERVICE_KEY`, `SPIDY_SUPABASE_BUCKET` (default `spidy-objects`) | To keep encrypted voice objects in a private Supabase Storage bucket instead of a local folder (ADR 0044). Only useful with voice on, which stays off until the data gate. Not yet run against a real Supabase project |
 
 ## 3. First deployment
 

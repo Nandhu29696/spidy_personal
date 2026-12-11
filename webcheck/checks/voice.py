@@ -58,8 +58,11 @@ async def run(ctx: Context) -> None:
     await p.wait_for("document.body.innerText.includes('Kept: ') || document.body.innerText.includes('Not kept')", 20)
     text = await p.text()
     ctx.check("the take is checked and kept", "Kept: " in text, "" if "Kept: " in text else text[-400:])
-    ctx.check("the meter counts it and the next line is offered",
-              "1 of 8 kinds of line" in text and "line 2 of 20" in text.lower() and "Collecting" in text)
+    # The verdict shows first; the meter and the voice's state come with the lists' reloads just after.
+    await p.text_has("1 of 8 kinds of line", 15)
+    text = await p.text()
+    counted = "1 of 8 kinds of line" in text and "line 2 of 20" in text.lower() and "Collecting" in text
+    ctx.check("the meter counts it and the next line is offered", counted, "" if counted else text[-400:])
     takes = ctx.db("SELECT status, object_key FROM voice_recordings WHERE user_id = ?", uid)
     kept = takes[0][1] if len(takes) == 1 and takes[0][0] == "accepted" else None
     blob = (Path(ctx.db_path).parent / "voice_store" / kept).read_bytes() if kept else b""

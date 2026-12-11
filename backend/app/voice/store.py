@@ -8,29 +8,29 @@
   name or another user does not open.
 - Object keys hold ids only: `voice/<user>/consent/<consent>.enc`,
   `voice/<user>/<profile>/rec/<recording>.enc`.
-- `LocalEncryptedStore` writes under `SPIDY_VOICE_STORE_DIR`, which must be
-  outside the repository. It is for development and checks; a cloud driver
-  comes with blob storage (W52).
+- `EncryptedStore` seals and opens objects; where the sealed bytes go is the
+  object backend's business (`app/core/objects.py`, ADR 0044): a local folder
+  outside the repository, or a private Supabase Storage bucket. Either way
+  the store holds ciphertext only.
 """
 
 from __future__ import annotations
 
 import os
-import shutil
 import uuid
 from pathlib import Path
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import get_settings
+from app.core.objects import REPOSITORY, LocalBackend, ObjectBackend, ObjectStoreError, object_backend
 from app.core.problems import ProblemException
 from app.db.models.voice import VoiceKey
 from app.security import fieldcrypt
 from app.security.fieldcrypt import VOICE_DEK
 
 _VERSION = b"\x01"
-REPOSITORY = Path(__file__).resolve().parents[3]
+__all__ = ["REPOSITORY", "EncryptedStore", "LocalEncryptedStore", "get_store", "store_if_configured"]
 
 
 async def voice_dek(db: AsyncSession, user_id: uuid.UUID) -> bytes:
@@ -70,39 +70,58 @@ def open_sealed(dek: bytes, object_key: str, blob: bytes) -> bytes:
     return AESGCM(dek).decrypt(blob[1:13], blob[13:], object_key.encode())
 
 
-class LocalEncryptedStore:
-    def __init__(self, root: str | Path) -> None:
-        self.root = Path(root).resolve()
-        if self.root == REPOSITORY or REPOSITORY in self.root.parents:
-            raise ValueError("SPIDY_VOICE_STORE_DIR must be outside the repository")
+class EncryptedStore:
+    """Seals each object with the owner's voice key before the backend sees it."""
 
-    def _path(self, object_key: str) -> Path:
-        path = (self.root / object_key).resolve()
-        if self.root not in path.parents:
-            raise ValueError("object key outside the store")
-        return path
+    def __init__(self, backend: ObjectBackend) -> None:
+        self.backend = backend
 
     async def put(self, db: AsyncSession, user_id: uuid.UUID, object_key: str, data: bytes) -> None:
-        path = self._path(object_key)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(seal(await voice_dek(db, user_id), object_key, data))
+        blob = seal(await voice_dek(db, user_id), object_key, data)
+        await _unavailable_as_503(self.backend.put(object_key, blob))
 
     async def get(self, db: AsyncSession, user_id: uuid.UUID, object_key: str) -> bytes:
-        return open_sealed(await voice_dek(db, user_id), object_key, self._path(object_key).read_bytes())
+        blob = await _unavailable_as_503(self.backend.get(object_key))
+        return open_sealed(await voice_dek(db, user_id), object_key, blob)
 
-    def exists(self, object_key: str) -> bool:
-        return self._path(object_key).exists()
+    async def exists(self, object_key: str) -> bool:
+        return await _unavailable_as_503(self.backend.exists(object_key))
 
-    def delete(self, object_key: str) -> None:
-        self._path(object_key).unlink(missing_ok=True)
+    async def delete(self, object_key: str) -> None:
+        await _unavailable_as_503(self.backend.delete([object_key]))
 
-    def delete_user(self, user_id: uuid.UUID) -> None:
+    async def delete_many(self, object_keys: list[str]) -> None:
+        await _unavailable_as_503(self.backend.delete(object_keys))
+
+    async def delete_user(self, user_id: uuid.UUID) -> None:
         """Every object of one user (account erasure)."""
-        shutil.rmtree(self._path(f"voice/{user_id}"), ignore_errors=True)
+        await _unavailable_as_503(self.backend.delete_prefix(f"voice/{user_id}"))
 
 
-def get_store() -> LocalEncryptedStore:
-    settings = get_settings()
-    if not settings.voice_store_dir:
+async def _unavailable_as_503(work):
+    try:
+        return await work
+    except ObjectStoreError:
+        raise ProblemException(503, "Voice storage is not reachable; nothing was changed",
+                               code="object_store_unavailable") from None
+
+
+def LocalEncryptedStore(root: str | Path) -> EncryptedStore:  # noqa: N802 - kept as the V1 name
+    """An encrypted store over a local folder, which must be outside the repository."""
+    return EncryptedStore(LocalBackend(root))
+
+
+def store_if_configured() -> EncryptedStore | None:
+    """For erasing: with no store configured, no object was ever kept."""
+    backend = object_backend()
+    return EncryptedStore(backend) if backend is not None else None
+
+
+def get_store() -> EncryptedStore:
+    try:
+        store = store_if_configured()
+    except ValueError:
+        store = None  # half-configured (for example no service key): treated as not configured
+    if store is None:
         raise ProblemException(503, "Voice storage is not configured on this server", code="voice_store_unconfigured")
-    return LocalEncryptedStore(settings.voice_store_dir)
+    return store

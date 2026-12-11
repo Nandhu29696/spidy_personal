@@ -12,10 +12,10 @@ FastAPI app. Start with the [root README](../README.md) for how to run it, and [
 | `app/notifications` | The feed, its live stream (SSE), preferences and quiet hours |
 | `app/auth`, `app/devices`, `app/security` | Accounts, tokens and sign-out cut-offs, passkeys, the device registry, signed requests, field encryption |
 | `app/providers` | Gemini, the Model Gateway (metering and the monthly allowance), embeddings (Azure OpenAI client and a MOCK) |
-| `app/core`, `app/db` | Settings, Problem Details, idempotency, rate limits, outbox, shared state; models, sessions, RLS context, schema names |
+| `app/core`, `app/db` | Settings, Problem Details, idempotency, rate limits, outbox, shared state, object storage backends (local, Supabase; ADR 0044); models, sessions, RLS context, schema names |
 | `app/worker` | Jobs and schedules: the daily expiry scan, the 30-day account purge |
 | `app/ops` | `python -m app.ops.data_key`: back up, check and rotate `SPIDY_DATA_KEY` |
-| `app/voice` | Personal voice V1 and V2 (ADR 0041, ADR 0042): consent, voices, takes of the script lines with their quality reports and the progress meter, the provider interface with a MOCK provider, the WAV quality analyser, the encrypted voice store, the L3 `voice_profile_delete` tool. Off unless `SPIDY_VOICE_ENABLED` is set |
+| `app/voice` | Personal voice V1 and V2 (ADR 0041, ADR 0042): consent, voices, takes of the script lines with their quality reports and the progress meter, the provider interface with a MOCK provider, the WAV quality analyser, the encrypted voice store over the object backends, the L3 `voice_profile_delete` tool. Off unless `SPIDY_VOICE_ENABLED` is set |
 | `app/mcp` | MCP server (propose-only) |
 | `alembic` | Migrations `0001` to `0025`; the container runs `alembic upgrade head` at start |
 | `tests` | `pytest -q` (in-memory SQLite; the PostgreSQL isolation suite runs when `SPIDY_TEST_PG_ADMIN_URL` and `SPIDY_TEST_PG_APP_URL` are set) |

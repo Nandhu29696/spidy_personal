@@ -73,6 +73,14 @@ class Settings(BaseSettings):
     voice_enabled: bool = False
     voice_store_dir: str | None = None
     voice_provider: Literal["fake"] = "fake"
+    # ADR 0044: where encrypted objects (voice clips and takes) are kept.
+    # `local` uses the folder above; `supabase` a private Supabase Storage
+    # bucket over REST with the project's service key. Objects are encrypted
+    # before upload, so the store holds ciphertext only.
+    object_store: Literal["local", "supabase"] = "local"
+    supabase_url: str | None = None
+    supabase_service_key: str | None = None
+    supabase_bucket: str = "spidy-objects"
 
     # Comma-separated browser origins allowed to call the API (the Expo web
     # apps when they are not served from this backend), e.g.

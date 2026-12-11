@@ -30,7 +30,7 @@ from app.core.time import utcnow
 from app.db.models.voice import VoiceProfile, VoiceQualityReport, VoiceRecording
 from app.voice.audio import QualityReport
 from app.voice.script import CATEGORIES, SCRIPTS
-from app.voice.store import LocalEncryptedStore
+from app.voice.store import EncryptedStore
 
 log = logging.getLogger(__name__)
 
@@ -125,7 +125,7 @@ async def list_takes(db: AsyncSession, profile_id: uuid.UUID) -> list[dict]:
     return [recording_out(r, q) for r, q in rows]
 
 
-async def erase(db: AsyncSession, store: LocalEncryptedStore | None, user_id: uuid.UUID,
+async def erase(db: AsyncSession, store: EncryptedStore | None, user_id: uuid.UUID,
                 profile_ids: list[uuid.UUID] | None = None) -> int:
     """Deletes the audio of every take of the user (or of the given profiles) and keeps the rows as
     metadata. The objects go before the commit: a failed commit leaves keys to clear again, never audio."""
@@ -133,10 +133,10 @@ async def erase(db: AsyncSession, store: LocalEncryptedStore | None, user_id: uu
     if profile_ids is not None:
         query = query.where(VoiceRecording.profile_id.in_(profile_ids))
     now = utcnow()
-    count = 0
-    for recording in (await db.scalars(query)).all():
-        if recording.object_key and store is not None:
-            store.delete(recording.object_key)
+    rows = (await db.scalars(query)).all()
+    keys = [r.object_key for r in rows if r.object_key]
+    if keys and store is not None:
+        await store.delete_many(keys)
+    for recording in rows:
         recording.object_key, recording.status, recording.deleted_at = None, "deleted", now
-        count += 1
-    return count
+    return len(rows)
