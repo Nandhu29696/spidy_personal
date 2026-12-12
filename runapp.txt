@@ -126,10 +126,23 @@ Stop Kafka: Ctrl+C in terminal 1, or
   cd D:\dev\kafka ; $env:JAVA_HOME = "D:\dev\jdk21" ; .\bin\windows\kafka-server-stop.bat
 
 
+No register or sign-in (the judge demo, ADR 0048)
+-------------------------------------------------
+The app opens straight on the synthetic Haddad family, as the mentor asked.
+Two switches, both already set on this machine:
+  app\.env        EXPO_PUBLIC_SPIDY_DEMO=1    the app starts the demo itself, with no sign-in screen
+  backend\.env    SPIDY_DEMO_MODE=true        the backend makes a short-lived demo account
+Restart the backend and the Expo server after changing either one
+(for Expo: npx expo start --web --clear).
+"Start over" on Home gives a fresh demo family. A demo account ends after
+24 hours. To see the real sign-in again, set EXPO_PUBLIC_SPIDY_DEMO=0.
+Only for synthetic data: never turn demo mode on where real families are.
+
+
 Check it works
 --------------
   http://127.0.0.1:8001/health     ->  {"status":"ok","product":"personal"}
-  In the app: Create account, then "Load the demo family" (synthetic Haddad family).
+  In the app: it opens on the synthetic Haddad family with no sign-in.
   Chat and document reading call Gemini with GEMINI_API_KEY from backend\.env.
 
 
