@@ -58,6 +58,7 @@ async def test_the_three_patterns_in_the_synthetic_family(client: AsyncClient) -
     assert visa["params"]["members"] == ["Omar Haddad", "Adam Haddad", "Lina Haddad"]
     assert visa["proposal"]["visibility"] == "household"
     assert visa["proposal"]["due"] == today.isoformat()  # the earliest visa expires in 26 days: start now
+    assert visa["params"]["late_by"] == 7  # 19 + 14 days before an expiry 26 days away: the card says so
     for item in found.values():
         assert item["params"]["strict"] is False and item["status"] == "open"
 

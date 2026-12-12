@@ -163,7 +163,7 @@ function describe(item: Insight, i18n: ReturnType<typeof useI18n>) {
   const label = i18n.lang === "en" && !raw.startsWith("Emirates") ? raw.toLowerCase() : raw;
   return {
     headline: tr("learn.renewal.headline", { doc: label, days: p.lead_days }),
-    offer: tr("learn.renewal.offer", { names, doc: label, expiry: d(p.earliest_expiry), start: d(p.start), lead: p.lead_days, buffer: p.buffer_days }),
+    offer: tr(p.late_by > 0 ? "learn.renewal.offerLate" : "learn.renewal.offer", { late: p.late_by, names, doc: label, expiry: d(p.earliest_expiry), start: d(p.start), lead: p.lead_days, buffer: p.buffer_days }),
     evidence: [tr("learn.renewal.evidence", { title: p.past_title, started: d(p.past_started), done: d(p.past_done) })],
     accept: tr("learn.renewal.accept"),
   };

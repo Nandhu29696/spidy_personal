@@ -956,6 +956,7 @@
     "renewal": {
       "headline": "استغرق آخر تجديد لـ{doc} {days} يومًا.",
       "offer": "{names}: تنتهي {doc} اعتبارًا من {expiry}. ابدأ قبل {start} ({lead} يومًا مع {buffer} يومًا احتياطًا)؟",
+      "offerLate": "{names}: تنتهي {doc} اعتبارًا من {expiry}. مع {lead} يومًا و{buffer} يومًا احتياطًا، كان موعد البدء المناسب قبل {late} أيام. هل نبدأ اليوم؟",
       "evidence": "«{title}»: بدأ {started}، واكتمل {done}.",
       "accept": "إضافة مهمة التجديد"
     }

@@ -160,7 +160,8 @@ def renewal_leads(tasks: list[Task], docs: list[Document], people: dict[uuid.UUI
             continue
         due_docs.sort(key=lambda x: (x[0], x[1].full_name))
         earliest = due_docs[0][0]
-        start = max(earliest - timedelta(days=lead + BUFFER_DAYS), today)
+        ideal = earliest - timedelta(days=lead + BUFFER_DAYS)
+        start = max(ideal, today)
         names = [m.full_name for _, m in due_docs]
         if len(names) == 1:
             title = f"Start {names[0]}'s {label} renewal"
@@ -171,7 +172,8 @@ def renewal_leads(tasks: list[Task], docs: list[Document], people: dict[uuid.UUI
             "renewal_lead", _key("renewal_lead", doc_type, earliest.isoformat()),
             {"doc_type": doc_type, "lead_days": lead, "buffer_days": BUFFER_DAYS, "past_title": evidence.title,
              "past_started": _day(evidence.created_at).isoformat(), "past_done": _day(evidence.done_at).isoformat(),
-             "members": names, "earliest_expiry": earliest.isoformat(), "start": start.isoformat(), "needed": need},
+             "members": names, "earliest_expiry": earliest.isoformat(), "start": start.isoformat(),
+             "late_by": max(0, (today - ideal).days), "needed": need},
             {"kind": "task", "title": title[:300], "due": start.isoformat(), "recurrence": "none", "amount": None,
              "visibility": "household", "member_id": str(due_docs[0][1].id) if len(names) == 1 else None,
              "priority": 1, "notes": f"Suggested by SPIDY: the last {label} renewal took {lead} days."}))

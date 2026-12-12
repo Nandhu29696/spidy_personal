@@ -910,6 +910,7 @@
     "renewal": {
       "headline": "Your last {doc} renewal took {days} days.",
       "offer": "{names}: {doc} expires from {expiry}. Start by {start} ({lead} days plus {buffer} to spare)?",
+      "offerLate": "{names}: {doc} expires from {expiry}. With {lead} days plus {buffer} to spare, the right start was {late} days ago. Start today?",
       "evidence": "“{title}”: started {started}, done {done}.",
       "accept": "Add renewal task"
     }
