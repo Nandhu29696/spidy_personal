@@ -1,6 +1,6 @@
 # 0013. CI on GitHub Actions, with dependency and secret scans
 
-- **Status:** Accepted (Phase 1, 10 Dec 2026). Phase 1 slice 5. On 10 Dec 2026 the user said "continue with the next slice".
+- **Status:** Withdrawn (user, 12 Dec 2026). Removed on 12 Dec 2026 at the user's request (GitHub Actions billing): the workflow file is deleted and Actions is turned off for the repository. The same checks run locally before each commit (`SPIDY_TEST_REPORT.md`); the file is in git history (commit 90a0786) to bring back. Before that: Accepted (Phase 1, 10 Dec 2026). Phase 1 slice 5. On 10 Dec 2026 the user said "continue with the next slice".
 - **Phase:** 1
 
 ## Context

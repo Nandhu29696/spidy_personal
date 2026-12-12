@@ -129,7 +129,7 @@ Idempotency keys already work across processes (they are claimed in a table, DIS
 
 ## 7. CI
 
-`.github/workflows/` runs on every push and pull request: ruff, `pip-audit`, the tests on SQLite, the RLS suite on PostgreSQL 17, migration round trips on both, the app type check, and a gitleaks scan of the whole history (ADR 0013). It never deploys. Branch protection is to be set after the first green run (W47). On the first push (12 Dec 2026) no job ran: every run on the repository, Dependabot's included, ended in `startup_failure` within seconds, which points to the account's Actions billing or minutes for this private repository, not to the workflow file. Until that is fixed on GitHub, the same checks are run locally before each commit (`SPIDY_TEST_REPORT.md`).
+There is no CI on GitHub. Removed on 12 Dec 2026 at the user's request (GitHub Actions billing): the workflow file is deleted and Actions is turned off for the repository. The same checks run locally before each commit (`SPIDY_TEST_REPORT.md`); the file is in git history (commit 90a0786) to bring back. Run them before each push: `pytest -q`, the PostgreSQL isolation suite, `ruff check .`, `npx tsc --noEmit` and the web checks (`runapp.txt`, Tests).
 
 ### Terraform
 

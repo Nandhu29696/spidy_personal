@@ -2,7 +2,7 @@
 
 - **Date:** 11 Dec 2026
 - **What this is:** an index of the architecture decision records (ADRs) in `docs/decisions/`, and of the places where the code knowingly differs from the blueprint (the DIS rows of [TRACEABILITY.md](TRACEABILITY.md)). Each ADR holds the context, the options weighed, the decision and its consequences; this page only points to them.
-- **Status counts:** 49 ADRs: 47 Accepted, 2 Proposed (0001 and 0005, waiting for the user).
+- **Status counts:** 49 ADRs: 46 Accepted, 2 Proposed (0001 and 0005, waiting for the user), 1 Withdrawn (0013, CI on GitHub Actions).
 
 ## Architecture decision records
 
@@ -20,7 +20,7 @@
 | [0010](docs/decisions/0010-dc2-envelope-encryption-on-render.md) | DC2 envelope encryption of document numbers and phones, key on Render | Accepted (user: stay on Render and Neon) | Slice 2 |
 | [0011](docs/decisions/0011-problem-details-idempotency-and-household-aliases.md) | Problem Details errors, `Idempotency-Key`, household-scoped aliases | Accepted | Slice 3 |
 | [0012](docs/decisions/0012-jobs-outbox-and-worker.md) | Jobs, schedules, a transactional outbox and the worker; daily expiry scan | Accepted | Slice 4 |
-| [0013](docs/decisions/0013-ci-on-github-actions.md) | CI on GitHub Actions with dependency and secret scans | Accepted | Slice 5 |
+| [0013](docs/decisions/0013-ci-on-github-actions.md) | CI on GitHub Actions with dependency and secret scans | Withdrawn (user, 12 Dec 2026: Actions billing) | Slice 5 |
 | [0014](docs/decisions/0014-rls-on-identity-tables.md) | Row-level security on the identity tables, with an auth flag | Accepted | Slice 6 |
 | [0015](docs/decisions/0015-notification-feed-in-the-app.md) | The notification feed in the app (Screen 16), worded on the device | Accepted | Slice 7 |
 | [0016](docs/decisions/0016-passkeys-and-l4-step-up.md) | Passkeys (WebAuthn) for sign-in and the L4 step-up, server side | Accepted | Slice 8 |

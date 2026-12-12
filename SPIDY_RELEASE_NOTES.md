@@ -58,7 +58,7 @@
 - **Sessions:** sign-out cut-offs per account and per device; every request and every open notification stream checks them (ADR 0038, migration 0023).
 - **Personal voice, V1 (off by default):** consent with a typed name and a recorded line, draft voices, a MOCK voice provider, a WAV quality check, and recordings kept encrypted with a per-user key (ADR 0041, migration 0024). It is turned on only for tests with synthetic audio until the data gate (ADR 0025).
 - **Personal voice, V2 (off by default):** record takes of 20 script lines, each checked at once with the reasons when it is not kept; a progress meter towards training; deleting a voice that keeps takes is approved on your device (L3) (ADR 0042, migration 0025).
-- **CI:** a GitHub Actions workflow with lint, tests on SQLite and PostgreSQL, browser checks (`webcheck/`, ADR 0040), dependency and secret scans (ADR 0013). It has not run yet.
+- **CI:** none on GitHub. The GitHub Actions workflow (ADR 0013) was removed on 12 Dec 2026 at the user's request, because of Actions billing; lint, tests, the PostgreSQL suite and the browser checks (`webcheck/`, ADR 0040) run locally before each commit.
 - **Restore drill:** `python -m scripts.restore_drill` dumps and restores a synthetic database on a local PostgreSQL and checks the copy (`docs/ops/RESTORE_DRILL.md`).
 
 ## Upgrade notes

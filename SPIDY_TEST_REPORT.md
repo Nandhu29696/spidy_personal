@@ -20,7 +20,7 @@
 | Web checks | **61 / 61** (`webcheck/`, 12 Dec 2026, with the new `learn` check, 16), and passed on every slice that changed the app; the judge-demo check `demo` **10 / 10** (12 Dec 2026, ADR 0048) | `python webcheck/run.py`: headless Chrome against a scratch web export (section 4) |
 | Restore drill (local PostgreSQL 17) | **15 / 15** | `cd backend; python -m scripts.restore_drill --out <folder>` (section 5) |
 | Android phone | **Not run in this engineering run** | W42 |
-| CI on GitHub Actions | **Never run** | Nothing has been pushed (W47) |
+| CI on GitHub Actions | **Removed** | ADR 0013 withdrawn on 12 Dec 2026 (Actions billing); checks run locally before each commit |
 
 All counts above were re-run on 11 Dec 2026 for this report, except the evals and web checks, which are quoted from their dated runs.
 
@@ -167,7 +167,7 @@ The first run that day reported 14 of 15, because the RLS step wrongly expected 
 | What | Why | Item |
 |---|---|---|
 | The app on an Android phone | Web-only checks by the user's decision (10 Dec 2026) | W42 |
-| CI on GitHub Actions | Nothing pushed | W47 |
+| CI on GitHub Actions | Removed by the user, 12 Dec 2026 (billing) | W47 |
 | Live evals since 10 Dec 2026 (reader on 8 types, Arabic scenarios, grounding totals) | Need the Gemini key and the user's word | W36 |
 | Native review of the Arabic wording and eval set | No native reviewer available to the build | W53 |
 | Azure OpenAI embeddings | No Azure resource; the client was tested against a stand-in only | W34 |
