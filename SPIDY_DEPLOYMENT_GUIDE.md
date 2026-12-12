@@ -2,7 +2,7 @@
 
 - **Date:** 11 Dec 2026
 - **For:** whoever deploys and runs SPIDY Personal on Render and Neon.
-- **Code:** branch `phase-1-foundation`, through slice 31. **This branch has not been pushed or deployed.** Nothing in this guide has been carried out on the live Render service or the live Neon database during this engineering run; the steps come from the code, `render.yaml`, the `Dockerfile` and the ADRs.
+- **Code:** branch `phase-1-foundation`, through slice 42. **Pushed to GitHub on 12 Dec 2026; not deployed.** Nothing in this guide has been carried out on the live Render service or the live Neon database during this engineering run; the steps come from the code, `render.yaml`, the `Dockerfile` and the ADRs.
 - **Data rule:** the user decided on 10 Dec 2026 to stay on Render and Neon. The blueprint's gate "before any real user data" (§25.5) therefore stays open: **synthetic data only**, including any voice recordings.
 
 ## 1. What gets deployed
@@ -65,17 +65,21 @@ Secrets are never written in `render.yaml` or the repository. Render asks for th
 ## 3. First deployment
 
 1. **Neon:** create a project and a database for SPIDY Personal; copy its connection string, changing the scheme to `postgresql+asyncpg://`.
-2. **Render:** choose **New > Blueprint** and point it at the repository and branch. `render.yaml` defines the service.
-3. Enter the `sync: false` values (section 2.1). `SPIDY_WEBAUTHN_RP_ID` and `SPIDY_WEBAUTHN_ORIGINS` need the service's host name, which Render shows after the service is created; set them, then redeploy.
-4. **Deploy** by hand (`autoDeploy` is off). Watch the log for the Alembic steps, ending at revision `0025`.
+2. **Render:** choose **New > Blueprint** and point it at the repository and the branch `phase-1-foundation`. `render.yaml` defines the service, which is the public judge demo (ADR 0048): synthetic data only. If a service named `spidy-personal` already exists on the account (for example from the frozen `phase-0-competition` branch), check which one the Blueprint will update before applying it.
+3. Enter the `sync: false` values (section 2.1). For `GEMINI_API_KEY`, use a key made only for the demo, with a spending limit set on it in Google AI Studio or Google Cloud. A key kept in a local `backend/.env` is never sent to Render. `SPIDY_WEBAUTHN_RP_ID` and `SPIDY_WEBAUTHN_ORIGINS` need the service's host name, which Render shows after the service is created; set them, then redeploy.
+4. **Deploy** by hand (`autoDeploy` is off). Watch the log for the Alembic steps, ending at revision `0029`.
 5. **Check:** `GET /health` returns OK; `GET /readyz` checks the database and shared state; the web app opens at `/`.
+   - In a private browser window, `/` opens straight into the synthetic Haddad family, with no sign-in and the "Judge demo" banner. If a sign-in card shows instead, `EXPO_PUBLIC_SPIDY_DEMO` did not reach the image build; check that Render passed it as a build argument, then redeploy with **Clear build cache**.
+   - **Start over** on the banner opens a new family.
+   - The "SPIDY noticed" card invites you to turn learning on; **Turn on** shows three suggestions.
+   - Ask SPIDY one question, to check the live Gemini key and the caps.
 6. **Back up `SPIDY_DATA_KEY`** (section 5) before any data is entered.
 
 ## 4. Updating an existing deployment
 
 ### 4.1 Migrations
 
-The next deploy of this branch applies every migration the Neon database does not have yet, up to `0025`, at container start. Points to know:
+The next deploy of this branch applies every migration the Neon database does not have yet, up to `0029`, at container start. Points to know:
 
 - **0010** renames the household tables and keys to `tenant_id` (ADR 0019).
 - **0017** adds the AI usage ledger; the monthly allowance needs it (ADR 0030).
@@ -85,6 +89,10 @@ The next deploy of this branch applies every migration the Neon database does no
 - **0023** adds the sign-out cut-offs, `users.sessions_revoked_at` and `devices.signed_out_at` (ADR 0038). Access tokens issued before the deploy keep working until they expire.
 - **0024** adds the personal voice tables, `voice_consent_records`, `voice_profiles`, `voice_settings` and `voice_keys`, in schema `personal`, with RLS (ADR 0041). Leave `SPIDY_VOICE_ENABLED` unset on Render: until the data gate, only synthetic voices may be recorded (ADR 0025, D-V2). The role that runs `data_key rotate` must own `voice_keys` too; the migration owner does.
 - **0025** adds `voice_recordings` and `voice_quality_reports` in schema `personal`, with RLS (ADR 0042). Nothing to do while voice stays off.
+- **0026** adds `ai.item_embeddings` (ADR 0046) and, where the `vector` extension can be created (Neon has it), an `embedding` column filled by a trigger. If creating the extension is refused, the migration goes on without it.
+- **0027** adds `core.consumed_events`, so each event is acted on once (ADR 0047).
+- **0028** adds `users.demo_expires_at` for the judge demo (ADR 0048).
+- **0029** adds `ai.insights` for SPIDY learns, with RLS (ADR 0049).
 - Migrations 0011 and 0012 try to create the sign-in and worker roles. If the Neon owner lacks `CREATEROLE`, they log a NOTICE and carry on; the service works without the roles.
 
 Before deploying a branch with new migrations, take a Neon branch (a copy) of the database, so that a bad migration can be rolled back by switching to it.
@@ -121,7 +129,7 @@ Idempotency keys already work across processes (they are claimed in a table, DIS
 
 ## 7. CI
 
-`.github/workflows/` runs on every push and pull request: ruff, `pip-audit`, the tests on SQLite, the RLS suite on PostgreSQL 17, migration round trips on both, the app type check, and a gitleaks scan of the whole history (ADR 0013). It never deploys. It has not run yet, because nothing has been pushed; branch protection is to be set after the first green run (W47).
+`.github/workflows/` runs on every push and pull request: ruff, `pip-audit`, the tests on SQLite, the RLS suite on PostgreSQL 17, migration round trips on both, the app type check, and a gitleaks scan of the whole history (ADR 0013). It never deploys. Branch protection is to be set after the first green run (W47). On the first push (12 Dec 2026) no job ran: every run on the repository, Dependabot's included, ended in `startup_failure` within seconds, which points to the account's Actions billing or minutes for this private repository, not to the workflow file. Until that is fixed on GitHub, the same checks are run locally before each commit (`SPIDY_TEST_REPORT.md`).
 
 ### Terraform
 

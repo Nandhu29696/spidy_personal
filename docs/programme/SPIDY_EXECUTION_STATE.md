@@ -62,7 +62,7 @@ Written after the slices they describe were built, from the ADRs, the slice log,
 | 39 | W81 the judge demo with no sign-in: `POST /demo/start`, 24-hour accounts with no password, ended demos refused and purged, per-address and running caps, the app opens straight into the synthetic family with a banner and Start over; demo settings in render.yaml and Terraform (ADR 0048, migration 0028) | 98732a9 | SQLite 308 passed, 25 skipped; PostgreSQL 24 passed; migration 0028 down and up on spidy_mig and SQLite, alembic check clean | demo 10/10 | From the mentor session of 11 Dec 2026 (`docs/programme/MENTOR_ACTIONS_PLAN.md`). Not deployed: needs the user |
 | 40 | W82 SPIDY learns: three fixed rules (repeating bills, late payments, renewal lead times) with the `learning` consent; `ai.insights` under RLS (migration 0029); Accept through L1/L2, Not now remembered; Home card in EN and AR; synthetic history in the seed (ADR 0049) | 8294d5a | SQLite 320 passed, 26 skipped; PostgreSQL 25 passed; migration 0029 down and up on spidy_mig, alembic check clean | learn 16/16; all 61/61 | From the mentor session. Suggestions found when Home opens, not by a daily job |
 | 41 | W83 trust labels: "AI agent" tag on replies, the brief and suggestions; first-run note once per device | 8294d5a | as slice 40 | learn 16/16 (covers the note) | |
-| 42 | W84 MCP `family_outlook`, read-only | (this commit) | test_compliance MCP tests 3 passed | not needed (no app change) | |
+| 42 | W84 MCP `family_outlook`, read-only | 569ec2a | test_compliance MCP tests 3 passed | not needed (no app change) | |
 
 ## Local environment notes for resuming
 
