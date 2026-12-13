@@ -552,6 +552,7 @@ async def seed_personal_extras(db: AsyncSession, household: FamilyGroup, user_id
         (this_month, 0, "groceries", "Supermarket", "412.50"), (this_month, 2, "fuel", "Petrol station", "185.00"),
         (this_month, 3, "dining", "Family dinner", "260.00"), (this_month, 5, "groceries", "Supermarket", "1380.00"),
         (this_month, 6, "school", "School trip fee", "150.00"), (this_month, 7, "utilities", "Electricity and water", "640.00"),
+        (this_month, 8, "groceries", "Supermarket", "495.00"),
         (last_month, 1, "groceries", "Supermarket", "1520.00"), (last_month, 4, "fuel", "Petrol station", "390.00"),
         (last_month, 9, "dining", "Family dinner", "540.00"), (last_month, 12, "utilities", "Electricity and water", "610.00"),
         (last_month, 20, "health", "Pharmacy", "95.00"),

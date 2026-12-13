@@ -1,6 +1,6 @@
 """The judge demo (ADR 0048): the link opens straight into the synthetic family,
 with no sign-in; the session survives a reload; Start over and an ended demo
-both lead to a new one. Runs on the judge-demo build (`run.py demo`).
+both lead to a new one; the one-minute tour. Runs on the judge-demo build (`run.py demo`).
 Synthetic data only."""
 import asyncio
 
@@ -28,6 +28,41 @@ async def run(ctx: Context) -> None:
     await p.shot("demo-home", 1440)
     await p.shot("demo-home-phone", 390, mobile=True)
     await p.size(1440, 900)
+
+    # The one-minute tour (ADR 0048): opens once per device; every step is still the person's tap.
+    await p.text_has("Welcome to SPIDY", 20)
+    ctx.check("the tour opens by itself on a first visit", True)
+    await p.click_text("^Start$")
+    await p.text_has("What SPIDY caught", 10)
+    ctx.check("step 1 points at what SPIDY caught", "step 1 of 3" in (await p.text()).lower())
+    await p.shot("tour-step1", 1440)
+    await p.click_text("^Next$")
+    await p.text_has("You approve, then it acts", 10)
+    await p.click_text("^Prepare Omar's renewals first$")
+    await p.text_has("Now approve it with", 40)
+    ctx.check("step 2 waits for the approval; nothing is made yet",
+              ctx.db("SELECT status FROM pending_actions WHERE tool_id = 'prepare_renewal_pack'") == [("pending",)])
+    await p.shot("tour-step2-phone", 390, mobile=True)
+    await p.size(1440, 900)
+    await p.click_text("^Approve with this device$")
+    await p.text_has("Done. The pack is under", 40)
+    ctx.check("approved, the tour says where the pack is", True)
+    await p.click_text("^Next$")
+    await p.text_has("Type or speak a question", 10)
+    await p.click_text("^What does Adam need before his visa can be renewed\\?$")
+    await p.text_has("Mock reply: today is", 40)
+    ctx.check("step 3's question runs in the Ask card", True)
+    await p.click_text("^Finish$")
+    await p.text_gone("Type or speak a question", 10)
+    await p.goto(ctx.url)
+    await p.text_has("Adam Haddad", 40)
+    await asyncio.sleep(1.5)
+    ctx.check("finished, it does not open again on this device", "Welcome to SPIDY" not in await p.text())
+    await p.click_text("^Tour$")
+    await p.text_has("Welcome to SPIDY", 10)
+    await p.click_text("^Skip tour$")
+    await p.text_gone("Welcome to SPIDY", 10)
+    ctx.check("the banner opens it again, and Skip closes it", True)
 
     await p.goto(ctx.url)
     await p.text_has("Adam Haddad", 40)

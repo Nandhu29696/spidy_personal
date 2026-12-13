@@ -8,7 +8,9 @@ import * as Clipboard from "expo-clipboard";
 import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Linking, Platform, ScrollView, useWindowDimensions, View } from "react-native";
 
+import { Caught } from "../home/Caught";
 import { FamilyWallet, sortMembers } from "../home/Family";
+import { Tour, useTour } from "../home/Tour";
 import { canListen, listenOnce, speak } from "../home/voice";
 import { ChatScreen } from "../screens/Chat";
 import { Bell, BellProvider, Empty, money, Row, ToastHost, useLoad, useWide } from "../screens/kit";
@@ -200,6 +202,8 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
   const sentence = briefSentence(i18n, desk.briefing, people, !!home);
   const firstAlert = desk.briefing?.alerts?.[0];
   const indexOf = (name: string) => sortMembers(people).findIndex((p) => p.name === name);
+  // The judge demo's one-minute tour: once per device, and again from the banner.
+  const tour = useTour(client, DEMO && desk.loaded && people.length > 0);
 
   const mic = canListen()
     ? () => {
@@ -245,6 +249,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
         <View style={[styles.row, { backgroundColor: t.dueTint, borderColor: "#5C4A1A", borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 8 }]}>
           <Icon name="science" size={17} color={t.due} />
           <T size={13} style={{ flex: 1 }}>{tr(DEMO ? "demo.banner" : "home.synthetic")}</T>
+          {DEMO ? <Button small kind="quiet" icon="tour" label={tr("tour.open")} onPress={tour.open} /> : null}
           {DEMO ? <Button small kind="quiet" label={tr("demo.startOver")} onPress={() => void signOut()} /> : null}
         </View>
       ) : null}
@@ -281,7 +286,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
   );
 
   const approvals = desk.pending.length ? (
-    <View style={{ gap: 12 }}>
+    <View testID="approvals" style={{ gap: 12 }}>
       {desk.pending.map((a) => (
         <ApprovalCard key={a.id} action={a} busy={desk.busyAction === a.id} error={desk.errorFor(a.id)} onApprove={() => desk.decide(a, true)} onDecline={() => desk.decide(a, false)}
           deviceNote={client.keyIsHardwareBacked ? undefined : tr("approval.softKey")} />
@@ -314,6 +319,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
   ) : null;
 
   const ask = (
+    <View testID="ask">
     <Card>
       <View style={[styles.row, { gap: 10 }]}>
         <Orb size={24} />
@@ -344,6 +350,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
         </View>
       ) : null}
     </Card>
+    </View>
   );
 
   const family = (
@@ -357,6 +364,13 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
       )}
     </Card>
   );
+
+  // SPIDY caught this: renewals across the family that wait for each other.
+  const caught = desk.loaded && people.length ? (
+    <Caught people={people}
+      onPrepare={(name) => desk.run(`Sort out ${name.split(" ")[0]}'s renewals for me`)}
+      onWhy={(name) => desk.run(`What should ${name.split(" ")[0]} renew first, and why?`)} />
+  ) : null;
 
   const done = desk.done.length ? (
     <Card title={tr("result.section")} icon="task-alt">
@@ -402,8 +416,10 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
   );
 
   return (
+    <View style={{ flex: 1 }}>
     <ScrollView style={{ flex: 1, backgroundColor: t.bg }}
-      contentContainerStyle={{ padding: wide ? 32 : 16, paddingTop: wide ? 28 : 20, gap: 16, maxWidth: 1240, width: "100%", alignSelf: "center" }}>
+      contentContainerStyle={{ padding: wide ? 32 : 16, paddingTop: wide ? 28 : 20, paddingBottom: tour.step !== null ? 280 : wide ? 32 : 16,
+        gap: 16, maxWidth: 1240, width: "100%", alignSelf: "center" }}>
       {header}
       {shared ? (
         <View style={{ gap: 16, maxWidth: 720 }}>
@@ -416,6 +432,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
         <View style={{ flexDirection: "row", gap: 20, alignItems: "flex-start" }}>
           <View style={{ flex: 1.1, gap: 16 }}>
             {brief}
+            {caught}
             {approvals}
             {noticed}
             {ask}
@@ -432,6 +449,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
       ) : (
         <>
           {brief}
+          {caught}
           {approvals}
           {noticed}
           {readinessCard}
@@ -444,5 +462,8 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
         </>
       )}
     </ScrollView>
+    <Tour step={tour.step} setStep={tour.setStep} close={tour.close} pending={desk.pending.length} made={desk.done.length}
+      onAsk={(q) => desk.run(q)} />
+    </View>
   );
 }

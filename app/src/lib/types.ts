@@ -72,6 +72,7 @@ export interface PlanStep {
   reason: string;
   blocked_by: string | null; // a doc_type, or "sponsor:<name>" on the Personal edition
   verify_at: string[];
+  after?: string[]; // everything the step waits for, in the same form as blocked_by
 }
 
 export interface MemberOverview {

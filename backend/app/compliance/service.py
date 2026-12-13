@@ -175,15 +175,18 @@ async def find_employee(db: AsyncSession, user_id: uuid.UUID, name_or_id: str) -
 
 SYNTHETIC_HOUSEHOLD = "The Haddad family (synthetic demo)"
 
-# A sponsor whose health insurance gates his visa, whose car insurance gates the
-# car registration, and whose visa holds back his wife's and son's visas; the
-# son's passport has already expired. All names and numbers are invented.
+# A calm family with one story worth catching (arranged for judges, 13 Dec
+# 2026): most documents are fine, but the son's passport has expired, his
+# visa is due, and his visa waits for both that passport and his father's
+# visa, which in turn needs the father's health insurance renewed first.
+# Lina's visa was issued later and has months left. 6 of 16 documents need
+# action. All names and numbers are invented.
 _SYNTHETIC_FAMILY = (
     ("Omar Haddad", "self", None, {
-        "passport": 900, "health_insurance": 12, "residence_visa": 26, "emirates_id": 26,
-        "vehicle_insurance": 9, "vehicle_registration": 15, "driving_licence": 400, "tenancy_contract": 75,
+        "passport": 1460, "health_insurance": 12, "residence_visa": 26, "emirates_id": 26,
+        "vehicle_insurance": 240, "vehicle_registration": 250, "driving_licence": 900, "tenancy_contract": 200,
     }),
-    ("Lina Haddad", "spouse", "Omar Haddad", {"passport": 700, "health_insurance": 200, "residence_visa": 30, "emirates_id": 30}),
+    ("Lina Haddad", "spouse", "Omar Haddad", {"passport": 1200, "health_insurance": 200, "residence_visa": 300, "emirates_id": 300}),
     ("Adam Haddad", "child", "Omar Haddad", {"passport": -3, "health_insurance": 200, "residence_visa": 30, "emirates_id": 30}),
 )
 _RELATION_LABEL = {"self": "You (visa sponsor)", "spouse": "Spouse", "child": "Son", "parent": "Parent"}

@@ -13,6 +13,8 @@ import os
 os.environ["SPIDY_DATABASE_URL"] = "postgresql+asyncpg://tests-never-connect@127.0.0.1:9/none"
 for _name in ("SPIDY_OPS_DATABASE_URL", "SPIDY_AUTH_DATABASE_URL", "SPIDY_WORKER_DATABASE_URL"):
     os.environ[_name] = ""
+# The judge demo stays off unless a test turns it on, whatever backend/.env says locally (ADR 0048).
+os.environ["SPIDY_DEMO_MODE"] = "false"
 
 from collections.abc import AsyncGenerator
 

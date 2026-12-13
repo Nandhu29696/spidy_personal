@@ -31,9 +31,10 @@ async def test_household_overview_and_sponsor_link(client: AsyncClient) -> None:
     people = {p["name"]: p for p in body["members"]}
     assert set(people) == {"Omar Haddad", "Lina Haddad", "Adam Haddad"}
     omar = people["Omar Haddad"]
-    assert [s["doc_type"] for s in omar["steps"]][:4] == ["health_insurance", "residence_visa", "emirates_id", "vehicle_insurance"]
-    lina_visa = next(s for s in people["Lina Haddad"]["steps"] if s["doc_type"] == "residence_visa")
-    assert lina_visa["blocked_by"] == "sponsor:Omar"
+    assert [s["doc_type"] for s in omar["steps"]] == ["health_insurance", "residence_visa", "emirates_id"]
+    adam_visa = next(s for s in people["Adam Haddad"]["steps"] if s["doc_type"] == "residence_visa")
+    assert adam_visa["blocked_by"] == "sponsor:Omar" and adam_visa["after"] == ["passport", "sponsor:Omar"]
+    assert people["Lina Haddad"]["steps"] == []  # the calm part of the demo: nothing of Lina's is due
     assert people["Adam Haddad"]["severity"] == "expired"
     assert people["Lina Haddad"]["sponsor_id"] == omar["id"]
 
@@ -58,10 +59,10 @@ async def test_pack_for_me_has_no_message_and_needs_approval(client: AsyncClient
 
 async def test_pack_for_dependant_mentions_sponsor_first(client: AsyncClient) -> None:
     token, key, device_id = await _setup(client, "home3@example.com")
-    _override_llm([LLMResponse(text=None, tool_calls=[ToolCall(call_id="p", name="prepare_renewal_pack", args={"member": "Lina"})])])
-    r = await _post_signed(client, "/api/v1/agent/message", key, device_id, token, {"text": "Sort out Lina's visa"})
+    _override_llm([LLMResponse(text=None, tool_calls=[ToolCall(call_id="p", name="prepare_renewal_pack", args={"member": "Adam"})])])
+    r = await _post_signed(client, "/api/v1/agent/message", key, device_id, token, {"text": "Sort out Adam's visa"})
     draft = r.json()["pending_action"]["args"]["draft_message"]
-    assert draft["to"] == "Lina Haddad" and "after Omar's visa is renewed" in draft["text"]
+    assert draft["to"] == "Adam Haddad" and "after Omar's visa is renewed" in draft["text"]
 
 
 async def test_personal_document_types_accepted(client: AsyncClient) -> None:

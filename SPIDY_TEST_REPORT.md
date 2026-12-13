@@ -9,7 +9,7 @@
 
 | Check | Result on 11 Dec 2026 | How |
 |---|---|---|
-| Backend tests, SQLite | **320 passed, 26 skipped** (12 Dec 2026) | `cd backend; pytest -q`. The 26 skipped are the 25 PostgreSQL tests and the real-Kafka test |
+| Backend tests, SQLite | **321 passed, 26 skipped** (13 Dec 2026) | `cd backend; pytest -q`. The 26 skipped are the 25 PostgreSQL tests and the real-Kafka test |
 | Backend tests, PostgreSQL 17 | **25 passed** (12 Dec 2026) | `tests/test_isolation_pg.py` on a local PostgreSQL 17 (port 55432), as an app role without `BYPASSRLS`, with `SPIDY_REQUIRE_PG_TESTS=1` |
 | Backend test, real Kafka | **1 passed** (11 Dec 2026) | `tests/test_event_bus.py` with `SPIDY_TEST_KAFKA_BOOTSTRAP=localhost:9092`, against the local Kafka 4.4 on D: (ADR 0047). Skipped otherwise, and in CI |
 | Lint | **Passes** | `ruff check app tests scripts alembic` |
@@ -17,7 +17,7 @@
 | Traceability | **0 missing** | `python docs/scripts/trace_check.py` |
 | Guardian eval (offline, real code) | **57 / 57** (34 / 54 before the fix) | `python -m scripts.guardian_eval` |
 | Live agent eval (Gemini) | **59 / 60** on run 4, 10 Dec 2026 | `python -m scripts.live_agent_eval` |
-| Web checks | **61 / 61** (`webcheck/`, 12 Dec 2026, with the new `learn` check, 16), and passed on every slice that changed the app; the judge-demo check `demo` **10 / 10** (12 Dec 2026, ADR 0048) | `python webcheck/run.py`: headless Chrome against a scratch web export (section 4) |
+| Web checks | **75 / 75** (`webcheck/`, 13 Dec 2026, with the new `caught` check, 13, ADR 0050), and passed on every slice that changed the app; the judge-demo check `demo` **17 / 17** with the one-minute tour (13 Dec 2026, ADR 0048, ADR 0050). One run on 13 Dec 2026 failed `voice` and `learn` with SQLite "database is locked" after a reload cut off a request (the web checks' SQLite only); `learn` alone and the full rerun passed | `python webcheck/run.py`: headless Chrome against a scratch web export (section 4) |
 | Restore drill (local PostgreSQL 17) | **15 / 15** | `cd backend; python -m scripts.restore_drill --out <folder>` (section 5) |
 | Android phone | **Not run in this engineering run** | W42 |
 | CI on GitHub Actions | **Removed** | ADR 0013 withdrawn on 12 Dec 2026 (Actions billing); checks run locally before each commit |

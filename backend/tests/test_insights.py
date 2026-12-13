@@ -55,7 +55,7 @@ async def test_the_three_patterns_in_the_synthetic_family(client: AsyncClient) -
 
     visa = found["renewal_lead"]
     assert visa["params"]["lead_days"] == 19 and visa["params"]["doc_type"] == "residence_visa"
-    assert visa["params"]["members"] == ["Omar Haddad", "Adam Haddad", "Lina Haddad"]
+    assert visa["params"]["members"] == ["Omar Haddad", "Adam Haddad"]  # Lina's visa has months left
     assert visa["proposal"]["visibility"] == "household"
     assert visa["proposal"]["due"] == today.isoformat()  # the earliest visa expires in 26 days: start now
     assert visa["params"]["late_by"] == 7  # 19 + 14 days before an expiry 26 days away: the card says so
@@ -90,7 +90,7 @@ async def test_a_household_task_is_level_two(client: AsyncClient) -> None:
     r = await me.send("POST", me.h(f"/insights/{visa['id']}/accept"))
     assert r.status_code == 201, r.text
     assert r.json()["level"] == 2 and r.json()["task"]["visibility"] == "household"
-    assert r.json()["task"]["title"] == "Start the residence visa renewals: Omar, Adam, Lina"
+    assert r.json()["task"]["title"] == "Start the residence visa renewals: Omar, Adam"
 
 
 async def test_not_now_is_remembered_and_raises_the_bar(client: AsyncClient, db_session) -> None:

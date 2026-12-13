@@ -125,15 +125,15 @@ async def test_finance_summary_matches_the_seeded_expenses(client: AsyncClient) 
     me = await _owner(client, "hh8@example.com")
     summary = (await me.get(me.h("/finance/summary"))).json()
     expenses = (await me.get(me.h("/expenses"))).json()
-    assert summary["total"] == round(sum(e["amount"] for e in expenses), 2) == 3027.5
+    assert summary["total"] == round(sum(e["amount"] for e in expenses), 2) == 3522.5
     assert summary["previous_total"] == 3155.0
     groceries = next(b for b in summary["budgets"] if b["category"] == "groceries")
-    assert groceries == {**groceries, "limit": 2500.0, "spent": 1792.5, "status": "ok"}
+    assert groceries == {**groceries, "limit": 2500.0, "spent": 2287.5, "status": "near"}  # 92%: the Money story
     assert summary["subscriptions"] == {"count": 2, "monthly_total": 254.0}
-    budget = await me.send("PUT", me.h("/budgets"), {"period": summary["period"], "category": "groceries", "limit_amount": 1800})
+    budget = await me.send("PUT", me.h("/budgets"), {"period": summary["period"], "category": "groceries", "limit_amount": 2200})
     assert budget.status_code == 200
     near = next(b for b in (await me.get(me.h("/finance/summary"))).json()["budgets"] if b["category"] == "groceries")
-    assert near["status"] == "near"
+    assert near["status"] == "over"
 
 
 async def test_document_vault_masks_edits_and_deletes_only_after_approval(client: AsyncClient) -> None:
