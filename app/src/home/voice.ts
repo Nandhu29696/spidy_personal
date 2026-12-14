@@ -9,6 +9,15 @@ export function speak(text: string) {
   Speech.speak(text, { language: arabic ? "ar-AE" : "en-GB", rate: 0.98 });
 }
 
+/** Stops anything being read aloud. */
+export function stopSpeaking() {
+  try {
+    Speech.stop();
+  } catch {
+    // nothing was speaking, or this device has no speech
+  }
+}
+
 /** Browser speech recognition (Chrome/Edge). Phones use typing for now: the
  * Expo app has no on-device recognizer module yet. */
 export function canListen(): boolean {

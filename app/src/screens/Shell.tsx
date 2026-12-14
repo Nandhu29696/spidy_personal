@@ -84,7 +84,7 @@ export function Shell({ tab, setTab, pendingCount, tabs, children }: {
   return (
     <View style={{ flex: 1, flexDirection: wide ? "row" : "column", backgroundColor: t.bg }}>
       {wide ? (
-        <View accessibilityRole="tablist" style={{ width: 96, alignItems: "center", paddingTop: 22, gap: 8, borderEndWidth: 1, borderEndColor: t.line, backgroundColor: t.panel }}>
+        <View testID="nav" accessibilityRole="tablist" style={{ width: 96, alignItems: "center", paddingTop: 22, gap: 8, borderEndWidth: 1, borderEndColor: t.line, backgroundColor: t.panel }}>
           <View style={{ marginBottom: 14 }}><Orb size={30} /></View>
           {nav}
         </View>
@@ -94,7 +94,7 @@ export function Shell({ tab, setTab, pendingCount, tabs, children }: {
         {children}
       </View>
       {wide ? null : (
-        <View accessibilityRole="tablist" style={[styles.row, { borderTopWidth: 1, borderTopColor: t.line, backgroundColor: t.panel, paddingHorizontal: 4, paddingTop: 6, paddingBottom: 10, gap: 0 }]}>
+        <View testID="nav" accessibilityRole="tablist" style={[styles.row, { borderTopWidth: 1, borderTopColor: t.line, backgroundColor: t.panel, paddingHorizontal: 4, paddingTop: 6, paddingBottom: 10, gap: 0 }]}>
           {nav}
         </View>
       )}

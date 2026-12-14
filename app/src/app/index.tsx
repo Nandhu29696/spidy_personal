@@ -263,7 +263,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
   );
 
   const brief = (
-    <View onLayout={(e) => setHeroSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
+    <View testID="brief" onLayout={(e) => setHeroSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
       style={{ backgroundColor: t.hero, borderRadius: 28, borderWidth: 1, borderColor: "#1E6B60", padding: 22, gap: 14, overflow: "hidden" }}>
       {heroSize.w ? <StarPattern width={heroSize.w} height={heroSize.h} color={t.heroMuted} /> : null}
       <View style={[styles.row, { justifyContent: "space-between" }]}>
@@ -295,6 +295,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
   ) : null;
 
   const readinessCard = docs.length ? (
+    <View testID="documents">
     <Card title={tr("readiness.title")} icon="health-and-safety">
       <View style={[styles.row, { gap: 18 }]}>
         <ReadinessRing r={ready} />
@@ -316,6 +317,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
         ))}
       </View>
     </Card>
+    </View>
   ) : null;
 
   const ask = (
@@ -391,7 +393,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
 
   // SPIDY learns (ADR 0049): suggestions from patterns in this person's own records.
   const noticed = home && desk.can("tasks.write") ? (
-    <Noticed client={client} hid={home.id} changes={desk.changes} onChanged={desk.refreshAll} />
+    <View testID="noticed"><Noticed client={client} hid={home.id} changes={desk.changes} onChanged={desk.refreshAll} /></View>
   ) : null;
   const upNext = home && desk.can("calendar.read") ? <UpNext client={client} hid={home.id} changes={desk.changes} onOpen={() => go("plan")} /> : null;
   // In a household shared with this account (ADR 0033): what the role can do,
@@ -409,7 +411,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
   ) : null;
 
   const trust = (
-    <View style={[styles.row, { alignItems: "flex-start", paddingHorizontal: 6 }]}>
+    <View testID="trust" style={[styles.row, { alignItems: "flex-start", paddingHorizontal: 6 }]}>
       <Icon name="shield" size={17} color={t.accent} />
       <T size={13} muted style={{ flex: 1 }}>{tr("home.trust")}</T>
     </View>

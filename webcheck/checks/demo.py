@@ -3,9 +3,14 @@ with no sign-in; the session survives a reload; Start over and an ended demo
 both lead to a new one; the one-minute tour. Runs on the judge-demo build (`run.py demo`).
 Synthetic data only."""
 import asyncio
+import json
 
 from webcheck.harness import Context
 
+# Records what the page asks the browser to read aloud (headless Chrome has no audio).
+SPEECH_SPY = ("(() => { window.__said = []; const s = window.speechSynthesis; if (!s || s.__spied) return;"
+              " const speak = s.speak.bind(s); s.speak = (u) => { window.__said.push(u.text); try { speak(u); } catch (e) {} };"
+              " s.__spied = true; })()")
 DEMO_USERS = "SELECT id FROM users WHERE email LIKE 'demo-%@demo.spidy.invalid' ORDER BY created_at"
 
 
@@ -29,39 +34,74 @@ async def run(ctx: Context) -> None:
     await p.shot("demo-home-phone", 390, mobile=True)
     await p.size(1440, 900)
 
-    # The one-minute tour (ADR 0048): opens once per device; every step is still the person's tap.
+    # The guided tour (ADR 0048, ADR 0050): opens once per device, explains every part of Home,
+    # reads each step aloud with the browser's own voice, and rings the part it explains.
     await p.text_has("Welcome to SPIDY", 20)
     ctx.check("the tour opens by itself on a first visit", True)
+    await p.js(SPEECH_SPY)
+
+    async def stop(text: str, target: str | None = None) -> None:
+        await p.text_has(text, 15)
+        await asyncio.sleep(0.8)
+        if target:
+            ringed = await p.js(f"getComputedStyle(document.querySelector('[data-testid={target}]')).boxShadow !== 'none'")
+            ctx.check(f"the tour rings the part it explains: {target}", bool(ringed))
+
     await p.click_text("^Start$")
-    await p.text_has("What SPIDY caught", 10)
-    ctx.check("step 1 points at what SPIDY caught", "step 1 of 3" in (await p.text()).lower())
-    await p.shot("tour-step1", 1440)
+    await stop("SPIDY checks every expiry date each day", "brief")
+    said = await p.js("window.__said")
+    ctx.check("each step is read aloud", bool(said) and said[-1].startswith("Today's brief"), json.dumps(said[-1:]))
+    await p.shot("tour-brief", 1440)
     await p.click_text("^Next$")
-    await p.text_has("You approve, then it acts", 10)
+    await stop("This is where SPIDY thinks ahead", "caught")
+    await p.click_text("^Next$")
+    await stop("SPIDY can prepare the work", "caught-actions")
     await p.click_text("^Prepare Omar's renewals first$")
-    await p.text_has("Now approve it with", 40)
-    ctx.check("step 2 waits for the approval; nothing is made yet",
+    await p.text_has("Here is the approval card", 40)
+    ctx.check("the approval step waits for the approval; nothing is made yet",
               ctx.db("SELECT status FROM pending_actions WHERE tool_id = 'prepare_renewal_pack'") == [("pending",)])
-    await p.shot("tour-step2-phone", 390, mobile=True)
+    await p.shot("tour-approve-phone", 390, mobile=True)
     await p.size(1440, 900)
     await p.click_text("^Approve with this device$")
-    await p.text_has("Done. The pack is under", 40)
+    await p.text_has("The renewal pack is ready under", 40)
     ctx.check("approved, the tour says where the pack is", True)
     await p.click_text("^Next$")
-    await p.text_has("Type or speak a question", 10)
+    await stop("With your permission, SPIDY learns", "noticed")
+    await p.click_text("^Next$")
+    await stop("A team of small agents answers", "ask")
     await p.click_text("^What does Adam need before his visa can be renewed\\?$")
     await p.text_has("Mock reply: today is", 40)
-    ctx.check("step 3's question runs in the Ask card", True)
+    ctx.check("the ask step's question runs in the Ask card", True)
+    await p.click_text("^Next$")
+    await stop("To add a document, photograph it", "documents")
+    await p.click_text("^Next$")
+    await stop("The menu opens everything else", "nav")
+    await p.click_text("^Next$")
+    await stop("Everything SPIDY says is labelled", "trust")
+    await p.shot("tour-safe", 1440)
+    await p.click_text("^Back$")
+    await stop("The menu opens everything else")
+    ctx.check("Back goes to the step before", True)
+    await p.click_text("^Next$")
     await p.click_text("^Finish$")
-    await p.text_gone("Type or speak a question", 10)
+    await p.text_gone("Everything SPIDY says is labelled", 10)
+    ctx.check("finished, the ring is gone", await p.js(
+        "getComputedStyle(document.querySelector('[data-testid=trust]')).boxShadow === 'none'"))
     await p.goto(ctx.url)
     await p.text_has("Adam Haddad", 40)
     await asyncio.sleep(1.5)
     ctx.check("finished, it does not open again on this device", "Welcome to SPIDY" not in await p.text())
+
+    await p.js(SPEECH_SPY)
     await p.click_text("^Tour$")
     await p.text_has("Welcome to SPIDY", 10)
-    await p.click_text("^Skip tour$")
-    await p.text_gone("Welcome to SPIDY", 10)
+    await p.click_label("Stop reading aloud")
+    await p.click_text("^Start$")
+    await p.text_has("SPIDY checks every expiry date each day", 15)
+    await asyncio.sleep(0.8)
+    ctx.check("with the voice off, nothing is read aloud", not await p.js("window.__said.some(t => t.startsWith(\"Today's brief\"))"))
+    await p.click_label("Skip tour")
+    await p.text_gone("SPIDY checks every expiry date each day", 10)
     ctx.check("the banner opens it again, and Skip closes it", True)
 
     await p.goto(ctx.url)

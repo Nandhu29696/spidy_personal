@@ -1,25 +1,55 @@
 /**
- * A one-minute tour for someone opening the judge demo cold (ADR 0048): what
- * SPIDY caught, approving before it acts, and asking a question. A panel at
- * the bottom of Home that scrolls each part into view on the web. It opens
- * once per device in the demo build and again from the demo banner. It only
- * points; every action is still the person's own tap.
+ * The guided tour of the judge demo (ADR 0048, ADR 0050): every part of Home,
+ * what it is, how it works and what to try, read aloud by the device's own
+ * text-to-speech voice (no recording, no cloned voice; it can be turned off).
+ * A panel at the bottom of Home scrolls each part into view on the web and
+ * rings it. It opens once per device in the demo build, and again from the
+ * demo banner. It only points and explains: every action is the person's tap.
  */
 import React, { useEffect, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 
 import { useI18n } from "../i18n";
 import type { SpidyClient } from "../lib";
-import { Button, Icon, styles, T, useTheme } from "../ui";
+import { Button, Icon, IconName, styles, T, useTheme } from "../ui";
+import { speak, stopSpeaking } from "./voice";
 
-const STEPS = 3;
+/** One stop of the tour: the part of Home it points at (a testID) and its icon. */
+const STOPS: { key: string; target: string | null; icon: IconName }[] = [
+  { key: "welcome", target: null, icon: "waving-hand" },
+  { key: "brief", target: "brief", icon: "wb-sunny" },
+  { key: "caught", target: "caught", icon: "account-tree" },
+  { key: "approve", target: "caught-actions", icon: "verified-user" },
+  { key: "learn", target: "noticed", icon: "auto-awesome" },
+  { key: "ask", target: "ask", icon: "chat-bubble-outline" },
+  { key: "documents", target: "documents", icon: "folder-shared" },
+  { key: "rest", target: "nav", icon: "apps" },
+  { key: "safe", target: "trust", icon: "shield" },
+];
+const LAST = STOPS.length - 1;
 
-function bringIntoView(testId: string, block: "start" | "center" = "start") {
-  if (Platform.OS !== "web" || typeof document === "undefined") return;
-  document.querySelector(`[data-testid="${testId}"]`)?.scrollIntoView({ behavior: "smooth", block });
+function element(testId: string): HTMLElement | null {
+  if (Platform.OS !== "web" || typeof document === "undefined") return null;
+  return document.querySelector(`[data-testid="${testId}"]`);
 }
 
-/** Opens by itself once per device; `openSignal` changing opens it again. */
+/** Scrolls a part into view and rings it until the next stop. */
+function pointAt(testId: string | null, ring: string): () => void {
+  const el = testId ? element(testId) : null;
+  if (!el) return () => {};
+  el.scrollIntoView({ behavior: "smooth", block: testId === "nav" ? "nearest" : "center" });
+  const before = { shadow: el.style.boxShadow, radius: el.style.borderRadius, transition: el.style.transition };
+  el.style.transition = "box-shadow 0.3s ease";
+  el.style.boxShadow = `0 0 0 3px ${ring}, 0 0 24px ${ring}66`;
+  if (!before.radius) el.style.borderRadius = "24px";
+  return () => {
+    el.style.boxShadow = before.shadow;
+    el.style.borderRadius = before.radius;
+    el.style.transition = before.transition;
+  };
+}
+
+/** Opens by itself once per device. */
 export function useTour(client: SpidyClient, enabled: boolean) {
   const [step, setStep] = useState<number | null>(null);
   useEffect(() => {
@@ -29,6 +59,7 @@ export function useTour(client: SpidyClient, enabled: boolean) {
     return () => { alive = false; };
   }, [client, enabled]);
   const close = () => {
+    stopSpeaking();
     setStep(null);
     void client.markNoteSeen("tour");
   };
@@ -37,53 +68,90 @@ export function useTour(client: SpidyClient, enabled: boolean) {
 
 export function Tour({ step, setStep, close, pending, made, onAsk }: {
   step: number | null; setStep: (n: number) => void; close: () => void;
-  /** Approvals waiting, and renewal packs made: step 2 follows them. */
+  /** Approvals waiting, and renewal packs made: the approval stop follows them. */
   pending: number; made: number; onAsk: (question: string) => void;
 }) {
   const t = useTheme();
-  const { t: tr } = useI18n();
+  const { t: tr, lang } = useI18n();
+  const [voice, setVoice] = useState(true);
   const [madeAtStart, setMadeAtStart] = useState(made);
+  const stop = step === null ? null : STOPS[step];
+  const approving = stop?.key === "approve";
+  const doneHere = approving && made > madeAtStart;
+  const what = !stop ? "" : approving && doneHere ? tr("tour.approve.done") : approving && pending > 0 ? tr("tour.approve.pending") : tr(`tour.${stop.key}.what`);
+  const how = stop && !(approving && (pending > 0 || doneHere)) ? tr(`tour.${stop.key}.how`) : "";
+  const tryIt = stop && !(approving && (pending > 0 || doneHere)) ? tr(`tour.${stop.key}.try`) : "";
+  const title = stop ? tr(`tour.${stop.key}.title`) : "";
 
   useEffect(() => {
-    if (step === 1) bringIntoView("caught");
-    if (step === 2) { setMadeAtStart(made); bringIntoView("caught-actions", "center"); }
-    if (step === 3) bringIntoView("ask");
+    if (approving) setMadeAtStart(made);
+    return stop ? pointAt(stop.target, t.accent) : undefined;
   }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (step === 2 && pending > 0) bringIntoView("approvals", "center");
-  }, [step, pending]);
+    if (approving && pending > 0) return pointAt("approvals", t.accent);
+    return undefined;
+  }, [approving, pending]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (step === null) return null;
-  const doneHere = step === 2 && made > madeAtStart;
-  const body =
-    step === 0 ? tr("tour.welcomeBody")
-      : step === 1 ? tr("tour.s1Body")
-      : step === 2 ? (doneHere ? tr("tour.s2Done") : pending > 0 ? tr("tour.s2Pending") : tr("tour.s2Body"))
-      : tr("tour.s3Body");
-  const title = step === 0 ? tr("tour.welcomeTitle") : tr(`tour.s${step}Title`);
+  // Each stop is read aloud when it opens (and when the approval moves on).
+  useEffect(() => {
+    if (!stop || !voice) return;
+    try {
+      speak([title, what, how, tryIt].filter(Boolean).join(" "));
+    } catch {
+      // No speech on this device: the words are on the panel.
+    }
+  }, [step, voice, what, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => stopSpeaking(), []);
+
+  if (step === null || !stop) return null;
+  const toggleVoice = () => {
+    if (voice) stopSpeaking();
+    setVoice(!voice);
+  };
 
   return (
     <View testID="tour" pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, bottom: 16, alignItems: "center", paddingHorizontal: 12 }}>
-      <View accessibilityRole="none" style={{ width: "100%", maxWidth: 560, backgroundColor: t.raised, borderRadius: 20, borderWidth: 1,
+      <View style={{ width: "100%", maxWidth: 600, backgroundColor: t.raised, borderRadius: 20, borderWidth: 1,
         borderColor: t.accent, padding: 16, gap: 10, shadowColor: "#000", shadowOpacity: 0.45, shadowRadius: 18, shadowOffset: { width: 0, height: 6 } }}>
         <View style={[styles.row, { gap: 8 }]}>
-          <Icon name="tour" size={18} color={t.accent} />
+          <Icon name={stop.icon} size={18} color={t.accent} />
           <T w={700} size={12} color={t.accent} label style={{ flex: 1 }}>
-            {step === 0 ? tr("tour.label") : tr("tour.step", { n: step, of: STEPS })}
+            {step === 0 ? tr("tour.label") : tr("tour.step", { n: step, of: LAST })}
           </T>
+          <Pressable onPress={toggleVoice} accessibilityRole="switch" accessibilityState={{ checked: voice }}
+            accessibilityLabel={voice ? tr("tour.voiceOff") : tr("tour.voiceOn")} hitSlop={8}>
+            <Icon name={voice ? "volume-up" : "volume-off"} size={19} color={voice ? t.accent : t.muted} />
+          </Pressable>
           <Pressable onPress={close} accessibilityRole="button" accessibilityLabel={tr("tour.skip")} hitSlop={8}>
             <Icon name="close" size={18} color={t.muted} />
           </Pressable>
         </View>
-        <T w={800} size={17} accessibilityRole="header">{title}</T>
-        <T size={14} style={{ lineHeight: 21 }} accessibilityLiveRegion="polite">{body}</T>
-        {step === 3 ? (
+        <T w={800} size={18} accessibilityRole="header">{title}</T>
+        <T size={15} style={{ lineHeight: 23 }} accessibilityLiveRegion="polite">{what}</T>
+        {how ? (
+          <View style={[styles.row, { gap: 8, alignItems: "flex-start" }]}>
+            <Icon name="settings-suggest" size={16} color={t.muted} />
+            <T size={13} muted style={{ flex: 1, lineHeight: 20 }}>{how}</T>
+          </View>
+        ) : null}
+        {tryIt ? (
+          <View style={[styles.row, { gap: 8, alignItems: "flex-start", backgroundColor: t.accentTint, borderRadius: 12, padding: 10 }]}>
+            <Icon name="touch-app" size={16} color={t.accent} />
+            <T w={700} size={13} style={{ flex: 1, lineHeight: 20 }}>{tryIt}</T>
+          </View>
+        ) : null}
+        {stop.key === "ask" ? (
           <Button small kind="ghost" icon="chat-bubble-outline" label={tr("tour.question")} onPress={() => onAsk(tr("tour.question"))} />
         ) : null}
-        {step === 3 ? <T size={12} muted>{tr("tour.footer")}</T> : null}
+        <View style={[styles.row, { gap: 6, justifyContent: "center" }]}>
+          {STOPS.map((s, k) => (
+            <View key={s.key} style={{ width: k === step ? 18 : 6, height: 6, borderRadius: 3, backgroundColor: k === step ? t.accent : t.lineStrong }} />
+          ))}
+        </View>
         <View style={[styles.row, { gap: 8, justifyContent: "flex-end" }]}>
           {step === 0 ? <Button small kind="quiet" label={tr("tour.skip")} onPress={close} /> : null}
-          {step < STEPS
+          {step > 0 ? <Button small kind="quiet" label={tr("tour.back")} onPress={() => setStep(step - 1)} /> : null}
+          {step < LAST
             ? <Button small label={step === 0 ? tr("tour.start") : tr("tour.next")} onPress={() => setStep(step + 1)} />
             : <Button small label={tr("tour.finish")} onPress={close} />}
         </View>
