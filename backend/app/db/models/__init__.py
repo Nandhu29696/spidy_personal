@@ -24,7 +24,8 @@ from app.db.models.reminder import Reminder
 from app.db.models.usage import UsageRecord
 from app.db.models.user import User
 from app.db.models.voice import (
-    VoiceConsentRecord, VoiceKey, VoiceProfile, VoiceQualityReport, VoiceRecording, VoiceSettings,
+    VoiceConsentRecord, VoiceKey, VoiceProfile, VoiceQualityReport, VoiceRecording, VoiceSettings, VoiceSpeaker,
+    VoiceSpeakerTake,
 )
 
 __all__ = [
@@ -36,4 +37,5 @@ __all__ = [
     "Document",
     "Budget", "CalendarEvent", "Consent", "Expense", "Insight", "ItemEmbedding", "MemoryEmbedding", "MemoryRecord", "ShoppingList", "ShoppingListItem", "Task",
     "ConsumedEvent", "Device", "DomainEvent", "IdempotencyKey", "Invitation", "Job", "Membership", "Permission", "Role", "RolePermission", "Notification", "NotificationPreference", "Schedule", "OAuthAccount", "Passkey", "PendingAction", "RefreshToken", "Reminder", "UsageRecord", "User", "WebAuthnChallenge",
-    "VoiceConsentRecord", "VoiceKey", "VoiceProfile", "VoiceQualityReport", "VoiceRecording", "VoiceSettings"]
+    "VoiceConsentRecord", "VoiceKey", "VoiceProfile", "VoiceQualityReport", "VoiceRecording", "VoiceSettings",
+    "VoiceSpeaker", "VoiceSpeakerTake"]

@@ -80,6 +80,28 @@ export async function speakReply(client: SpeakClient, messageId: string, text: s
   return "device";
 }
 
+/** Forget whether the personal voice is available, e.g. after choosing a trained voice. */
+export function resetPersonalVoice() {
+  personalAvailable = null;
+}
+
+/** Plays a clip the server sent (base64), e.g. a preview of a trained voice. Web only for now;
+ * returns false where it cannot play, so the screen can say so. */
+export async function playClip(mime: string, base64: string): Promise<boolean> {
+  const mine = ++generation;
+  stopNow();
+  if (Platform.OS !== "web" || typeof window === "undefined" || !(window as any).Audio) return false;
+  try {
+    const audio = new (window as any).Audio(`data:${mime};base64,${base64}`);
+    if (mine !== generation) return true;
+    personalAudio = audio;
+    await audio.play();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Stops anything being read aloud, including speech about to start. */
 export function stopSpeaking() {
   generation++;

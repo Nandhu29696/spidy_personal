@@ -1,5 +1,9 @@
 # Recording, preparing and training her voice
 
+> You can also do all of this from the SPIDY app (consent, takes, training, preview, removal) once the
+> voice server's admin API is on: see "Train her voice from the app" in DEPLOY.md. This guide is the
+> command-line path, and the place to read what makes a good recording.
+
 ## 1. Consent (5 minutes)
 
 1. Print the line and the statement:

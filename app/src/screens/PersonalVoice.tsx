@@ -6,7 +6,8 @@
 // approval (it appears with the other approvals in More). Training and speaking
 // come in V3 to V5. The server keeps the feature off unless it is turned on,
 // and only synthetic voices may be used until the data gate (D-V2): the card
-// says both.
+// says both. Below it, SpeakerVoices trains another consenting person's voice on
+// the team's voice server (ADR 0052), where the server turns that on.
 import React, { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 
@@ -15,6 +16,7 @@ import { canRecord, startRecording, type Clip, type Recording, type SpidyClient,
 import { Button, Card, Icon, styles, T, Tag, useTheme } from "../ui";
 import { ConfirmInline, Empty, ErrorLine, Field, Row, useLoad, useToast } from "./kit";
 import type { Desk } from "./Shell";
+import { SpeakerVoices } from "./SpeakerVoices";
 
 type Consent = {
   enabled: boolean;
@@ -59,6 +61,7 @@ export function PersonalVoice({ client, desk }: { client: SpidyClient; desk: Des
           {granted
             ? <Profiles client={client} desk={desk} at={c.voice_clone?.at ?? null} onWithdrawn={consent.reload} />
             : <GiveConsent client={client} statement={c.statement} onGiven={consent.reload} />}
+          <SpeakerVoices client={client} />
         </View>
       )}
     </Card>
@@ -79,7 +82,7 @@ function problemText(e: any, tr: (k: string, v?: Record<string, string>) => stri
 }
 
 /** The browser microphone: Record, a level bar while it runs, Stop gives the WAV clip. */
-function useRecorder(onError: () => void) {
+export function useRecorder(onError: () => void) {
   const [recording, setRecording] = useState<Recording | null>(null);
   const [level, setLevel] = useState(0);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -114,7 +117,7 @@ function useRecorder(onError: () => void) {
   return { recording, level, start, stop };
 }
 
-function LevelBar({ level }: { level: number }) {
+export function LevelBar({ level }: { level: number }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   return (

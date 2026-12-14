@@ -1,9 +1,10 @@
 """`SelfHostedVoiceProvider`: the team's own SPIDY Voice server (voice_engine/, ADR 0051).
 
-The voice is built on that server with its CLI, from recordings of one speaker
-who recorded her own consent there; it is never trained or uploaded through
-SPIDY. So `create_voice` and `delete_voice` are not offered here: SPIDY only
-asks the server to speak, with a bearer token that stays on the backend.
+The voice is built on that server, from recordings of one speaker who recorded
+her own consent: with its CLI, or from the app through the server's admin API
+(app/voice/engine_admin.py and app/voice/speakers.py, ADR 0052). This provider
+only asks the server to speak, with a bearer token that stays on the backend;
+`create_voice` and `delete_voice` are not offered here.
 """
 
 from __future__ import annotations

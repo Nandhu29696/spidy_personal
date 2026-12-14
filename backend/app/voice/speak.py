@@ -10,6 +10,8 @@ Safeguards from ADR 0025 that apply here:
 - a reply that repeats the user's own recent words (8 or more consecutive words,
   or 40% of its 4-word phrases) is refused;
 - only the accounts listed in SPIDY_VOICE_ENGINE_USERS can use it;
+- the voice is the speaker's voice the owner chose in the app (ADR 0052), else the
+  server's SPIDY_VOICE_ENGINE_VOICE;
 - the answer is labelled AI-generated, and the app shows that label.
 The audio comes back base64 in JSON, as other audio in this API does (DIS-19).
 """
@@ -33,6 +35,7 @@ from app.db.models.user import User
 from app.db.session import get_db
 from app.voice.provider import get_voice_provider
 from app.voice.selfhosted import VoiceEngineError
+from app.voice.speakers import active_voice
 
 router = APIRouter(prefix="/me/voice", tags=["voice"])
 
@@ -43,10 +46,19 @@ def _allowed_emails() -> set[str]:
     return {e.strip().lower() for e in get_settings().voice_engine_users.split(",") if e.strip()}
 
 
-def _available_to(user: User) -> bool:
+async def _voice_for(db: AsyncSession, user: User) -> tuple[str, str] | None:
+    """(voice name, language) that reads this user's replies, or None when there is none."""
     s = get_settings()
-    return bool(s.voice_enabled and user.email.lower() in _allowed_emails()
-                and (s.voice_provider == "fake" or (s.voice_engine_url and s.voice_engine_voice)))
+    if not (s.voice_enabled and user.email.lower() in _allowed_emails()):
+        return None
+    if s.voice_provider == "selfhosted" and not s.voice_engine_url:
+        return None
+    chosen = await active_voice(db, user.id)
+    if chosen is not None and chosen.engine_voice:
+        return chosen.engine_voice, chosen.language
+    if s.voice_engine_voice:
+        return s.voice_engine_voice, s.voice_engine_language
+    return ("fake-voice", "en") if s.voice_provider == "fake" else None
 
 
 def _words(text: str) -> list[str]:
@@ -68,8 +80,9 @@ def repeats_user(reply: str, said: str) -> bool:
 
 
 @router.get("/speak")
-async def speak_status(user: User = Depends(get_current_user)) -> dict:
-    ok = _available_to(user)
+async def speak_status(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)) -> dict:
+    chosen = await _voice_for(db, user)
+    ok = chosen is not None
     out: dict = {"available": ok, "label": AI_LABEL}
     if ok:
         info = get_voice_provider().info
@@ -85,7 +98,8 @@ class SpeakIn(BaseModel):
 
 @router.post("/speak")
 async def speak(body: SpeakIn, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)) -> dict:
-    if not _available_to(user):
+    chosen = await _voice_for(db, user)
+    if chosen is None:
         raise ProblemException(404, "The personal voice is not turned on for this account", code="voice_not_enabled")
     msg = await db.scalar(select(ConversationMessage).where(
         ConversationMessage.id == body.message_id, ConversationMessage.user_id == user.id))
@@ -103,13 +117,13 @@ async def speak(body: SpeakIn, user: User = Depends(get_current_user), db: Async
                                code="voice_speak_refused")
 
     provider = get_voice_provider()
-    s = get_settings()
+    voice, language = chosen
     try:
         if getattr(provider, "supports_mp3", False):
-            audio = await provider.synthesize(s.voice_engine_voice, msg.text, speed=body.speed, fmt="mp3")
+            audio = await provider.synthesize(voice, msg.text, speed=body.speed, fmt="mp3", language=language)
             mime = "audio/mpeg"
         else:
-            audio = await provider.synthesize(s.voice_engine_voice or "fake-voice", msg.text, speed=body.speed)
+            audio = await provider.synthesize(voice, msg.text, speed=body.speed)
             mime = "audio/wav"
     except VoiceEngineError as e:
         if e.status == 403:

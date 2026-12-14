@@ -29,6 +29,12 @@ class Settings:
     dataset_sr: int
     elevenlabs_api_key: str | None
     whisper_model: str
+    remote_training: bool = False          # the admin API SPIDY uses to train voices from the app
+    admin_token: str | None = None         # separate secret for that API (>= 32 characters)
+    allow_fake_engine: bool = False        # offer the MOCK tone engine as a route (tests, wiring checks)
+    max_upload_mb: int = 25
+    piper_train_python: str | None = None  # python of the piper1-gpl training venv (GPU machine)
+    piper_base_ckpt: str | None = None     # base .ckpt Piper fine-tunes from
 
     @property
     def speakers_dir(self) -> Path:
@@ -37,6 +43,14 @@ class Settings:
     @property
     def voices_dir(self) -> Path:
         return self.data_dir / "voices"
+
+    @property
+    def jobs_dir(self) -> Path:
+        return self.data_dir / "jobs"
+
+    @property
+    def runs_dir(self) -> Path:
+        return self.data_dir / "runs"
 
     @property
     def audit_log(self) -> Path:
@@ -55,7 +69,17 @@ def get_settings() -> Settings:
         dataset_sr=int(os.environ.get("VOICE_DATASET_SR", "22050")),
         elevenlabs_api_key=os.environ.get("ELEVENLABS_API_KEY") or None,
         whisper_model=os.environ.get("VOICE_WHISPER_MODEL", "small"),
+        remote_training=_flag("VOICE_REMOTE_TRAINING"),
+        admin_token=os.environ.get("VOICE_ADMIN_TOKEN") or None,
+        allow_fake_engine=_flag("VOICE_ALLOW_FAKE_ENGINE"),
+        max_upload_mb=int(os.environ.get("VOICE_MAX_UPLOAD_MB", "25")),
+        piper_train_python=os.environ.get("VOICE_PIPER_TRAIN_PYTHON") or None,
+        piper_base_ckpt=os.environ.get("VOICE_PIPER_BASE_CKPT") or None,
     )
+
+
+def _flag(name: str) -> bool:
+    return os.environ.get(name, "").strip().lower() in ("1", "true", "yes", "on")
 
 
 def torch_device(pref: str) -> str:

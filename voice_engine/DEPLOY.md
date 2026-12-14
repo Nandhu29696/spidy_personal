@@ -85,8 +85,42 @@ SPIDY_VOICE_ENGINE_CROSS_BORDER=false    # true if the VPS is outside the UAE
 - The backend asks the voice server for that reply's text and returns the audio, labelled "AI voice".
 - On the web the app plays it. On phones, and whenever the voice is unavailable, the app uses the device voice.
 
+## Train her voice from the app (optional, ADR 0052)
+
+Instead of the CLI, she can record her consent and her takes in SPIDY, and you start training from the
+Personal voice card in More.
+
+1. On the VPS, add to `.env` and restart:
+   ```
+   VOICE_REMOTE_TRAINING=true
+   VOICE_ADMIN_TOKEN=<a NEW secret: python -m spidy_voice token>   # never the same as VOICE_API_TOKEN
+   # required (default): her consent recording must pass the Whisper check, so install faster-whisper
+   ```
+   The Docker image already installs faster-whisper (`requirements-prep.txt`); build it with the engine you want to offer.
+   The card only offers what the server can run: XTTS needs `COQUI_TOS_AGREED=1`; ElevenLabs needs
+   `ELEVENLABS_API_KEY`; fine-tuning (XTTS, Piper) needs an NVIDIA GPU, and Piper also needs
+   `VOICE_PIPER_TRAIN_PYTHON` and `VOICE_PIPER_BASE_CKPT`.
+2. In SPIDY's backend, add `SPIDY_VOICE_ENGINE_ADMIN_TOKEN=<that admin token>`. `SPIDY_VOICE_ENGINE_VOICE`
+   is then optional: the voice you choose in the app reads your replies.
+3. In the app, open More → Personal voice → "Another person's voice" → Add a voice:
+   - she types nothing; you type her name, and **she reads the consent line aloud** into the microphone;
+   - the voice server transcribes it and refuses it unless it matches the line;
+   - you tick that she agreed and that it is her own voice (and accept the transfer if the VPS is
+     outside the UAE);
+   - she records takes (the English script lines, or free speech in Tamil or Hindi);
+   - pick a way to train, start it, and the card follows the job; then play a sample and choose
+     "Use for replies".
+4. "Remove" withdraws her consent on the voice server and deletes every file of hers there at once.
+
+**What the admin API refuses:** anything without the admin token (401); everything when
+`VOICE_REMOTE_TRAINING` is off (404); recordings for a speaker without consent in force (403);
+a training route the server cannot run (409, with the reason); a second job for the same speaker (409).
+Jobs run one at a time in a worker on the voice server; each step is a CLI subprocess with its log in
+`data/jobs/<id>.log`. A job left running when the server restarts is marked failed: start it again.
+
 ## Operating it
 
+- **Rotate the tokens:** the same steps for `VOICE_ADMIN_TOKEN` and `SPIDY_VOICE_ENGINE_ADMIN_TOKEN`.
 - **Rotate the token:**
   1. Run `python -m spidy_voice token`.
   2. Update the VPS `.env` and SPIDY's `SPIDY_VOICE_ENGINE_TOKEN`.

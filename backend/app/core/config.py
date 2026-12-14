@@ -100,6 +100,9 @@ class Settings(BaseSettings):
     voice_engine_cross_border: bool = False   # true when the VPS is outside the UAE
     voice_engine_users: str = ""
     voice_engine_timeout_seconds: float = 60.0
+    # The voice server's VOICE_ADMIN_TOKEN. Set it to train voices of a consenting
+    # speaker from the app (ADR 0052); without it the in-app training is off.
+    voice_engine_admin_token: str | None = None
     # ADR 0044: where encrypted objects (voice clips and takes) are kept.
     # `local` uses the folder above; `supabase` a private Supabase Storage
     # bucket over REST with the project's service key. Objects are encrypted
@@ -254,9 +257,13 @@ def check_production_settings(settings: "Settings") -> None:
         raise RuntimeError("SPIDY_JWT_SECRET must be set to a random value of 32+ characters in production")
     if settings.voice_enabled and settings.voice_provider == "selfhosted":
         url = settings.voice_engine_url or ""
-        if not (url and settings.voice_engine_token and settings.voice_engine_voice):
+        if not (url and settings.voice_engine_token
+                and (settings.voice_engine_voice or settings.voice_engine_admin_token)):
             raise RuntimeError("the selfhosted voice provider needs SPIDY_VOICE_ENGINE_URL, "
-                               "SPIDY_VOICE_ENGINE_TOKEN and SPIDY_VOICE_ENGINE_VOICE")
+                               "SPIDY_VOICE_ENGINE_TOKEN and SPIDY_VOICE_ENGINE_VOICE "
+                               "(or SPIDY_VOICE_ENGINE_ADMIN_TOKEN, to train voices in the app)")
+        if settings.voice_engine_admin_token and settings.voice_engine_admin_token == settings.voice_engine_token:
+            raise RuntimeError("SPIDY_VOICE_ENGINE_ADMIN_TOKEN must differ from SPIDY_VOICE_ENGINE_TOKEN")
         local = url.startswith(("http://localhost", "http://127.0.0.1"))
         if settings.environment == "production" and not (url.startswith("https://") or local):
             raise RuntimeError("SPIDY_VOICE_ENGINE_URL must use https:// in production")

@@ -2,8 +2,9 @@
 
 Safety by design:
 - every call needs the bearer token (VOICE_API_TOKEN, at least 32 characters);
-- voices can only be made on the server with the CLI, never uploaded over the API,
-  so this cannot be used as an open cloning service;
+- voices are made on the server: with the CLI, or through the admin API (admin.py), which
+  is off by default, needs its own secret and the speaker's recorded consent, so this
+  cannot be used as an open cloning service;
 - consent is re-checked on every call: revoking it stops the voice at once;
 - every response says it is AI-generated (X-AI-Generated header);
 - the audit log keeps who/when/how much, never the text.
@@ -26,7 +27,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field
 
-from . import consent, speak, voices
+from . import admin, consent, jobs, speak, voices
 from .config import get_settings
 from .engines import EngineUnavailable, UnsupportedLanguage, get_engine
 
@@ -43,11 +44,15 @@ def _settings_ok() -> None:
 @asynccontextmanager
 async def _lifespan(_: FastAPI):
     _settings_ok()
+    admin.check_settings()
     get_settings().data_dir.mkdir(parents=True, exist_ok=True)
+    if get_settings().remote_training:
+        jobs.start_worker()
     yield
 
 
-app = FastAPI(title="SPIDY Voice", version="1.0.0", docs_url=None, redoc_url=None, lifespan=_lifespan)
+app = FastAPI(title="SPIDY Voice", version="1.1.0", docs_url=None, redoc_url=None, lifespan=_lifespan)
+app.include_router(admin.router)
 
 
 def auth(request: Request) -> str:

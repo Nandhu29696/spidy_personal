@@ -84,6 +84,19 @@ python -m spidy_voice serve                           # http://127.0.0.1:8020 (t
 | POST | `/v1/tts` | Bearer | `{"voice","text","language":"en","speed":1.0,"format":"wav"\|"mp3"}` returns audio with `X-AI-Generated: true` |
 | GET | `/` | none (token typed in the page) | a small test page to hear a voice |
 
+**Admin API** (off unless `VOICE_REMOTE_TRAINING=true`; Bearer `VOICE_ADMIN_TOKEN`; used by SPIDY's backend to
+train from the app, ADR 0052; see DEPLOY.md):
+
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/v1/admin/capabilities` | training routes this server can run now (and why not), consent text |
+| POST | `/v1/admin/speakers` | `{"speaker","full_name","owner","relationship","consent_wav_b64"}`: consent, Whisper-checked |
+| GET | `/v1/admin/speakers/{s}` | consent state, recordings, voices, active job |
+| POST / DELETE | `/v1/admin/speakers/{s}/recordings[/{name}]` | add (`{"name","wav_b64"}`) or delete one WAV take |
+| POST | `/v1/admin/speakers/{s}/train` | `{"route","voice","language"}` returns 202 and a job |
+| GET | `/v1/admin/jobs/{id}` | job state: queued, running (step), succeeded, failed, cancelled |
+| POST | `/v1/admin/speakers/{s}/revoke` | `{"purge":true}` withdraws consent, stops jobs, deletes her files and voices |
+
 **Errors:**
 - 401: wrong or missing token
 - 403: consent revoked or changed
@@ -96,7 +109,10 @@ python -m spidy_voice serve                           # http://127.0.0.1:8020 (t
 ## Status (14 Dec 2026)
 
 **Verified on a CPU-only Windows PC:**
-- The 18 unit tests pass. They use synthetic audio and a mock engine.
+- The 27 unit tests pass (18 + 9 for the admin API). They use synthetic audio and a mock engine.
+- The admin API was driven live by SPIDY's own backend client: speaker, 3 takes, a refused Piper route
+  (not set up), a mock training job that succeeded, speech in the new voice, then revoke with purge,
+  after which the voice was gone (404).
 - An end-to-end run used Windows' synthetic "Zira" voice as the speaker:
   - the Whisper consent check passed the right clip and refused a wrong one;
   - prepare produced 8 clips and 80 s of speech;

@@ -164,3 +164,62 @@ class VoiceQualityReport(Base):
     reasons: Mapped[str] = mapped_column(String(200), nullable=False, default="")
     analyser_version: Mapped[str] = mapped_column(String(16), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+SPEAKER_STATES = ("collecting", "training", "ready", "failed", "removed")
+
+
+class VoiceSpeaker(Base):
+    """Another person who agreed, in her own recorded words, to SPIDY reading the owner's replies in
+    her voice (ADR 0052). Her consent recording and takes live on the team's voice server, under
+    `engine_speaker`; SPIDY keeps only this record and the takes' metadata."""
+    __tablename__ = "voice_speakers"
+    __table_args__ = (
+        CheckConstraint(_in("state", SPEAKER_STATES), name="ck_voice_speakers__state"),
+        UniqueConstraint("engine_speaker", name="uq_voice_speakers__engine_speaker"),
+        Index("ix_voice_speakers__user_id", "user_id"),
+        # At most one speaker's voice reads a user's replies.
+        Index("uq_voice_speakers__user_id_active", "user_id", unique=True,
+              postgresql_where=text("active"), sqlite_where=text("active = 1")),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    display_name: Mapped[str] = mapped_column(String(80), nullable=False)
+    full_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    relationship: Mapped[str] = mapped_column(String(40), nullable=False)
+    language: Mapped[str] = mapped_column(String(8), nullable=False)
+    engine_speaker: Mapped[str] = mapped_column(String(48), nullable=False)
+    consent_record_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    consent_check: Mapped[str] = mapped_column(String(48), nullable=False)
+    attested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    cross_border_accepted: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    device_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("devices.id", ondelete="SET NULL"), nullable=True)
+    state: Mapped[str] = mapped_column(String(16), nullable=False, default="collecting")
+    route: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    engine_voice: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    job_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    failure_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class VoiceSpeakerTake(Base):
+    """Metadata of one accepted take sent to the voice server. No audio is kept in SPIDY."""
+    __tablename__ = "voice_speaker_takes"
+    __table_args__ = (
+        UniqueConstraint("speaker_id", "sha256", name="uq_voice_speaker_takes__speaker_id_sha256"),
+        Index("ix_voice_speaker_takes__speaker_id", "speaker_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    speaker_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("voice_speakers.id", ondelete="CASCADE"),
+                                                  nullable=False)
+    script_line_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    engine_name: Mapped[str] = mapped_column(String(64), nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    duration_ms: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
