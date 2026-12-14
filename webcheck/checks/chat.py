@@ -12,6 +12,9 @@ async def run(ctx: Context) -> None:
     await p.click_label("Chat")
     await p.text_has("No chats yet", 20)
     await asyncio.sleep(1.5)
+    ctx.check("an empty chat explains the agents and offers ideas",
+              "Every request passes through these agents" in await p.text() and "What's coming up this week?" in await p.text())
+    await p.shot("chat-empty", 1440)
 
     await ctx.ask("When does my visa expire?")
     await p.text_has("Mock reply: today is", 30)
@@ -23,6 +26,17 @@ async def run(ctx: Context) -> None:
     await ctx.ask("Pay the Salik fine")
     await p.text_has("I can't make payments or move money", 30)
     ctx.check("a payment request is refused in English", True)
+
+    await ctx.ask("Add milk and eggs to the shopping list")
+    popup = await p.wait_for("!!document.querySelector('[role=dialog]')", 20)
+    ctx.check("a request that needs an OK opens it in a pop-up", popup)
+    await p.shot("chat-approval-popup", 1440)
+    await p.click_text("^Confirm$")
+    ctx.check("confirming in the pop-up carries it out", await p.text_has("Approved. SPIDY carried it out.", 30))
+    await p.click_text("^Close$")
+    await asyncio.sleep(1)
+    ctx.check("the pop-up closes and stays closed",
+              not await p.js("!!document.querySelector('[role=dialog]')"))
 
     await p.click_label("Home")
     await p.click_text("^العربية$")
@@ -39,6 +53,10 @@ async def run(ctx: Context) -> None:
     await ctx.ask("أضف حليب وخبز إلى قائمة التسوق", "مهمة لـ SPIDY", "نفّذ")
     await p.text_has("هل أضيف حليب، خبز إلى قائمة", 30)
     shown = (await p.text()).count("هل أضيف حليب، خبز إلى قائمة")
+    await p.js("document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}))")
+    await asyncio.sleep(1)
+    ctx.check("Escape closes the pop-up, and a bar offers it again",
+              not await p.js("!!document.querySelector('[role=dialog]')") and "بانتظار موافقتك" in await p.text())
     ctx.check("an Arabic request gets its approval summary in Arabic (W64)", shown >= 1, f"shown {shown} times")
     text = await p.text()
     ctx.check("the trace steps are worded in Arabic (ADR 0039)",

@@ -299,7 +299,37 @@
     "openFailed": "That chat could not be opened.",
     "deleteFailed": "That chat could not be deleted.",
     "needsConnection": "Chat needs a connection.",
-    "listFailed": "Your chats could not be loaded."
+    "listFailed": "Your chats could not be loaded.",
+    "threadNote": "SPIDY remembers the last few turns of this chat.",
+    "team": {
+      "note": "Every request passes through these agents. Their steps appear here as they happen.",
+      "listener": {
+        "name": "Listener",
+        "what": "Reads your request, in Arabic or English."
+      },
+      "guardian": {
+        "name": "Guardian",
+        "what": "Refuses payments, submissions and mass deletes, then checks the facts in the answer."
+      },
+      "memory": {
+        "name": "Memory",
+        "what": "Finds your household's own records, and no one else's."
+      },
+      "brain": {
+        "name": "Brain",
+        "what": "Picks the right tools and writes the answer."
+      },
+      "you": {
+        "name": "You",
+        "what": "Approve anything that matters, on your own device."
+      }
+    },
+    "reviewApproval": "Waiting for your OK · Review",
+    "review": "Review",
+    "waitingBar": {
+      "one": "{n} request is waiting for your OK",
+      "other": "{n} requests are waiting for your OK"
+    }
   },
   "vault": {
     "title": "Documents",

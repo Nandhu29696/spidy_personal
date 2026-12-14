@@ -7,11 +7,11 @@ import React, { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
 import { useI18n } from "../i18n";
-import { Button, CommandBar, Icon, IconButton, Orb, Skeleton, styles, T, Tag, TraceTimeline, useTheme, WorkflowGraph } from "../ui";
-import { useOnline, useSession } from "../lib";
+import { agentColor, ApprovalSheet, Button, CommandBar, Icon, IconButton, IconName, Orb, Skeleton, styles, T, Tag, TraceTimeline, useTheme, WorkflowGraph } from "../ui";
+import { useOnline, useSession, type PendingAction } from "../lib";
 import { canListen, listenOnce } from "../home/voice";
 import { Bell, ConfirmInline, Empty, ErrorLine, useToast, useWide } from "./kit";
-import { Approvals, Desk } from "./Shell";
+import { Desk } from "./Shell";
 import { AiNote, AiTag } from "./Trust";
 
 /** The stored chats: open one, start a new one, delete one (inline confirm, no undo). */
@@ -53,10 +53,10 @@ function ChatList({ desk, onOpened }: { desk: Desk; onOpened?: () => void }) {
       <View style={[styles.row, { gap: 8 }]}>
         <Icon name="forum" size={19} color={t.accent} />
         <T w={800} size={15} style={{ flex: 1 }} accessibilityRole="header">{tr("chat.chats")}</T>
-        <Button small kind="quiet" icon="add-comment" label={tr("chat.newChat")} disabled={running}
-          onPress={() => { desk.newThread(); onOpened?.(); }} />
       </View>
       <T size={12} muted>{tr("chat.chatsNote")}</T>
+      <Button small kind="quiet" icon="add-comment" label={tr("chat.newChat")} disabled={running} block
+        onPress={() => { desk.newThread(); onOpened?.(); }} />
       <ErrorLine text={error ?? (desk.chatsFailed ? tr("chat.listFailed") : null)} />
       {list === null ? <Skeleton shape="rows" count={3} />
         : !list.length ? <Empty icon="chat-bubble-outline" text={tr("chat.noChats")} />
@@ -85,6 +85,74 @@ function ChatList({ desk, onOpened }: { desk: Desk; onOpened?: () => void }) {
   );
 }
 
+/** The agents a request passes through, shown before the first step of a run arrives. */
+const TEAM: { agent: string; icon: IconName }[] = [
+  { agent: "listener", icon: "hearing" },
+  { agent: "guardian", icon: "shield" },
+  { agent: "memory", icon: "inventory-2" },
+  { agent: "brain", icon: "psychology" },
+  { agent: "you", icon: "fingerprint" },
+];
+
+function AgentTeam() {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  return (
+    <View style={{ gap: 12 }}>
+      <T size={13} muted>{tr("chat.team.note")}</T>
+      {TEAM.map((m, k) => {
+        const c = m.agent === "you" ? t.violet : agentColor(t, m.agent);
+        return (
+          <View key={m.agent} style={[styles.row, { gap: 12, alignItems: "flex-start" }]}>
+            <View style={{ alignItems: "center" }}>
+              <View style={{ width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center",
+                backgroundColor: t.panel2, borderWidth: 1, borderColor: c }}>
+                <Icon name={m.icon} size={16} color={c} />
+              </View>
+              {k < TEAM.length - 1 ? <View style={{ width: 1, height: 14, backgroundColor: t.line, marginTop: 2 }} /> : null}
+            </View>
+            <View style={{ flex: 1, gap: 1, paddingTop: 2 }}>
+              <T w={800} size={13} color={c}>{tr(`chat.team.${m.agent}.name`)}</T>
+              <T size={13} muted>{tr(`chat.team.${m.agent}.what`)}</T>
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+/** One message: SPIDY's on the left with its orb, the person's on the right. */
+function Bubble({ m, waiting, onReview }: { m: { role: string; text: string; failed?: boolean }; waiting: boolean; onReview: () => void }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const mine = m.role === "user";
+  return (
+    <View style={[styles.row, { gap: 10, alignItems: "flex-end", justifyContent: mine ? "flex-end" : "flex-start" }]}>
+      {!mine ? <View style={{ paddingBottom: 4 }}><Orb size={28} /></View> : null}
+      <View style={{
+        maxWidth: "80%", borderRadius: 18, paddingVertical: 10, paddingHorizontal: 14, gap: 6,
+        backgroundColor: mine ? t.accent : m.failed ? t.expiredTint : t.panel2,
+        borderWidth: mine ? 0 : 1, borderColor: m.failed ? t.expired : t.line,
+        borderBottomEndRadius: mine ? 6 : 18, borderBottomStartRadius: mine ? 18 : 6,
+      }}>
+        {!mine ? (
+          <View style={[styles.row, { gap: 6 }]}>
+            <T w={800} size={11} color={t.accent} label>SPIDY</T>
+            <AiTag small />
+          </View>
+        ) : null}
+        <T size={15} color={mine ? t.onAccent : undefined} style={{ lineHeight: 22 }}>{m.text}</T>
+        {waiting ? (
+          <Pressable onPress={onReview} accessibilityRole="button" style={{ alignSelf: "flex-start" }}>
+            <Tag label={tr("chat.reviewApproval")} color={t.violet} tint={t.violetTint} icon="touch-app" />
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
 export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: string }) {
   const t = useTheme();
   const { client } = useSession();
@@ -98,6 +166,26 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
   const scroller = useRef<any>(null);
   const running = desk.runState === "running";
   const { startChat } = desk;
+  /** The approval open in the pop-up, kept after it is decided so the pop-up can say how it ended. */
+  const [sheet, setSheet] = useState<PendingAction | null>(null);
+  const [dismissed, setDismissed] = useState<string[]>([]);
+  const closeSheet = () => {
+    if (sheet) setDismissed((d) => [...d, sheet.id]);
+    setSheet(null);
+  };
+  const review = (id?: string | null) => {
+    const a = desk.pending.find((p) => p.id === id) ?? desk.pending[0];
+    if (a) setSheet(a);
+  };
+
+  // A request in this chat that needs an OK opens it in a pop-up straight away.
+  useEffect(() => {
+    if (sheet) return;
+    const ids = desk.messages.map((m) => m.actionId).filter(Boolean).reverse();
+    const next = desk.pending.find((p) => ids.includes(p.id) && !dismissed.includes(p.id));
+    if (next) setSheet(next);
+  }, [desk.pending, desk.messages, dismissed, sheet]);
+  const waitingCount = desk.pending.filter((p) => p.id !== sheet?.id).length;
 
   useEffect(() => {
     startChat().catch(() => {});
@@ -114,60 +202,68 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
       }
     : undefined;
 
+  const current = desk.conversations?.find((c) => c.id === desk.thread);
+  const ideas = i18n.list("chat.suggestions").slice(0, 4);
   const conversation = (
-    <View style={{ gap: 12 }}>
-      <AiNote client={client} />
-      {desk.threadLoading && !desk.messages.length ? <Skeleton shape="bubbles" count={4} /> : !desk.messages.length ? (
-        <View style={{ backgroundColor: t.panel, borderColor: t.line, borderWidth: 1, borderRadius: 20, padding: 18, gap: 8 }}>
-          <View style={[styles.row, { gap: 8 }]}>
-            <Orb size={22} />
-            <T w={800} size={16}>{tr("chat.helloTitle")}</T>
-          </View>
-          <T size={14} muted>{tr("chat.hello")}</T>
+    <View style={{ backgroundColor: t.panel, borderColor: t.line, borderWidth: 1, borderRadius: 20, overflow: "hidden",
+      minHeight: wide ? 520 : undefined }}>
+      <View style={[styles.row, { gap: 10, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: t.line }]}>
+        <Orb size={22} />
+        <View style={{ flex: 1 }}>
+          <T w={800} size={15} numberOfLines={1}>{current?.title ?? tr("chat.newChat")}</T>
+          <T size={12} muted>{tr("chat.threadNote")}</T>
         </View>
-      ) : null}
-      {desk.messages.map((m, k) => {
-        const mine = m.role === "user";
-        return (
-          <View key={k} style={{ alignItems: mine ? "flex-end" : "flex-start" }}>
-            <View style={{
-              maxWidth: "86%", borderRadius: 18, padding: 12, gap: 4,
-              backgroundColor: mine ? t.accentTint : m.failed ? t.expiredTint : t.panel,
-              borderWidth: 1, borderColor: mine ? t.accent : t.line,
-              borderBottomEndRadius: mine ? 6 : 18, borderBottomStartRadius: mine ? 18 : 6,
-            }}>
-              {!mine ? (
-                <View style={[styles.row, { gap: 6 }]}>
-                  <Orb size={14} />
-                  <T w={800} size={11} color={t.accent} label>SPIDY</T>
-                  <AiTag small />
-                </View>
-              ) : null}
-              <T size={15} style={{ lineHeight: 23 }}>{m.text}</T>
-              {m.actionId && desk.pending.some((p) => p.id === m.actionId) ? <T size={12} color={t.violet}>{tr("chat.waitingConfirm")}</T> : null}
+      </View>
+      <View style={{ padding: 16, gap: 14 }}>
+        <AiNote client={client} />
+        {desk.threadLoading && !desk.messages.length ? <Skeleton shape="bubbles" count={4} /> : !desk.messages.length ? (
+          <View style={{ gap: 14, paddingVertical: wide ? 12 : 0 }}>
+            <View style={{ alignItems: "center", gap: 8, paddingVertical: 8 }}>
+              <Orb size={44} />
+              <T w={800} size={18} style={{ textAlign: "center" }}>{tr("chat.helloTitle")}</T>
+              <T size={14} muted style={{ textAlign: "center", maxWidth: 460 }}>{tr("chat.hello")}</T>
+            </View>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+              {ideas.map((idea) => (
+                <Pressable key={idea} onPress={() => desk.run(idea)} disabled={running || !online} accessibilityRole="button"
+                  style={({ pressed, hovered }: any) => ({ flexGrow: 1, flexBasis: wide ? "45%" : "100%", borderRadius: 14,
+                    borderWidth: 1, borderColor: hovered ? t.accent : t.line, backgroundColor: t.panel2, padding: 12,
+                    opacity: pressed ? 0.8 : 1, flexDirection: "row", alignItems: "center", gap: 10 })}>
+                  <Icon name="north-east" size={16} color={t.accent} />
+                  <T size={14} style={{ flex: 1 }}>{idea}</T>
+                </Pressable>
+              ))}
             </View>
           </View>
-        );
-      })}
-      {running ? (
-        <View style={[styles.row, { gap: 8 }]}>
-          <Orb size={16} />
-          <T size={13} muted>{tr("chat.thinking")}</T>
-        </View>
-      ) : null}
+        ) : null}
+        {desk.messages.map((m, k) => (
+          <Bubble key={k} m={m} waiting={!!m.actionId && desk.pending.some((p) => p.id === m.actionId)} onReview={() => review(m.actionId)} />
+        ))}
+        {running ? (
+          <View style={[styles.row, { gap: 10 }]}>
+            <Orb size={28} />
+            <View style={{ borderRadius: 18, borderBottomStartRadius: 6, paddingVertical: 10, paddingHorizontal: 14,
+              backgroundColor: t.panel2, borderWidth: 1, borderColor: t.line }}>
+              <T size={13} muted>{tr("chat.thinking")}</T>
+            </View>
+          </View>
+        ) : null}
+      </View>
     </View>
   );
 
   const steps = (
     <View style={{ backgroundColor: t.panel, borderColor: t.line, borderWidth: 1, borderRadius: 20, padding: 16, gap: 10 }}>
-      <View style={[styles.row, { flexWrap: "wrap" }]}>
+      <View style={[styles.row, { gap: 8 }]}>
         <Icon name="timeline" size={19} color={t.accent} />
         <T w={800} size={15} style={{ flex: 1 }}>{tr("ask.how")}</T>
-        {desk.transport ? (
+      </View>
+      {desk.transport ? (
+        <View style={{ alignSelf: "flex-start" }}>
           <Tag label={desk.transport === "stream" ? tr("chat.streamed") : tr("chat.polled")}
             color={desk.transport === "stream" ? t.ok : t.muted} tint={t.panel2} icon={desk.transport === "stream" ? "bolt" : "sync"} />
-        ) : null}
-      </View>
+        </View>
+      ) : null}
       {desk.meta ? <T mono size={11} muted>{desk.meta}</T> : null}
       {desk.steps.length ? (
         <>
@@ -175,12 +271,12 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
           {showGraph ? <WorkflowGraph steps={desk.steps} finished={!running && desk.runState !== "waiting"} /> : null}
         </>
       ) : null}
-      <TraceTimeline steps={desk.steps} emptyText={tr("chat.noSteps")} />
+      {desk.steps.length ? <TraceTimeline steps={desk.steps} emptyText={tr("chat.noSteps")} /> : <AgentTeam />}
     </View>
   );
 
   const composer = (
-    <CommandBar onSubmit={desk.run} busy={running} suggestions={i18n.list("chat.suggestions")} onMic={mic} listening={listening}
+    <CommandBar onSubmit={desk.run} busy={running} suggestions={desk.messages.length ? i18n.list("chat.suggestions") : []} onMic={mic} listening={listening}
       placeholder={tr("chat.placeholder")} disabledNote={online ? undefined : tr("chat.needsConnection")} />
   );
 
@@ -199,12 +295,19 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
           ) : null}
           <Bell />
         </View>
-        <Approvals desk={desk} deviceNote={deviceNote} />
+        {waitingCount && !sheet ? (
+          <View style={[styles.row, { gap: 12, backgroundColor: t.violetTint, borderColor: t.violet, borderWidth: 1, borderRadius: 16,
+            paddingVertical: 10, paddingHorizontal: 14 }]}>
+            <Icon name="touch-app" size={20} color={t.violet} />
+            <T w={700} size={14} style={{ flex: 1 }}>{i18n.tn("chat.waitingBar", waitingCount)}</T>
+            <Button small label={tr("chat.review")} icon="visibility" onPress={() => review()} />
+          </View>
+        ) : null}
         {wide ? (
           <View style={{ flexDirection: "row", gap: 20, alignItems: "flex-start" }}>
-            <View style={{ width: 280, gap: 16 }}><ChatList desk={desk} /></View>
-            <View style={{ flex: 1.2, gap: 16 }}>{conversation}</View>
-            <View style={{ flex: 1, gap: 16 }}>{steps}</View>
+            <View style={{ width: 260, gap: 16 }}><ChatList desk={desk} /></View>
+            <View style={{ flex: 1.6, gap: 16 }}>{conversation}</View>
+            <View style={{ flex: 1, gap: 16, minWidth: 280 }}>{steps}</View>
           </View>
         ) : showList ? (
           <ChatList desk={desk} onOpened={() => setShowList(false)} />
@@ -218,6 +321,10 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
       <View style={{ borderTopWidth: 1, borderTopColor: t.line, backgroundColor: t.bg, paddingHorizontal: wide ? 32 : 12, paddingVertical: 10 }}>
         <View style={{ maxWidth: 1176, width: "100%", alignSelf: "center" }}>{composer}</View>
       </View>
+      {sheet ? (
+        <ApprovalSheet action={sheet} wide={wide} deviceNote={deviceNote} error={desk.errorFor(sheet.id)} onClose={closeSheet}
+          decide={(approve, onStep) => desk.decide(sheet, approve, onStep)} />
+      ) : null}
     </View>
   );
 }
