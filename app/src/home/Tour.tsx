@@ -96,7 +96,8 @@ export function Tour({ step, setStep, close, pending, made, onAsk }: {
   useEffect(() => {
     if (!stop || !voice) return;
     try {
-      speak([title, what, how, tryIt].filter(Boolean).join(" "));
+      // A title has no full stop; add one so it is read as its own sentence.
+      speak([title, what, how, tryIt].filter(Boolean).map((p) => (/[.!?؟»”]$/.test(p) ? p : `${p}.`)).join(" "));
     } catch {
       // No speech on this device: the words are on the panel.
     }
