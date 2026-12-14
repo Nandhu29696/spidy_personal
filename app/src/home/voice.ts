@@ -30,6 +30,54 @@ function stopNow() {
   } catch {
     // nothing was speaking, or this device has no speech
   }
+  if (personalAudio) {
+    personalAudio.pause();
+    personalAudio = null;
+  }
+}
+
+// ---- Personal voice (ADR 0051): SPIDY's replies in the consented speaker's voice, from the voice server.
+
+type SpeakClient = { request<T>(method: string, path: string, body?: unknown): Promise<T> };
+type SpeakOut = { mime_type: string; base64: string; ai_generated: boolean; label: string; is_mock: boolean };
+
+let personalAudio: { pause(): void } | null = null;
+let personalAvailable: boolean | null = null;
+
+/** Whether this account can hear replies in the personal voice (asked once per session). */
+export async function personalVoiceAvailable(client: SpeakClient): Promise<boolean> {
+  if (personalAvailable === null) {
+    try {
+      personalAvailable = (await client.request<{ available: boolean }>("GET", "/me/voice/speak")).available;
+    } catch {
+      personalAvailable = false;
+    }
+  }
+  return personalAvailable;
+}
+
+/** Reads one of SPIDY's replies (by its message id) in the personal voice, labelled as an AI voice.
+ * Falls back to the device voice when the personal voice is off, unavailable, refused, or on a phone
+ * (native playback needs an audio module in a development build; until then phones use the device voice).
+ * Returns which voice was used, so the screen can show the "AI voice" label. */
+export async function speakReply(client: SpeakClient, messageId: string, text: string, speed = 1.0):
+    Promise<"personal" | "device"> {
+  const mine = ++generation;
+  stopNow();
+  if (Platform.OS === "web" && typeof window !== "undefined" && (await personalVoiceAvailable(client))) {
+    try {
+      const out = await client.request<SpeakOut>("POST", "/me/voice/speak", { message_id: messageId, speed });
+      if (mine !== generation) return "personal";
+      const audio = new (window as any).Audio(`data:${out.mime_type};base64,${out.base64}`);
+      personalAudio = audio;
+      await audio.play();
+      return "personal";
+    } catch {
+      // refused (e.g. the reply repeats the user's words), server down, or autoplay blocked: use the device voice
+    }
+  }
+  if (mine === generation) speak(text);
+  return "device";
 }
 
 /** Stops anything being read aloud, including speech about to start. */

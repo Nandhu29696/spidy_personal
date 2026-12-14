@@ -1,0 +1,38 @@
+# VPS deployment: the voice server behind Caddy (automatic HTTPS from Let's Encrypt).
+#   cp .env.example .env   (set VOICE_API_TOKEN, VOICE_DOMAIN, ENGINE ...)
+#   docker compose up -d --build
+# GPU server: docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
+services:
+  voice:
+    build:
+      context: .
+      args:
+        ENGINE: ${ENGINE:-piper}
+        TORCH: ${TORCH:-cpu}
+    image: spidy-voice:${ENGINE:-piper}
+    env_file: .env
+    environment:
+      VOICE_DATA_DIR: /data
+    volumes:
+      - ./data:/data
+    expose:
+      - "8020"          # only Caddy can reach it; never publish this port directly
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    depends_on: [voice]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      VOICE_DOMAIN: ${VOICE_DOMAIN:?set VOICE_DOMAIN in .env, e.g. voice.example.com}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

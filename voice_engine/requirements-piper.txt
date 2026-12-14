@@ -1,0 +1,2 @@
+# Piper inference (GPL-3.0 code). Training needs a piper1-gpl checkout: see TRAINING.md.
+piper-tts>=1.9.1

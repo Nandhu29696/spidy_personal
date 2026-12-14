@@ -1,0 +1,3 @@
+# XTTS-v2 via the maintained idiap fork. Code MPL-2.0; MODEL WEIGHTS NON-COMMERCIAL (CPML).
+# Python 3.10-3.14. For CPU-only installs, install the CPU build of torch first (see README).
+coqui-tts>=0.28.0

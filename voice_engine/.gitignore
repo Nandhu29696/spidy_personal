@@ -1,0 +1,11 @@
+.env
+data/
+runs/
+*.wav
+*.mp3
+*.onnx
+*.pth
+*.ckpt
+.venv*/
+__pycache__/
+.pytest_cache/

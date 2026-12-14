@@ -1,0 +1,15 @@
+# Override for a VPS with an NVIDIA GPU (needs the NVIDIA driver and nvidia-container-toolkit on the host).
+services:
+  voice:
+    build:
+      args:
+        TORCH: cuda
+    environment:
+      VOICE_DEVICE: cuda
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

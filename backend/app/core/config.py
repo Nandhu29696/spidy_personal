@@ -85,10 +85,21 @@ class Settings(BaseSettings):
     # (W59) clears, only synthetic voices may be recorded (D-V2), so it is
     # turned on only for local checks with synthetic audio. The recordings go
     # to `voice_store_dir`, encrypted; it must be outside the repository.
-    # The only provider is "fake", a MOCK that returns a tone.
+    # "fake" is a MOCK that returns a tone. "selfhosted" (ADR 0051) is the
+    # team's own SPIDY Voice server (voice_engine/), which holds one consented
+    # speaker's voice and speaks SPIDY's replies to the accounts listed in
+    # `voice_engine_users` (comma-separated emails) only.
     voice_enabled: bool = False
     voice_store_dir: str | None = None
-    voice_provider: Literal["fake"] = "fake"
+    voice_provider: Literal["fake", "selfhosted"] = "fake"
+    voice_engine_url: str | None = None      # e.g. https://voice.example.com
+    voice_engine_token: str | None = None    # the voice server's VOICE_API_TOKEN
+    voice_engine_voice: str | None = None    # voice name on that server
+    voice_engine_language: str = "en"
+    voice_engine_region: str = "self-hosted"  # where the VPS is, for the record shown to the user
+    voice_engine_cross_border: bool = False   # true when the VPS is outside the UAE
+    voice_engine_users: str = ""
+    voice_engine_timeout_seconds: float = 60.0
     # ADR 0044: where encrypted objects (voice clips and takes) are kept.
     # `local` uses the folder above; `supabase` a private Supabase Storage
     # bucket over REST with the project's service key. Objects are encrypted
@@ -241,6 +252,14 @@ def check_production_settings(settings: "Settings") -> None:
         settings.jwt_secret == _PLACEHOLDER_JWT_SECRET or len(settings.jwt_secret) < 32
     ):
         raise RuntimeError("SPIDY_JWT_SECRET must be set to a random value of 32+ characters in production")
+    if settings.voice_enabled and settings.voice_provider == "selfhosted":
+        url = settings.voice_engine_url or ""
+        if not (url and settings.voice_engine_token and settings.voice_engine_voice):
+            raise RuntimeError("the selfhosted voice provider needs SPIDY_VOICE_ENGINE_URL, "
+                               "SPIDY_VOICE_ENGINE_TOKEN and SPIDY_VOICE_ENGINE_VOICE")
+        local = url.startswith(("http://localhost", "http://127.0.0.1"))
+        if settings.environment == "production" and not (url.startswith("https://") or local):
+            raise RuntimeError("SPIDY_VOICE_ENGINE_URL must use https:// in production")
 
 
 def check_data_key(settings: "Settings") -> None:

@@ -43,4 +43,8 @@ def get_voice_provider() -> VoiceCloneProvider:
     name = get_settings().voice_provider
     if name == "fake":
         return FakeVoiceProvider()
+    if name == "selfhosted":
+        from app.voice.selfhosted import SelfHostedVoiceProvider
+
+        return SelfHostedVoiceProvider()
     raise ValueError(f"unknown voice provider {name!r}")
