@@ -3,14 +3,15 @@
 // native), and anything that needs a confirm appears right here. Chats are
 // stored (ADR 0034): the list sits beside the thread when wide, behind a
 // "Chats" button when compact.
+import * as Clipboard from "expo-clipboard";
 import React, { useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, TextInput, View } from "react-native";
 
 import { useI18n } from "../i18n";
 import { agentColor, ApprovalSheet, Button, CommandBar, Icon, IconButton, IconName, Orb, Skeleton, styles, T, Tag, TraceTimeline, useTheme, WorkflowGraph } from "../ui";
 import { useOnline, useSession, type PendingAction } from "../lib";
 import { canListen, listenOnce, speak, speakReply, stopSpeaking } from "../home/voice";
-import { Bell, ConfirmInline, Empty, ErrorLine, useToast, useWide } from "./kit";
+import { ConfirmInline, Empty, ErrorLine, TitleRow, TopBar, useToast, useWide } from "./kit";
 import { Desk } from "./Shell";
 import { AiNote, AiTag } from "./Trust";
 
@@ -122,44 +123,110 @@ function AgentTeam() {
   );
 }
 
-/** One message: SPIDY's on the left with its orb, the person's on the right. */
-function Bubble({ m, waiting, onReview, reading, onRead }: {
+/** An icon button under a message (Copy, Edit); its name is read out and shown on hover. */
+function MessageAction({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+  const t = useTheme();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={6}
+      {...({ title: label } as any)}
+      style={({ pressed, hovered }: any) => ({ width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center",
+        backgroundColor: hovered ? t.panel2 : "transparent", opacity: pressed ? 0.7 : 1 })}>
+      <Icon name={icon} size={15} color={t.muted} />
+    </Pressable>
+  );
+}
+
+/** One message: SPIDY's on the left with its orb, the person's on the right.
+ * Edit turns the person's message into a box in its place; Send asks it again
+ * and SPIDY's answers after it are replaced, as in other chat apps. */
+function Bubble({ m, waiting, onReview, onSend, reading, onRead }: {
   m: { role: string; text: string; failed?: boolean }; waiting: boolean; onReview: () => void;
   /** This reply is being read aloud now. */
   reading?: boolean;
   /** Reads this reply aloud, or stops it; absent for the person's own messages. */
   onRead?: () => void;
+  /** Present when this message can be edited now. */
+  onSend?: (text: string) => Promise<void>;
 }) {
   const t = useTheme();
-  const { t: tr } = useI18n();
+  const { t: tr, rtl } = useI18n();
+  const toast = useToast();
   const mine = m.role === "user";
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(m.text);
+  const [busy, setBusy] = useState(false);
+  const copy = async () => {
+    try {
+      await Clipboard.setStringAsync(m.text);
+    } catch {
+      // Some browsers refuse the clipboard API; a hidden text area still copies.
+      if (typeof document === "undefined") return toast({ text: tr("chat.copyFailed"), failed: true });
+      const area = Object.assign(document.createElement("textarea"), { value: m.text });
+      document.body.appendChild(area);
+      area.select();
+      const ok = document.execCommand("copy");
+      area.remove();
+      if (!ok) return toast({ text: tr("chat.copyFailed"), failed: true });
+    }
+    toast({ text: tr("chat.copied") });
+  };
+  const send = async () => {
+    if (!onSend || !value.trim()) return;
+    setBusy(true);
+    try {
+      await onSend(value.trim());
+      setEditing(false);
+    } catch {
+      toast({ text: tr("chat.editFailed"), failed: true });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (editing) {
+    return (
+      <View style={{ alignSelf: "stretch", marginStart: "12%", gap: 10, backgroundColor: t.panel2, borderColor: t.accent, borderWidth: 1,
+        borderRadius: 18, padding: 12 }}>
+        <TextInput value={value} onChangeText={setValue} multiline autoFocus accessibilityLabel={tr("chat.editLabel")}
+          editable={!busy}
+          style={{ color: t.text, fontSize: 15, lineHeight: 22, minHeight: 66, textAlign: rtl ? "right" : "left", outlineStyle: "none" } as any} />
+        <View style={[styles.row, { gap: 8, justifyContent: "flex-end" }]}>
+          <Button small kind="ghost" label={tr("chat.cancel")} disabled={busy} onPress={() => { setValue(m.text); setEditing(false); }} />
+          <Button small label={tr("chat.send")} icon="send" busy={busy} disabled={!value.trim() || value.trim() === m.text}
+            onPress={() => void send()} />
+        </View>
+      </View>
+    );
+  }
   return (
-    <View style={[styles.row, { gap: 10, alignItems: "flex-end", justifyContent: mine ? "flex-end" : "flex-start" }]}>
-      {!mine ? <View style={{ paddingBottom: 4 }}><Orb size={28} /></View> : null}
-      <View style={{
-        maxWidth: "80%", borderRadius: 18, paddingVertical: 10, paddingHorizontal: 14, gap: 6,
-        backgroundColor: mine ? t.accent : m.failed ? t.expiredTint : t.panel2,
-        borderWidth: mine ? 0 : 1, borderColor: m.failed ? t.expired : t.line,
-        borderBottomEndRadius: mine ? 6 : 18, borderBottomStartRadius: mine ? 18 : 6,
-      }}>
-        {!mine ? (
-          <View style={[styles.row, { gap: 6 }]}>
-            <T w={800} size={11} color={t.accent} label>SPIDY</T>
-            <AiTag small />
-            {onRead ? (
-              <Pressable onPress={onRead} accessibilityRole="button" hitSlop={6}
-                accessibilityLabel={reading ? tr("chat.stopReading") : tr("chat.readAloud")}>
-                <Icon name={reading ? "stop" : "volume-up"} size={16} color={t.muted} />
-              </Pressable>
-            ) : null}
-          </View>
-        ) : null}
-        <T size={15} color={mine ? t.onAccent : undefined} style={{ lineHeight: 22 }}>{m.text}</T>
-        {waiting ? (
-          <Pressable onPress={onReview} accessibilityRole="button" style={{ alignSelf: "flex-start" }}>
-            <Tag label={tr("chat.reviewApproval")} color={t.violet} tint={t.violetTint} icon="touch-app" />
-          </Pressable>
-        ) : null}
+    <View style={{ gap: 2, alignItems: mine ? "flex-end" : "flex-start" }}>
+      <View style={[styles.row, { gap: 10, alignItems: "flex-end", justifyContent: mine ? "flex-end" : "flex-start" }]}>
+        {!mine ? <View style={{ paddingBottom: 4 }}><Orb size={28} /></View> : null}
+        <View style={{
+          maxWidth: "80%", borderRadius: 18, paddingVertical: 10, paddingHorizontal: 14, gap: 6,
+          backgroundColor: mine ? t.accent : m.failed ? t.expiredTint : t.panel2,
+          borderWidth: mine ? 0 : 1, borderColor: m.failed ? t.expired : t.line,
+          borderBottomEndRadius: mine ? 6 : 18, borderBottomStartRadius: mine ? 18 : 6,
+        }}>
+          {!mine ? (
+            <View style={[styles.row, { gap: 6 }]}>
+              <T w={800} size={11} color={t.accent} label>SPIDY</T>
+              <AiTag small />
+            </View>
+          ) : null}
+          <T size={15} color={mine ? t.onAccent : undefined} style={{ lineHeight: 22 }}>{m.text}</T>
+          {waiting ? (
+            <Pressable onPress={onReview} accessibilityRole="button" style={{ alignSelf: "flex-start" }}>
+              <Tag label={tr("chat.reviewApproval")} color={t.violet} tint={t.violetTint} icon="touch-app" />
+            </Pressable>
+          ) : null}
+        </View>
+      </View>
+      <View style={[styles.row, { gap: 2, paddingStart: mine ? 0 : 38 }]}>
+        <MessageAction icon="content-copy" label={tr("chat.copy")} onPress={() => void copy()} />
+        {onRead ? <MessageAction icon={reading ? "stop" : "volume-up"} label={reading ? tr("chat.stopReading") : tr("chat.readAloud")}
+          onPress={onRead} /> : null}
+        {mine && onSend ? <MessageAction icon="edit" label={tr("chat.edit")} onPress={() => { setValue(m.text); setEditing(true); }} /> : null}
       </View>
     </View>
   );
@@ -270,6 +337,7 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
         ) : null}
         {desk.messages.map((m, k) => (
           <Bubble key={k} m={m} waiting={!!m.actionId && desk.pending.some((p) => p.id === m.actionId)} onReview={() => review(m.actionId)}
+            onSend={running || !online ? undefined : (text) => desk.editAndRun(k, text)}
             reading={reading === k} onRead={m.role === "user" || m.failed ? undefined : () => void readAloud(k, m)} />
         ))}
         {running ? (
@@ -317,17 +385,11 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
     <View style={{ flex: 1 }}>
       <ScrollView ref={scroller} style={{ flex: 1 }}
         contentContainerStyle={{ padding: wide ? 32 : 16, paddingTop: wide ? 28 : 20, gap: 16, maxWidth: 1240, width: "100%", alignSelf: "center" }}>
-        <View style={[styles.row, { gap: 12 }]}>
-          <View style={{ flex: 1, gap: 2 }}>
-            <T w={800} size={wide ? 30 : 26} accessibilityRole="header">{tr("chat.title")}</T>
-            <T size={14} muted>{tr("chat.subtitle")}</T>
-          </View>
-          {!wide ? (
-            <IconButton icon={showList ? (i18n.rtl ? "arrow-forward" : "arrow-back") : "forum"} label={showList ? tr("chat.back") : tr("chat.showChats")}
-              active={showList} onPress={() => setShowList(!showList)} />
-          ) : null}
-          <Bell />
-        </View>
+        <TopBar />
+        <TitleRow title={tr("chat.title")} subtitle={tr("chat.subtitle")} right={!wide ? (
+          <IconButton icon={showList ? (i18n.rtl ? "arrow-forward" : "arrow-back") : "forum"} label={showList ? tr("chat.back") : tr("chat.showChats")}
+            active={showList} onPress={() => setShowList(!showList)} />
+        ) : undefined} />
         {waitingCount && !sheet ? (
           <View style={[styles.row, { gap: 12, backgroundColor: t.violetTint, borderColor: t.violet, borderWidth: 1, borderRadius: 16,
             paddingVertical: 10, paddingHorizontal: 14 }]}>

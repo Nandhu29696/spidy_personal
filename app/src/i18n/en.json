@@ -324,15 +324,23 @@
         "what": "Approve anything that matters, on your own device."
       }
     },
-    "readAloud": "Read aloud",
-    "stopReading": "Stop reading",
-    "readInPersonalVoice": "Read in the personal voice (AI voice).",
     "reviewApproval": "Waiting for your OK · Review",
     "review": "Review",
     "waitingBar": {
       "one": "{n} request is waiting for your OK",
       "other": "{n} requests are waiting for your OK"
-    }
+    },
+    "copy": "Copy",
+    "edit": "Edit",
+    "copied": "Copied.",
+    "readAloud": "Read aloud",
+    "stopReading": "Stop reading",
+    "readInPersonalVoice": "Read in the personal voice (AI voice).",
+    "copyFailed": "This browser would not copy. Select the text instead.",
+    "editLabel": "Edit your message",
+    "cancel": "Cancel",
+    "send": "Send",
+    "editFailed": "That edit could not be sent. Try again."
   },
   "vault": {
     "title": "Documents",
@@ -371,7 +379,20 @@
     "saved": "Record updated.",
     "failed": "That didn't work. Nothing was changed.",
     "deleteAsked": "Approve the deletion above to finish.",
-    "readOnly": "Only the household owner can correct or delete a document."
+    "readOnly": "Only the household owner can correct or delete a document.",
+    "pages": "Pages",
+    "prev": "Previous",
+    "next": "Next",
+    "pageOf": "Page {n} of {of}",
+    "range": "{from}–{to} of {of}",
+    "file": {
+      "title": "Sample file",
+      "kind": "SVG image · synthetic sample, not an official document",
+      "preview": "Preview",
+      "download": "Download",
+      "note": "Made from this record for the demo family. Real families' files come after SPIDY is hosted in the UAE.",
+      "downloaded": "Downloaded {name}."
+    }
   },
   "plan": {
     "title": "Plan",

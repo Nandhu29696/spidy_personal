@@ -252,6 +252,19 @@ export function useDesk(client: SpidyClient) {
     setRunState("idle");
   }, [client]);
 
+  /** Edit a question already asked: the thread forgets it and everything after
+   * it (on the server too, so SPIDY's memory matches), then the new question is asked. */
+  const editAndRun = useCallback(async (index: number, text: string) => {
+    if (running.current) return;
+    const before = messages.slice(0, index);
+    // The server keeps only turns that got an answer, so failed ones are not counted.
+    const userTurn = before.filter((m, k) => m.role === "user" && !before[k + 1]?.failed).length;
+    const id = threadRef.current;
+    if (id && id !== "new") await client.rewindConversation(id, userTurn, text);
+    setMessages(before);
+    await run(text);
+  }, [client, messages, run]);
+
   /** A new chat: SPIDY starts it without the earlier turns. */
   const newThread = useCallback(() => {
     if (running.current) return;
@@ -303,7 +316,7 @@ export function useDesk(client: SpidyClient) {
 
   return {
     overview, briefing, household, households, can, loaded, pending, expired, done, audit, steps, runState, setRunState, reply, meta, busyAction, metrics,
-    conversations, thread, chatsFailed, threadLoading: opening || (conversations === null && !chatsFailed && thread === null), startChat, openThread, newThread, removeThread,
+    conversations, thread, chatsFailed, threadLoading: opening || (conversations === null && !chatsFailed && thread === null), startChat, openThread, newThread, removeThread, editAndRun,
     run, decide, seed, errorFor: (id: string) => (approvalError?.id === id ? approvalError.text : undefined), refreshAll, showRun, setReply, messages, transport, loadActions, changes, bump: () => setChanges((n) => n + 1),
   };
 }

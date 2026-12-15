@@ -327,6 +327,10 @@ export class SpidyClient {
   conversations = () => this.inHousehold<ConversationSummary[]>(
     (hid) => this.get<ConversationSummary[]>(`/households/${hid}/conversations`),
     () => (this.current ? [] : this.get<ConversationSummary[]>("/me/conversations")), ALL_RECORDS);
+  /** Forgets a thread from its `userTurn`-th question on (0 is the first), before an edited question is asked again. */
+  rewindConversation = (id: string, userTurn: number, text: string) => this.inHousehold<{ id: string; kept: number }>(
+    (hid) => this.send("POST", `/households/${hid}/conversations/${id}/rewind`, { user_turn: userTurn, text }),
+    () => this.send("POST", `/me/conversations/${id}/rewind`, { user_turn: userTurn, text }), ALL_RECORDS);
   conversation = (id: string) => this.inHousehold<ConversationThread>(
     (hid) => this.get<ConversationThread>(`/households/${hid}/conversations/${id}/messages`),
     () => this.get<ConversationThread>(`/me/conversations/${id}/messages`), ALL_RECORDS);

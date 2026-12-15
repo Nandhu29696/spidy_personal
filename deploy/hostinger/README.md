@@ -84,6 +84,21 @@ curl https://spidy.yourdomain.com/health
 
 Open `https://spidy.yourdomain.com`, sign up, and add your family.
 
+**For the public judge demo instead** (no sign-in, synthetic family, ADR 0048), set these in `.env` before
+building, and leave the personal-voice block commented out:
+
+```bash
+SPIDY_DEMO_MODE=true
+EXPO_PUBLIC_SPIDY_DEMO=1
+SPIDY_DEMO_STARTS_PER_HOUR=30      # per client address: judges in one office share one
+SPIDY_AI_REQUESTS_PER_HOUR=20
+SPIDY_AI_MONTHLY_ACTIONS=25        # per demo family
+SPIDY_AI_MONTHLY_BUDGET_USD=0.25   # per demo family; also limit the Gemini key itself
+```
+
+Then check that the link opens straight on the Haddad family, with no sign-in page. Never put a real
+family's data on this deployment.
+
 **Why a separate database role:** `initdb/01-spidy-role.sh` creates `spidy`, which owns the database but is
 not a superuser. A superuser would bypass the row-level security that keeps each user's data apart.
 The script runs only when the database volume is empty.

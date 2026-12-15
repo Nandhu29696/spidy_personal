@@ -22,6 +22,37 @@ async def run(ctx: Context) -> None:
     ctx.check("the grounding step: 2 facts, 1 not found",
               "Checked 2 facts in the answer: 1 not found in SPIDY's records" in await p.text())
     await p.shot("chat-grounding", 1440)
+    await p.click_label("Copy")
+    ctx.check("Copy on a message says it copied", await p.text_has("Copied.", 10))
+    await p.text_gone("Copied.", 15)
+    # Edit in place: the question becomes a box where it was; Send asks the new one and replaces the old answer.
+    await p.click_label("Edit")
+    await asyncio.sleep(0.5)
+    box = "document.querySelector('[aria-label=\"Edit your message\"]')"
+    ctx.check("Edit opens the message in place", await p.js(f"{box}.value") == "When does my visa expire?")
+    await p.js(f"{box}.focus(); {box}.select()")
+    await p.cmd("Input.insertText", text="When does my passport expire?")
+    await asyncio.sleep(0.3)
+    await p.click_text("^Send$")
+    # "SPIDY is working" only shows once the old turn is forgotten, so wait for the box to go and the new answer.
+    await p.wait_for(f"!{box}", 40)
+    await p.wait_for("!document.body.innerText.includes('When does my visa expire?') && "
+                     "!document.body.innerText.includes('SPIDY is working') && document.body.innerText.includes('Mock reply: today is')", 60)
+    await asyncio.sleep(1.0)
+    took = await p.js("Math.round((performance.getEntriesByType('resource').filter(e => e.name.includes('/rewind')).pop() || {}).duration || -1)")
+    text = await p.text()
+    ctx.check("Send asks the edited question and replaces the old turn",
+              "When does my passport expire?" in text and text.count("When does my visa expire?") == 0,
+              f"forgetting the old turn took {took} ms")
+    turns = ctx.db("SELECT role, text FROM conversation_messages ORDER BY created_at")
+    ctx.check("the stored chat forgets the old question too: one question, one answer",
+              [r for r, _ in turns] == ["user", "model"] and turns[0][1] == "When does my passport expire?", str(turns))
+    await p.shot("chat-edited", 1440)
+    await p.size(1220, 800)
+    await asyncio.sleep(1)
+    wide = await p.js("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+    ctx.check("at 1220 px the chat fits the window: nothing runs off the side", (wide or 0) <= 1, f"{wide} px too wide")
+    await p.size(1440, 900)
 
     await ctx.ask("Pay the Salik fine")
     await p.text_has("I can't make payments or move money", 30)
@@ -53,8 +84,10 @@ async def run(ctx: Context) -> None:
     await ctx.ask("أضف حليب وخبز إلى قائمة التسوق", "مهمة لـ SPIDY", "نفّذ")
     await p.text_has("هل أضيف حليب، خبز إلى قائمة", 30)
     shown = (await p.text()).count("هل أضيف حليب، خبز إلى قائمة")
+    # The message shows a moment before its pop-up opens.
+    await p.wait_for("!!document.querySelector('[role=dialog]')", 20)
     await p.js("document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}))")
-    await asyncio.sleep(1)
+    await asyncio.sleep(1.5)
     ctx.check("Escape closes the pop-up, and a bar offers it again",
               not await p.js("!!document.querySelector('[role=dialog]')") and "بانتظار موافقتك" in await p.text())
     ctx.check("an Arabic request gets its approval summary in Arabic (W64)", shown >= 1, f"shown {shown} times")

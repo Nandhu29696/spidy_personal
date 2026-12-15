@@ -118,6 +118,33 @@ async def test_deleting_a_thread_removes_its_turns_only(client: AsyncClient, db_
     assert (await _say(owner, "Hello again"))["conversation_id"] not in (a, b)
 
 
+async def test_editing_a_question_forgets_the_thread_from_it_on(client: AsyncClient) -> None:
+    owner = await _owner(client, "conv8@example.com")
+    llm = _override_llm([LLMResponse(text=f"reply {i}", tool_calls=[]) for i in range(1, 6)])
+    a = (await _say(owner, "When does school end?"))["conversation_id"]
+    await _say(owner, "And for Adam?", conversation_id=a)
+    await _say(owner, "And for Lina?", conversation_id=a)
+
+    # Editing the second question: it and everything after it go.
+    rewound = await owner.send("POST", owner.h(f"/conversations/{a}/rewind"), {"user_turn": 1, "text": "And for Omar?"})
+    assert rewound.status_code == 200 and rewound.json() == {"id": a, "kept": 2}
+    await _say(owner, "And for Omar?", conversation_id=a)
+    assert _texts(llm.calls[3]) == ["When does school end?", "reply 1", "And for Omar?"]  # SPIDY forgot the old turns
+    thread = (await owner.get(f"/api/v1/me/conversations/{a}/messages")).json()
+    assert [m["text"] for m in thread["messages"]] == ["When does school end?", "reply 1", "And for Omar?", "reply 4"]
+
+    # Editing the first question names the thread again.
+    first = await owner.send("POST", f"/api/v1/me/conversations/{a}/rewind", {"user_turn": 0, "text": "When is half term?"})
+    assert first.json()["kept"] == 0
+    assert (await owner.get("/api/v1/me/conversations")).json()[0]["title"] == "When is half term?"
+    # Past the end changes nothing; it is device-signed and the owner's only.
+    assert (await owner.send("POST", f"/api/v1/me/conversations/{a}/rewind", {"user_turn": 5})).json()["kept"] == 0
+    unsigned = await owner.client.post(f"/api/v1/me/conversations/{a}/rewind", json={"user_turn": 0}, headers=owner.auth)
+    assert unsigned.status_code == 401
+    other = await _owner(client, "conv9@example.com")
+    assert_problem(await other.send("POST", f"/api/v1/me/conversations/{a}/rewind", {"user_turn": 0}), 404, "conversation_not_found")
+
+
 async def test_the_export_holds_the_users_chats(client: AsyncClient, db_session) -> None:
     owner = await _owner(client, "conv7@example.com")
     _override_llm([LLMResponse(text="Noted", tool_calls=[])])

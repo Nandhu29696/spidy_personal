@@ -38,8 +38,10 @@ export function Body({ children, style, muted, size }: { children: React.ReactNo
 
 export type ButtonKind = "primary" | "ghost" | "quiet" | "danger" | "hero";
 
-export function Button({ label, onPress, kind = "primary", busy, disabled, small, icon, block }: {
+export function Button({ label, onPress, kind = "primary", busy, disabled, small, icon, block, iconEnd }: {
   label: string; onPress: () => void; kind?: ButtonKind; busy?: boolean; disabled?: boolean; small?: boolean; icon?: IconName; block?: boolean;
+  /** The icon after the label, as for "Next". */
+  iconEnd?: boolean;
 }) {
   const t = useTheme();
   const look = {
@@ -63,8 +65,9 @@ export function Button({ label, onPress, kind = "primary", busy, disabled, small
         flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
       })}
     >
-      {busy ? <ActivityIndicator size="small" color={look.fg} /> : icon ? <Icon name={icon} size={small ? 17 : 20} color={look.fg} /> : null}
+      {busy ? <ActivityIndicator size="small" color={look.fg} /> : icon && !iconEnd ? <Icon name={icon} size={small ? 17 : 20} color={look.fg} /> : null}
       <T w={700} size={small ? 13 : 15} color={look.fg}>{label}</T>
+      {!busy && icon && iconEnd ? <Icon name={icon} size={small ? 17 : 20} color={look.fg} /> : null}
     </Pressable>
   );
 }

@@ -13,7 +13,7 @@ import { FamilyWallet, sortMembers } from "../home/Family";
 import { Tour, useTour } from "../home/Tour";
 import { canListen, listenOnce, speak } from "../home/voice";
 import { ChatScreen } from "../screens/Chat";
-import { Bell, BellProvider, Empty, money, Row, ToastHost, useLoad, useWide } from "../screens/kit";
+import { Bell, BellProvider, Empty, money, Row, ToastHost, TopBar, useLoad, useWide } from "../screens/kit";
 import { MoneyScreen } from "../screens/Money";
 import { inviteFromUrl, MoreScreen } from "../screens/More";
 import { Noticed } from "../screens/Noticed";
@@ -228,16 +228,10 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
 
   const header = (
     <View style={{ gap: 14 }}>
-      <View style={[styles.row, { gap: 10 }]}>
-        <Orb size={26} />
-        <Wordmark />
-        <View style={{ flex: 1 }} />
-        <Bell />
-        <Button small kind="ghost" label={tr("lang.other")} onPress={i18n.toggle} />
+      <TopBar extra={
         <IconButton icon={readAloud ? "volume-up" : "volume-off"} label={readAloud ? tr("home.readAloudOn") : tr("home.readAloudOff")}
           active={readAloud} onPress={() => setReadAloud(!readAloud)} />
-        <IconButton icon="logout" label={tr("home.signOut")} onPress={signOut} />
-      </View>
+      } />
       <View style={{ gap: 2 }}>
         {today ? <T w={700} size={12} color={t.gold} label>{i18n.date(today)}</T> : null}
         <T w={800} size={wide ? 32 : 28} accessibilityRole="header">

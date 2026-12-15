@@ -7,8 +7,9 @@ import { View } from "react-native";
 import { useI18n } from "../i18n";
 import type { SpidyClient, VaultDocument } from "../lib";
 import { Avatar, Button, Card, Chip, Icon, ScanPanel, Skeleton, Status, styles, T, Tag, useTheme } from "../ui";
-import { ConfirmInline, Empty, ErrorLine, Field, Row, Screen, Segments, useLoad, useToast, useWide } from "./kit";
+import { ConfirmInline, Empty, ErrorLine, Field, Pager, Row, Screen, Segments, useLoad, usePaged, useToast, useWide } from "./kit";
 import { Approvals, Desk } from "./Shell";
+import { SampleFile } from "./SampleFile";
 
 const DOC_TYPES = [
   "passport", "residence_visa", "emirates_id", "health_insurance", "driving_licence",
@@ -76,6 +77,7 @@ function DocumentDetail({ client, hid, doc, onClose, onChanged, desk }: {
         <T mono selectable size={15} style={{ writingDirection: "ltr", textAlign: "left" }}>{full.data?.number ?? "…"}</T>
         <T size={13} muted>{tr("vault.expiry")} · {date(doc.expiry_date, true)}{doc.issue_date ? ` · ${tr("vault.issued")} ${date(doc.issue_date)}` : ""}</T>
       </View>
+      {desk.overview?.household?.synthetic ? <SampleFile doc={doc} number={full.data?.number} /> : null}
       {manage ? (
         <>
           <T w={700} size={12} muted label>{tr("vault.correct")}</T>
@@ -99,6 +101,9 @@ function DocumentDetail({ client, hid, doc, onClose, onChanged, desk }: {
   );
 }
 
+/** Rows per page, so the list fits on one screen without scrolling. */
+const PAGE = 6;
+
 export function VaultScreen({ client, desk, deviceNote }: { client: SpidyClient; desk: Desk; deviceNote?: string }) {
   const { t: tr, docLabel, when } = useI18n();
   const { wide } = useWide();
@@ -118,6 +123,8 @@ export function VaultScreen({ client, desk, deviceNote }: { client: SpidyClient;
     (filter === "all" || d.status === filter) && (!member || d.member === member) &&
     words.every((w) => `${d.member} ${docLabel(d.doc_type, d.label)} ${d.label}`.toLowerCase().includes(w)));
   const count = (f: Filter) => all.filter((d) => f === "all" || d.status === f).length;
+  // A new search or filter starts again on page 1.
+  const paged = usePaged(shown, PAGE, [filter, member, query]);
 
   const list = (
     <Card title={tr("vault.records")} icon="folder-shared">
@@ -134,7 +141,7 @@ export function VaultScreen({ client, desk, deviceNote }: { client: SpidyClient;
       {hid && docs.loading && !docs.data ? <Skeleton shape="rows" count={5} /> : null}
       {hid && !docs.loading && !shown.length ? <Empty icon="search-off" text={tr("vault.none")} /> : null}
       <View>
-        {shown.map((d, k) => (
+        {paged.items.map((d, k) => (
           <Row key={d.id} first={k === 0} onPress={() => setOpen(d)} testId={`${d.member} ${docLabel(d.doc_type, d.label)}`}
             lead={<Avatar name={d.member} index={people.indexOf(d.member)} size={32} />}
             title={`${d.member.split(" ")[0]} · ${docLabel(d.doc_type, d.label)}`}
@@ -142,6 +149,7 @@ export function VaultScreen({ client, desk, deviceNote }: { client: SpidyClient;
             trail={<Status status={d.status === "urgent" ? "expired" : d.status} label={when(d.days_left, true)} />} />
         ))}
       </View>
+      <Pager paged={paged} />
     </Card>
   );
 

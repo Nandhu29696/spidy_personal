@@ -45,8 +45,9 @@ services:
         value: "1"
       - key: SPIDY_DEMO_HOURS
         value: "24"
+      # Per client address: judges in one office share one, so 5 would refuse the sixth.
       - key: SPIDY_DEMO_STARTS_PER_HOUR
-        value: "5"
+        value: "30"
       - key: SPIDY_DEMO_MAX_RUNNING
         value: "200"
       # AI caps, low because anyone with the link gets a demo: per account an

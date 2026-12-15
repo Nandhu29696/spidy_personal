@@ -12,6 +12,10 @@ Routes:
   .../{id}` (§14.10): the same, limited to that household. Chat is the
   owner's, so these need `household.all_records`, as the agent alias does.
 
+Editing a question (`POST .../{id}/rewind`, signed, L1) forgets the thread
+from that question on, so the edited question is asked again in its place and
+SPIDY's memory of the thread no longer holds the old turns.
+
 Deleting a thread is L1: it removes the thread and its turns at once, with
 an inline confirm in the app and no undo (ADR 0034 records the deviation
 from "L1 = undo window"). It does not touch memories saved with memory_save,
@@ -22,6 +26,7 @@ import uuid
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, Query, Response
+from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -137,6 +142,33 @@ async def _delete(db: AsyncSession, row: Conversation, device: Device) -> Respon
     return Response(status_code=204)
 
 
+class Rewind(BaseModel):
+    """Forget the thread from this question on: 0 is its first question."""
+
+    user_turn: int = Field(ge=0, le=MESSAGES_LIMIT)
+    #: The edited question: when it is the first, it names the thread again.
+    text: str | None = Field(default=None, max_length=4000)
+
+
+async def _rewind(db: AsyncSession, row: Conversation, device: Device, body: Rewind) -> dict:
+    if device.user_id != row.user_id:
+        raise ProblemException(403, "Device does not belong to the authenticated account", code="forbidden")
+    asked = (await db.scalars(
+        select(ConversationMessage.created_at).where(ConversationMessage.conversation_id == row.id,
+                                                     ConversationMessage.role == "user")
+        .order_by(ConversationMessage.created_at).offset(body.user_turn).limit(1))).first()
+    if asked is not None:
+        await db.execute(delete(ConversationMessage).where(ConversationMessage.conversation_id == row.id,
+                                                           ConversationMessage.created_at >= asked))
+        if body.user_turn == 0 and body.text:
+            row.title = title_from(body.text)
+        await db.flush()
+    kept = await db.scalar(select(func.count()).select_from(ConversationMessage)
+                           .where(ConversationMessage.conversation_id == row.id))
+    await db.commit()
+    return {"id": str(row.id), "kept": kept or 0}
+
+
 def touch(row: Conversation) -> None:
     row.last_message_at = utcnow()
 
@@ -165,6 +197,14 @@ async def delete_my_conversation(
     device: Device = Depends(verify_device_signature), db: AsyncSession = Depends(get_db),
 ) -> Response:
     return await _delete(db, await _own(db, user.id, conversation_id), device)
+
+
+@router.post("/me/conversations/{conversation_id}/rewind")
+async def rewind_my_conversation(
+    conversation_id: uuid.UUID, body: Rewind, user: User = Depends(get_current_user),
+    device: Device = Depends(verify_device_signature), db: AsyncSession = Depends(get_db),
+) -> dict:
+    return await _rewind(db, await _own(db, user.id, conversation_id), device, body)
 
 
 # --- §14.10: the same, in one household -------------------------------------
@@ -198,3 +238,12 @@ async def delete_household_conversation(
     db: AsyncSession = Depends(get_db),
 ) -> Response:
     return await _delete(db, await _own(db, user.id, conversation_id, household.id, in_household=True), device)
+
+
+@router.post(H + "/{conversation_id}/rewind")
+async def rewind_household_conversation(
+    conversation_id: uuid.UUID, body: Rewind, household: FamilyGroup = Depends(owned_household),
+    user: User = Depends(get_current_user), device: Device = Depends(verify_device_signature),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    return await _rewind(db, await _own(db, user.id, conversation_id, household.id, in_household=True), device, body)

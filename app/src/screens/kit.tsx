@@ -4,8 +4,8 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { Pressable, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
 
 import { useI18n } from "../i18n";
-import type { SpidyClient, UndoRef } from "../lib";
-import { Button, Icon, IconButton, IconName, styles, T, useFont, useTheme } from "../ui";
+import { useSession, type SpidyClient, type UndoRef } from "../lib";
+import { Button, Icon, IconButton, IconName, Orb, styles, T, useFont, useTheme, Wordmark } from "../ui";
 
 // ---------------------------------------------------------------- data
 
@@ -53,7 +53,7 @@ export function todayIso(offsetDays = 0): string {
 
 // ---------------------------------------------------------------- undo toast
 
-interface ToastState { text: string; undo?: () => Promise<void> }
+interface ToastState { text: string; undo?: () => Promise<void>; failed?: boolean }
 const ToastCtx = createContext<(t: ToastState) => void>(() => {});
 export const useToast = () => useContext(ToastCtx);
 
@@ -77,7 +77,7 @@ export function ToastHost({ children }: { children: React.ReactNode }) {
             backgroundColor: t.raised, borderColor: t.lineStrong, borderWidth: 1, borderRadius: 16, paddingVertical: 10,
             paddingHorizontal: 14, maxWidth: 560, width: "100%", gap: 12,
           }]}>
-            <Icon name="check-circle" size={19} color={t.ok} />
+            <Icon name={toast.failed ? "error-outline" : "check-circle"} size={19} color={toast.failed ? t.expired : t.ok} />
             <T size={14} style={{ flex: 1 }}>{toast.text}</T>
             {toast.undo ? (
               <Button small kind="ghost" icon="undo" label={tr("undo.undo")} onPress={async () => {
@@ -130,6 +130,77 @@ export function Bell() {
 
 // ---------------------------------------------------------------- layout
 
+/** The same bar on top of every screen: SPIDY on the start side; the bell, the
+ * language and signing out on the end side. `extra` goes before the bell. */
+export function TopBar({ extra }: { extra?: React.ReactNode }) {
+  const { t: tr, toggle } = useI18n();
+  const { signOut } = useSession();
+  return (
+    <View style={[styles.row, { gap: 10, minHeight: 44 }]}>
+      <Orb size={26} />
+      <Wordmark />
+      <View style={{ flex: 1 }} />
+      {extra}
+      <Bell />
+      <Button small kind="ghost" label={tr("lang.other")} onPress={toggle} />
+      <IconButton icon="logout" label={tr("home.signOut")} onPress={() => void signOut()} />
+    </View>
+  );
+}
+
+/** A screen's title and subtitle under the bar, with room for its own buttons. */
+export function TitleRow({ title, subtitle, right }: { title: string; subtitle?: string; right?: React.ReactNode }) {
+  const { wide } = useWide();
+  return (
+    <View style={[styles.row, { flexWrap: "wrap", gap: 12 }]}>
+      <View style={{ flex: 1, minWidth: 200, gap: 2 }}>
+        <T w={800} size={wide ? 30 : 26} accessibilityRole="header">{title}</T>
+        {subtitle ? <T size={14} muted>{subtitle}</T> : null}
+      </View>
+      {right}
+    </View>
+  );
+}
+
+/** The page of a list that is showing: back to page 1 whenever `reset` changes. */
+export function usePaged<X>(items: X[], size: number, reset: unknown[] = []) {
+  const [page, setPage] = useState(0);
+  useEffect(() => setPage(0), reset); // eslint-disable-line react-hooks/exhaustive-deps
+  const pages = Math.max(1, Math.ceil(items.length / size));
+  const at = Math.min(page, pages - 1);
+  return { items: items.slice(at * size, at * size + size), at, pages, size, total: items.length, setPage };
+}
+
+/** Previous, the page numbers and Next, with "1–6 of 16" under them; nothing when one page is enough. */
+export function Pager({ paged }: { paged: { at: number; pages: number; size: number; total: number; items: unknown[]; setPage: (n: number) => void } }) {
+  const t = useTheme();
+  const { t: tr, rtl } = useI18n();
+  const { at, pages, size, total, setPage } = paged;
+  if (pages <= 1) return null;
+  return (
+    <View style={[styles.row, { gap: 8, justifyContent: "space-between", flexWrap: "wrap" }]} accessibilityRole="toolbar"
+      accessibilityLabel={tr("vault.pages")}>
+      <Button small kind="ghost" icon={rtl ? "chevron-right" : "chevron-left"} label={tr("vault.prev")}
+        disabled={at === 0} onPress={() => setPage(at - 1)} />
+      <View style={[styles.row, { gap: 6 }]}>
+        {Array.from({ length: pages }, (_, k) => (
+          <Pressable key={k} onPress={() => setPage(k)} accessibilityRole="button"
+            accessibilityLabel={tr("vault.pageOf", { n: k + 1, of: pages })} accessibilityState={{ selected: k === at }}
+            style={{ minWidth: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center",
+              backgroundColor: k === at ? t.accent : "transparent", borderWidth: 1, borderColor: k === at ? t.accent : t.line }}>
+            <T w={800} size={13} color={k === at ? t.onAccent : undefined}>{k + 1}</T>
+          </Pressable>
+        ))}
+      </View>
+      <Button small kind="ghost" icon={rtl ? "chevron-left" : "chevron-right"} label={tr("vault.next")} iconEnd
+        disabled={at >= pages - 1} onPress={() => setPage(at + 1)} />
+      <T size={12} muted style={{ width: "100%", textAlign: "center" }}>
+        {tr("vault.range", { from: at * size + 1, to: at * size + paged.items.length, of: total })}
+      </T>
+    </View>
+  );
+}
+
 export function useWide() {
   const { width } = useWindowDimensions();
   return { width, wide: width >= 900, narrow: width < 640 };
@@ -143,14 +214,8 @@ export function Screen({ title, subtitle, right, children }: {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: t.bg }}
       contentContainerStyle={{ padding: wide ? 32 : 16, paddingTop: wide ? 28 : 20, paddingBottom: 120, gap: 16, maxWidth: 1240, width: "100%", alignSelf: "center" }}>
-      <View style={[styles.row, { flexWrap: "wrap", gap: 12 }]}>
-        <View style={{ flex: 1, minWidth: 200, gap: 2 }}>
-          <T w={800} size={wide ? 30 : 26} accessibilityRole="header">{title}</T>
-          {subtitle ? <T size={14} muted>{subtitle}</T> : null}
-        </View>
-        {right}
-        <Bell />
-      </View>
+      <TopBar />
+      <TitleRow title={title} subtitle={subtitle} right={right} />
       {children}
     </ScrollView>
   );
