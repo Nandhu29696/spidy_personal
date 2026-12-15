@@ -14,8 +14,14 @@ At start, `app` runs the database migrations (`alembic upgrade head`) and then t
 ## The judge demo, the quick way
 
 One script sets up the public demo (ADR 0048): no sign-in, the synthetic family only, low AI limits. It
-needs a VPS with **Ubuntu 24.04 with Docker** (hPanel → VPS → OS & Panel → Operating System; this erases
-the VPS) and at least 4 GB of RAM. Never put a real family's data on this server.
+needs at least 4 GB of RAM, and chooses by itself between two ways:
+
+- **An empty VPS:** install **Ubuntu 24.04 with Docker** first (hPanel → VPS → OS & Panel → Operating
+  System; this erases the VPS). Caddy takes ports 80 and 443.
+- **A VPS whose Nginx already serves other sites: do not reinstall anything.** SPIDY runs beside them; see
+  "Beside other sites" below.
+
+Never put a real family's data on this server.
 
 **On the PC**, in PowerShell in the repository folder. `git archive` packs only committed files, so no
 `.env` goes along, and `autocrlf=false` keeps Linux line endings:
@@ -38,8 +44,29 @@ address, press Enter to use the server's own `srv….hstgr.cloud` name, or type 
 points at the VPS. It then makes the secrets, opens only SSH, HTTP and HTTPS, builds, starts, and checks
 the site as a judge would open it.
 
+### Beside other sites
+
+When Nginx holds ports 80 and 443, the script uses `docker-compose.shared.yml` as well: SPIDY listens on a
+free port of `127.0.0.1` only, Caddy is not started, and Nginx gets one site of its own,
+`zz-spidy-demo.conf`, with its own Let's Encrypt certificate. The suggested address is
+`spidy.srv….hstgr.cloud`. Other sites, PM2 apps, databases and the firewall are not changed, and the
+script stops before changing anything if Nginx already has an error, another site uses the address, less
+than 14 GB of disk is free, or something other than Nginx holds the ports. It asks before installing Docker.
+
+To take SPIDY off such a server (the last command deletes only SPIDY's containers and demo database):
+
+```bash
+rm /etc/nginx/sites-enabled/zz-spidy-demo.conf && nginx -t && systemctl reload nginx
+cd /opt/spidy/deploy/hostinger
+docker compose -f docker-compose.yml -f docker-compose.shared.yml down -v
+```
+
+### After that
+
 - **New code:** repeat all the steps above. The script keeps `.env` and rebuilds.
-- **Something failed:** `cd /opt/spidy/deploy/hostinger && docker compose logs --tail 50 app caddy`
+- **Something failed:** `cd /opt/spidy/deploy/hostinger && docker compose logs --tail 50 app` (and `caddy`
+  on an empty VPS)
+- **Wrong Gemini key:** change `GEMINI_API_KEY` in `.env` and run the script again.
 - **No certificate:** check that the hPanel firewall, if it is on, allows ports 80 and 443.
 
 ## 1. The VPS
@@ -174,5 +201,8 @@ then as the owner: `ALTER DATABASE spidy_personal SET search_path TO public, cor
   role like `spidy`: migrations to 0030, the page, a demo start with no sign-in, the start limit per
   visitor address, and forced row security on every table that holds account or household data. Every
   Python package has a ready-made Linux build, and the app's lock file installs cleanly.
+- **Checked 15 December 2026:** the script's "beside other sites" way, against a real Nginx 1.24.0 with another
+  site running, in an isolated Linux network with Docker and certbot faked: the other site (by name and by
+  bare address) kept answering in all the cases tried, including refusals and failures.
 - **Not checked:** the Docker build and the running stack, because Docker's engine was not running on the
   development PC; `judge-demo.sh` on a real VPS; the Caddyfiles with `caddy validate`.
