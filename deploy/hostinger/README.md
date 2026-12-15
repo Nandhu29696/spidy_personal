@@ -11,6 +11,37 @@ One VPS runs everything with Docker:
 
 At start, `app` runs the database migrations (`alembic upgrade head`) and then the API.
 
+## The judge demo, the quick way
+
+One script sets up the public demo (ADR 0048): no sign-in, the synthetic family only, low AI limits. It
+needs a VPS with **Ubuntu 24.04 with Docker** (hPanel → VPS → OS & Panel → Operating System; this erases
+the VPS) and at least 4 GB of RAM. Never put a real family's data on this server.
+
+**On the PC**, in PowerShell in the repository folder. `git archive` packs only committed files, so no
+`.env` goes along, and `autocrlf=false` keeps Linux line endings:
+
+```powershell
+git -c core.autocrlf=false archive --format=tar.gz -o spidy-vps.tar.gz HEAD
+scp spidy-vps.tar.gz root@<VPS IP>:/root/
+ssh root@<VPS IP>
+```
+
+**On the VPS:**
+
+```bash
+mkdir -p /opt/spidy && tar -xzf /root/spidy-vps.tar.gz -C /opt/spidy
+bash /opt/spidy/deploy/hostinger/judge-demo.sh
+```
+
+It asks for the address and the Gemini key (a key used only by this demo, with a spending limit). For the
+address, press Enter to use the server's own `srv….hstgr.cloud` name, or type a domain whose A record
+points at the VPS. It then makes the secrets, opens only SSH, HTTP and HTTPS, builds, starts, and checks
+the site as a judge would open it.
+
+- **New code:** repeat all the steps above. The script keeps `.env` and rebuilds.
+- **Something failed:** `cd /opt/spidy/deploy/hostinger && docker compose logs --tail 50 app caddy`
+- **No certificate:** check that the hPanel firewall, if it is on, allows ports 80 and 443.
+
 ## 1. The VPS
 
 - **Plan:** KVM 2 (2 vCPU, 8 GB RAM) is comfortable for SPIDY plus a Piper voice. SPIDY alone runs on KVM 1.
@@ -84,20 +115,7 @@ curl https://spidy.yourdomain.com/health
 
 Open `https://spidy.yourdomain.com`, sign up, and add your family.
 
-**For the public judge demo instead** (no sign-in, synthetic family, ADR 0048), set these in `.env` before
-building, and leave the personal-voice block commented out:
-
-```bash
-SPIDY_DEMO_MODE=true
-EXPO_PUBLIC_SPIDY_DEMO=1
-SPIDY_DEMO_STARTS_PER_HOUR=30      # per client address: judges in one office share one
-SPIDY_AI_REQUESTS_PER_HOUR=20
-SPIDY_AI_MONTHLY_ACTIONS=25        # per demo family
-SPIDY_AI_MONTHLY_BUDGET_USD=0.25   # per demo family; also limit the Gemini key itself
-```
-
-Then check that the link opens straight on the Haddad family, with no sign-in page. Never put a real
-family's data on this deployment.
+For the public judge demo, use the quick way below instead; it needs none of sections 3 to 6.
 
 **Why a separate database role:** `initdb/01-spidy-role.sh` creates `spidy`, which owns the database but is
 not a superuser. A superuser would bypass the row-level security that keeps each user's data apart.
@@ -152,6 +170,9 @@ then as the owner: `ALTER DATABASE spidy_personal SET search_path TO public, cor
 
 - **Checked:** the compose file's syntax (`docker compose config`); the backend's settings check accepts
   `http://voice:8020` in production and still refuses plain http to a public name (tested).
-- **Not checked:** the stack has not been started yet: Docker's engine was not running on the
-  development PC. The Caddyfiles were not run through `caddy validate`. Nothing is deployed to Hostinger.
-  Run sections 6 and 7 and check each `docker compose ps` / `logs` line before relying on it.
+- **Checked without Docker (15 Dec 2026):** the image's files run in production mode on PostgreSQL 17 as a
+  role like `spidy`: migrations to 0030, the page, a demo start with no sign-in, the start limit per
+  visitor address, and forced row security on every table that holds account or household data. Every
+  Python package has a ready-made Linux build, and the app's lock file installs cleanly.
+- **Not checked:** the Docker build and the running stack, because Docker's engine was not running on the
+  development PC; `judge-demo.sh` on a real VPS; the Caddyfiles with `caddy validate`.
