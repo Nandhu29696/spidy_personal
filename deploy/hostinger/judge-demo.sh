@@ -58,6 +58,8 @@ docker info >/dev/null 2>&1 || die "Docker is installed but not running (systemc
 if [ -f .env ]; then
   say "Using the .env already here"
   grep -q '^SPIDY_DEMO_MODE=true$' .env || die ".env is not a judge demo (SPIDY_DEMO_MODE is not true). Not touching it."
+  # Added in ADR 0053: a demo set up before it has no such line, and would not start without it.
+  grep -q '^SPIDY_DEPLOYMENT=' .env || { printf '\nSPIDY_DEPLOYMENT=judge_demo\n' >> .env; echo "Added SPIDY_DEPLOYMENT=judge_demo to .env"; }
   DOMAIN=$(sed -n 's/^SPIDY_DOMAIN=//p' .env)
   [ -z "${1:-}" ] || [ "$1" = "$DOMAIN" ] || die ".env is for $DOMAIN. Edit SPIDY_DOMAIN in .env to change it."
 else
@@ -108,6 +110,7 @@ GEMINI_MODEL=gemini-3.5-flash-lite
 GEMINI_FALLBACK_MODEL=gemini-3-flash-preview
 SPIDY_INTEGRITY_VERIFIER=dev
 # The judge demo (ADR 0048), with low AI limits: anyone with the link gets a demo family.
+SPIDY_DEPLOYMENT=judge_demo
 SPIDY_DEMO_MODE=true
 EXPO_PUBLIC_SPIDY_DEMO=1
 SPIDY_DEMO_HOURS=24

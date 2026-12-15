@@ -150,6 +150,9 @@ The script runs only when the database volume is empty.
 
 ## 7. The voice server on the same VPS (optional)
 
+**Not available on a hosted server for now.** SPIDY refuses to start in production with personal voice on
+until the voice safety checks pass (ADR 0053). The steps below are for when they do.
+
 ```bash
 cp ../../voice_engine/.env.example voice.env
 nano voice.env     # VOICE_API_TOKEN and, for in-app training, VOICE_REMOTE_TRAINING=true + VOICE_ADMIN_TOKEN

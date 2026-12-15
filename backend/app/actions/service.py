@@ -1,12 +1,15 @@
 import uuid
 
 from fastapi import HTTPException, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import passkeys
 from app.compliance.service import Trace, payload_hash
 from app.core.time import is_past, utcnow
+from app.db.models.device import Device
 from app.db.models.pending_action import PendingAction
+from app.security.integrity import needs_passkey
 from app.tools import ToolContext, ToolRegistry, ToolResult
 
 
@@ -61,7 +64,9 @@ async def authorize_action(
     # L4 adds a passkey check with user verification, bound to this action and
     # payload (ADR 0016). A failed check burns its challenge and runs nothing.
     method = None
-    if action.level >= passkeys.STEP_UP_LEVEL:
+    # On a family server, so does anything above L1 from an unproven device (ADR 0053).
+    trust = await db.scalar(select(Device.trust_level).where(Device.id == device_id, Device.user_id == user_id))
+    if action.level >= passkeys.STEP_UP_LEVEL or needs_passkey(action.level, trust):
         method = await passkeys.verify_step_up(db, user_id=user_id, action=action, header=step_up)
 
     trace.add("guardian", "approved", f"Owner approved {action.tool_id} on a signed device"

@@ -40,7 +40,10 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+from sqlalchemy import event, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
+from sqlalchemy.orm.util import identity_key
 
 from app.core.config import check_data_key, get_settings
 from app.db.models.compliance import FamilyGroup
@@ -171,24 +174,61 @@ def last4(value: str) -> str:
     return clean[-4:]
 
 
+# Unwrapped keys cached on the session (`session.info`): household keys here, voice keys in app/voice/store.py.
+KEY_CACHES = ("fieldcrypt.deks", "voice.deks")
+
+
+def _forget_keys(session: Session) -> None:
+    for name in KEY_CACHES:
+        session.info.pop(name, None)
+
+
+@event.listens_for(Session, "after_soft_rollback")
+def _forget_on_rollback(session: Session, _previous) -> None:
+    """A key made in a rolled-back transaction or savepoint was never stored:
+    kept in the cache, it would seal later values that nobody can open."""
+    _forget_keys(session)
+
+
+@event.listens_for(Session, "after_transaction_end")
+def _forget_at_the_end(session: Session, transaction) -> None:
+    """Also when a session is closed without a commit or a rollback. A cached
+    key lives for one transaction at most."""
+    if transaction.parent is None:
+        _forget_keys(session)
+
+
 async def household_dek(db: AsyncSession, household_id: uuid.UUID) -> bytes:
     """The household's data key, unwrapped; created and stored wrapped on first use.
-    Cached on the session so a request unwraps it once."""
-    cache = db.info.setdefault("fieldcrypt.deks", {})
+    Cached on the session, so a transaction unwraps it once.
+
+    The stored key is read from the row itself, not from an object loaded
+    earlier. Creating it is one `UPDATE … WHERE dek_wrapped IS NULL` followed
+    by reading the row again: of two requests that both find no key, the second
+    waits, changes nothing and uses the first one's key."""
+    cache = db.info.setdefault(KEY_CACHES[0], {})
     if household_id in cache:
         return cache[household_id]
-    household = await db.get(FamilyGroup, household_id)
-    if household is None:
-        raise LookupError("household not found")
-    provider = key_provider()
-    if household.dek_wrapped is None:
-        dek = AESGCM.generate_key(bit_length=256)
-        household.dek_wrapped = provider.wrap(dek, household_id)
-        household.dek_key_version = provider.key_version
-        await db.flush()
-    else:
-        dek, _ = key_ring().unwrap(household.dek_wrapped, household_id, household.dek_key_version)
-    cache[household_id] = dek
+    stored_key = select(FamilyGroup.dek_wrapped, FamilyGroup.dek_key_version).where(FamilyGroup.id == household_id)
+    with db.no_autoflush:
+        stored = (await db.execute(stored_key)).first()
+        if stored is None:
+            raise LookupError("household not found")
+        if stored.dek_wrapped is None:
+            provider = key_provider()
+            await db.execute(
+                update(FamilyGroup).where(FamilyGroup.id == household_id, FamilyGroup.dek_wrapped.is_(None))
+                .values(dek_wrapped=provider.wrap(AESGCM.generate_key(bit_length=256), household_id),
+                        dek_key_version=provider.key_version)
+                .execution_options(synchronize_session=False))
+            stored = (await db.execute(stored_key)).first()
+            if stored is None or stored.dek_wrapped is None:
+                raise DataKeyUnavailable(f"the data key of household {household_id} could not be stored")
+            loaded = db.sync_session.identity_map.get(identity_key(FamilyGroup, household_id))
+            if loaded is not None:
+                await db.refresh(loaded, ["dek_wrapped", "dek_key_version"])
+    dek, _ = key_ring().unwrap(stored.dek_wrapped, household_id, stored.dek_key_version)
+    db.info.setdefault(KEY_CACHES[0], {})[household_id] = dek
     return dek
 
 

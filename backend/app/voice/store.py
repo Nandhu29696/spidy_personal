@@ -21,33 +21,43 @@ import uuid
 from pathlib import Path
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert as postgresql_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.objects import REPOSITORY, LocalBackend, ObjectBackend, ObjectStoreError, object_backend
 from app.core.problems import ProblemException
 from app.db.models.voice import VoiceKey
 from app.security import fieldcrypt
-from app.security.fieldcrypt import VOICE_DEK
+from app.security.fieldcrypt import KEY_CACHES, VOICE_DEK, DataKeyUnavailable
 
 _VERSION = b"\x01"
 __all__ = ["REPOSITORY", "EncryptedStore", "LocalEncryptedStore", "get_store", "store_if_configured"]
 
 
 async def voice_dek(db: AsyncSession, user_id: uuid.UUID) -> bytes:
-    """The user's voice data key; made and stored wrapped on first use. Cached on the session."""
-    cache = db.info.setdefault("voice.deks", {})
+    """The user's voice data key; made and stored wrapped on first use. Cached on the session
+    for one transaction (`fieldcrypt.KEY_CACHES`). Of two requests that make it at once, the
+    second one's insert does nothing and it uses the first one's key."""
+    cache = db.info.setdefault(KEY_CACHES[1], {})
     if user_id in cache:
         return cache[user_id]
-    row = await db.get(VoiceKey, user_id)
-    if row is None:
-        provider = fieldcrypt.key_provider()
-        dek = AESGCM.generate_key(bit_length=256)
-        db.add(VoiceKey(user_id=user_id, dek_wrapped=provider.wrap(dek, user_id, VOICE_DEK),
-                        dek_key_version=provider.key_version))
-        await db.flush()
-    else:
-        dek, _ = fieldcrypt.key_ring().unwrap(row.dek_wrapped, user_id, row.dek_key_version, VOICE_DEK)
-    cache[user_id] = dek
+    stored_key = select(VoiceKey.dek_wrapped, VoiceKey.dek_key_version).where(VoiceKey.user_id == user_id)
+    with db.no_autoflush:
+        stored = (await db.execute(stored_key)).first()
+        if stored is None:
+            provider = fieldcrypt.key_provider()
+            insert = postgresql_insert if db.get_bind().dialect.name == "postgresql" else sqlite_insert
+            await db.execute(insert(VoiceKey).values(
+                user_id=user_id, dek_key_version=provider.key_version,
+                dek_wrapped=provider.wrap(AESGCM.generate_key(bit_length=256), user_id, VOICE_DEK),
+            ).on_conflict_do_nothing())
+            stored = (await db.execute(stored_key)).first()
+            if stored is None:
+                raise DataKeyUnavailable(f"the voice key of user {user_id} could not be stored")
+    dek, _ = fieldcrypt.key_ring().unwrap(stored.dek_wrapped, user_id, stored.dek_key_version, VOICE_DEK)
+    db.info.setdefault(KEY_CACHES[1], {})[user_id] = dek
     return dek
 
 

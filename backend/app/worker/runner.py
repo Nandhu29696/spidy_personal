@@ -42,6 +42,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import fanout
 from app.core.bus import BusError, EventBus, Message
+from app.core.safe_errors import describe
 from app.core.time import as_aware_utc, utcnow
 from app.db.models.jobs import DomainEvent, Job, Schedule
 from app.db.tenancy import set_context
@@ -87,6 +88,10 @@ async def _on_invitation_accepted(db: AsyncSession, event: DomainEvent, now: dat
 # A subscriber reads only `type`, `tenant_id` and `user_id`, so it takes a
 # DomainEvent here or a bus Message in the notifications service.
 SUBSCRIBERS = {"document.saved": _on_document_saved, "invitation.accepted": _on_invitation_accepted}
+
+
+class NoHandler(LookupError):
+    """A job kind this worker does not know."""
 
 
 class Worker:
@@ -198,7 +203,7 @@ class Worker:
             handler = HANDLERS.get(kind)
             try:
                 if handler is None:
-                    raise LookupError(f"no handler for job kind {kind!r}")
+                    raise NoHandler(kind)
                 user_id, tenant_id = job_scope(job)
                 await set_context(db, user_id, tenant_id, worker=True)
                 result = await handler(db, job, now)
@@ -211,7 +216,8 @@ class Worker:
                 return "done"
             except Exception as exc:  # noqa: BLE001 - recorded on the job, retried with back-off
                 await db.rollback()
-                error = f"{type(exc).__name__}: {exc}"
+                # Never the message: a database error's text can quote the row (audit F3).
+                error = f"no handler for job kind {kind!r}" if isinstance(exc, NoHandler) else describe(exc)
                 logger.warning("job %s (%s) failed: %s", job_id, kind, error)
 
         async with self.sessions() as db:

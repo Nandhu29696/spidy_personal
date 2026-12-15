@@ -164,6 +164,7 @@
     "failed": "Something went wrong",
     "rateLimited": "You have reached the limit of AI requests for now. Try again in about {minutes} min.",
     "quotaReached": "This household has used this month's AI allowance. It renews on {date}.",
+    "aiOff": "AI processing outside the UAE is off, so chat and photo reading are paused. You can turn it on in Privacy. Everything else still works.",
     "declined": "Declined. Nothing was done.",
     "approvalFailed": "The approval failed",
     "done": "Done."

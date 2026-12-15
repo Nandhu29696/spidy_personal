@@ -16,6 +16,7 @@ from app.db.models.compliance import AgentEvent
 from app.db.models.device import Device
 from app.db.models.user import User
 from app.db.session import get_db, get_session_factory
+from app.household.ai_consent import require_ai_consent
 from app.providers.embeddings import get_embedding_provider
 from app.providers.gateway import Metered, check_allowance
 from app.providers.gemini import GeminiProvider, get_llm_provider
@@ -50,6 +51,7 @@ async def send_message(
         if used is not None:
             raise HTTPException(status.HTTP_409_CONFLICT, "run_id is already in use")
 
+    await require_ai_consent(db, user.id)  # before anything leaves for a model: 403 ai_consent_off (audit F4)
     await check_allowance(db, user.id)  # the monthly AI allowance (ADR 0030): 429 quota_exceeded
     run_id = payload.run_id or uuid.uuid4()
     metered = Metered(llm, db, user_id=user.id, kind="agent_turn", execution_id=run_id)

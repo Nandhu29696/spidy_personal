@@ -24,6 +24,7 @@ from pathlib import Path
 import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -42,6 +43,9 @@ APP_URL = os.environ.get("SPIDY_TEST_PG_APP_URL")
 if os.environ.get("SPIDY_REQUIRE_PG_TESTS") and not (ADMIN_URL and APP_URL):
     # CI sets this, so a missing database fails the run instead of skipping silently.
     raise RuntimeError("SPIDY_REQUIRE_PG_TESTS is set but the PostgreSQL URLs are missing")
+if {make_url(url).host for url in (ADMIN_URL, APP_URL) if url} - {"127.0.0.1", "localhost", "::1"}:
+    # This suite drops every schema first: only ever a throwaway database on this machine.
+    raise RuntimeError("SPIDY_TEST_PG_*_URL must name a database on this machine")
 pytestmark = pytest.mark.skipif(not (ADMIN_URL and APP_URL), reason="needs SPIDY_TEST_PG_ADMIN_URL and SPIDY_TEST_PG_APP_URL")
 
 BACKEND = Path(__file__).resolve().parents[1]
@@ -1332,3 +1336,42 @@ async def test_session_end_under_rls(pg, monkeypatch) -> None:
         seen = (await conn.execute(text("SELECT id FROM users WHERE sessions_revoked_at IS NOT NULL"))).all()
         assert seen == []  # the other account sees no one's cut-off but its own (it has none)
         assert (await conn.execute(text("SELECT count(*) FROM devices WHERE user_id = :u"), {"u": me_user})).scalar() == 0
+
+
+@pytest.mark.parametrize("first_ends", ["commit", "rollback"])
+async def test_two_requests_making_the_first_data_key_at_once(pg, first_ends) -> None:
+    """The second waits for the first's row lock, then uses its key, or makes one if the first was undone (audit F1)."""
+    from app.db.tenancy import set_context
+    from app.security import fieldcrypt
+    from app.voice.store import voice_dek
+
+    client, app_engine, admin = pg
+    me = await _owner(client, "keyrace")
+    hid, uid = uuid.UUID(me.hid), uuid.UUID(await _user_id(me))
+    async with admin.begin() as conn:  # as a household from before data keys existed
+        await conn.execute(text("UPDATE family_groups SET dek_wrapped = NULL WHERE id = :h"), {"h": hid})
+    maker = async_sessionmaker(bind=app_engine, expire_on_commit=False, class_=AsyncSession)
+    async with maker() as a, maker() as b:
+        await set_context(a, uid, hid)
+        await set_context(b, uid, hid)
+
+        async def keys(db):
+            return await fieldcrypt.household_dek(db, hid), await voice_dek(db, uid)
+
+        first = await keys(a)
+        second = asyncio.create_task(keys(b))
+        await asyncio.sleep(0.5)
+        assert not second.done()  # it waits; it does not make a second key
+        await getattr(a, first_ends)()
+        got = await asyncio.wait_for(second, 10)
+        await b.commit()
+        assert (got == first) is (first_ends == "commit")
+        assert await keys(a) == got  # both requests go on with the stored one
+
+
+async def test_the_startup_check_knows_which_role_bypasses_rls(pg) -> None:
+    from app.db.role_check import bypassing_roles
+
+    _client, app_engine, admin = pg
+    assert await bypassing_roles([async_sessionmaker(bind=app_engine)]) == []
+    assert await bypassing_roles([async_sessionmaker(bind=admin)]) == [make_url(ADMIN_URL).username]

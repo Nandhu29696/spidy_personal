@@ -185,14 +185,21 @@ export function useDesk(client: SpidyClient) {
     try {
       if (approve) {
         // L4: a passkey check bound to this action comes first (ADR 0016, 0017).
-        let stepUp: string | undefined;
-        if (action.level >= 4) {
+        const passkeyCheck = async () => {
           if (!passkeysAvailable()) throw new SpidyError(tr("passkey.needBrowser"), 0, "passkey_unavailable");
           onStep?.("stepUp");
-          stepUp = await client.stepUp(action.id);
-        }
-        onStep?.("signing");
-        const res = await client.approve(action.id, action.payload_hash, stepUp);
+          return client.stepUp(action.id);
+        };
+        const sign = (stepUp?: string) => {
+          onStep?.("signing");
+          return client.approve(action.id, action.payload_hash, stepUp);
+        };
+        // A family server also asks for one below L4, from a device it cannot prove (ADR 0053).
+        const res = action.level >= 4 ? await sign(await passkeyCheck())
+          : await sign().catch(async (e: any) => {
+            if (e?.code !== "step_up_required") throw e;
+            return sign(await passkeyCheck());
+          });
         const erase = action.tool_id === "account_delete" && res.action?.status === "executed" ? res.action.result?.erase_on : null;
         if (erase) {
           // Closed at once on the server (ADR 0032): leave, and say when it is erased.

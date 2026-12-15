@@ -50,6 +50,8 @@ from app.db.models.reminder import Reminder
 from app.db.models.user import User
 from app.db.session import get_db
 from app.household import service as hs
+from app.household.ai_consent import PURPOSE as AI_PURPOSE
+from app.household.ai_consent import ai_allowed
 from app.household.alarms import follow_alarm, sync_alarms
 from app.household.sensitive import document_number, member_phone, set_document_number, set_member_phone
 from app.schemas.agent import PendingActionOut
@@ -928,7 +930,9 @@ async def my_consents(user: User = Depends(get_current_user), db: AsyncSession =
     out = []
     for purpose in CONSENT_PURPOSES:
         row = await hs.consent_state(db, user.id, purpose)
-        out.append({"purpose": purpose, "granted": bool(row and row.granted), "version": row.version if row else None,
+        # The AI switch shows what actually happens, also when the person was never asked (audit F4).
+        granted = await ai_allowed(db, user.id) if purpose == AI_PURPOSE else bool(row and row.granted)
+        out.append({"purpose": purpose, "granted": granted, "version": row.version if row else None,
                     "changed_at": _when(row.created_at) if row else None})
     return out
 

@@ -23,6 +23,7 @@ from app.db.models.device import Device
 from app.db.models.pending_action import PendingAction
 from app.db.models.user import User
 from app.db.session import get_db
+from app.household.ai_consent import require_ai_consent
 from app.household.sensitive import set_document_number
 from app.household.service import seed_personal_extras
 from app.providers.gateway import Metered, check_allowance
@@ -185,6 +186,7 @@ async def extract_document(
     if len(image) > _MAX_IMAGE_BYTES:
         raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "Image is larger than 5 MB")
 
+    await require_ai_consent(db, user.id)  # before the photo leaves for a model: 403 ai_consent_off (audit F4)
     await check_allowance(db, user.id)  # the monthly AI allowance (ADR 0030): 429 quota_exceeded
     trace = service.Trace(db, user.id)
     trace.add("reader", "reading", "Reading the document photo")
