@@ -8,8 +8,8 @@ let generation = 0;
  * Browsers drop speech queued straight after a stop, and Chrome cuts one long
  * utterance off after about 15 seconds, so the text is spoken a sentence at a
  * time, a moment after the previous speech is stopped. */
-export function speak(text: string) {
-  if (!text) return;
+export function speak(text: string, onDone?: () => void) {
+  if (!text) return onDone?.();
   const mine = ++generation;
   stopNow();
   const arabic = /[\u0600-\u06FF]/.test(text);
@@ -17,9 +17,13 @@ export function speak(text: string) {
   setTimeout(() => {
     if (mine !== generation) return;
     try {
-      for (const sentence of sentences) Speech.speak(sentence, { language: arabic ? "ar-AE" : "en-GB", rate: 0.98 });
+      sentences.forEach((sentence, i) => Speech.speak(sentence, {
+        language: arabic ? "ar-AE" : "en-GB", rate: 0.98,
+        ...(onDone && i === sentences.length - 1 ? { onDone, onStopped: onDone, onError: onDone } : {}),
+      }));
     } catch {
       // this device has no speech: the words are on screen
+      onDone?.();
     }
   }, 150);
 }
@@ -60,8 +64,8 @@ export async function personalVoiceAvailable(client: SpeakClient): Promise<boole
  * Falls back to the device voice when the personal voice is off, unavailable, refused, or on a phone
  * (native playback needs an audio module in a development build; until then phones use the device voice).
  * Returns which voice was used, so the screen can show the "AI voice" label. */
-export async function speakReply(client: SpeakClient, messageId: string, text: string, speed = 1.0):
-    Promise<"personal" | "device"> {
+export async function speakReply(client: SpeakClient, messageId: string, text: string, speed = 1.0,
+    onDone?: () => void): Promise<"personal" | "device"> {
   const mine = ++generation;
   stopNow();
   if (Platform.OS === "web" && typeof window !== "undefined" && (await personalVoiceAvailable(client))) {
@@ -69,6 +73,7 @@ export async function speakReply(client: SpeakClient, messageId: string, text: s
       const out = await client.request<SpeakOut>("POST", "/me/voice/speak", { message_id: messageId, speed });
       if (mine !== generation) return "personal";
       const audio = new (window as any).Audio(`data:${out.mime_type};base64,${out.base64}`);
+      if (onDone) audio.onended = onDone;
       personalAudio = audio;
       await audio.play();
       return "personal";
@@ -76,7 +81,7 @@ export async function speakReply(client: SpeakClient, messageId: string, text: s
       // refused (e.g. the reply repeats the user's words), server down, or autoplay blocked: use the device voice
     }
   }
-  if (mine === generation) speak(text);
+  if (mine === generation) speak(text, onDone);
   return "device";
 }
 

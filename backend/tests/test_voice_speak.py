@@ -125,4 +125,32 @@ def test_production_needs_https_and_full_engine_settings(monkeypatch) -> None:
     with pytest.raises(RuntimeError, match="https"):
         check_production_settings(s)
     check_production_settings(s.model_copy(update={"voice_engine_url": "https://voice.example.com"}))
+    # http only to a service on the same host (Docker's `voice`, deploy/hostinger), never to a public name
+    check_production_settings(s.model_copy(update={"voice_engine_url": "http://voice:8020"}))
+    with pytest.raises(RuntimeError, match="https"):
+        check_production_settings(s.model_copy(update={"voice_engine_url": "http://voice.example.com"}))
+    with pytest.raises(RuntimeError, match="differ"):
+        check_production_settings(s.model_copy(update={"voice_engine_url": "https://voice.example.com",
+                                                       "voice_engine_admin_token": "t" * 40}))
     assert selfhosted  # module imported for the provider factory
+
+
+async def test_a_new_reply_carries_its_id_so_the_chat_can_read_it(client, voice_on) -> None:
+    """The chat's read-aloud button speaks a reply straight after it arrives, by the id the agent returns."""
+    from app.main import app
+    from app.providers.gemini import get_llm_provider
+    from app.providers.llm import LLMResponse
+    from tests.test_agent import _override_llm, _post_signed, _signup_login_and_register_device
+
+    token, key, device_id = await _signup_login_and_register_device(client, "speak-me@example.com")
+    _override_llm([LLMResponse(text="Your passport renewal is due in May.", tool_calls=[])])
+    try:
+        r = await _post_signed(client, "/api/v1/agent/message", key, device_id, token, {"text": "what is due?"})
+    finally:
+        app.dependency_overrides.pop(get_llm_provider, None)
+    assert r.status_code == 200, r.text
+    mid = r.json()["reply_message_id"]
+    assert mid
+    spoken = await client.post(S, json={"message_id": mid}, headers={"Authorization": f"Bearer {token}"})
+    assert spoken.status_code == 200, spoken.text
+    assert spoken.json()["ai_generated"] is True

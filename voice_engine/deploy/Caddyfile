@@ -6,8 +6,15 @@
 		Referrer-Policy no-referrer
 		-Server
 	}
-	request_body {
+	# Speaking requests are small. The admin API (in-app training, ADR 0052) carries WAV takes
+	# as base64: up to 10 MB a take on SPIDY's side, VOICE_MAX_UPLOAD_MB (25) on this server's.
+	@speak not path /v1/admin/*
+	request_body @speak {
 		max_size 64KB
+	}
+	@admin path /v1/admin/*
+	request_body @admin {
+		max_size 40MB
 	}
 	reverse_proxy voice:8020
 }

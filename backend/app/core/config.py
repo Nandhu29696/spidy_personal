@@ -264,9 +264,15 @@ def check_production_settings(settings: "Settings") -> None:
                                "(or SPIDY_VOICE_ENGINE_ADMIN_TOKEN, to train voices in the app)")
         if settings.voice_engine_admin_token and settings.voice_engine_admin_token == settings.voice_engine_token:
             raise RuntimeError("SPIDY_VOICE_ENGINE_ADMIN_TOKEN must differ from SPIDY_VOICE_ENGINE_TOKEN")
-        local = url.startswith(("http://localhost", "http://127.0.0.1"))
+        from urllib.parse import urlparse
+
+        host = urlparse(url).hostname or ""
+        # Plain http only where the traffic stays on this machine: localhost, or a single-label
+        # name such as Docker's `voice` service on the same host (deploy/hostinger).
+        local = url.startswith("http://") and (host in ("localhost", "127.0.0.1") or (host and "." not in host))
         if settings.environment == "production" and not (url.startswith("https://") or local):
-            raise RuntimeError("SPIDY_VOICE_ENGINE_URL must use https:// in production")
+            raise RuntimeError("SPIDY_VOICE_ENGINE_URL must use https:// in production "
+                               "(or http:// to a service on the same host, e.g. http://voice:8020)")
 
 
 def check_data_key(settings: "Settings") -> None:

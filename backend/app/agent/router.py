@@ -70,6 +70,7 @@ async def send_message(
         trace=[TraceStepOut.model_validate(step) for step in result.trace],
         pending_action=PendingActionOut.model_validate(result.pending_action) if result.pending_action else None,
         conversation_id=result.conversation_id,
+        reply_message_id=result.reply_message_id,
     )
 
 

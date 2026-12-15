@@ -9,7 +9,7 @@ import { Pressable, ScrollView, View } from "react-native";
 import { useI18n } from "../i18n";
 import { agentColor, ApprovalSheet, Button, CommandBar, Icon, IconButton, IconName, Orb, Skeleton, styles, T, Tag, TraceTimeline, useTheme, WorkflowGraph } from "../ui";
 import { useOnline, useSession, type PendingAction } from "../lib";
-import { canListen, listenOnce } from "../home/voice";
+import { canListen, listenOnce, speak, speakReply, stopSpeaking } from "../home/voice";
 import { Bell, ConfirmInline, Empty, ErrorLine, useToast, useWide } from "./kit";
 import { Desk } from "./Shell";
 import { AiNote, AiTag } from "./Trust";
@@ -123,7 +123,13 @@ function AgentTeam() {
 }
 
 /** One message: SPIDY's on the left with its orb, the person's on the right. */
-function Bubble({ m, waiting, onReview }: { m: { role: string; text: string; failed?: boolean }; waiting: boolean; onReview: () => void }) {
+function Bubble({ m, waiting, onReview, reading, onRead }: {
+  m: { role: string; text: string; failed?: boolean }; waiting: boolean; onReview: () => void;
+  /** This reply is being read aloud now. */
+  reading?: boolean;
+  /** Reads this reply aloud, or stops it; absent for the person's own messages. */
+  onRead?: () => void;
+}) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const mine = m.role === "user";
@@ -140,6 +146,12 @@ function Bubble({ m, waiting, onReview }: { m: { role: string; text: string; fai
           <View style={[styles.row, { gap: 6 }]}>
             <T w={800} size={11} color={t.accent} label>SPIDY</T>
             <AiTag small />
+            {onRead ? (
+              <Pressable onPress={onRead} accessibilityRole="button" hitSlop={6}
+                accessibilityLabel={reading ? tr("chat.stopReading") : tr("chat.readAloud")}>
+                <Icon name={reading ? "stop" : "volume-up"} size={16} color={t.muted} />
+              </Pressable>
+            ) : null}
           </View>
         ) : null}
         <T size={15} color={mine ? t.onAccent : undefined} style={{ lineHeight: 22 }}>{m.text}</T>
@@ -162,6 +174,9 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
   const [listening, setListening] = useState(false);
   const [showGraph, setShowGraph] = useState(false);
   const [showList, setShowList] = useState(false);
+  /** The reply being read aloud, by its place in the chat. */
+  const [reading, setReading] = useState<number | null>(null);
+  const toast = useToast();
   const online = useOnline();
   const scroller = useRef<any>(null);
   const running = desk.runState === "running";
@@ -173,6 +188,23 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
     if (sheet) setDismissed((d) => [...d, sheet.id]);
     setSheet(null);
   };
+  /** Reads a reply in the personal voice when this account has one (labelled AI voice), else the device voice. */
+  const readAloud = async (k: number, m: { id?: string | null; text: string }) => {
+    if (reading === k) {
+      stopSpeaking();
+      setReading(null);
+      return;
+    }
+    setReading(k);
+    const done = () => setReading((r) => (r === k ? null : r));
+    if (!m.id) return speak(m.text, done);  // not stored on the server: the device voice
+    if ((await speakReply(client, m.id, m.text, 1.0, done)) === "personal") toast({ text: tr("chat.readInPersonalVoice") });
+  };
+  useEffect(() => () => stopSpeaking(), []);
+  useEffect(() => {  // another chat: whatever was being read belongs to the old one
+    stopSpeaking();
+    setReading(null);
+  }, [desk.thread]);
   const review = (id?: string | null) => {
     const a = desk.pending.find((p) => p.id === id) ?? desk.pending[0];
     if (a) setSheet(a);
@@ -237,7 +269,8 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
           </View>
         ) : null}
         {desk.messages.map((m, k) => (
-          <Bubble key={k} m={m} waiting={!!m.actionId && desk.pending.some((p) => p.id === m.actionId)} onReview={() => review(m.actionId)} />
+          <Bubble key={k} m={m} waiting={!!m.actionId && desk.pending.some((p) => p.id === m.actionId)} onReview={() => review(m.actionId)}
+            reading={reading === k} onRead={m.role === "user" || m.failed ? undefined : () => void readAloud(k, m)} />
         ))}
         {running ? (
           <View style={[styles.row, { gap: 10 }]}>

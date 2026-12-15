@@ -21,6 +21,8 @@ export const newRunId = uuid4;
 export interface ChatMessage {
   role: "user" | "spidy";
   text: string;
+  /** The stored message's id, when the server has one (to read a reply in the personal voice). */
+  id?: string | null;
   runId?: string;
   actionId?: string | null;
   failed?: boolean;
@@ -157,7 +159,7 @@ export function useDesk(client: SpidyClient) {
       if (res.conversation_id) setThread(res.conversation_id);
       setSteps((cur) => merge(cur, res.trace));
       setReply(res.reply);
-      setMessages((m) => [...m, { role: "spidy", text: res.reply, runId, actionId: res.pending_action?.id ?? null }]);
+      setMessages((m) => [...m, { role: "spidy", text: res.reply, id: res.reply_message_id ?? null, runId, actionId: res.pending_action?.id ?? null }]);
       setRunState(res.pending_action ? "waiting" : "done");
       setMeta(`${Date.now() - t0} ms end to end · run ${String(res.run_id).slice(0, 8)}`);
     } catch (e: any) {
@@ -243,7 +245,7 @@ export function useDesk(client: SpidyClient) {
       setOpening(false);
     }
     setThread(found.id);
-    setMessages(found.messages.map((m) => ({ role: m.role === "you" ? "user" : "spidy", text: m.text })));
+    setMessages(found.messages.map((m) => ({ role: m.role === "you" ? "user" : "spidy", text: m.text, id: m.id })));
     setSteps([]);
     setReply("");
     setMeta("");

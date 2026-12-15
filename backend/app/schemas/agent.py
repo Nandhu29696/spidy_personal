@@ -49,6 +49,7 @@ class AgentMessageResponse(BaseModel):
     trace: list[TraceStepOut] = []
     pending_action: PendingActionOut | None = None
     conversation_id: uuid.UUID | None = None
+    reply_message_id: uuid.UUID | None = None  # SPIDY's stored reply, for POST /me/voice/speak
 
 
 class AuthorizeRequest(BaseModel):

@@ -30,6 +30,8 @@ export interface AgentReply {
   trace: TraceStep[];
   pending_action?: PendingAction | null;
   conversation_id?: string | null;
+  /** SPIDY's stored reply, so it can be read aloud in the personal voice (ADR 0051). */
+  reply_message_id?: string | null;
 }
 
 /** One stored chat thread (ADR 0034). */

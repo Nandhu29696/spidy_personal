@@ -166,6 +166,7 @@ class AgentTurnResult:
     trace: list = dataclasses.field(default_factory=list)
     pending_action: PendingAction | None = None
     conversation_id: uuid.UUID | None = None
+    reply_message_id: uuid.UUID | None = None  # the stored reply, so the app can read it aloud (ADR 0051)
 
 
 async def _confirmation_summary(tool_id: str, args: dict, db: AsyncSession) -> str:
@@ -192,14 +193,17 @@ async def _load_memory(db: AsyncSession, conversation: Conversation) -> list[Con
     return [ConversationTurn(role=r.role, text=r.text) for r in reversed(rows)]
 
 
-def _remember(db: AsyncSession, conversation: Conversation, user_text: str, reply: str) -> None:
+def _remember(db: AsyncSession, conversation: Conversation, user_text: str, reply: str) -> uuid.UUID:
     # Explicit, strictly increasing timestamps: both rows are written in the
     # same instant, and memory is read back in created_at order.
     now = utcnow()
     common = {"user_id": conversation.user_id, "conversation_id": conversation.id}
     db.add(ConversationMessage(**common, role="user", text=user_text[:4000], created_at=now))
-    db.add(ConversationMessage(**common, role="model", text=reply[:4000], created_at=now + timedelta(milliseconds=1)))
+    reply_id = uuid.uuid4()
+    db.add(ConversationMessage(**common, id=reply_id, role="model", text=reply[:4000],
+                               created_at=now + timedelta(milliseconds=1)))
     conversation.last_message_at = now + timedelta(milliseconds=1)
+    return reply_id
 
 
 async def _existing_pending(db: AsyncSession, user_id: uuid.UUID, digest: str) -> PendingAction | None:
@@ -294,7 +298,7 @@ async def run_agent_turn(
 
     def finish(reply: str, pending: PendingAction | None = None) -> AgentTurnResult:
         trace.add("spidy", "replied", reply[:300], {"total_ms": trace.elapsed_ms()})
-        _remember(db, conversation, user_text, reply)
+        reply_id = _remember(db, conversation, user_text, reply)
         return AgentTurnResult(
             reply=reply,
             pending_action_id=pending.id if pending else None,
@@ -302,6 +306,7 @@ async def run_agent_turn(
             trace=trace.steps,
             pending_action=pending,
             conversation_id=conversation.id,
+            reply_message_id=reply_id,
         )
 
     lang = arabic.language_of(user_text)

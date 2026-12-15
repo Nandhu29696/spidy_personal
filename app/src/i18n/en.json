@@ -324,6 +324,9 @@
         "what": "Approve anything that matters, on your own device."
       }
     },
+    "readAloud": "Read aloud",
+    "stopReading": "Stop reading",
+    "readInPersonalVoice": "Read in the personal voice (AI voice).",
     "reviewApproval": "Waiting for your OK · Review",
     "review": "Review",
     "waitingBar": {
