@@ -1,0 +1,26 @@
+# Non-Docker option: systemd unit. Install:
+#   sudo cp deploy/spidy-voice.service /etc/systemd/system/ && sudo systemctl daemon-reload
+#   sudo systemctl enable --now spidy-voice
+# Assumes the code in /opt/spidy-voice with a venv in /opt/spidy-voice/.venv, run as user "spidyvoice",
+# and a reverse proxy (Caddy or nginx) in front for HTTPS. The server listens on localhost only.
+[Unit]
+Description=SPIDY Voice server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=spidyvoice
+Group=spidyvoice
+WorkingDirectory=/opt/spidy-voice
+EnvironmentFile=/opt/spidy-voice/.env
+ExecStart=/opt/spidy-voice/.venv/bin/python -m spidy_voice serve --host 127.0.0.1 --port 8020
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/opt/spidy-voice/data
+
+[Install]
+WantedBy=multi-user.target

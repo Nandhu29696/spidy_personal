@@ -28,12 +28,13 @@ async def test_household_overview_and_sponsor_link(client: AsyncClient) -> None:
     token, _, _ = await _setup(client, "home1@example.com")
     body = (await client.get("/api/v1/compliance/overview", headers={"Authorization": f"Bearer {token}"})).json()
     assert body["product"] == "personal"
-    people = {p["employee"]: p for p in body["employees"]}
+    people = {p["name"]: p for p in body["members"]}
     assert set(people) == {"Omar Haddad", "Lina Haddad", "Adam Haddad"}
     omar = people["Omar Haddad"]
-    assert [s["doc_type"] for s in omar["steps"]][:4] == ["health_insurance", "residence_visa", "emirates_id", "vehicle_insurance"]
-    lina_visa = next(s for s in people["Lina Haddad"]["steps"] if s["doc_type"] == "residence_visa")
-    assert lina_visa["blocked_by"] == "sponsor:Omar"
+    assert [s["doc_type"] for s in omar["steps"]] == ["health_insurance", "residence_visa", "emirates_id"]
+    adam_visa = next(s for s in people["Adam Haddad"]["steps"] if s["doc_type"] == "residence_visa")
+    assert adam_visa["blocked_by"] == "sponsor:Omar" and adam_visa["after"] == ["passport", "sponsor:Omar"]
+    assert people["Lina Haddad"]["steps"] == []  # the calm part of the demo: nothing of Lina's is due
     assert people["Adam Haddad"]["severity"] == "expired"
     assert people["Lina Haddad"]["sponsor_id"] == omar["id"]
 
@@ -43,11 +44,11 @@ async def test_household_overview_and_sponsor_link(client: AsyncClient) -> None:
 
 async def test_pack_for_me_has_no_message_and_needs_approval(client: AsyncClient) -> None:
     token, key, device_id = await _setup(client, "home2@example.com")
-    _override_llm([LLMResponse(text=None, tool_calls=[ToolCall(call_id="p", name="prepare_renewal_pack", args={"employee": "me"})])])
+    _override_llm([LLMResponse(text=None, tool_calls=[ToolCall(call_id="p", name="prepare_renewal_pack", args={"member": "me"})])])
     r = await _post_signed(client, "/api/v1/agent/message", key, device_id, token, {"text": "Sort out my renewals"})
     assert r.status_code == 200, r.text
     action = r.json()["pending_action"]
-    assert action["args"]["employee"] == "Omar Haddad"
+    assert action["args"]["member"] == "Omar Haddad"
     assert action["args"]["draft_message"] is None
     assert "draft message" not in action["spoken_summary"]
     ok = await _post_signed(client, f"/api/v1/actions/{action['id']}/authorize", key, device_id, token,
@@ -58,14 +59,28 @@ async def test_pack_for_me_has_no_message_and_needs_approval(client: AsyncClient
 
 async def test_pack_for_dependant_mentions_sponsor_first(client: AsyncClient) -> None:
     token, key, device_id = await _setup(client, "home3@example.com")
-    _override_llm([LLMResponse(text=None, tool_calls=[ToolCall(call_id="p", name="prepare_renewal_pack", args={"employee": "Lina"})])])
-    r = await _post_signed(client, "/api/v1/agent/message", key, device_id, token, {"text": "Sort out Lina's visa"})
+    _override_llm([LLMResponse(text=None, tool_calls=[ToolCall(call_id="p", name="prepare_renewal_pack", args={"member": "Adam"})])])
+    r = await _post_signed(client, "/api/v1/agent/message", key, device_id, token, {"text": "Sort out Adam's visa"})
     draft = r.json()["pending_action"]["args"]["draft_message"]
-    assert draft["to"] == "Lina Haddad" and "after Omar's visa is renewed" in draft["text"]
+    assert draft["to"] == "Adam Haddad" and "after Omar's visa is renewed" in draft["text"]
 
 
 async def test_personal_document_types_accepted(client: AsyncClient) -> None:
     token, key, device_id = await _setup(client, "home4@example.com")
     r = await _post_signed(client, "/api/v1/compliance/documents", key, device_id, token,
-                           {"employee_name": "Omar Haddad", "doc_type": "driving_licence", "expiry_date": "2027-06-01"})
+                           {"member_name": "Omar Haddad", "doc_type": "driving_licence", "expiry_date": "2027-06-01"})
     assert r.status_code == 200, r.text
+
+
+async def test_unknown_name_with_family_surname_is_not_found(client: AsyncClient) -> None:
+    # Live eval run 1 (10 Dec 2026): "Zed Haddad" matched every Haddad through the
+    # surname, so SPIDY asked "which Zed?" instead of saying Zed isn't in the family.
+    token, key, device_id = await _setup(client, "home5@example.com")
+    fake = _override_llm([
+        LLMResponse(text=None, tool_calls=[ToolCall(call_id="p", name="prepare_renewal_pack", args={"member": "Zed Haddad"})]),
+        LLMResponse(text="Zed isn't in your family.", tool_calls=[]),
+    ])
+    r = await _post_signed(client, "/api/v1/agent/message", key, device_id, token, {"text": "Pack for Zed Haddad"})
+    assert r.json()["pending_action"] is None
+    error = fake.calls[1][-1].tool_response
+    assert error["error"] == "member_not_found" and error["candidates"] == []

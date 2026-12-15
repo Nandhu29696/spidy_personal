@@ -29,6 +29,26 @@ export interface AgentReply {
   run_id?: string | null;
   trace: TraceStep[];
   pending_action?: PendingAction | null;
+  conversation_id?: string | null;
+  /** SPIDY's stored reply, so it can be read aloud in the personal voice (ADR 0051). */
+  reply_message_id?: string | null;
+}
+
+/** One stored chat thread (ADR 0034). */
+export interface ConversationSummary {
+  id: string;
+  title: string;
+  channel: string;
+  household_id: string | null;
+  created_at: string;
+  last_message_at: string;
+  messages: number;
+}
+
+export interface ConversationThread {
+  id: string;
+  title: string;
+  messages: { id: string; role: "you" | "spidy"; text: string; created_at: string }[];
 }
 
 export interface ActionResult {
@@ -54,13 +74,14 @@ export interface PlanStep {
   reason: string;
   blocked_by: string | null; // a doc_type, or "sponsor:<name>" on the Personal edition
   verify_at: string[];
+  after?: string[]; // everything the step waits for, in the same form as blocked_by
 }
 
-export interface EmployeeOverview {
+export interface MemberOverview {
   id: string;
-  employee: string;
+  name: string;
   role?: string | null;
-  relationship?: string | null; // Personal: self | spouse | child | parent | other
+  relationship?: string | null; // self | spouse | child | parent | other
   sponsor_id?: string | null;
   severity: string;
   documents: DocStatus[];
@@ -69,14 +90,49 @@ export interface EmployeeOverview {
   [k: string]: unknown;
 }
 
+/** GET /households (ADR 0028): one entry per active membership; `primary` is the account's own household.
+ * `permissions` are the role's (ADR 0033): the app shows only what they allow. */
+export interface HouseholdSummary {
+  id: string; name: string; emirate: string; synthetic: boolean;
+  role: "owner" | "adult" | "viewer" | "platform_admin"; member_id: string | null; primary: boolean;
+  permissions: string[];
+}
+
+/** GET /households/{hid}/memberships (ADR 0033): the accounts that can open the household. */
+export interface HouseholdAccessRow {
+  id: string; role: "owner" | "adult" | "viewer" | "platform_admin"; member_id: string | null; member: string | null;
+  you: boolean; joined_at: string | null; changeable: boolean;
+}
+
+/** GET /households/{hid}/usage (ADR 0030): this month's AI use against the allowance. */
+export interface AiUsage {
+  period: { start: string; renews_on: string; time_zone: string };
+  ai_actions: number; agent_turns: number; document_reads: number;
+  tokens_in: number; tokens_out: number; cost_usd: string;
+  limits: { ai_actions: number | null; cost_usd: string | null };
+  exhausted: "actions" | "budget" | null;
+}
+
 export interface Overview {
-  company: { id: string; name: string; synthetic?: boolean } | null;
-  employees: EmployeeOverview[];
+  household: { id: string; name: string; emirate?: string; synthetic?: boolean } | null;
+  members: MemberOverview[];
+  today?: string;
   [k: string]: unknown;
+}
+
+export interface BriefingAlert {
+  member: string;
+  member_id: string;
+  document: string;
+  doc_type?: string;
+  days_left: number;
+  status: string;
 }
 
 export interface Briefing {
   sentence: string;
+  today?: string;
+  alerts?: BriefingAlert[];
   [k: string]: unknown;
 }
 
@@ -92,4 +148,145 @@ export interface Extraction {
 /** Parse a backend timestamp; naive values are UTC. */
 export function parseTime(value: string): Date {
   return new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(value) ? value : `${value}Z`);
+}
+
+// ---------------------------------------------------------------- Phase 2 household records
+
+export interface FamilyMember {
+  id: string;
+  full_name: string;
+  relationship: string | null;
+  role?: string | null;
+  nationality?: string | null;
+  sponsor_id: string | null;
+  birth_date: string | null;
+  phone: string | null;
+  is_emergency_contact: boolean;
+}
+
+export interface VaultDocument {
+  id: string;
+  member_id: string;
+  member: string;
+  doc_type: string;
+  label: string;
+  number_last4: string | null;
+  number?: string | null;
+  issue_date: string | null;
+  expiry_date: string;
+  days_left: number;
+  status: "expired" | "urgent" | "due" | "ok";
+  source: string;
+}
+
+export interface HouseholdTask {
+  id: string;
+  kind: string;
+  title: string;
+  notes: string | null;
+  due_at: string | null;
+  recurrence: string;
+  amount: number | null;
+  status: string;
+  visibility: "private" | "household";
+  member_id: string | null;
+  member: string | null;
+  source: string;
+}
+
+export interface ShoppingItem { id: string; title: string; quantity: string | null; done: boolean }
+export interface ShoppingListT { id: string; name: string; visibility: string; items: ShoppingItem[] }
+
+export interface CalendarItem {
+  type: string; // event | task | bill | subscription | birthday | school | chore | renewal
+  id: string;
+  title: string;
+  at: string;
+  members: string[];
+  location?: string | null;
+  amount?: number | null;
+  visibility?: string;
+}
+
+export interface Expense {
+  id: string;
+  amount: number;
+  currency: string;
+  category: string;
+  merchant: string | null;
+  spent_on: string;
+  visibility: string;
+  source: string;
+}
+
+export interface FinanceSummary {
+  period: string;
+  currency: string;
+  total: number;
+  previous_total: number;
+  change_pct: number | null;
+  by_category: { category: string; total: number; previous: number; change_pct: number | null }[];
+  largest: { id: string; amount: number; category: string; merchant: string | null; spent_on: string }[];
+  budgets: { id: string; category: string; limit: number; spent: number; remaining: number; used_pct: number; status: "ok" | "near" | "over" }[];
+  subscriptions: { count: number; monthly_total: number };
+}
+
+export interface Memory { id: string; kind: string; content: string; source: string; visibility: string; created_at: string | null; last_used_at?: string | null }
+export interface ConsentState { purpose: string; granted: boolean; version: string | null; changed_at: string | null }
+/** GET /me/notification-preferences (ADR 0027). Times are 24-hour Asia/Dubai. */
+export interface NotificationPreferences {
+  timezone: string;
+  in_app: { enabled: true; can_turn_off: false };
+  push: { enabled: boolean; available: boolean; quiet_hours: { from: string; to: string } | null; quiet_now: boolean; quiet_until: string | null };
+  digest: { enabled: boolean; available: boolean };
+}
+export interface UndoRef { collection: string; id: string; action: "created" | "deleted" }
+
+/** A notification in the in-app feed (Screen 16; ADR 0015). `subject` is set
+ * for document reminders so the app can word them in the user's language. */
+export interface AppNotification {
+  id: string;
+  kind: string;
+  category: "documents" | "family" | "finance" | "system";
+  severity: "info" | "high" | "critical" | string;
+  title: string;
+  body: string;
+  link: string | null;
+  subject: DocumentSubject | InvitationSubject | null;
+  read: boolean;
+  created_at: string | null;
+}
+/** A document reminder's subject. */
+export interface DocumentSubject { member_id: string; doc_type: string; expiry_date: string; status: string }
+/** An accepted invitation's subject (W71; ADR 0033). */
+export interface InvitationSubject { invitation_id: string; role: string; member_id: string | null }
+export interface NotificationPage { items: AppNotification[]; unread: number; next_cursor: string | null }
+/** One event of the live feed, GET /notifications/stream (ADR 0018). */
+export type NotificationStreamEvent =
+  | { type: "unread"; data: { household_id: string; unread: number } }
+  | { type: "notification"; data: AppNotification & { household_id: string } }
+  | { type: "reset"; data: { household_id: string } };
+
+/** GET /households/{hid}/invitations (ADR 0024). `token` only while open. */
+export interface Invitation {
+  id: string;
+  role: "adult" | "viewer";
+  status: "pending" | "accepted" | "revoked" | "expired";
+  member_id: string | null;
+  member: string | null;
+  expires_at: string;
+  accepted_at: string | null;
+  created_at: string | null;
+  token: string | null;
+}
+
+/** GET /invitations/{token}: what the invitee is asked to join. */
+export interface InvitationPreview {
+  household_id: string;
+  household: string | null;
+  role: "adult" | "viewer";
+  member_id: string | null;
+  member: string | null;
+  expires_at: string;
+  synthetic: boolean;
 }

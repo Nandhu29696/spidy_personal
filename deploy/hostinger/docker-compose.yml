@@ -1,0 +1,98 @@
+# SPIDY Personal on one VPS (Hostinger KVM or any Ubuntu server with Docker):
+#   PostgreSQL (with pgvector) + SPIDY (web app at "/", API at /api/v1) + Caddy (automatic HTTPS).
+#   Optional: the voice server (voice_engine/) on the same VPS, with `--profile voice`. SPIDY reaches it
+#   inside Docker at http://voice:8020; it is not public (its test page: an SSH tunnel, see README.md).
+#
+#   cp .env.example .env      # fill in every value marked REQUIRED
+#   docker compose up -d --build
+#   docker compose --profile voice up -d --build      # also run the voice server
+#
+# Only Caddy publishes public ports (80, 443). The database and SPIDY are reachable only inside Docker;
+# the voice server also listens on the VPS's own loopback (127.0.0.1:8020), never on the internet.
+name: spidy-personal
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: postgres
+      SPIDY_DB_PASSWORD: ${SPIDY_DB_PASSWORD:?set SPIDY_DB_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./initdb:/docker-entrypoint-initdb.d:ro   # runs once, on an empty data volume
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d spidy_personal"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  app:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      args:
+        EXPO_PUBLIC_SPIDY_DEMO: ${EXPO_PUBLIC_SPIDY_DEMO:-0}
+    image: spidy-personal:latest
+    env_file: .env
+    environment:
+      SPIDY_ENVIRONMENT: production
+      # A non-superuser role that owns the database, so row-level security applies to it.
+      SPIDY_DATABASE_URL: postgresql+asyncpg://spidy:${SPIDY_DB_PASSWORD}@db:5432/spidy_personal
+      SPIDY_WEBAUTHN_RP_ID: ${SPIDY_DOMAIN}
+      SPIDY_WEBAUTHN_ORIGINS: https://${SPIDY_DOMAIN}
+      SPIDY_WORKER_MODE: inline
+      SPIDY_NONCE_CACHE_BACKEND: memory
+      PORT: "8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+    restart: unless-stopped
+
+  voice:
+    profiles: ["voice"]
+    build:
+      context: ../../voice_engine
+      args:
+        ENGINE: ${VOICE_ENGINE:-piper}
+        TORCH: cpu
+    image: spidy-voice:${VOICE_ENGINE:-piper}
+    env_file:
+      - path: voice.env
+        required: false
+    environment:
+      VOICE_DATA_DIR: /data
+    volumes:
+      - ./voice-data:/data
+    ports:
+      - "127.0.0.1:8020:8020"
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    depends_on: [app]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SPIDY_DOMAIN: ${SPIDY_DOMAIN:?set SPIDY_DOMAIN in .env, e.g. spidy.example.com}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

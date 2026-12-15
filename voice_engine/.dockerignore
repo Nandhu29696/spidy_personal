@@ -1,0 +1,10 @@
+# Docker build context: keep data, secrets and local envs out of the image
+.env
+data/
+runs/
+.venv*/
+**/__pycache__/
+.pytest_cache/
+tests/
+*.wav
+*.mp3

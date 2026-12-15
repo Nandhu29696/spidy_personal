@@ -6,6 +6,13 @@ from pydantic import BaseModel, Field
 
 class AgentMessageRequest(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
+    # Optional, chosen by the client so it can open the step stream
+    # (GET /agent/runs/{run_id}/events) before the reply arrives.
+    run_id: uuid.UUID | None = None
+    # The thread this turn goes to (ADR 0034): one of the caller's own, or a
+    # new one with `new_conversation`. Naming neither continues the latest.
+    conversation_id: uuid.UUID | None = None
+    new_conversation: bool = False
 
 
 class TraceStepOut(BaseModel):
@@ -41,6 +48,8 @@ class AgentMessageResponse(BaseModel):
     run_id: uuid.UUID | None = None
     trace: list[TraceStepOut] = []
     pending_action: PendingActionOut | None = None
+    conversation_id: uuid.UUID | None = None
+    reply_message_id: uuid.UUID | None = None  # SPIDY's stored reply, for POST /me/voice/speak
 
 
 class AuthorizeRequest(BaseModel):

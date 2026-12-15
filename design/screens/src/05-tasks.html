@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="frame" content="M/11 Tasks/Default" data-width="390">
+<title>M/11 Tasks/Default</title><link rel="stylesheet" href="screens.css">
+<style>
+  .seg { display:flex; background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:4px; gap:4px; }
+  .seg span { flex:1; text-align:center; min-height:40px; display:grid; place-items:center; border-radius:12px; font-size:14px; font-weight:600; color:var(--muted); }
+  .seg span.on { background:var(--raised); color:var(--text); font-weight:800; }
+  .task { display:flex; gap:14px; align-items:flex-start; padding:14px 0; border-top:1px solid var(--line); }
+  .task:first-child { border-top:0; padding-top:4px; }
+  .spidy-badge { display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:700; color:var(--mint); background:var(--mintTint); padding:2px 8px; border-radius:999px; }
+  .progress { display:flex; align-items:center; gap:16px; }
+</style></head>
+<body><div class="phone">
+  <div class="statusbar"><span>10:37</span><span><span class="ms">signal_cellular_alt</span><span class="ms">wifi</span><span class="ms">battery_full</span></span></div>
+  <div class="content">
+    <div class="row" style="gap:8px">
+      <div class="grow"><div class="eyebrow">Tuesday 15 December</div><div class="display">Tasks</div></div>
+      <div class="iconbtn filled"><span class="ms">notifications</span><span class="badge">2</span></div>
+    </div>
+    <div class="synth"><span class="ms">science</span><span>Synthetic demo family: invented names and dates.</span></div>
+
+    <section class="hero" style="padding:18px 20px">
+      <div class="progress">
+        <div class="ring" style="width:76px;height:76px">
+          <svg width="76" height="76" viewBox="0 0 76 76"><circle cx="38" cy="38" r="31" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="8"/><circle cx="38" cy="38" r="31" fill="none" stroke="#3EE6B8" stroke-width="8" stroke-linecap="round" stroke-dasharray="38.96 155.82"/></svg>
+          <div class="c"><b class="num" style="font-size:18px">1/5</b></div>
+        </div>
+        <div class="grow"><div class="eyebrow">Today</div><div class="heading">1 of 5 done</div><div class="small sub">2 were added by SPIDY from your renewal plan.</div></div>
+      </div>
+    </section>
+
+    <div class="seg"><span class="on">My tasks</span><span>Household</span><span>Shopping</span></div>
+    <div class="command"><span class="ms mint">add_circle</span><span class="ph" style="padding:8px 0">Add a task, e.g. buy milk tomorrow</span></div>
+
+    <section class="card" style="padding-top:14px;padding-bottom:6px">
+      <div class="task">
+        <span class="check"></span>
+        <div class="grow">
+          <div class="strong">Start Adam's passport renewal</div>
+          <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><span class="status expired tiny"><span class="dot"></span>Due today</span><span class="spidy-badge"><span class="ms sm">auto_awesome</span>Added by SPIDY</span></div>
+        </div>
+        <div class="avatar sm a1">OH</div>
+      </div>
+      <div class="task">
+        <span class="check"></span>
+        <div class="grow"><div class="strong">Buy school shoes for Adam</div><div class="tiny muted" style="margin-top:4px">Today · Omar</div></div>
+        <div class="avatar sm a1">OH</div>
+      </div>
+      <div class="task">
+        <span class="check"></span>
+        <div class="grow">
+          <div class="strong">Renew health insurance</div>
+          <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><span class="status due tiny"><span class="dot"></span>Expires in 12 days</span><span class="spidy-badge"><span class="ms sm">auto_awesome</span>Added by SPIDY</span></div>
+        </div>
+        <div class="avatar sm a1">OH</div>
+      </div>
+      <div class="task">
+        <span class="check"></span>
+        <div class="grow"><div class="strong">Book car service</div><div class="tiny muted" style="margin-top:4px">Fri · Omar</div></div>
+        <div class="avatar sm a1">OH</div>
+      </div>
+      <div class="task">
+        <span class="check on"><span class="ms">check</span></span>
+        <div class="grow"><div class="muted" style="text-decoration:line-through">Collect dry cleaning</div><div class="tiny muted" style="margin-top:4px">Done · Lina</div></div>
+        <div class="avatar sm a2">LH</div>
+      </div>
+    </section>
+
+    <section class="card stack" style="gap:12px">
+      <div class="between"><span class="row" style="gap:8px"><span class="ms sm gold">shopping_basket</span><span class="heading">Groceries</span></span><span class="small muted">4 items</span></div>
+      <div class="chips"><span class="chip">Milk</span><span class="chip">Eggs</span><span class="chip">Bread</span><span class="chip">Dates</span></div>
+    </section>
+
+    <div class="row top small muted" style="padding:0 6px"><span class="ms sm mint">info</span><span>Assigning a task to Lina, or adding more than 5 at once, asks you to confirm first.</span></div>
+  </div>
+
+  <div class="navwrap"><nav class="navbar">
+    <div class="nav"><span class="ms">home</span>Home</div>
+    <div class="nav"><span class="ms">forum</span>Chat</div>
+    <div class="nav"><span class="ms">folder_shared</span>Documents</div>
+    <div class="nav on"><span class="ms fill">task_alt</span>Tasks</div>
+    <div class="nav"><span class="ms">menu</span>More</div>
+  </nav></div>
+</div></body></html>

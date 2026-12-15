@@ -1,13 +1,13 @@
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import service
-from app.auth.deps import get_current_user
+from app.auth.deps import get_auth_db, get_current_user
 from app.auth.oauth_google import GoogleOAuthClient, get_google_oauth_client
 from app.core.security import create_access_token
-from app.db.models.device import Device
+from app.auth.device_key import device_key
 from app.db.models.user import User
 from app.db.session import get_db
 from app.schemas.auth import GoogleOAuthRequest, LoginRequest, RefreshRequest, SignupRequest, TokenPair, UserOut
@@ -23,7 +23,7 @@ async def _tokens_for_login(db: AsyncSession, *, user: User, device_id: uuid.UUI
         access_token, expires_in = create_access_token(user_id=user.id)
         return TokenPair(access_token=access_token, expires_in=expires_in, refresh_token=None)
 
-    device = await db.get(Device, device_id)
+    device = await device_key(db, device_id)
     if device is None or device.user_id != user.id or device.is_revoked:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Unknown or revoked device")
 
@@ -32,12 +32,12 @@ async def _tokens_for_login(db: AsyncSession, *, user: User, device_id: uuid.UUI
 
 
 @router.post("/signup", response_model=UserOut, status_code=status.HTTP_201_CREATED)
-async def signup(payload: SignupRequest, db: AsyncSession = Depends(get_db)) -> User:
+async def signup(payload: SignupRequest, db: AsyncSession = Depends(get_auth_db)) -> User:
     return await service.signup(db, email=payload.email, password=payload.password)
 
 
 @router.post("/login", response_model=TokenPair)
-async def login(payload: LoginRequest, db: AsyncSession = Depends(get_db)) -> TokenPair:
+async def login(payload: LoginRequest, db: AsyncSession = Depends(get_auth_db)) -> TokenPair:
     user = await service.authenticate(db, email=payload.email, password=payload.password)
     return await _tokens_for_login(db, user=user, device_id=payload.device_id)
 
@@ -45,7 +45,7 @@ async def login(payload: LoginRequest, db: AsyncSession = Depends(get_db)) -> To
 @router.post("/oauth/google", response_model=TokenPair)
 async def login_with_google(
     payload: GoogleOAuthRequest,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_auth_db),
     google_client: GoogleOAuthClient = Depends(get_google_oauth_client),
 ) -> TokenPair:
     userinfo = await google_client.fetch_userinfo(code=payload.code)
@@ -54,11 +54,18 @@ async def login_with_google(
 
 
 @router.post("/refresh", response_model=TokenPair)
-async def refresh(payload: RefreshRequest, db: AsyncSession = Depends(get_db)) -> TokenPair:
+async def refresh(payload: RefreshRequest, db: AsyncSession = Depends(get_auth_db)) -> TokenPair:
     access_token, expires_in, refresh_token = await service.rotate_refresh_token(
         db, raw_refresh_token=payload.refresh_token
     )
     return TokenPair(access_token=access_token, expires_in=expires_in, refresh_token=refresh_token)
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+async def logout(request: Request, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)) -> None:
+    """Sign out on this device (the one in the access token; ADR 0038)."""
+    device_id = request.state.access_claims.get("device_id")
+    await service.logout_device(db, user_id=user.id, device_id=uuid.UUID(device_id) if device_id else None)
 
 
 @router.post("/logout-all", status_code=status.HTTP_204_NO_CONTENT)

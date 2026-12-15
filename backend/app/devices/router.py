@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.deps import get_current_user
+from app.core import fanout
 from app.db.models.device import Device
 from app.db.models.user import User
 from app.db.session import get_db
@@ -81,6 +82,7 @@ async def revoke_device(
 ) -> None:
     _require_matching_device(signed_device, user)
     await service.revoke_device(db, user_id=user.id, device_id=device_id)
+    await fanout.publish(fanout.feed_channel(user.id))  # its open streams end at once (ADR 0038)
 
 
 @router.post("/{device_id}/integrity", response_model=DeviceOut)

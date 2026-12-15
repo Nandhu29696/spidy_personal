@@ -1,6 +1,10 @@
-import type { SpidyClient } from "./client";
-import { Briefing, Overview, parseTime, PendingAction, TraceStep } from "./types";
+import { SpidyError, uuid4, type SpidyClient } from "./client";
+import { limitMessage } from "./limits";
+import { isPasskeyCancel, passkeysAvailable } from "./passkey";
+import { Briefing, ConversationSummary, HouseholdSummary, Overview, parseTime, PendingAction, TraceStep } from "./types";
 import { useCallback, useEffect, useRef, useState } from "react";
+
+import { useI18n } from "../i18n";
 
 const key = (s: TraceStep) => `${s.run_id}:${s.seq}`;
 
@@ -11,12 +15,34 @@ function merge(into: TraceStep[], more: TraceStep[]): TraceStep[] {
   return out;
 }
 
+/** RFC 4122 version 4 id for a run the client starts (so it can stream it). */
+export const newRunId = uuid4;
+
+export interface ChatMessage {
+  role: "user" | "spidy";
+  text: string;
+  /** The stored message's id, when the server has one (to read a reply in the personal voice). */
+  id?: string | null;
+  runId?: string;
+  actionId?: string | null;
+  failed?: boolean;
+}
+
+/** How an approval ended (the ApprovalSheet shows each). */
+export type Outcome = "approved" | "declined" | "failed" | "cancelled";
+
 export type RunState = "idle" | "running" | "waiting" | "done" | "failed" | "declined" | "retake";
 
 /** All the live state of a SPIDY desk (Business or Personal): the current run's trace, the
  * approval queue, results, team overview and the audit feed. */
 export function useDesk(client: SpidyClient) {
+  const { t: tr, date } = useI18n();
   const [overview, setOverview] = useState<Overview | null>(null);
+  /** The household open in the app and its role (ADR 0033); null without one. */
+  const [household, setHousehold] = useState<HouseholdSummary | null>(null);
+  const [households, setHouseholds] = useState<HouseholdSummary[]>([]);
+  /** The first household lookup has finished (or failed): screens can choose their layout. */
+  const [loaded, setLoaded] = useState(false);
   const [briefing, setBriefing] = useState<Briefing | null>(null);
   const [actions, setActions] = useState<PendingAction[]>([]);
   const [audit, setAudit] = useState<TraceStep[]>([]);
@@ -25,10 +51,37 @@ export function useDesk(client: SpidyClient) {
   const [reply, setReply] = useState<string>("");
   const [meta, setMeta] = useState<string>("");
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  /** Why the last approval of an action did not go through, shown on its card. */
+  const [approvalError, setApprovalError] = useState<{ id: string; text: string } | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  /** "stream" when this run's steps arrived over SSE, "poll" when the fallback was used. */
+  const [transport, setTransport] = useState<"stream" | "poll" | null>(null);
+  /** Bumped whenever SPIDY or an approval may have changed household records: screens reload on it. */
+  const [changes, setChanges] = useState(0);
   const runStart = useRef<Date | null>(null);
   const running = useRef(false);
+  /** Stored chats (ADR 0034) and the one open: an id, "new" for a fresh one, or null (the latest). */
+  const [conversations, setConversations] = useState<ConversationSummary[] | null>(null);
+  const [thread, setThreadState] = useState<string | null>(null);
+  const threadRef = useRef<string | null>(null);
+  /** A stored chat is being opened (Chat shows a skeleton of the thread). */
+  const [opening, setOpening] = useState(false);
+  const [chatsFailed, setChatsFailed] = useState(false);
+  const setThread = (id: string | null) => {
+    threadRef.current = id;
+    setThreadState(id);
+  };
 
-  const loadOverview = useCallback(async () => setOverview(await client.overview()), [client]);
+  const loadOverview = useCallback(async () => {
+    try {
+      const next = await client.overview();
+      setHousehold(client.household);
+      setHouseholds(client.householdList);
+      setOverview(next);
+    } finally {
+      setLoaded(true);
+    }
+  }, [client]);
   const loadBriefing = useCallback(async () => setBriefing(await client.briefing()), [client]);
   const loadActions = useCallback(async () => setActions(await client.actions()), [client]);
   const loadAudit = useCallback(async () => setAudit(await client.activity(200)), [client]);
@@ -65,55 +118,175 @@ export function useDesk(client: SpidyClient) {
     }
   }, [client]);
 
+  const loadConversations = useCallback(async () => {
+    try {
+      const list = await client.conversations();
+      setConversations(list);
+      setChatsFailed(false);
+      return list;
+    } catch (e) {
+      setConversations((cur) => cur ?? []);
+      setChatsFailed(true);
+      throw e;
+    }
+  }, [client]);
+
   const run = useCallback(async (text: string) => {
     if (running.current) return;
     startRun();
     const t0 = Date.now();
-    const poll = setInterval(pollLive, 700);
+    const runId = newRunId();
+    setMessages((m) => [...m, { role: "user", text, runId }]);
+    // Live steps: Server-Sent Events where the platform can read a stream
+    // (web), otherwise the activity poll. The final response always carries
+    // the whole trace, so either way nothing is lost.
+    let poll: ReturnType<typeof setInterval> | null = null;
+    const abort = typeof AbortController !== "undefined" ? new AbortController() : undefined;
+    const startPoll = () => {
+      if (!poll) poll = setInterval(pollLive, 700);
+      setTransport("poll");
+    };
+    if (client.canStream) {
+      setTransport("stream");
+      client.streamRun(runId, (s) => setSteps((cur) => merge(cur, [s])), abort?.signal).catch(() => {
+        if (running.current) startPoll();
+      });
+    } else {
+      startPoll();
+    }
     try {
-      const res = await client.ask(text);
-      clearInterval(poll);
+      const res = await client.ask(text, runId, threadRef.current);
+      if (res.conversation_id) setThread(res.conversation_id);
       setSteps((cur) => merge(cur, res.trace));
       setReply(res.reply);
+      setMessages((m) => [...m, { role: "spidy", text: res.reply, id: res.reply_message_id ?? null, runId, actionId: res.pending_action?.id ?? null }]);
       setRunState(res.pending_action ? "waiting" : "done");
       setMeta(`${Date.now() - t0} ms end to end · run ${String(res.run_id).slice(0, 8)}`);
     } catch (e: any) {
-      clearInterval(poll);
-      setReply(e?.message ?? "Something went wrong");
+      const msg = e?.code === "owner_only" ? tr("household.ownerOnly") : limitMessage(e, tr, date) ?? e?.message ?? tr("ask.failed");
+      setReply(msg);
+      setMessages((m) => [...m, { role: "spidy", text: msg, runId, failed: true }]);
       setRunState("failed");
     } finally {
+      if (poll) clearInterval(poll);
+      setTimeout(() => abort?.abort(), 1500); // let the stream deliver its last step
       running.current = false;
+      setChanges((n) => n + 1);
       refreshAll();
+      loadConversations().catch(() => {});
     }
-  }, [client, pollLive, refreshAll]);
+  }, [client, pollLive, refreshAll, loadConversations, tr]);
 
-  const decide = useCallback(async (action: PendingAction, approve: boolean) => {
+  /** Approves or declines; says how it ended, and (for the ApprovalSheet) when the passkey prompt is up. */
+  const decide = useCallback(async (action: PendingAction, approve: boolean,
+    onStep?: (step: "stepUp" | "signing") => void): Promise<Outcome> => {
     setBusyAction(action.id);
+    setApprovalError(null);
     try {
       if (approve) {
-        const res = await client.approve(action.id, action.payload_hash);
+        // L4: a passkey check bound to this action comes first (ADR 0016, 0017).
+        let stepUp: string | undefined;
+        if (action.level >= 4) {
+          if (!passkeysAvailable()) throw new SpidyError(tr("passkey.needBrowser"), 0, "passkey_unavailable");
+          onStep?.("stepUp");
+          stepUp = await client.stepUp(action.id);
+        }
+        onStep?.("signing");
+        const res = await client.approve(action.id, action.payload_hash, stepUp);
+        const erase = action.tool_id === "account_delete" && res.action?.status === "executed" ? res.action.result?.erase_on : null;
+        if (erase) {
+          // Closed at once on the server (ADR 0032): leave, and say when it is erased.
+          await client.signOut(tr("account.closed", { date: `${date(erase, false)} ${String(erase).slice(0, 4)}` }));
+          return "approved";
+        }
         setSteps((cur) => merge(cur, res.trace ?? []));
-        setReply(res.result_spoken_hint ?? "Done.");
-        setRunState("done");
-      } else {
-        await client.decline(action.id);
-        setReply("Declined. Nothing was done.");
-        setRunState("declined");
+        setReply(res.result_spoken_hint ?? tr("ask.done"));
+        setMessages((m) => [...m, { role: "spidy", text: res.result_spoken_hint ?? tr("ask.done") }]);
+        const ran = !res.action?.status || res.action.status === "executed";
+        if (!ran) setApprovalError({ id: action.id, text: res.result_spoken_hint ?? tr("ask.approvalFailed") });
+        setRunState(ran ? "done" : "failed");
+        return ran ? "approved" : "failed";
       }
+      await client.decline(action.id);
+      setReply(tr("ask.declined"));
+      setRunState("declined");
+      return "declined";
     } catch (e: any) {
-      setReply(e?.message ?? "The approval failed");
+      const text = isPasskeyCancel(e) ? tr("passkey.cancelled")
+        : e?.code === "passkey_required" ? tr("passkey.addFirst")
+        : e?.code === "step_up_invalid" ? tr("passkey.stepUpFailed")
+        : e?.message ?? tr("ask.approvalFailed");
+      setApprovalError({ id: action.id, text });
+      if (isPasskeyCancel(e)) return "cancelled";
+      setReply(text);
       setRunState("failed");
+      return "failed";
     } finally {
       setBusyAction(null);
+      setChanges((n) => n + 1);
       refreshAll();
     }
-  }, [client, refreshAll]);
+  }, [client, refreshAll, tr]);
 
   const seed = useCallback(async () => {
     await client.seedDemo();
     await refreshAll();
     loadBriefing().catch(() => {});
   }, [client, refreshAll, loadBriefing]);
+
+  /** Shows a stored chat: its turns replace the screen's messages. */
+  const openThread = useCallback(async (id: string) => {
+    if (running.current) return;
+    setOpening(true);
+    let found;
+    try {
+      found = await client.conversation(id);
+    } finally {
+      setOpening(false);
+    }
+    setThread(found.id);
+    setMessages(found.messages.map((m) => ({ role: m.role === "you" ? "user" : "spidy", text: m.text, id: m.id })));
+    setSteps([]);
+    setReply("");
+    setMeta("");
+    setRunState("idle");
+  }, [client]);
+
+  /** Edit a question already asked: the thread forgets it and everything after
+   * it (on the server too, so SPIDY's memory matches), then the new question is asked. */
+  const editAndRun = useCallback(async (index: number, text: string) => {
+    if (running.current) return;
+    const before = messages.slice(0, index);
+    // The server keeps only turns that got an answer, so failed ones are not counted.
+    const userTurn = before.filter((m, k) => m.role === "user" && !before[k + 1]?.failed).length;
+    const id = threadRef.current;
+    if (id && id !== "new") await client.rewindConversation(id, userTurn, text);
+    setMessages(before);
+    await run(text);
+  }, [client, messages, run]);
+
+  /** A new chat: SPIDY starts it without the earlier turns. */
+  const newThread = useCallback(() => {
+    if (running.current) return;
+    setThread("new");
+    setMessages([]);
+    setSteps([]);
+    setReply("");
+    setMeta("");
+    setRunState("idle");
+  }, []);
+
+  /** Opens the latest chat once, when Chat is first shown. */
+  const startChat = useCallback(async () => {
+    const list = await loadConversations();
+    if (threadRef.current === null && list.length && !running.current) await openThread(list[0].id);
+  }, [loadConversations, openThread]);
+
+  const removeThread = useCallback(async (id: string) => {
+    await client.deleteConversation(id);
+    if (threadRef.current === id) newThread();
+    await loadConversations();
+  }, [client, loadConversations, newThread]);
 
   /** Trace of a document read (the Reader runs outside the agent loop). */
   const showRun = useCallback(async (runId: string) => {
@@ -122,7 +295,11 @@ export function useDesk(client: SpidyClient) {
 
   const now = new Date();
   const pending = actions.filter((a) => a.status === "pending" && parseTime(a.expires_at) > now);
-  const done = actions.filter((a) => a.status === "executed" && a.result).slice(0, 5);
+  /** Approvals that ran out in the last 24 hours, shown greyed on Screen 16 (§19.19). */
+  const dayAgo = new Date(now.getTime() - 86400000);
+  const expired = actions.filter((a) => (a.status === "pending" || a.status === "expired")
+    && parseTime(a.expires_at) <= now && parseTime(a.expires_at) > dayAgo).slice(0, 3);
+  const done = actions.filter((a) => a.status === "executed" && a.result && a.tool_id === "prepare_renewal_pack").slice(0, 5);
 
   const runs = new Set(audit.filter((e) => e.agent === "listener").map((e) => e.run_id)).size;
   const totals = audit.filter((e) => e.kind === "replied" && (e.detail as any)?.total_ms != null).map((e) => (e.detail as any).total_ms as number);
@@ -134,8 +311,12 @@ export function useDesk(client: SpidyClient) {
     avgSeconds: totals.length ? (totals.reduce((a, b) => a + b, 0) / totals.length / 1000).toFixed(1) : null,
   };
 
+  /** What the role in the open household allows (§10.7). With no household, nothing is held back. */
+  const can = useCallback((permission: string) => !household || household.permissions.includes(permission), [household]);
+
   return {
-    overview, briefing, pending, done, audit, steps, runState, setRunState, reply, meta, busyAction, metrics,
-    run, decide, seed, refreshAll, showRun, setReply,
+    overview, briefing, household, households, can, loaded, pending, expired, done, audit, steps, runState, setRunState, reply, meta, busyAction, metrics,
+    conversations, thread, chatsFailed, threadLoading: opening || (conversations === null && !chatsFailed && thread === null), startChat, openThread, newThread, removeThread, editAndRun,
+    run, decide, seed, errorFor: (id: string) => (approvalError?.id === id ? approvalError.text : undefined), refreshAll, showRun, setReply, messages, transport, loadActions, changes, bump: () => setChanges((n) => n + 1),
   };
 }

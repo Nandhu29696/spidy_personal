@@ -24,10 +24,27 @@ TODAY = date(2026, 12, 9)
 CASES = [
     {"file": "passport_page.jpg", "expect_status": "ok", "expect": {"doc_type": "passport", "expiry_date": "2027-03-11",
                                                                      "document_number": "T1234567"}},
-    {"file": "id_card_clean.jpg", "expect_status": "ok", "expect": {"expiry_date": "2026-12-03"}},
+    {"file": "id_card_clean.jpg", "expect_status": "ok", "expect": {"doc_type": "emirates_id", "expiry_date": "2026-12-03"}},  # type checked since W36
     {"file": "id_card_glare.jpg", "expect_status": "retake", "expect": {}},
     {"file": "not_a_document.jpg", "expect_status": "retake", "expect": {}},
+    # The other six household types (W36, ADR 0037): generic synthetic layouts, dates printed in several formats.
+    {"file": "residence_visa.jpg", "expect_status": "ok", "expect": {"doc_type": "residence_visa", "expiry_date": "2027-02-13",
+                                                                      "document_number": "201/2025/7654321"}},
+    {"file": "health_insurance.jpg", "expect_status": "ok", "expect": {"doc_type": "health_insurance", "expiry_date": "2026-12-31",
+                                                                        "document_number": "HC-0042-7781"}},
+    {"file": "driving_licence.jpg", "expect_status": "ok", "expect": {"doc_type": "driving_licence", "expiry_date": "2027-06-19",
+                                                                       "document_number": "DL-55821"}},
+    {"file": "vehicle_insurance.jpg", "expect_status": "ok", "expect": {"doc_type": "vehicle_insurance", "expiry_date": "2027-03-04",
+                                                                         "document_number": "MTR-2026-00917"}},
+    {"file": "vehicle_registration.jpg", "expect_status": "ok", "expect": {"doc_type": "vehicle_registration",
+                                                                            "expiry_date": "2027-01-17", "document_number": "T-551203"}},
+    {"file": "tenancy_contract.jpg", "expect_status": "ok", "expect": {"doc_type": "tenancy_contract", "expiry_date": "2027-04-30",
+                                                                        "document_number": "TC-2026-3318"}},
 ]
+# Document types with a case, for the offline check that all 8 are covered (tests/test_eval_sets.py).
+# The two identity cards are read as passport and emirates_id.
+COVERED = {"passport", "emirates_id", "residence_visa", "health_insurance", "driving_licence", "vehicle_insurance",
+           "vehicle_registration", "tenancy_contract"}
 
 
 async def main() -> None:

@@ -1,0 +1,33 @@
+# Copy to terraform.tfvars (git ignores it) or set TF_VAR_<name> instead.
+# Every value below is a placeholder. Secrets: never commit the real ones.
+
+render_api_key  = "rnd_..."
+render_owner_id = "tea-..."
+neon_api_key    = "napi_..."
+
+repo_url      = "https://github.com/<you>/spidy_personal"
+repo_branch   = "main"
+render_region = "<the existing service's region>"
+neon_region   = "<the existing project's region, e.g. aws-eu-central-1>"
+
+# Must match the existing database and owner role before importing.
+neon_database_name = "spidy_personal"
+neon_role_name     = "spidy_personal_owner"
+
+gemini_api_key   = "..."
+webauthn_rp_id   = "spidy-personal.onrender.com"
+webauthn_origins = "https://spidy-personal.onrender.com"
+
+# The values the live service already has (from their backups), never new ones.
+spidy_data_key   = "..."
+spidy_jwt_secret = "..."
+
+# Optional: Supabase Storage for encrypted objects (ADR 0044). Free plan.
+enable_supabase_storage    = false
+supabase_access_token      = ""
+supabase_organization_id   = ""
+supabase_region            = ""
+supabase_database_password = ""
+
+# Optional and paid: the job worker as its own Render background worker.
+separate_worker = false

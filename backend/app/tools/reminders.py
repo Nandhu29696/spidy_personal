@@ -13,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models.reminder import Reminder
+from app.household.alarms import create_reminder_task, follow_alarm
 from app.tools.base import SimpleToolSpec, ToolContext, ToolResult
 
 
@@ -29,22 +30,15 @@ async def _create_handler(args: dict, context: ToolContext, db: AsyncSession) ->
     except ValueError:
         return ToolResult(ok=False, data={"error": "invalid_due_at"}, spoken_hint="I couldn't understand that date.")
 
-    reminder = Reminder(
-        user_id=context.user_id,
-        title=title,
-        due_at=due_at,
-        recurrence=args.get("recurrence"),
-        created_via="agent",
-    )
-    db.add(reminder)
+    # ADR 0008: the reminder is saved as a task in Plan, with this row as its alarm.
+    reminder = await create_reminder_task(db, context.user_id, title, due_at, args.get("recurrence"))
     await db.commit()
     await db.refresh(reminder)
 
-    return ToolResult(
-        ok=True,
-        data={"reminder_id": str(reminder.id), "title": title, "due_at": due_at.isoformat()},
-        spoken_hint=f"Reminder set: {title}.",
-    )
+    data = {"reminder_id": str(reminder.id), "title": title, "due_at": due_at.isoformat()}
+    if reminder.task_id is not None:
+        data.update({"task_id": str(reminder.task_id), "undo_collection": "tasks", "undo_id": str(reminder.task_id)})
+    return ToolResult(ok=True, data=data, spoken_hint=f"Reminder set: {title}. It's in your Plan.")
 
 
 async def _delete_handler(args: dict, context: ToolContext, db: AsyncSession) -> ToolResult:
@@ -61,6 +55,7 @@ async def _delete_handler(args: dict, context: ToolContext, db: AsyncSession) ->
         return ToolResult(ok=False, data={"error": "not_found"}, spoken_hint="I couldn't find that reminder.")
 
     reminder.status = "deleted"
+    await follow_alarm(db, reminder)
     await db.commit()
 
     return ToolResult(ok=True, data={"reminder_id": str(reminder_id)}, spoken_hint=f"Deleted: {reminder.title}.")
@@ -68,7 +63,10 @@ async def _delete_handler(args: dict, context: ToolContext, db: AsyncSession) ->
 
 REMINDER_CREATE_TOOL = SimpleToolSpec(
     tool_id="reminder_create",
-    description="Create a reminder with a title and a due date/time (ISO 8601).",
+    description=(
+        "Remind the user themself about something at a date/time (ISO 8601). It is saved as a private task "
+        "in Plan with an alarm. For anything for another family member, use task_create instead."
+    ),
     input_schema={
         "type": "object",
         "properties": {

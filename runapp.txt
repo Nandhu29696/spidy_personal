@@ -1,0 +1,175 @@
+SPIDY Personal - how to run the backend (BE) and the frontend (FE) locally
+==========================================================================
+
+Windows, PowerShell. Paths are from the repo root: D:\Suga S AI Tech\spidy_personal
+Everything installs to D: (npm cache D:\npm-cache). Demo data is synthetic only.
+
+Ports
+  8001  backend API (the app's default API address is http://127.0.0.1:8001)
+  8081  Expo dev server for the web app (option A only)
+  9092  Kafka (option C only; localhost only)
+
+
+One-time setup
+--------------
+Backend (Python 3.12):
+
+  cd backend
+  python -m venv .venv
+  .\.venv\Scripts\Activate.ps1
+  pip install -r requirements.txt -r requirements-dev.txt
+  Copy-Item .env.example .env        # only if backend\.env does not exist yet; then add GEMINI_API_KEY
+                                     # (never commit .env or print its contents)
+
+Frontend (Node 22):
+
+  cd app
+  $env:npm_config_cache = "D:/npm-cache"
+  npm install
+
+
+Database (Supabase PostgreSQL; SQLite is no longer used, ADR 0045)
+------------------------------------------------------------------
+Settings come from backend\.env; a variable set in the shell overrides it.
+backend\.env holds two URLs, both on the Supabase session pooler (port 5432):
+  SPIDY_DATABASE_URL      the app's role spidy_app, which cannot bypass RLS
+  SPIDY_OPS_DATABASE_URL  the owner (postgres), for migrations and ops tools
+The app refuses a SQLite URL. If an old terminal still has one set, clear it:
+
+  Remove-Item Env:SPIDY_DATABASE_URL -ErrorAction SilentlyContinue
+
+After every git pull that adds a migration (alembic uses the owner URL):
+
+  cd backend
+  .\.venv\Scripts\Activate.ps1
+  alembic upgrade head            # creates or updates the tables
+  alembic current                 # should end in "(head)"
+  python -m scripts.supabase_roles --apply   # grants for new tables; checks RLS and the API roles; prints OK
+
+The first time on a new Supabase project: put the owner's URL in
+SPIDY_DATABASE_URL, run "alembic upgrade head", then
+"python -m scripts.supabase_roles --apply". It makes spidy_app and rewrites
+both URLs in backend\.env (a copy of the old file is kept as
+backend\.env.before-supabase-roles). The password is never printed.
+
+The old backend\spidy_personal_dev.db is no longer read; it is left on disk.
+Only synthetic data: Supabase has no UAE region (DIS-22, DIS-23).
+
+
+Option A - backend and Expo dev server (live reload while editing the app)
+--------------------------------------------------------------------------
+Terminal 1, backend:
+
+  cd backend
+  .\.venv\Scripts\Activate.ps1
+  $env:SPIDY_WORKER_MODE   = "inline"                  # background worker: expiry scans, notifications
+  $env:SPIDY_CORS_ORIGINS  = "http://localhost:8081"   # let the Expo web page call the API
+  uvicorn app.main:app --host 127.0.0.1 --port 8001
+
+Terminal 2, frontend:
+
+  cd app
+  $env:npm_config_cache = "D:/npm-cache"
+  npm run web                     # opens http://localhost:8081 (add "-- --clear" after changing app\.env)
+
+  Use "npm run web", not a global "expo": it runs the app's own Expo 58. An old global
+  Expo fails with a 500 and "D:\C:\...metro-runtime" in the browser console.
+
+  The app calls http://127.0.0.1:8001 unless EXPO_PUBLIC_SPIDY_API_URL is set in app\.env.
+
+
+Option B - one server for both (the web app built and served by the backend)
+-----------------------------------------------------------------------------
+Build the web app (again after every app change):
+
+  cd app
+  $env:npm_config_cache = "D:/npm-cache"
+  npx expo export --platform web  # writes app\dist
+
+Run:
+
+  cd backend
+  .\.venv\Scripts\Activate.ps1
+  $env:SPIDY_WEB_DIST      = "D:/Suga S AI Tech/spidy_personal/app/dist"
+  $env:SPIDY_WORKER_MODE   = "inline"
+  $env:SPIDY_CORS_ORIGINS  = "http://localhost:8001"
+  uvicorn app.main:app --host 127.0.0.1 --port 8001
+
+Open http://localhost:8001  (use "localhost", not 127.0.0.1: passkeys need a host name).
+
+
+Option C - three services with Kafka (optional; ADR 0047)
+-----------------------------------------------------------
+The API, the worker and the notifications service run as separate processes,
+and events go from the outbox through Kafka. Options A and B do not need this:
+there the worker handles events itself (SPIDY_EVENT_BUS=outbox, the default).
+
+Installed once on D: (11 Dec 2026, checksums verified):
+  D:\dev\jdk21        Java 21 runtime (Eclipse Temurin 21.0.13.1)
+  D:\dev\kafka        Apache Kafka 4.4.0, KRaft mode, one node, localhost only
+  D:\dev\kafka-data   its data (the storage was formatted once with kafka-storage)
+
+Terminal 1, Kafka (wait for "Kafka Server started"):
+
+  cd D:\dev\kafka
+  $env:JAVA_HOME = "D:\dev\jdk21"
+  .\bin\windows\kafka-server-start.bat .\config\server.properties
+
+Terminal 2, the three services (the worker relays to Kafka; Ctrl+C stops all three):
+
+  cd backend
+  .\.venv\Scripts\Activate.ps1
+  $env:SPIDY_CORS_ORIGINS  = "http://localhost:8081"   # as in option A, if the Expo dev server is used
+  python scripts\run_services.py --port 8001
+
+  Each line is prefixed [api], [worker] or [notifications]. If Kafka stops,
+  events wait in the database and go through when it is back.
+
+Stop Kafka: Ctrl+C in terminal 1, or
+  cd D:\dev\kafka ; $env:JAVA_HOME = "D:\dev\jdk21" ; .\bin\windows\kafka-server-stop.bat
+
+
+No register or sign-in (the judge demo, ADR 0048)
+-------------------------------------------------
+The app opens straight on the synthetic Haddad family, as the mentor asked.
+Two switches, both already set on this machine:
+  app\.env        EXPO_PUBLIC_SPIDY_DEMO=1    the app starts the demo itself, with no sign-in screen
+  backend\.env    SPIDY_DEMO_MODE=true        the backend makes a short-lived demo account
+Restart the backend and the Expo server after changing either one
+(for Expo: npm run web -- --clear).
+"Start over" on Home gives a fresh demo family. A demo account ends after
+24 hours. To see the real sign-in again, set EXPO_PUBLIC_SPIDY_DEMO=0.
+Only for synthetic data: never turn demo mode on where real families are.
+
+
+Check it works
+--------------
+  http://127.0.0.1:8001/health     ->  {"status":"ok","product":"personal"}
+  In the app: it opens on the synthetic Haddad family with no sign-in.
+  Chat and document reading call Gemini with GEMINI_API_KEY from backend\.env.
+
+
+Android (phone over USB, not an emulator)
+-----------------------------------------
+  cd app
+  npx expo start                  # run a development build on the phone (adb devices must list it)
+
+
+Tests
+-----
+  cd backend ; .\.venv\Scripts\Activate.ps1 ; pytest -q          # an in-memory test database, never Supabase; the PostgreSQL tests skip
+  cd app ; npx tsc --noEmit                                       # app type check
+
+  PostgreSQL isolation tests (local cluster on 127.0.0.1:55432; see docs\decisions\0009-*.md):
+  $env:SPIDY_TEST_PG_ADMIN_URL = "postgresql+asyncpg://spidy@127.0.0.1:55432/spidy_test"
+  $env:SPIDY_TEST_PG_APP_URL   = "postgresql+asyncpg://spidy_app:local-test-only@127.0.0.1:55432/spidy_test"
+  pytest -q tests/test_isolation_pg.py
+
+  The Kafka test (Kafka running, option C):
+  $env:SPIDY_TEST_KAFKA_BOOTSTRAP = "localhost:9092"
+  pytest -q tests/test_event_bus.py
+
+
+Stop
+----
+  Ctrl+C in each terminal.

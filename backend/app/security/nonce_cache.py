@@ -4,16 +4,23 @@ Wrapped behind a small protocol so the backend can run against Redis in real
 dev/staging/prod and against an in-memory cache in tests / a Docker-less
 local run — the "wrap every external dependency in a thin SPIDY-owned seam"
 rule (§19.5) applied to Redis specifically. The backend is chosen explicitly
-via SPIDY_NONCE_CACHE_BACKEND, not auto-detected — a silently-swapped cache
-would quietly weaken replay protection instead of failing loudly.
+via SPIDY_STATE_BACKEND (or SPIDY_NONCE_CACHE_BACKEND), not auto-detected — a
+silently-swapped cache would quietly weaken replay protection instead of
+failing loudly. With Redis, every API process shares the nonces (ADR 0029);
+when Redis cannot be reached the request is refused (503), never let through.
 """
 
+import logging
 import time
 from typing import Protocol
 
 from redis.asyncio import Redis
+from redis.exceptions import RedisError
 
-from app.core.config import get_settings
+from app.core import shared_state
+from app.core.problems import ProblemException
+
+logger = logging.getLogger("spidy.nonce_cache")
 
 
 class NonceCache(Protocol):
@@ -28,9 +35,14 @@ class RedisNonceCache:
         self._redis = redis
 
     async def claim(self, nonce: str, ttl_seconds: int) -> bool:
-        key = f"spidy:nonce:{nonce}"
-        # NX = only set if not already present; atomic claim-or-reject.
-        return bool(await self._redis.set(key, "1", nx=True, ex=ttl_seconds))
+        key = shared_state.key("nonce", nonce)
+        try:
+            # NX = only set if not already present; atomic claim-or-reject.
+            return bool(await self._redis.set(key, "1", nx=True, ex=ttl_seconds))
+        except RedisError as exc:  # fail closed: a replay must never get through
+            logger.warning("nonce cache unavailable: %s", type(exc).__name__)
+            raise ProblemException(503, "Request checks are unavailable for a moment. Please try again.",
+                                   code="service_unavailable", headers={"Retry-After": "5"}) from exc
 
 
 class InMemoryNonceCache:
@@ -55,15 +67,10 @@ class InMemoryNonceCache:
             del self._seen[n]
 
 
-_redis_client: Redis | None = None
 _memory_cache = InMemoryNonceCache()
 
 
 def get_nonce_cache() -> NonceCache:
-    global _redis_client
-    settings = get_settings()
-    if settings.nonce_cache_backend == "memory":
+    if shared_state.backend() == "memory":
         return _memory_cache
-    if _redis_client is None:
-        _redis_client = Redis.from_url(settings.redis_url)
-    return RedisNonceCache(_redis_client)
+    return RedisNonceCache(shared_state.redis_client())

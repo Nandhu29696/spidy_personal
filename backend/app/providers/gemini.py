@@ -183,11 +183,19 @@ class GeminiProvider:
                 await asyncio.sleep(_retry_delay_seconds(response))
                 response = await client.post(url, headers={"x-goog-api-key": self._api_key}, json=body)
         if response.status_code != 200:
-            raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"The AI provider is unavailable right now ({response.status_code})")
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                f"The AI provider is unavailable right now ({response.status_code}). Nothing was changed.",
+            )
         return response
 
     async def extract_json(self, *, prompt: str, image: bytes, mime_type: str, schema: dict) -> dict:
         """Multimodal, schema-constrained extraction (used by the Reader)."""
+        return (await self.extract_json_with_usage(prompt=prompt, image=image, mime_type=mime_type, schema=schema))[0]
+
+    async def extract_json_with_usage(self, *, prompt: str, image: bytes, mime_type: str,
+                                      schema: dict) -> tuple[dict, dict]:
+        """`extract_json` plus the provider-reported usage, for the Model Gateway's meter (ADR 0030)."""
         import base64
         import json
 
@@ -205,18 +213,25 @@ class GeminiProvider:
             "generationConfig": {"responseMimeType": "application/json", "responseSchema": schema, "temperature": 0},
         }
         payload = (await self._post(url, body)).json()
+        meta = payload.get("usageMetadata") or {}
+        usage = {
+            "model": self._model,
+            "prompt_tokens": meta.get("promptTokenCount", 0),
+            "output_tokens": meta.get("candidatesTokenCount", 0) + meta.get("thoughtsTokenCount", 0),
+            "total_tokens": meta.get("totalTokenCount", 0),
+        }
         try:
             text = payload["candidates"][0]["content"]["parts"][0]["text"]
             data = json.loads(text)
         except (KeyError, IndexError, ValueError):
-            return {}
-        return data if isinstance(data, dict) else {}
+            return {}, usage
+        return (data if isinstance(data, dict) else {}), usage
 
 
 def get_llm_provider() -> GeminiProvider:
     settings = get_settings()
     if not settings.gemini_api_key:
-        raise HTTPException(status.HTTP_501_NOT_IMPLEMENTED, "GEMINI_API_KEY is not configured on this server")
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "GEMINI_API_KEY is not configured on this server")
     return GeminiProvider(
         api_key=settings.gemini_api_key,
         model=settings.gemini_model or _DEFAULT_MODEL,

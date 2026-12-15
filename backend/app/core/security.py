@@ -46,7 +46,9 @@ def create_access_token(*, user_id: uuid.UUID, device_id: uuid.UUID | None = Non
     now = datetime.now(timezone.utc)
     payload: dict[str, Any] = {
         "sub": str(user_id),
-        "iat": now,
+        # Sub-second, so a sign-out cut-off (ADR 0038) does not spare a token
+        # issued earlier in the same second, nor refuse one issued just after.
+        "iat": now.timestamp(),
         "exp": now + timedelta(seconds=ttl_seconds),
         "type": "access",
     }

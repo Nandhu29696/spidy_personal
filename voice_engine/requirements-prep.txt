@@ -1,0 +1,2 @@
+# Transcripts for training data and the consent check (MIT). Downloads a Whisper model on first use.
+faster-whisper>=1.2.1

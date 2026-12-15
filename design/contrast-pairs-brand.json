@@ -1,0 +1,31 @@
+{
+  "_about": "Allowed and forbidden colour pairs for the SPIDY Night palette (token set `brand` in tokens.json). Checked by design/scripts/check_contrast.py. Text needs 4.5:1, non-text 3:1. Names are paths under brand.color.",
+  "pairs": [
+    { "fg": "text", "bg": ["bg", "surface", "surface2", "raised"], "kind": "text", "use": "Body text" },
+    { "fg": "muted", "bg": ["bg", "surface", "surface2", "raised"], "kind": "text", "use": "Secondary text, placeholders" },
+    { "fg": "mint", "bg": ["bg", "surface", "surface2", "raised", "tint.mint"], "kind": "text", "use": "Links, quiet buttons, permission tags, SPIDY name" },
+    { "fg": "gold", "bg": ["bg", "surface", "surface2", "hero"], "kind": "text", "use": "Eyebrows, 'Today', key numbers" },
+    { "fg": "violet", "bg": ["surface", "surface2", "tint.violet"], "kind": "text", "use": "AI trace labels" },
+    { "fg": "onMint", "bg": ["mint"], "kind": "text", "use": "Primary button label" },
+    { "fg": "text", "bg": ["hero", "hero2", "tint.mint", "tint.violet", "status.okTint", "status.dueTint", "status.urgentTint", "status.expiredTint"], "kind": "text", "use": "Text on the hero and on tinted panels" },
+    { "fg": "heroMuted", "bg": ["hero", "hero2"], "kind": "text", "use": "Secondary text on the brief card" },
+    { "fg": "status.ok", "bg": ["surface", "surface2", "status.okTint"], "kind": "text", "use": "'valid for 2 years'" },
+    { "fg": "status.due", "bg": ["surface", "surface2", "status.dueTint"], "kind": "text", "use": "'expires in 12 days'" },
+    { "fg": "status.urgent", "bg": ["surface", "surface2", "status.urgentTint"], "kind": "text", "use": "Urgent, blocked, over budget" },
+    { "fg": "status.expired", "bg": ["surface", "surface2", "status.expiredTint"], "kind": "text", "use": "'expired 3 days ago', refusal tag, errors" },
+    { "fg": "lineStrong", "bg": ["bg", "surface", "surface2"], "kind": "nontext", "use": "Input, checkbox and chip boundaries" },
+    { "fg": "focus", "bg": ["bg", "surface", "surface2", "raised"], "kind": "nontext", "use": "Focus ring" },
+    { "fg": "mint", "bg": ["surface", "surface2"], "kind": "nontext", "use": "Meters, chart bars, selected states" },
+    { "fg": "role.listener", "bg": ["surface", "tint.violet"], "kind": "nontext", "use": "Trace dot" },
+    { "fg": "role.guardian", "bg": ["surface", "tint.violet"], "kind": "nontext", "use": "Trace dot" },
+    { "fg": "role.planner", "bg": ["surface", "tint.violet"], "kind": "nontext", "use": "Trace dot" },
+    { "fg": "role.reader", "bg": ["surface", "tint.violet"], "kind": "nontext", "use": "Trace dot" },
+    { "fg": "role.doer", "bg": ["surface", "tint.violet"], "kind": "nontext", "use": "Trace dot" },
+    { "fg": "role.watcher", "bg": ["surface", "tint.violet"], "kind": "nontext", "use": "Trace dot" },
+    { "fg": "role.gate", "bg": ["surface", "tint.violet"], "kind": "nontext", "use": "Trace dot" }
+  ],
+  "forbidden": [
+    { "fg": "lineStrong", "bg": "raised", "why": "Too faint for a boundary on raised controls; use text-coloured outlines there" },
+    { "fg": "line", "bg": "surface", "why": "line is decorative only; never the only cue" }
+  ]
+}

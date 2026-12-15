@@ -1,7 +1,9 @@
 """Hosting readiness: DB URL normalization, production secret check, AI rate cap."""
 
+from types import SimpleNamespace
+
 import pytest
-from fastapi import HTTPException
+from starlette.exceptions import HTTPException  # ProblemException derives from it
 
 from app.core.config import Settings, check_production_settings, normalize_database_url
 from app.core import rate_limit
@@ -29,15 +31,20 @@ class _User:
         self.id = uid
 
 
-def test_ai_rate_limit_caps_per_user(monkeypatch):
+def _request():
+    return SimpleNamespace(state=SimpleNamespace())
+
+
+async def test_ai_rate_limit_caps_per_user(monkeypatch):
     rate_limit.reset_rate_limits()
     monkeypatch.setattr(rate_limit, "get_settings", lambda: Settings(ai_requests_per_hour=2, _env_file=None))
-    rate_limit.ai_rate_limit(_User("a"))
-    rate_limit.ai_rate_limit(_User("a"))
+    await rate_limit.ai_rate_limit(_request(), _User("a"))
+    await rate_limit.ai_rate_limit(_request(), _User("a"))
     with pytest.raises(HTTPException) as exc:
-        rate_limit.ai_rate_limit(_User("a"))
+        await rate_limit.ai_rate_limit(_request(), _User("a"))
     assert exc.value.status_code == 429
-    rate_limit.ai_rate_limit(_User("b"))  # other users unaffected
+    assert exc.value.headers["Retry-After"]
+    await rate_limit.ai_rate_limit(_request(), _User("b"))  # other users unaffected
     rate_limit.reset_rate_limits()
 
 

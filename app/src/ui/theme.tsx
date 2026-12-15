@@ -5,34 +5,58 @@ export interface Theme {
   bg: string;
   panel: string;
   panel2: string;
+  raised: string;
   line: string;
+  lineStrong: string;
   text: string;
   muted: string;
   accent: string;
   accent2: string;
   onAccent: string;
+  gold: string;
+  violet: string;
+  focus: string;
+  hero: string;
+  hero2: string;
+  heroMuted: string;
   ok: string;
   due: string;
   urgent: string;
   expired: string;
+  okTint: string;
+  dueTint: string;
+  urgentTint: string;
+  expiredTint: string;
+  accentTint: string;
+  violetTint: string;
   radius: number;
+  radiusInner: number;
+  radiusControl: number;
   dark: boolean;
 }
 
-// Business: the night-shift mission console. Personal: warm daylight, large type.
+// Business: the night-shift mission console (unchanged).
 export const businessTheme: Theme = {
-  product: "business", bg: "#070912", panel: "#0E1224", panel2: "#141A33", line: "#222A4D",
+  product: "business", bg: "#070912", panel: "#0E1224", panel2: "#141A33", raised: "#1A2142", line: "#222A4D", lineStrong: "#5A6596",
   text: "#E8ECFF", muted: "#8A93BD", accent: "#5B8CFF", accent2: "#9B6BFF", onAccent: "#FFFFFF",
-  ok: "#2FD39A", due: "#F5C451", urgent: "#FF8A4C", expired: "#FF4F6D", radius: 14, dark: true,
+  gold: "#F5C451", violet: "#9B6BFF", focus: "#7CC4FF", hero: "#1A2142", hero2: "#141A33", heroMuted: "#C9D2F5",
+  ok: "#2FD39A", due: "#F5C451", urgent: "#FF8A4C", expired: "#FF4F6D",
+  okTint: "#10302A", dueTint: "#33290F", urgentTint: "#3A2414", expiredTint: "#3A1820", accentTint: "#17224A", violetTint: "#1E1F3D",
+  radius: 14, radiusInner: 12, radiusControl: 10, dark: true,
 };
 
+// Personal: SPIDY Night, the approved brand theme (design/tokens.json set "brand",
+// ADR 0004). Every pair used here is in design/contrast-pairs-brand.json.
 export const personalTheme: Theme = {
-  product: "personal", bg: "#F6F3EE", panel: "#FFFFFF", panel2: "#F1ECE4", line: "#E4DCCF",
-  text: "#1D2420", muted: "#66706A", accent: "#0E7A6C", accent2: "#D9822B", onAccent: "#FFFFFF",
-  ok: "#1E9E6A", due: "#C58A00", urgent: "#D9622B", expired: "#C7354B", radius: 18, dark: false,
+  product: "personal", bg: "#08100F", panel: "#0F1A19", panel2: "#152422", raised: "#1B2D2B", line: "#223532", lineStrong: "#5E7C77",
+  text: "#F2F6F4", muted: "#A7B8B3", accent: "#3EE6B8", accent2: "#F2C26B", onAccent: "#03241C",
+  gold: "#F2C26B", violet: "#A99BFF", focus: "#7CC4FF", hero: "#0C4B45", hero2: "#0B3340", heroMuted: "#CFE5DF",
+  ok: "#4ADE9B", due: "#F7C548", urgent: "#FF9A5A", expired: "#FF6B81",
+  okTint: "#12302A", dueTint: "#33290F", urgentTint: "#3A2414", expiredTint: "#3A1820", accentTint: "#0F3A33", violetTint: "#1E1F3D",
+  radius: 24, radiusInner: 16, radiusControl: 14, dark: true,
 };
 
-const ThemeContext = createContext<Theme>(businessTheme);
+const ThemeContext = createContext<Theme>(personalTheme);
 export const ThemeProvider = ({ theme, children }: { theme: Theme; children: React.ReactNode }) => (
   <ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider>
 );
@@ -56,11 +80,29 @@ export function statusColor(t: Theme, status: string): string {
   }
 }
 
-/** Colour per agent role, shared by the graph and the trace. */
+export function statusTint(t: Theme, status: string): string {
+  switch (status) {
+    case "ok":
+      return t.okTint;
+    case "due_soon":
+    case "due":
+    case "soon":
+      return t.dueTint;
+    case "urgent":
+    case "blocked":
+      return t.urgentTint;
+    case "expired":
+      return t.expiredTint;
+    default:
+      return t.panel2;
+  }
+}
+
+/** Colour per agent role, shared by the graph and the trace (brand role aliases). */
 export function agentColor(t: Theme, agent: string): string {
   const map: Record<string, string> = {
-    listener: t.muted, guardian: t.expired, spidy: t.accent, brain: t.accent, planner: t.accent2,
-    reader: "#22B8CF", doer: t.ok, watcher: t.due, gate: t.urgent,
+    listener: t.muted, guardian: t.expired, spidy: t.accent, brain: t.accent, planner: t.gold,
+    reader: t.focus, doer: t.ok, watcher: t.due, gate: t.urgent, memory: t.violet,
   };
   return map[agent] ?? t.muted;
 }

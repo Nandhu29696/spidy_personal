@@ -1,0 +1,1064 @@
+{
+  "app": {
+    "name": "SPIDY Personal",
+    "wordmark": "SPIDY"
+  },
+  "lang": {
+    "other": "العربية",
+    "switch": "Switch to Arabic",
+    "arabicNote": ""
+  },
+  "unit": {
+    "days": {
+      "one": "{n} day",
+      "other": "{n} days"
+    },
+    "months": {
+      "one": "{n} month",
+      "other": "{n} months"
+    },
+    "years": {
+      "one": "{n} year",
+      "other": "{n} years"
+    }
+  },
+  "when": {
+    "expiredAgo": "expired {d} ago",
+    "today": "expires today",
+    "in": "expires in {d}",
+    "validFor": "valid for {d}",
+    "short": {
+      "expiredAgo": "expired {d} ago",
+      "today": "today",
+      "in": "in {d}"
+    }
+  },
+  "doc": {
+    "passport": "Passport",
+    "residence_visa": "Residence visa",
+    "emirates_id": "Emirates ID",
+    "health_insurance": "Health insurance",
+    "driving_licence": "Driving licence",
+    "vehicle_insurance": "Car insurance",
+    "vehicle_registration": "Car registration",
+    "tenancy_contract": "Tenancy contract"
+  },
+  "role": {
+    "self": "You (visa sponsor)",
+    "spouse": "Spouse",
+    "child": "Child",
+    "parent": "Parent",
+    "other": "Family member"
+  },
+  "signin": {
+    "subtitle": "Your family's documents, handled. SPIDY watches every expiry date, plans renewals in the right order and gets them ready. You approve; it never pays or submits for you.",
+    "footnote": "This device gets its own signing key on first sign-in. Demo data is synthetic.",
+    "email": "Email",
+    "password": "Password",
+    "signIn": "Sign in",
+    "create": "Create account",
+    "failed": "Sign-in failed",
+    "passkey": "Use a passkey"
+  },
+  "home": {
+    "morning": "Good morning",
+    "afternoon": "Good afternoon",
+    "evening": "Good evening",
+    "greetName": "{greeting}, {name}",
+    "readAloudOn": "Read aloud: on",
+    "readAloudOff": "Read aloud: off",
+    "signOut": "Sign out",
+    "synthetic": "Synthetic demo family: invented names and dates.",
+    "trust": "SPIDY never pays, submits or sends anything on its own. Rules are SPIDY's planning policy, each with a link to the official source to check.",
+    "upNext": "Coming up this week",
+    "openPlan": "Open plan",
+    "signOutEverywhere": "Sign out everywhere"
+  },
+  "brief": {
+    "eyebrow": "Today's brief",
+    "checking": "Checking your family's documents…",
+    "read": "Read my brief",
+    "loadDemo": "Load the demo family",
+    "why": "Why this order?",
+    "noHousehold": "No household is set up yet, so there is nothing to check.",
+    "allClear": "Everything is on track. Nothing needs your attention today.",
+    "nothingUrgent": "Nothing is urgent today. {n} coming up; SPIDY is watching.",
+    "attention": {
+      "one": "{n} item needs attention.",
+      "other": "{n} items need attention."
+    },
+    "mostUrgent": "Most urgent: {name}'s {doc} {when}.",
+    "more": "{n} more coming up."
+  },
+  "approval": {
+    "section": "Needs your OK",
+    "tag": "Needs your OK · L{level}",
+    "expires": "Expires {time}",
+    "packFor": "Renewal pack · {name}",
+    "reminder": "Reminder: {title} · {date}",
+    "calendar": "Calendar file with {n} event(s)",
+    "draftTo": "Draft to {name} (not sent)",
+    "fingerprint": "Fingerprint (SHA-256)",
+    "bound": "Bound to this exact content",
+    "once": "Runs once",
+    "deviceKey": "Signed with this device's key",
+    "softKey": "(Interim software key on this phone.)",
+    "approve": "Approve with this device",
+    "decline": "Decline",
+    "oneTapTag": "One tap · L2",
+    "oneTapWhy": "Touches other family members",
+    "confirm": "Confirm",
+    "notNow": "Not now",
+    "forMember": "For {name}",
+    "forgetCount": "{n} saved memories",
+    "voiceTakes": {
+      "one": "{name} · 1 kept recording",
+      "other": "{name} · {n} kept recordings"
+    },
+    "exportWhat": "Family, documents, tasks, lists, money, memories and consents, as JSON",
+    "tool": {
+      "task_create": "Add a shared item",
+      "shopping_add": "Add to the shared list",
+      "calendar_add": "Add to the family calendar",
+      "document_delete": "Delete a document record",
+      "memory_forget_all": "Forget everything",
+      "voice_profile_delete": "Delete a personal voice",
+      "data_export": "Export your data",
+      "reminder_delete": "Delete a reminder",
+      "prepare_renewal_pack": "Renewal pack"
+    },
+    "approvePasskey": "Approve with a passkey",
+    "passkeyCheck": "Passkey check on this device",
+    "needsConnection": "Approving needs a connection."
+  },
+  "readiness": {
+    "title": "Family documents",
+    "toRenew": "to renew",
+    "of": "of {n}",
+    "expired": "expired",
+    "due": "due soon",
+    "ok": "valid",
+    "next90": "Next 90 days",
+    "today": "Today",
+    "days": "{n} d",
+    "empty": "Nothing in the next 90 days."
+  },
+  "ask": {
+    "title": "Ask SPIDY",
+    "placeholder": "e.g. Sort out my renewals",
+    "label": "Task for SPIDY",
+    "run": "Run",
+    "working": "Working…",
+    "mic": "Speak a task",
+    "listening": "Listening",
+    "how": "How SPIDY worked it out",
+    "showAgents": "Show agents",
+    "hideAgents": "Hide agents",
+    "suggestions": [
+      "What does my family need to renew?",
+      "Sort out my renewals",
+      "Why does Adam's visa have to wait?",
+      "Pay my car fine"
+    ],
+    "emptyTrace": "Each step SPIDY takes appears here, live.",
+    "failed": "Something went wrong",
+    "rateLimited": "You have reached the limit of AI requests for now. Try again in about {minutes} min.",
+    "quotaReached": "This household has used this month's AI allowance. It renews on {date}.",
+    "declined": "Declined. Nothing was done.",
+    "approvalFailed": "The approval failed",
+    "done": "Done."
+  },
+  "family": {
+    "title": "Family",
+    "empty": "No family members yet. Load the demo family to try SPIDY.",
+    "sponsoredBy": "visa sponsored by {name}",
+    "next": "Next: {action}",
+    "renew": "Renew {doc}",
+    "startBy": "Start by {date}",
+    "moreSteps": {
+      "one": "+ {n} more step in order",
+      "other": "+ {n} more steps in order"
+    },
+    "allGood": "All good. Nothing to renew.",
+    "why": "Why this order?",
+    "prepare": "Prepare {name}'s renewals"
+  },
+  "result": {
+    "section": "Done",
+    "title": "Done · {name}",
+    "reminders": "{n} reminder(s) created",
+    "calendar": "Calendar file ready",
+    "draft": "Draft message ready (you send it)",
+    "ics": "Calendar (.ics)",
+    "whatsapp": "Open in WhatsApp",
+    "copy": "Copy draft",
+    "copied": "Calendar file copied."
+  },
+  "scan": {
+    "title": "Add a document",
+    "body": "Photograph a passport, visa, Emirates ID, insurance card, driving licence, car registration or tenancy contract. SPIDY reads it, you check it, then it's saved. The photo isn't stored.",
+    "takePhoto": "Take photo",
+    "upload": "Upload a document photo",
+    "choose": "Choose photo",
+    "reading": "The Reader is reading the document…",
+    "retake": "Retake needed",
+    "retakeAdvice": "Please take the photo again.",
+    "issues": "Issues: {list}",
+    "check": "Read with confidence {c}. Check every field, then confirm.",
+    "person": "Family member",
+    "newPerson": "New: {name}",
+    "nameOnDoc": "Name on document",
+    "number": "Document number",
+    "issue": "Issue date (YYYY-MM-DD)",
+    "expiry": "Expiry date (YYYY-MM-DD)",
+    "save": "Confirm and save",
+    "discard": "Discard",
+    "saved": "Saved {name}'s {doc}. SPIDY will plan from it.",
+    "cameraNeeded": "Camera permission is needed to scan.",
+    "readerFailed": "The Reader failed",
+    "saveFailed": "Saving failed"
+  },
+  "agent": {
+    "listener": "Listener",
+    "guardian": "Guardian",
+    "spidy": "Brain",
+    "planner": "Planner",
+    "reader": "Reader",
+    "doer": "Doer",
+    "watcher": "Watcher",
+    "gate": "Approval gate",
+    "memory": "Memory"
+  },
+  "grounding": {
+    "all": {
+      "one": "Checked 1 fact in the answer: found in SPIDY's records",
+      "other": "Checked {n} facts in the answer: all found in SPIDY's records"
+    },
+    "missing": {
+      "one": "Checked 1 fact in the answer: not found in SPIDY's records",
+      "other": "Checked {n} facts in the answer: {m} not found in SPIDY's records"
+    }
+  },
+  "nav": {
+    "home": "Home",
+    "chat": "Chat",
+    "docs": "Documents",
+    "plan": "Plan",
+    "money": "Money",
+    "more": "More"
+  },
+  "kind": {
+    "task": "Task",
+    "note": "Note",
+    "chore": "Chore",
+    "bill": "Bill",
+    "subscription": "Subscription",
+    "birthday": "Birthday",
+    "routine": "Routine",
+    "school": "School",
+    "event": "Event",
+    "renewal": "Renewal"
+  },
+  "undo": {
+    "undo": "Undo",
+    "done": "Undone."
+  },
+  "chat": {
+    "title": "Chat with SPIDY",
+    "subtitle": "Ask about documents, plans, lists or money. Steps appear as they happen.",
+    "helloTitle": "What can I take off your plate?",
+    "hello": "Try a task for yourself, something for the family list, a question about this month's spending, or ask me to remember a detail.",
+    "waitingConfirm": "Waiting for your confirm above",
+    "thinking": "SPIDY is working…",
+    "streamed": "Live steps (stream)",
+    "polled": "Live steps (polling)",
+    "noSteps": "Steps of the next request will appear here, one by one.",
+    "placeholder": "e.g. Add milk and eggs to the shopping list",
+    "suggestions": [
+      "What's coming up this week?",
+      "Add milk and eggs to the shopping list",
+      "How much did we spend on groceries this month?",
+      "Remind me to call the bank on Friday",
+      "Remember that Adam's school ends at 14:30"
+    ],
+    "chats": "Your chats",
+    "chatsNote": "Each chat keeps its own thread. SPIDY remembers the last few turns of the chat you are in; a new chat starts fresh.",
+    "newChat": "New chat",
+    "showChats": "Chats",
+    "back": "Back to the chat",
+    "noChats": "No chats yet. What you ask SPIDY is kept here, for you only.",
+    "messages": {
+      "one": "{n} message",
+      "other": "{n} messages"
+    },
+    "lastAt": "last {date}",
+    "open": "Open chat “{title}”",
+    "delete": "Delete chat “{title}”",
+    "deleteConfirm": "Delete this chat and its messages? This cannot be undone. Saved memories and approvals stay.",
+    "deleted": "Chat deleted.",
+    "openFailed": "That chat could not be opened.",
+    "deleteFailed": "That chat could not be deleted.",
+    "needsConnection": "Chat needs a connection.",
+    "listFailed": "Your chats could not be loaded.",
+    "threadNote": "SPIDY remembers the last few turns of this chat.",
+    "team": {
+      "note": "Every request passes through these agents. Their steps appear here as they happen.",
+      "listener": {
+        "name": "Listener",
+        "what": "Reads your request, in Arabic or English."
+      },
+      "guardian": {
+        "name": "Guardian",
+        "what": "Refuses payments, submissions and mass deletes, then checks the facts in the answer."
+      },
+      "memory": {
+        "name": "Memory",
+        "what": "Finds your household's own records, and no one else's."
+      },
+      "brain": {
+        "name": "Brain",
+        "what": "Picks the right tools and writes the answer."
+      },
+      "you": {
+        "name": "You",
+        "what": "Approve anything that matters, on your own device."
+      }
+    },
+    "reviewApproval": "Waiting for your OK · Review",
+    "review": "Review",
+    "waitingBar": {
+      "one": "{n} request is waiting for your OK",
+      "other": "{n} requests are waiting for your OK"
+    },
+    "copy": "Copy",
+    "edit": "Edit",
+    "copied": "Copied.",
+    "readAloud": "Read aloud",
+    "stopReading": "Stop reading",
+    "readInPersonalVoice": "Read in the personal voice (AI voice).",
+    "copyFailed": "This browser would not copy. Select the text instead.",
+    "editLabel": "Edit your message",
+    "cancel": "Cancel",
+    "send": "Send",
+    "editFailed": "That edit could not be sent. Try again."
+  },
+  "vault": {
+    "title": "Documents",
+    "subtitle": "{n} records in the family vault",
+    "records": "Family vault",
+    "search": "Search",
+    "searchHint": "Name or document, e.g. Lina passport",
+    "filter": {
+      "all": "All",
+      "expired": "Expired",
+      "urgent": "Urgent",
+      "due": "Due soon",
+      "ok": "Valid"
+    },
+    "everyone": "Everyone",
+    "none": "No documents match.",
+    "addBody": "Photograph any of the 8 document types: passport, residence visa, Emirates ID, health insurance, driving licence, car insurance, car registration or tenancy contract. You check the fields before saving; the photo isn't stored.",
+    "privacy": "Numbers show only their last 4 characters in lists. Demo data is synthetic. Encryption of stored numbers arrives with the UAE hosting phase.",
+    "close": "Close",
+    "source": {
+      "manual": "Entered by you",
+      "scan": "Read from a photo",
+      "synthetic": "Synthetic demo"
+    },
+    "number": "Document number",
+    "expiry": "Expires",
+    "issued": "issued",
+    "correct": "Correct this record",
+    "expiryField": "Expiry date",
+    "numberField": "New number",
+    "numberHint": "Leave empty to keep",
+    "confirmEdit": "Change {name}'s record? This updates the family plan.",
+    "saveChanges": "Save changes",
+    "delete": "Delete record",
+    "deleteNote": "Deleting needs your approval with this device's key. It removes the record from SPIDY only, never the real document.",
+    "saved": "Record updated.",
+    "failed": "That didn't work. Nothing was changed.",
+    "deleteAsked": "Approve the deletion above to finish.",
+    "readOnly": "Only the household owner can correct or delete a document.",
+    "pages": "Pages",
+    "prev": "Previous",
+    "next": "Next",
+    "pageOf": "Page {n} of {of}",
+    "range": "{from}–{to} of {of}",
+    "file": {
+      "title": "Sample file",
+      "kind": "SVG image · synthetic sample, not an official document",
+      "preview": "Preview",
+      "download": "Download",
+      "note": "Made from this record for the demo family. Real families' files come after SPIDY is hosted in the UAE.",
+      "downloaded": "Downloaded {name}."
+    }
+  },
+  "plan": {
+    "title": "Plan",
+    "subtitle": "Tasks, bills, the shared list and the family calendar.",
+    "seg": {
+      "tasks": "Tasks",
+      "bills": "Bills",
+      "shopping": "Shopping",
+      "calendar": "Calendar"
+    },
+    "tasksTitle": "To do",
+    "billsTitle": "Bills and subscriptions",
+    "billsNote": "SPIDY reminds you; you pay in your bank, DEWA or DubaiNow app. SPIDY never pays.",
+    "none": "Nothing here yet.",
+    "markDone": "Mark {title} done",
+    "every": {
+      "none": "Once",
+      "daily": "Daily",
+      "weekly": "Weekly",
+      "monthly": "Monthly",
+      "yearly": "Yearly"
+    },
+    "remove": "Remove {title}",
+    "addBill": "Add a bill or subscription",
+    "addTask": "Add something",
+    "what": "What",
+    "billHint": "e.g. School bus fee",
+    "taskHint": "e.g. Book Adam's dentist",
+    "due": "Due date",
+    "amount": "Amount (AED)",
+    "forMe": "For me",
+    "confirmShared": "This is for {name}, so the family will see it. Add it?",
+    "add": "Add",
+    "levelL1": "Just for you: saved at once, and you can undo it for 24 hours.",
+    "levelL2": "For another family member: needs one tap to confirm.",
+    "added": "Added: {title}",
+    "removed": "Removed: {title}",
+    "failed": "That didn't work. Nothing was changed.",
+    "shoppingTitle": "Shopping",
+    "sharedList": "Shared",
+    "noList": "No list yet. Load the demo family first.",
+    "addItems": "Add items",
+    "itemsHint": "Separate items with commas: rice, lemons",
+    "confirmList": "Add {items} to {list}? Everyone in the family sees this list.",
+    "listNote": "The family list is shared, so additions need one tap to confirm.",
+    "calendarTitle": "Next 30 days",
+    "calendarNote": "Events, bills, birthdays and document expiry dates in one place. Google and Outlook sync is not connected yet.",
+    "noEvents": "Nothing in this period.",
+    "addEvent": "Add an event",
+    "eventHint": "e.g. Swimming gala",
+    "day": "Day",
+    "time": "Time",
+    "confirmEvent": "This event includes family members, so they will see it. Add it?"
+  },
+  "money": {
+    "title": "Money",
+    "subtitle": "Where the family's money went. SPIDY records and adds up; it never pays.",
+    "month": "This month",
+    "prev": "Previous month",
+    "next": "Next month",
+    "spent": "spent",
+    "vsLast": "vs last month ({amount})",
+    "subs": "subscriptions per month ({n})",
+    "byCategory": "By category",
+    "noSpend": "No spending recorded.",
+    "budgets": "Budgets",
+    "noBudgets": "No budgets for this month.",
+    "budget": {
+      "ok": "On track",
+      "near": "Near the limit",
+      "over": "Over"
+    },
+    "limitFor": "Monthly limit for {category}",
+    "setBudget": "Set budget",
+    "add": "Record a spend",
+    "where": "Where",
+    "whereHint": "e.g. Supermarket",
+    "when": "Date",
+    "record": "Record",
+    "noCards": "Never enter card numbers. SPIDY refuses them; a label like 'Visa ending 1234' is fine.",
+    "expenses": "Spending",
+    "synthetic": "synthetic",
+    "remove": "Remove this spend",
+    "added": "Recorded {amount} for {category}",
+    "removed": "Spend removed."
+  },
+  "cat": {
+    "groceries": "Groceries",
+    "dining": "Dining out",
+    "transport": "Transport",
+    "fuel": "Fuel",
+    "utilities": "Utilities",
+    "rent": "Rent",
+    "school": "School",
+    "health": "Health",
+    "shopping": "Shopping",
+    "subscriptions": "Subscriptions",
+    "travel": "Travel",
+    "household": "Household",
+    "other": "Other"
+  },
+  "members": {
+    "title": "Family members",
+    "rel": {
+      "self": "You",
+      "spouse": "Spouse",
+      "child": "Child",
+      "parent": "Parent",
+      "domestic_worker": "Domestic worker",
+      "other": "Other"
+    },
+    "born": "born {date}",
+    "emergency": "Emergency contact",
+    "add": "Add a person",
+    "name": "Full name",
+    "nameHint": "e.g. Sara Haddad",
+    "birth": "Birth date",
+    "phone": "Phone",
+    "sponsorQ": "Whose residence sponsors their visa?",
+    "noSponsor": "None",
+    "emergencyQ": "Emergency contact",
+    "confirm": "Add {name} to the family? Everyone in the household will see them.",
+    "addButton": "Add person",
+    "note": "Removing a person deletes their document records for good, and ends any access their own account has. It is L4: you approve it with your passkey.",
+    "added": "Added {name}.",
+    "remove": "Remove {name}",
+    "removeAsked": "Approve removing {name} above, with your passkey."
+  },
+  "access": {
+    "title": "Who can open this household",
+    "note": "Invite someone who has their own SPIDY account. Inviting is L4: you approve it with your passkey, because they will see family records.",
+    "roleQ": "Their role",
+    "role": {
+      "adult": "Adult",
+      "viewer": "Viewer",
+      "owner": "Owner"
+    },
+    "roleHint": {
+      "adult": "Their own records, plus shared tasks, lists, calendar and spending. Linked to a person, they also see that person's documents.",
+      "viewer": "Only the chores and shopping lists assigned to them."
+    },
+    "whoQ": "Which person are they? (optional)",
+    "nobody": "Not listed",
+    "invite": "Invite",
+    "approveAbove": "Approve the invitation above with your passkey.",
+    "list": "Invitations",
+    "none": "No invitations yet.",
+    "status": {
+      "pending": "Open",
+      "accepted": "Accepted",
+      "revoked": "Cancelled",
+      "expired": "Expired"
+    },
+    "until": "open until {date}",
+    "acceptedOn": "accepted {date}",
+    "copy": "Copy link",
+    "copied": "Link copied. Send it to them yourself: SPIDY does not send it.",
+    "cancel": "Cancel invitation",
+    "cancelled": "Invitation cancelled.",
+    "limits": "A link works once, for 7 days. A household can have up to 3 invited accounts.",
+    "peopleTitle": "Who has access",
+    "peopleNote": "Accounts that can open this household. Changing a role or ending access is approved with your passkey.",
+    "you": "You",
+    "joinedOn": "joined {date}",
+    "make": {
+      "adult": "Make adult",
+      "viewer": "Make viewer"
+    },
+    "end": "End access",
+    "changeAsked": "Approve the change above with your passkey."
+  },
+  "join": {
+    "title": "Join a household",
+    "note": "Paste the invitation link or code someone sent you.",
+    "field": "Invitation link or code",
+    "check": "Check the invitation",
+    "confirm": "Join “{household}” as {role}?",
+    "confirmAs": "Join “{household}” as {role}, linked to {member}?",
+    "role": {
+      "adult": "an adult",
+      "viewer": "a viewer"
+    },
+    "synthetic": "Demo data",
+    "joined": "You joined “{household}”.",
+    "open": "Open “{household}”"
+  },
+  "account": {
+    "closed": "Your account is closed. Everything is erased for good on {date}.",
+    "signedOutEverywhere": "You are signed out on every device."
+  },
+  "privacy": {
+    "consents": "Consents",
+    "consentsNote": "Each switch is recorded with the date and can be changed at any time.",
+    "purpose": {
+      "memory_long_term": {
+        "title": "Long-term memory",
+        "body": "SPIDY keeps details you ask it to remember and uses them in later answers."
+      },
+      "cross_border_model_calls": {
+        "title": "AI processing outside the UAE",
+        "body": "Chat and document reading use Google Gemini, which runs outside the UAE."
+      },
+      "scan_storage": {
+        "title": "Keep document photos",
+        "body": "Store photos in an encrypted vault, not only the fields."
+      },
+      "calendar_sync": {
+        "title": "Calendar sync",
+        "body": "Read and write your Google or Outlook calendar."
+      },
+      "voice": {
+        "title": "Voice in the cloud",
+        "body": "Send voice recordings for transcription."
+      },
+      "learning": {
+        "title": "SPIDY learns",
+        "body": "Spot patterns in your own tasks and documents and suggest reminders. Fixed rules on your records, never used to train AI models."
+      }
+    },
+    "notBuilt": "Not available yet.",
+    "memoryTitle": "What SPIDY remembers",
+    "on": "On",
+    "off": "Off",
+    "memoryOn": "SPIDY uses these in its answers, the ones that match your message first. Delete any one, or forget everything.",
+    "lastUsed": "Last used {date}",
+    "notUsed": "Not used yet",
+    "memoryUsed": {
+      "one": "Used 1 saved memory ({m} matching this message)",
+      "other": "Used {n} saved memories ({m} matching this message)"
+    },
+    "memoryOff": "Memory is off. SPIDY keeps nothing between chats except the last 10 messages.",
+    "noMemories": "Nothing saved.",
+    "kind": {
+      "preference": "Preference",
+      "fact": "Fact",
+      "routine": "Routine",
+      "episodic_summary": "Summary"
+    },
+    "source": {
+      "user_stated": "you told SPIDY",
+      "confirmed_suggestion": "you confirmed"
+    },
+    "forget": "Forget this",
+    "rememberLabel": "Remember something",
+    "rememberHint": "e.g. Lina prefers morning appointments",
+    "remember": "Remember",
+    "forgetAll": "Forget everything",
+    "yourData": "Your data",
+    "exportNote": "Download everything SPIDY holds about you and your family. It needs your approval and a passkey check first; the link works for 15 minutes.",
+    "export": "Request export",
+    "download": "Download export",
+    "deleteTitle": "Delete your account",
+    "deleteNote": "Your account closes at once and you are signed out on every device. Everything is erased for good 30 days later, and households you own are deleted with it. It is L4: you approve it with your passkey. Export your data first if you want a copy.",
+    "exportFirst": "Export first",
+    "deleteButton": "Delete my account",
+    "saved": "SPIDY will remember that.",
+    "forgotOne": "Forgotten.",
+    "approveAbove": "Approve it above to continue.",
+    "downloaded": "Export downloaded.",
+    "exportGone": "That export has expired. Request a new one."
+  },
+  "more": {
+    "title": "More",
+    "subtitle": "Family, memory and privacy, settings.",
+    "settings": "Settings",
+    "notYet": "Not available yet",
+    "blocked": {
+      "voice": "Voice transcription in the cloud (needs Azure speech in the UAE). The browser's own speech input works today.",
+      "calendarSync": "Google and Outlook calendar sync (needs app registration and Google verification).",
+      "push": "Push notifications (needs a push service set up).",
+      "scans": "Keeping document photos (needs the UAE storage vault).",
+      "beta": "Real family data and a closed beta: after UAE hosting and encryption are in place. Everything here is synthetic."
+    }
+  },
+  "notif": {
+    "title": "Notifications",
+    "subtitle": "Reminders SPIDY found, and anything waiting for your OK.",
+    "bell": "Notifications",
+    "bellUnread": "Notifications, {n} unread",
+    "activity": "Activity",
+    "unread": "Unread",
+    "filter": {
+      "all": "All",
+      "documents": "Documents",
+      "family": "Family",
+      "finance": "Finance",
+      "system": "System"
+    },
+    "markAll": "Mark all as read",
+    "markedAll": "All notifications marked as read.",
+    "caughtUp": "You're all caught up.",
+    "nothingHere": "Nothing here yet.",
+    "older": "Show older",
+    "log": "How SPIDY worked it out",
+    "close": "Close",
+    "expired": "Expired. Ask SPIDY again to prepare a new one.",
+    "stage": {
+      "expired": "Document expired",
+      "urgent": "Renewal is urgent",
+      "due": "Renewal coming up"
+    },
+    "body": "{name}'s {doc} {when}.",
+    "polling": "Checked every 30 seconds while the app is open. Push notifications are not set up yet.",
+    "live": "Live: new notifications appear here as they arrive, while the app is open. Push notifications are not set up yet.",
+    "ago": {
+      "now": "Just now",
+      "minutes": {
+        "one": "{n} minute ago",
+        "other": "{n} minutes ago"
+      },
+      "hours": {
+        "one": "{n} hour ago",
+        "other": "{n} hours ago"
+      },
+      "days": {
+        "one": "{n} day ago",
+        "other": "{n} days ago"
+      }
+    },
+    "invite": {
+      "title": "Invitation accepted",
+      "body": "The account you invited joined as {role}.",
+      "bodyAs": "{name} joined the household as {role}."
+    }
+  },
+  "usage": {
+    "title": "AI use this month",
+    "actions": "{used} of {limit} AI actions",
+    "actionsNoLimit": "{used} AI actions",
+    "split": "Chats: {turns} · Document reads: {reads}",
+    "cost": "Model cost so far: US$ {cost} of US$ {budget}",
+    "costNoLimit": "Model cost so far: US$ {cost}",
+    "renews": "Renews on {date}",
+    "reached": "This month's allowance is used up. Chat and document reading pause until it renews; everything else keeps working.",
+    "note": "One AI action is one chat request or one document read. Costs are estimates at the models' list prices."
+  },
+  "notifPrefs": {
+    "title": "Notifications",
+    "inApp": "In the app",
+    "inAppSub": "Always on: approvals and reminders arrive here.",
+    "push": "Phone alerts",
+    "later": "They start once push notifications are set up. Your choice is kept until then.",
+    "quiet": "Quiet hours",
+    "quietSub": "UAE time. Phone alerts wait until quiet hours end. An approval that would expire first still arrives.",
+    "from": "From (24-hour)",
+    "to": "Until",
+    "timeHint": "Use 24-hour time, like 22:00, with two different times.",
+    "saveQuiet": "Save quiet hours",
+    "saved": "Quiet hours saved.",
+    "quietNow": "Quiet hours now, until {to}.",
+    "digest": "Daily summary",
+    "digestSub": "One summary a day instead of single alerts. Approvals still come one by one."
+  },
+  "passkey": {
+    "title": "Passkeys",
+    "note": "Sign in without a password, and approve the biggest actions (such as exporting your data) with your fingerprint, face or screen lock.",
+    "none": "No passkeys yet.",
+    "defaultName": "This browser",
+    "nameLabel": "Name for this passkey",
+    "add": "Add a passkey",
+    "added": "Passkey added.",
+    "removed": "Passkey removed.",
+    "remove": "Remove passkey {name}",
+    "exists": "This passkey is already registered.",
+    "addedOn": "Added {date}",
+    "usedOn": "Last used {date}",
+    "neverUsed": "Not used yet",
+    "cancelled": "Passkey check cancelled. Nothing was changed.",
+    "addFirst": "This needs a passkey check. Add a passkey in More, then approve again.",
+    "stepUpFailed": "The passkey check did not match. Nothing was run; try again.",
+    "needBrowser": "Passkeys work in the web app for now. The Android app needs the phone build first."
+  },
+  "household": {
+    "ownerOnly": "SPIDY's assistant works in a household you own. Here you can use the lists, tasks and calendar your role allows.",
+    "sharedTitle": "A shared household",
+    "sharedBody": "You are in “{household}” as {role}.",
+    "openPlan": "Open the plan",
+    "switch": "Switch household",
+    "listTitle": "Your households",
+    "listNote": "Each one opens with what your role there allows.",
+    "yours": "yours",
+    "openNow": "Open now",
+    "open": "Open",
+    "roleAs": {
+      "adult": "an adult",
+      "viewer": "a viewer"
+    },
+    "canDo": {
+      "adult": "You see your own records and, if you are linked to a family member, their documents; plus shared tasks, lists, the calendar and spending.",
+      "viewer": "You see the chores assigned to you and the shopping list, and you can tick items off."
+    }
+  },
+  "state": {
+    "loading": "Loading",
+    "offline": "You're offline. You're seeing what was already loaded; changes need a connection.",
+    "backOnline": "Back online"
+  },
+  "sheet": {
+    "title": "Approval needed",
+    "close": "Close",
+    "open": "Review: {title}",
+    "who": "Who this affects: {who}",
+    "whoYou": "you",
+    "whoHousehold": "everyone in your household",
+    "whoInvited": "the account you invite",
+    "timeLeft": "Expires in {time}",
+    "stepUp": "Confirm it's you",
+    "stepUpBody": "Use your passkey: fingerprint, face or device PIN.",
+    "done": "Approved. SPIDY carried it out.",
+    "donePack": "Approved. SPIDY prepared the pack.",
+    "declined": "Declined. Nothing was changed.",
+    "failed": "Not approved. Nothing was changed.",
+    "expired": "Expired. Ask SPIDY again to prepare a new one.",
+    "tryAgain": "Try again"
+  },
+  "trace": {
+    "allowed": "Request is within SPIDY's allowed actions",
+    "refused": "Blocked: {category}",
+    "approval": "Approval needed: {tool}",
+    "chose": "Chose {tools}",
+    "composed": "Composed the answer",
+    "toolOk": "{tool}: ok",
+    "retrieved": {
+      "one": "Found 1 household record matching this message",
+      "other": "Found {n} household records matching this message"
+    },
+    "category": {
+      "payment": "payment",
+      "government_submission": "government_submission",
+      "destructive": "destructive"
+    }
+  },
+  "voice": {
+    "title": "Personal voice",
+    "off": "Personal voice is off on this server. Until real user data is allowed, it is turned on only for tests with synthetic voices.",
+    "syntheticOnly": "Synthetic voices only for now: do not record a real person's voice, your own included, until the data gate is cleared.",
+    "mockProvider": "Voice provider: a test stand-in (mock). It builds no real voice and sends nothing anywhere.",
+    "consented": "Consent given",
+    "noConsent": "No consent",
+    "statement": "Consent statement",
+    "typedName": "Your full name",
+    "typedNameHint": "As on your own family record",
+    "readAloud": "Read this line aloud",
+    "record": "Record",
+    "recordAgain": "Record again",
+    "stop": "Stop",
+    "level": "Recording level",
+    "recorded": "Recorded {s} s",
+    "recordWebOnly": "Recording works in the web app for now. On Android it comes with the phone check.",
+    "give": "Give consent",
+    "given": "Consent recorded.",
+    "consentedOn": "You gave consent on {date}. Withdrawing it switches every voice off at once.",
+    "profiles": "Your voices",
+    "noProfiles": "No voices yet. Make a draft to start.",
+    "newName": "New voice",
+    "newNameHint": "e.g. My voice",
+    "create": "Make a draft",
+    "created": "Draft voice made.",
+    "delete": "Delete",
+    "deleteConfirm": "Delete “{name}”? It keeps no recordings, so nothing else is lost.",
+    "deleteConfirmTakes": {
+      "one": "Delete “{name}” and erase its kept recording? You approve this above, on this device.",
+      "other": "Delete “{name}” and erase its {n} kept recordings? You approve this above, on this device."
+    },
+    "approveAbove": "Approve the deletion above to erase the recordings.",
+    "deleted": "Voice deleted.",
+    "next": "Training and speaking replies come in the next steps, with a voice provider.",
+    "progress": "{s} s of {target} s of accepted speech · {c} of {need} kinds of line",
+    "recordTakes": "Record lines",
+    "closeTakes": "Close",
+    "lineOf": "Line {n} of {total} · {category}",
+    "recordLine": "Record this line",
+    "stopAndSend": "Stop and check",
+    "nextLine": "Next line",
+    "takeAccepted": "Kept: {s} s of clear speech.",
+    "takeRejected": "Not kept ({reasons}). Record it again.",
+    "takes": "Takes",
+    "noTakes": "No takes yet. Read the line above aloud.",
+    "noLine": "Free speech",
+    "kept": "Kept, encrypted",
+    "notKept": "Not kept: {reasons}",
+    "deleteTake": "Delete",
+    "readyNote": "Enough speech to train this voice. Training comes with a voice provider, in the next step.",
+    "withdraw": "Withdraw consent",
+    "withdrawConfirm": "Withdraw your voice consent? Every voice is switched off at once.",
+    "withdrawn": "Consent withdrawn. Every voice is off.",
+    "state": {
+      "draft": "Draft",
+      "collecting": "Collecting",
+      "ready_to_train": "Ready to train",
+      "training": "Training",
+      "pending_verification": "Waiting for the check",
+      "active": "On",
+      "inactive": "Off",
+      "failed": "Failed",
+      "deleting": "Deleting",
+      "deleted": "Deleted"
+    },
+    "err": {
+      "recording_unusable": "That recording could not be used ({reasons}). Record it again.",
+      "consent_name_mismatch": "The name does not match the account holder's name.",
+      "consent_name_unknown": "Add yourself to your household first, so your name can be checked.",
+      "consent_version_stale": "The statement has changed. Read it again.",
+      "voice_profile_limit": "You can keep up to 2 voices.",
+      "unsupported_audio": "That audio could not be read. Record it again.",
+      "recording_too_large": "That recording is too long.",
+      "microphone": "The microphone could not be used. Check the browser's permission.",
+      "recording_duplicate": "That take was already sent.",
+      "voice_profile_locked": "This voice takes no more recordings now.",
+      "script_line_unknown": "That line is not in the script."
+    },
+    "category": {
+      "statement": "Statement",
+      "question": "Question",
+      "numbers": "Numbers",
+      "dates": "Dates",
+      "excited": "Excited",
+      "calm": "Calm",
+      "fast": "Fast",
+      "slow": "Slow",
+      "pauses": "Pauses",
+      "names": "Names"
+    },
+    "reason": {
+      "too_quiet": "too quiet",
+      "too_loud": "too loud",
+      "clipping": "distorted",
+      "noisy": "too noisy",
+      "too_little_speech": "too little speech",
+      "too_short": "too short",
+      "too_long": "too long",
+      "low_sample_rate": "low quality",
+      "multiple_speakers": "more than one voice"
+    }
+  },
+  "demo": {
+    "opening": "Opening the synthetic demo family…",
+    "openingSub": "No sign-in needed. Names, documents and dates are invented.",
+    "failed": "The demo could not start.",
+    "retry": "Try again",
+    "banner": "Judge demo: this family is synthetic and resets after 24 hours. Approvals are real: nothing happens without your tap.",
+    "startOver": "Start over"
+  },
+  "tour": {
+    "open": "Tour",
+    "label": "Guided tour · about 2 minutes",
+    "step": "Step {n} of {of}",
+    "start": "Start",
+    "skip": "Skip tour",
+    "next": "Next",
+    "back": "Back",
+    "finish": "Finish",
+    "voiceOn": "Read the tour aloud",
+    "voiceOff": "Stop reading aloud",
+    "question": "What does Adam need before his visa can be renewed?",
+    "welcome": {
+      "title": "Welcome to SPIDY",
+      "what": "SPIDY is an AI agent for families in Dubai. It keeps track of the family's documents, bills and plans, works out what needs doing and in what order, and gets it ready. It never pays, submits or sends anything without your approval.",
+      "how": "The Haddad family here is invented, so you can try anything. This tour shows each part of the screen and reads it aloud. The speaker button turns the voice off.",
+      "try": "Press Start."
+    },
+    "brief": {
+      "title": "Today's brief",
+      "what": "One sentence on what matters most today, written from the family's documents and plans.",
+      "how": "SPIDY checks every expiry date each day. Today the most urgent item is Adam's passport, which has expired.",
+      "try": "Tap “Read my brief” to hear it."
+    },
+    "caught": {
+      "title": "SPIDY caught this",
+      "what": "This is where SPIDY thinks ahead. Some renewals depend on others: Adam's visa can't be renewed until his passport is, and until his father Omar's visa is. Omar's visa needs his health insurance first.",
+      "how": "SPIDY works out the order with fixed rules from the family's documents, so every step can be checked. Steps that can happen at the same time share a number.",
+      "try": "Read the numbered steps from the top."
+    },
+    "approve": {
+      "title": "You approve, then it acts",
+      "what": "SPIDY can prepare the work: reminders, a calendar file and messages for the family. It proposes, then waits for you.",
+      "how": "The approval card shows exactly what will happen. Approving signs it with this device's own key. It runs once, and it expires if nobody approves it. Nothing is paid or submitted.",
+      "try": "Tap “Prepare Omar's renewals first”, then “Approve with this device”.",
+      "pending": "Here is the approval card. Read what it will do, then tap “Approve with this device”. Only then is the pack made.",
+      "done": "Done. The renewal pack is ready under “Done”: reminders, a calendar file and a draft message for the family. Press Next."
+    },
+    "learn": {
+      "title": "SPIDY learns",
+      "what": "With your permission, SPIDY learns from the family's own records: a bill paid by hand every month, a bill that is often paid late, how long the last visa renewal took.",
+      "how": "It stays off until you turn it on. It uses fixed rules, not an AI model, and the family's records are never used to train AI. Say “Not now” and SPIDY remembers.",
+      "try": "Tap “Turn on”, then “Why?” on a suggestion."
+    },
+    "ask": {
+      "title": "Ask SPIDY",
+      "what": "Ask anything about the family, in English or Arabic, by typing or with the microphone.",
+      "how": "A team of small agents answers. One listens, a guardian refuses unsafe requests such as paying a fine, memory finds the family's records, and the brain answers and checks its facts against those records. “Show agents” shows every step.",
+      "try": "Tap the question below to ask it."
+    },
+    "documents": {
+      "title": "Family documents",
+      "what": "Every family member's documents in one place, each with a plain status: valid, due soon or expired, and the next 90 days on a timeline.",
+      "how": "To add a document, photograph it. SPIDY reads the dates, you check them, and then it's saved. The photo itself isn't kept.",
+      "try": "Scroll down to see Omar, Lina and Adam."
+    },
+    "rest": {
+      "title": "The rest of SPIDY",
+      "what": "The menu opens everything else. Chat for conversations, Documents for the family's records, Plan for tasks, shopping and the calendar, Money for spending and budgets, and More for privacy and settings.",
+      "how": "The العربية button at the top switches the whole app to Arabic, right to left.",
+      "try": "After the tour, open Money: the groceries are close to their budget."
+    },
+    "safe": {
+      "title": "Safe by design",
+      "what": "Everything SPIDY says is labelled as coming from an AI agent. It never pays, submits or sends anything on its own.",
+      "how": "This demo uses invented data only. Real families come after hosting in the UAE. “Start over” at the top gives you a fresh family, and “Tour” plays this again.",
+      "try": "Press Finish and explore."
+    }
+  },
+  "caught": {
+    "title": "SPIDY caught this",
+    "headline": "{n} renewals across {people} people depend on each other",
+    "headlineOne": "{n} renewals depend on each other",
+    "sub": "Done in the wrong order, some would be held up. SPIDY worked out the order from the family's documents, with the same rules every time.",
+    "sponsorFact": "{names}: their residence visas wait for {sponsor}'s, because {sponsor} is the visa sponsor.",
+    "sponsorFactOne": "{names}'s residence visa waits for {sponsor}'s, because {sponsor} is the visa sponsor.",
+    "gateFact": "{name}'s {gate} {when}, so it comes before {name}'s {doc}.",
+    "other": "Also: {name}'s {gate} comes before {name}'s {doc}.",
+    "of": "{name}'s {doc}",
+    "and": " and ",
+    "after": "After {what}",
+    "stageNow": "Start now",
+    "stageAfter": "Then, after step {n}",
+    "prepare": "Prepare {name}'s renewals first",
+    "why": "Why this order?",
+    "approval": "Nothing is submitted or paid. Preparing asks for your approval on this device first."
+  },
+  "learn": {
+    "title": "SPIDY noticed",
+    "inviteTitle": "Let SPIDY learn your household's habits?",
+    "inviteBody": "With your OK, SPIDY looks for patterns in your own tasks and documents, such as a bill you pay by hand every month or how long a renewal took, and suggests a reminder. It uses fixed rules, not an AI model. Your records stay in your household and are never used to train AI models.",
+    "turnOn": "Turn on",
+    "offLater": "You can turn it off any time in More → Privacy.",
+    "none": "Nothing new to suggest. SPIDY keeps an eye on your records for patterns.",
+    "how": "Found in your own records by fixed rules, not by an AI model. SPIDY only suggests: nothing is paid, sent or submitted.",
+    "notNow": "Not now",
+    "why": "Why?",
+    "added": "Added “{title}”",
+    "strict": "You said “not now” to {n} suggestions like this, so SPIDY now waits for stronger evidence before suggesting one.",
+    "confirmShared": "Add “{title}” for {date}? Everyone in your household will see it.",
+    "repeating": {
+      "headline": "You paid “{title}” by hand {n} months running.",
+      "offer": "Make it a monthly reminder, next on {date}{amount}?",
+      "evidence": "Paid on {dates}, about every {days} days.",
+      "accept": "Add monthly reminder"
+    },
+    "late": {
+      "headline": "“{title}” was paid late {late} of the last {of} times, about {days} days after the due date.",
+      "offer": "Remind you on {remind}, before it is due on {due}?",
+      "evidence": "Due {due} · paid {paid}",
+      "accept": "Add early reminder"
+    },
+    "renewal": {
+      "headline": "Your last {doc} renewal took {days} days.",
+      "offer": "{names}: {doc} expires from {expiry}. Start by {start} ({lead} days plus {buffer} to spare)?",
+      "offerLate": "{names}: {doc} expires from {expiry}. With {lead} days plus {buffer} to spare, the right start was {late} days ago. Start today?",
+      "evidence": "“{title}”: started {started}, done {done}.",
+      "accept": "Add renewal task"
+    }
+  },
+  "trust": {
+    "aiAgent": "AI agent",
+    "firstRun": "You're talking to SPIDY, an AI agent. It can make mistakes, and it never pays, sends or submits anything without your approval.",
+    "gotIt": "Got it"
+  }
+}

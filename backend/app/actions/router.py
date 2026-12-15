@@ -1,11 +1,13 @@
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.actions import service
+from app.auth import passkeys
 from app.agent.router import get_tool_registry
 from app.auth.deps import get_current_user
+from app.core.problems import ProblemException
 from app.db.models.device import Device
 from app.db.models.user import User
 from app.db.session import get_db
@@ -29,6 +31,7 @@ async def authorize(
     signed_device: Device = Depends(verify_device_signature),
     db: AsyncSession = Depends(get_db),
     tools: ToolRegistry = Depends(get_tool_registry),
+    step_up: str | None = Header(default=None, alias=passkeys.STEP_UP_HEADER),
 ) -> ActionResultOut:
     _require_matching_device(signed_device, user)
     action, result, trace = await service.authorize_action(
@@ -38,12 +41,27 @@ async def authorize(
         action_id=action_id,
         tools=tools,
         approved_hash=body.payload_hash if body else None,
+        step_up=step_up,
     )
     return ActionResultOut(
         action=PendingActionOut.model_validate(action),
         result_spoken_hint=result.spoken_hint,
         trace=[TraceStepOut.model_validate(s) for s in trace.steps],
     )
+
+
+@router.post("/{action_id}/step-up/options")
+async def step_up_options(
+    action_id: uuid.UUID,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """L4 step-up (ADR 0016): a passkey challenge bound to this action. The
+    assertion goes back in `X-Spidy-StepUp` on the signed authorize call."""
+    action = await service.get_pending(db, user_id=user.id, action_id=action_id)
+    if action.level < passkeys.STEP_UP_LEVEL:
+        raise ProblemException(409, "This action does not need a step-up", code="step_up_not_needed")
+    return await passkeys.step_up_options(db, user, action)
 
 
 @router.post("/{action_id}/cancel", response_model=PendingActionOut)

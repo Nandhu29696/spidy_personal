@@ -54,3 +54,19 @@ def test_everything_ok_gives_no_steps():
 def test_expired_child_passport_is_expired_severity():
     plan = plan_for_person("Adam", [d("passport", -3)], TODAY)
     assert plan.severity == "expired" and order(plan) == ["passport"]
+
+
+def test_a_step_lists_everything_it_waits_for():
+    """Adam's visa waits for his own expired passport and for his sponsor's
+    visa; `blocked_by` keeps one, `after` keeps both (the family chain)."""
+    omar = plan_for_person("Omar", [d("passport", 900), d("residence_visa", 26), d("emirates_id", 26)], TODAY, is_sponsor=True)
+    sponsor_visa = next(x for x in omar.documents if x.doc_type == "residence_visa")
+    adam = plan_for_person(
+        "Adam", [d("passport", -3), d("residence_visa", 30), d("emirates_id", 30)], TODAY, sponsor=SponsorInfo("Omar", sponsor_visa)
+    )
+    visa = next(s for s in adam.steps if s.doc_type == "residence_visa")
+    assert visa.after == ["passport", "sponsor:Omar"]
+    assert visa.blocked_by == "sponsor:Omar"
+    assert "Needs the passport step first." in visa.reason and "Omar's residence visa is renewed first" in visa.reason
+    assert next(s for s in adam.steps if s.doc_type == "emirates_id").after == ["residence_visa"]
+    assert next(s for s in adam.steps if s.doc_type == "passport").after == []

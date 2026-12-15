@@ -3,13 +3,14 @@ import uuid
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auth import passkeys
 from app.compliance.service import Trace, payload_hash
 from app.core.time import is_past, utcnow
 from app.db.models.pending_action import PendingAction
 from app.tools import ToolContext, ToolRegistry, ToolResult
 
 
-async def _get_pending(db: AsyncSession, *, user_id: uuid.UUID, action_id: uuid.UUID) -> PendingAction:
+async def get_pending(db: AsyncSession, *, user_id: uuid.UUID, action_id: uuid.UUID) -> PendingAction:
     action = await db.get(PendingAction, action_id)
     if action is None or action.user_id != user_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Action not found")
@@ -30,6 +31,7 @@ async def authorize_action(
     action_id: uuid.UUID,
     tools: ToolRegistry,
     approved_hash: str | None = None,
+    step_up: str | None = None,
 ) -> tuple[PendingAction, ToolResult, Trace]:
     """KNOWN GAP (see backend/README.md): real Level 3+ authorization needs a
     BiometricPrompt-bound `confirm_pubkey` signature (SPIDY_BUILD_PLAN.md
@@ -38,8 +40,8 @@ async def authorize_action(
     device-bound request (section 10.6), which proves *which device* is
     asking but not that the owner just passed a fresh biometric check.
     """
-    action = await _get_pending(db, user_id=user_id, action_id=action_id)
-    # Payload-bound (Compliance Desk) approvals may come from any of the owner's
+    action = await get_pending(db, user_id=user_id, action_id=action_id)
+    # Payload-bound (renewal pack) approvals may come from any of the owner's
     # own registered devices — e.g. asked at the desk console, approved on the
     # phone; the router has already checked the signing device belongs to this
     # user. Older action kinds keep the stricter same-device rule.
@@ -56,13 +58,21 @@ async def authorize_action(
             await db.commit()
             raise HTTPException(status.HTTP_409_CONFLICT, "Approval does not match the proposed action")
 
-    trace.add("guardian", "approved", f"Owner approved {action.tool_id} on a signed device",
-              {"action_id": str(action.id), "device_id": str(device_id), "payload_hash": action.payload_hash})
+    # L4 adds a passkey check with user verification, bound to this action and
+    # payload (ADR 0016). A failed check burns its challenge and runs nothing.
+    method = None
+    if action.level >= passkeys.STEP_UP_LEVEL:
+        method = await passkeys.verify_step_up(db, user_id=user_id, action=action, header=step_up)
+
+    trace.add("guardian", "approved", f"Owner approved {action.tool_id} on a signed device"
+              + (" with a passkey check" if method else ""),
+              {"action_id": str(action.id), "device_id": str(device_id), "payload_hash": action.payload_hash,
+               **({"step_up": method} if method else {})})
     action.status = "executing"  # claims the action: a concurrent second approval sees it as not pending
     action.authorized_at = utcnow()
     await db.commit()
 
-    context = ToolContext(user_id=user_id, device_id=device_id)
+    context = ToolContext(user_id=user_id, device_id=device_id, approved=True)
     spec = tools.get(action.tool_id)
     try:
         result = await tools.invoke(action.tool_id, action.args, context, db)
@@ -86,7 +96,7 @@ async def authorize_action(
 
 
 async def cancel_action(db: AsyncSession, *, user_id: uuid.UUID, action_id: uuid.UUID) -> PendingAction:
-    action = await _get_pending(db, user_id=user_id, action_id=action_id)
+    action = await get_pending(db, user_id=user_id, action_id=action_id)
     action.status = "cancelled"
     Trace(db, user_id).add("guardian", "declined", f"Owner declined {action.tool_id}", {"action_id": str(action.id)})
     await db.commit()

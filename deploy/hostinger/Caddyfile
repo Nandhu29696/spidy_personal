@@ -1,0 +1,14 @@
+{$SPIDY_DOMAIN} {
+	encode gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+	# Document scans and voice takes come as base64 JSON (DIS-19): allow up to 25 MB.
+	request_body {
+		max_size 25MB
+	}
+	reverse_proxy app:8000
+}

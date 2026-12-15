@@ -36,6 +36,8 @@ class Device(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Signed out on this device (ADR 0038): its access tokens issued before this are refused.
+    signed_out_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     user: Mapped["User"] = relationship(back_populates="devices")
     refresh_tokens: Mapped[list["RefreshToken"]] = relationship(back_populates="device", cascade="all, delete-orphan")

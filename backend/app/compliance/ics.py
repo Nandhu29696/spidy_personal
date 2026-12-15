@@ -12,7 +12,7 @@ def _escape(text: str) -> str:
 def build_calendar(events: list[tuple[date, str, str]]) -> str:
     """events: (day, summary, description) triples."""
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//SPIDY//Compliance Desk//EN", "CALSCALE:GREGORIAN"]
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//SPIDY//Personal//EN", "CALSCALE:GREGORIAN"]
     for day, summary, description in events:
         lines += [
             "BEGIN:VEVENT",

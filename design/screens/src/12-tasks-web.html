@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="frame" content="W/11 Tasks/Default" data-width="1440">
+<title>W/11 Tasks/Default</title><link rel="stylesheet" href="screens.css">
+<style>
+  .main { flex:1; padding:28px 36px 36px; display:flex; flex-direction:column; gap:18px; min-width:0; }
+  .cols { display:grid; grid-template-columns: 1.6fr 1fr; gap:18px; align-items:start; }
+  .seg { display:flex; background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:4px; gap:4px; width:420px; }
+  .seg span { flex:1; text-align:center; min-height:40px; display:grid; place-items:center; border-radius:12px; font-size:14px; font-weight:600; color:var(--muted); }
+  .seg span.on { background:var(--raised); color:var(--text); font-weight:800; }
+  .task { display:grid; grid-template-columns:26px 1fr 160px 130px; gap:16px; align-items:center; padding:16px 4px; border-top:1px solid var(--line); }
+  .task:first-of-type { border-top:0; }
+  .spidy-badge { display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:700; color:var(--mint); background:var(--mintTint); padding:2px 8px; border-radius:999px; }
+  .thead { display:grid; grid-template-columns:26px 1fr 160px 130px; gap:16px; padding:0 4px 10px; }
+</style></head>
+<body><div class="web">
+  <nav class="rail">
+    <div class="orb" style="margin-bottom:18px"></div>
+    <div class="nav"><span class="ms">home</span>Home</div>
+    <div class="nav"><span class="ms">forum</span>Chat</div>
+    <div class="nav"><span class="ms">folder_shared</span>Documents</div>
+    <div class="nav on"><span class="ms fill">task_alt</span>Tasks</div>
+    <div class="nav"><span class="ms">calendar_month</span>Calendar</div>
+    <div class="nav"><span class="ms">account_balance_wallet</span>Finance</div>
+    <div class="nav"><span class="ms">settings</span>Settings</div>
+  </nav>
+  <div class="main">
+    <div class="row" style="gap:14px">
+      <div class="grow"><div class="eyebrow">Tuesday 15 December</div><div class="display" style="font-size:36px;line-height:44px">Tasks</div></div>
+      <div class="synth"><span class="ms">science</span><span>Synthetic demo family: invented names and dates.</span></div>
+      <div class="iconbtn filled"><span class="ms">notifications</span><span class="badge">2</span></div>
+    </div>
+    <div class="row" style="gap:14px">
+      <div class="seg"><span class="on">My tasks</span><span>Household</span><span>Shopping</span></div>
+      <div class="chips"><span class="chip on">Today</span><span class="chip">Upcoming</span><span class="chip">Done</span></div>
+    </div>
+
+    <div class="cols">
+      <section class="card">
+        <div class="command" style="margin-bottom:16px"><span class="ms mint">add_circle</span><span class="ph">Add a task, e.g. buy milk tomorrow</span><span class="tiny muted">Enter to add</span><span class="iconbtn"><span class="ms">mic</span></span></div>
+        <div class="thead label"><span></span><span>Task</span><span>Due</span><span>Assigned</span></div>
+        <div class="task"><span class="check"></span><div><div class="strong">Start Adam's passport renewal</div><span class="spidy-badge" style="margin-top:6px"><span class="ms sm">auto_awesome</span>Added by SPIDY</span></div><span class="status expired small"><span class="dot"></span>Due today</span><span class="row small" style="gap:8px"><span class="avatar sm a1">OH</span>Omar</span></div>
+        <div class="task"><span class="check"></span><div class="strong">Buy school shoes for Adam</div><span class="small muted">Today</span><span class="row small" style="gap:8px"><span class="avatar sm a1">OH</span>Omar</span></div>
+        <div class="task"><span class="check"></span><div><div class="strong">Renew health insurance</div><span class="spidy-badge" style="margin-top:6px"><span class="ms sm">auto_awesome</span>Added by SPIDY</span></div><span class="status due small"><span class="dot"></span>Expires in 12 days</span><span class="row small" style="gap:8px"><span class="avatar sm a1">OH</span>Omar</span></div>
+        <div class="task"><span class="check"></span><div class="strong">Book car service</div><span class="small muted">Fri</span><span class="row small" style="gap:8px"><span class="avatar sm a1">OH</span>Omar</span></div>
+        <div class="task"><span class="check on"><span class="ms">check</span></span><div class="muted" style="text-decoration:line-through">Collect dry cleaning</div><span class="small muted">Done</span><span class="row small muted" style="gap:8px"><span class="avatar sm a2">LH</span>Lina</span></div>
+      </section>
+
+      <div class="stack" style="gap:18px">
+        <section class="hero" style="padding:22px">
+          <div class="row" style="gap:18px">
+            <div class="ring" style="width:96px;height:96px">
+              <svg width="96" height="96" viewBox="0 0 96 96"><circle cx="48" cy="48" r="39" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="10"/><circle cx="48" cy="48" r="39" fill="none" stroke="#3EE6B8" stroke-width="10" stroke-linecap="round" stroke-dasharray="49 196"/></svg>
+              <div class="c"><b class="num" style="font-size:22px">1/5</b></div>
+            </div>
+            <div class="grow"><div class="eyebrow">Today</div><div class="title">1 of 5 done</div><div class="small sub">2 were added by SPIDY from your renewal plan.</div></div>
+          </div>
+        </section>
+        <section class="card stack" style="gap:12px">
+          <div class="between"><span class="row" style="gap:8px"><span class="ms sm gold">shopping_basket</span><span class="heading">Groceries</span></span><span class="small muted">4 items</span></div>
+          <div class="chips"><span class="chip">Milk</span><span class="chip">Eggs</span><span class="chip">Bread</span><span class="chip">Dates</span></div>
+        </section>
+        <section class="card stack" style="gap:10px;background:var(--violetTint);border-color:rgba(169,155,255,.3)">
+          <div class="row" style="gap:10px"><div class="orb sm"></div><span class="tag ai"><span class="ms">auto_awesome</span>Suggestion</span></div>
+          <div class="strong">Add the 6 school holidays to the household calendar?</div>
+          <div class="small muted">Adding more than 5 items at once asks you to confirm first.</div>
+          <span class="btn ghost sm" style="align-self:flex-start">Review 6 items</span>
+        </section>
+      </div>
+    </div>
+  </div>
+</div></body></html>

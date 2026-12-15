@@ -1,17 +1,27 @@
+import { useI18n } from "../i18n";
+import { isPasskeyCancel, passkeysAvailable } from "../lib/passkey";
 import React, { useState } from "react";
-import { Text, TextInput, View } from "react-native";
+import { TextInput, View } from "react-native";
 
-import { Body, Button, Card, styles } from "./basics";
+import { Button, Card, styles } from "./basics";
+import { T, useFont } from "./text";
 import { useTheme } from "./theme";
+import { Orb, Wordmark } from "./visual";
 
-export function SignInCard({ title, subtitle, onSignIn, footnote }: {
+export function SignInCard({ title, subtitle, onSignIn, onPasskey, footnote, notice }: {
   title: string; subtitle: string; footnote?: string;
+  /** Why the user is here, e.g. their account was just closed (ADR 0032). */
+  notice?: string | null;
   onSignIn: (email: string, password: string, create: boolean) => Promise<void>;
+  /** Sign in with a passkey (ADR 0017); shown only where the platform can do it. */
+  onPasskey?: () => Promise<void>;
 }) {
   const t = useTheme();
+  const font = useFont();
+  const { t: tr, rtl, toggle } = useI18n();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState<"in" | "up" | null>(null);
+  const [busy, setBusy] = useState<"in" | "up" | "key" | null>(null);
   const [error, setError] = useState("");
   const go = async (create: boolean) => {
     setBusy(create ? "up" : "in");
@@ -19,25 +29,56 @@ export function SignInCard({ title, subtitle, onSignIn, footnote }: {
     try {
       await onSignIn(email.trim(), password, create);
     } catch (e: any) {
-      setError(e?.message ?? "Sign-in failed");
+      setError(e?.message ?? tr("signin.failed"));
     } finally {
       setBusy(null);
     }
   };
-  const input = { color: t.text, backgroundColor: t.panel2, borderColor: t.line, borderWidth: 1, borderRadius: 10, padding: 12, fontSize: 15 } as const;
+  const passkey = async () => {
+    if (!onPasskey) return;
+    setBusy("key");
+    setError("");
+    try {
+      await onPasskey();
+    } catch (e: any) {
+      setError(isPasskeyCancel(e) ? tr("passkey.cancelled") : e?.message ?? tr("signin.failed"));
+    } finally {
+      setBusy(null);
+    }
+  };
+  const input = {
+    color: t.text, backgroundColor: t.panel2, borderColor: t.lineStrong, borderWidth: 1, borderRadius: t.radiusControl,
+    paddingHorizontal: 14, minHeight: 50, fontSize: 16, textAlign: rtl ? "right" : "left", ...font(500),
+  } as const;
   return (
     <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 20, backgroundColor: t.bg }}>
-      <Card style={{ width: "100%", maxWidth: 420, gap: 14 }}>
-        <Text style={{ color: t.text, fontSize: 26, fontWeight: "900" }}>{title}</Text>
-        <Body muted>{subtitle}</Body>
-        <TextInput style={input} placeholder="Email" placeholderTextColor={t.muted} autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} accessibilityLabel="Email" />
-        <TextInput style={input} placeholder="Password" placeholderTextColor={t.muted} secureTextEntry value={password} onChangeText={setPassword} onSubmitEditing={() => go(false)} accessibilityLabel="Password" />
-        {error ? <Text style={{ color: t.expired }}>{error}</Text> : null}
-        <View style={styles.row}>
-          <Button label="Sign in" onPress={() => go(false)} busy={busy === "in"} disabled={!email || !password} />
-          <Button label="Create account" kind="ghost" onPress={() => go(true)} busy={busy === "up"} disabled={!email || password.length < 8} />
+      <Card style={{ width: "100%", maxWidth: 440, gap: 16, padding: 24 }}>
+        <View style={[styles.row, { gap: 10 }]}>
+          <Orb size={30} />
+          <Wordmark />
+          <View style={{ flex: 1 }} />
+          <Button small kind="ghost" label={tr("lang.other")} onPress={toggle} />
         </View>
-        {footnote ? <Body muted size={12}>{footnote}</Body> : null}
+        <T w={800} size={26} accessibilityRole="header">{title}</T>
+        <T size={15} muted>{subtitle}</T>
+        {notice ? (
+          <View accessibilityRole="alert" style={{ borderRadius: t.radiusControl, borderWidth: 1, borderColor: t.lineStrong, backgroundColor: t.panel2, padding: 12 }}>
+            <T size={14}>{notice}</T>
+          </View>
+        ) : null}
+        <TextInput style={input} placeholder={tr("signin.email")} placeholderTextColor={t.muted} autoCapitalize="none" keyboardType="email-address"
+          value={email} onChangeText={setEmail} accessibilityLabel={tr("signin.email")} />
+        <TextInput style={input} placeholder={tr("signin.password")} placeholderTextColor={t.muted} secureTextEntry value={password}
+          onChangeText={setPassword} onSubmitEditing={() => go(false)} accessibilityLabel={tr("signin.password")} />
+        {error ? <T size={14} color={t.expired} accessibilityLiveRegion="polite">{error}</T> : null}
+        <View style={[styles.row, { flexWrap: "wrap" }]}>
+          <Button label={tr("signin.signIn")} onPress={() => go(false)} busy={busy === "in"} disabled={!email || !password} />
+          <Button label={tr("signin.create")} kind="ghost" onPress={() => go(true)} busy={busy === "up"} disabled={!email || password.length < 8} />
+        </View>
+        {onPasskey && passkeysAvailable() ? (
+          <Button label={tr("signin.passkey")} icon="fingerprint" kind="ghost" onPress={passkey} busy={busy === "key"} />
+        ) : null}
+        {footnote ? <T size={12} muted>{footnote}</T> : null}
       </Card>
     </View>
   );

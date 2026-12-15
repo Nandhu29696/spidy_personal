@@ -1,4 +1,4 @@
-"""Compliance Desk data access, demo seeding, renewal-pack building and
+"""Household document data access, demo seeding, renewal-pack building and
 execution, plus the agent trace recorder."""
 
 import hashlib
@@ -11,10 +11,14 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.compliance.ics import build_calendar
-from app.compliance.planner import SEVERITY_RANK, DocInput, EmployeePlan, SponsorInfo, plan_for_person
+from app.compliance.planner import SEVERITY_RANK, DocInput, MemberPlan, SponsorInfo, plan_for_person
 from app.compliance.rules import DOC_LABELS
-from app.db.models.compliance import AgentEvent, Company, Employee, EmployeeDocument
-from app.db.models.reminder import Reminder
+from app.db.models.compliance import AgentEvent, FamilyGroup, FamilyMember, Document
+from app.household.alarms import create_reminder_task
+from app.db.membership import first_household, owner_membership
+from app.db.tenancy import set_context
+from app.core.outbox import ensure_household_schedules
+from app.household.sensitive import set_document_number
 
 # Dates are UAE dates (UTC+4, no daylight saving) — a fixed offset,
 # so no tz database is needed on Windows hosts.
@@ -66,37 +70,42 @@ class Trace:
 # --------------------------------------------------------------------------- records
 
 
-async def get_company(db: AsyncSession, user_id: uuid.UUID) -> Company | None:
-    return await db.scalar(select(Company).where(Company.owner_user_id == user_id).order_by(Company.created_at))
+async def get_company(db: AsyncSession, user_id: uuid.UUID) -> FamilyGroup | None:
+    """The user's household: the first one they are admitted to (ADR 0022)."""
+    return await first_household(db, user_id)
 
 
 async def list_employees_with_docs(
     db: AsyncSession, company_id: uuid.UUID
-) -> list[tuple[Employee, list[EmployeeDocument]]]:
+) -> list[tuple[FamilyMember, list[Document]]]:
     employees = (
-        await db.scalars(select(Employee).where(Employee.company_id == company_id).order_by(Employee.full_name))
+        await db.scalars(select(FamilyMember).where(FamilyMember.tenant_id == company_id).order_by(FamilyMember.full_name))
     ).all()
     if not employees:
         return []
     docs = (
-        await db.scalars(select(EmployeeDocument).where(EmployeeDocument.employee_id.in_([e.id for e in employees])))
+        await db.scalars(
+            select(Document).where(
+                Document.member_id.in_([e.id for e in employees]), Document.deleted_at.is_(None)
+            )
+        )
     ).all()
-    by_employee: dict[uuid.UUID, list[EmployeeDocument]] = {e.id: [] for e in employees}
+    by_employee: dict[uuid.UUID, list[Document]] = {e.id: [] for e in employees}
     for doc in docs:
-        by_employee[doc.employee_id].append(doc)
+        by_employee[doc.member_id].append(doc)
     return [(e, by_employee[e.id]) for e in employees]
 
 
-def _latest_inputs(docs: list[EmployeeDocument]) -> list[DocInput]:
+def _latest_inputs(docs: list[Document]) -> list[DocInput]:
     # If a type was recorded twice (e.g. a newer scan), the latest expiry wins.
-    latest: dict[str, EmployeeDocument] = {}
+    latest: dict[str, Document] = {}
     for d in docs:
         if d.doc_type not in latest or d.expiry_date > latest[d.doc_type].expiry_date:
             latest[d.doc_type] = d
-    return [DocInput(doc_type=d.doc_type, expiry_date=d.expiry_date, number=d.number) for d in latest.values()]
+    return [DocInput(doc_type=d.doc_type, expiry_date=d.expiry_date) for d in latest.values()]
 
 
-def household_plans(rows: list[tuple[Employee, list[EmployeeDocument]]], today: date) -> list[tuple[Employee, EmployeePlan]]:
+def household_plans(rows: list[tuple[FamilyMember, list[Document]]], today: date) -> list[tuple[FamilyMember, MemberPlan]]:
     """Plans for a family: sponsors first, then each dependant planned
     against their sponsor's residence visa."""
     by_id = {e.id: (e, docs) for e, docs in rows}
@@ -115,26 +124,31 @@ def household_plans(rows: list[tuple[Employee, list[EmployeeDocument]]], today: 
     return result
 
 
-async def company_plans(db: AsyncSession, user_id: uuid.UUID, today: date) -> tuple[Company | None, list[tuple[Employee, EmployeePlan]]]:
+async def company_plans(db: AsyncSession, user_id: uuid.UUID, today: date) -> tuple[FamilyGroup | None, list[tuple[FamilyMember, MemberPlan]]]:
     company = await get_company(db, user_id)
     if company is None:
         return None, []
+    return company, await plans_for(db, company, today)
+
+
+async def plans_for(db: AsyncSession, company: FamilyGroup, today: date) -> list[tuple[FamilyMember, MemberPlan]]:
+    """Every member's plan in one household, most severe first."""
     rows = await list_employees_with_docs(db, company.id)
     plans = household_plans(rows, today)
     plans.sort(key=lambda p: -SEVERITY_RANK[p[1].severity])
-    return company, plans
+    return plans
 
 
 def _normalise(text: str) -> str:
     return " ".join(text.lower().replace(".", " ").split())
 
 
-async def find_employee(db: AsyncSession, user_id: uuid.UUID, name_or_id: str) -> tuple[Employee | None, list[Employee]]:
+async def find_employee(db: AsyncSession, user_id: uuid.UUID, name_or_id: str) -> tuple[FamilyMember | None, list[FamilyMember]]:
     """Returns (match, candidates). match is None when nothing or several match."""
     company = await get_company(db, user_id)
     if company is None or not name_or_id:
         return None, []
-    employees = (await db.scalars(select(Employee).where(Employee.company_id == company.id))).all()
+    employees = (await db.scalars(select(FamilyMember).where(FamilyMember.tenant_id == company.id))).all()
     try:
         wanted_id = uuid.UUID(name_or_id)
         exact = [e for e in employees if e.id == wanted_id]
@@ -148,8 +162,10 @@ async def find_employee(db: AsyncSession, user_id: uuid.UUID, name_or_id: str) -
     exact = [e for e in employees if _normalise(e.full_name) == query]
     if len(exact) == 1:
         return exact[0], exact
+    # Every word the user said must be in the name: "Lina" finds Lina Haddad, but
+    # "Zed Haddad" must not match the whole family through the shared surname.
     tokens = set(query.split())
-    partial = [e for e in employees if tokens & set(_normalise(e.full_name).split())]
+    partial = [e for e in employees if tokens <= set(_normalise(e.full_name).split())]
     if len(partial) == 1:
         return partial[0], partial
     return None, partial
@@ -159,44 +175,50 @@ async def find_employee(db: AsyncSession, user_id: uuid.UUID, name_or_id: str) -
 
 SYNTHETIC_HOUSEHOLD = "The Haddad family (synthetic demo)"
 
-# A sponsor whose health insurance gates his visa, whose car insurance gates the
-# car registration, and whose visa holds back his wife's and son's visas; the
-# son's passport has already expired. All names and numbers are invented.
+# A calm family with one story worth catching (arranged for judges, 13 Dec
+# 2026): most documents are fine, but the son's passport has expired, his
+# visa is due, and his visa waits for both that passport and his father's
+# visa, which in turn needs the father's health insurance renewed first.
+# Lina's visa was issued later and has months left. 6 of 16 documents need
+# action. All names and numbers are invented.
 _SYNTHETIC_FAMILY = (
     ("Omar Haddad", "self", None, {
-        "passport": 900, "health_insurance": 12, "residence_visa": 26, "emirates_id": 26,
-        "vehicle_insurance": 9, "vehicle_registration": 15, "driving_licence": 400, "tenancy_contract": 75,
+        "passport": 1460, "health_insurance": 12, "residence_visa": 26, "emirates_id": 26,
+        "vehicle_insurance": 240, "vehicle_registration": 250, "driving_licence": 900, "tenancy_contract": 200,
     }),
-    ("Lina Haddad", "spouse", "Omar Haddad", {"passport": 700, "health_insurance": 200, "residence_visa": 30, "emirates_id": 30}),
+    ("Lina Haddad", "spouse", "Omar Haddad", {"passport": 1200, "health_insurance": 200, "residence_visa": 300, "emirates_id": 300}),
     ("Adam Haddad", "child", "Omar Haddad", {"passport": -3, "health_insurance": 200, "residence_visa": 30, "emirates_id": 30}),
 )
 _RELATION_LABEL = {"self": "You (visa sponsor)", "spouse": "Spouse", "child": "Son", "parent": "Parent"}
 
 
-async def _seed_household(db: AsyncSession, user_id: uuid.UUID, today: date) -> Company:
-    home = Company(owner_user_id=user_id, name=SYNTHETIC_HOUSEHOLD, emirate="Dubai", synthetic=True)
+async def _seed_household(db: AsyncSession, user_id: uuid.UUID, today: date) -> FamilyGroup:
+    home = FamilyGroup(owner_user_id=user_id, name=SYNTHETIC_HOUSEHOLD, emirate="Dubai", synthetic=True)
     db.add(home)
     await db.flush()
+    await set_context(db, user_id, home.id)  # the new household is now this session's RLS tenant
+    await ensure_household_schedules(db, home.id, user_id)  # daily expiry scan (ADR 0012)
     ids: dict[str, uuid.UUID] = {}
     for i, (name, relation, sponsor, offsets) in enumerate(_SYNTHETIC_FAMILY):
-        member = Employee(
-            company_id=home.id, full_name=name, role=_RELATION_LABEL.get(relation), relationship=relation,
+        member = FamilyMember(
+            tenant_id=home.id, full_name=name, role=_RELATION_LABEL.get(relation), relationship=relation,
             sponsor_id=ids.get(sponsor) if sponsor else None,
         )
         db.add(member)
         await db.flush()
         ids[name] = member.id
         for doc_type, offset in offsets.items():
-            db.add(EmployeeDocument(
-                employee_id=member.id, doc_type=doc_type, number=f"DEMO-{doc_type[:2].upper()}-{2000 + i}",
-                expiry_date=today + timedelta(days=offset), source="synthetic",
-            ))
+            doc = Document(tenant_id=home.id, member_id=member.id, doc_type=doc_type,
+                           expiry_date=today + timedelta(days=offset), source="synthetic")
+            await set_document_number(db, doc, home.id, f"DEMO-{doc_type[:2].upper()}-{2000 + i}")
+            db.add(doc)
+    db.add(owner_membership(home, member_id=ids.get(_SYNTHETIC_FAMILY[0][0])))  # the owner is the "self" member
     await db.commit()
     return home
 
 
-async def seed_demo(db: AsyncSession, user_id: uuid.UUID, today: date) -> tuple[Company, bool]:
-    """Idempotent: returns (company, created). Never touches a real company.
+async def seed_demo(db: AsyncSession, user_id: uuid.UUID, today: date) -> tuple[FamilyGroup, bool]:
+    """Idempotent: returns (household, created). Never touches a real household.
     Seeds the synthetic demo family."""
     existing = await get_company(db, user_id)
     if existing is not None:
@@ -207,7 +229,7 @@ async def seed_demo(db: AsyncSession, user_id: uuid.UUID, today: date) -> tuple[
 # --------------------------------------------------------------------------- renewal pack
 
 
-def build_renewal_pack(employee: Employee, plan: EmployeePlan, company_name: str) -> dict | None:
+def build_renewal_pack(employee: FamilyMember, plan: MemberPlan, company_name: str) -> dict | None:
     """The exact payload the owner approves. Execution performs exactly this
     and nothing else (its hash is bound to the approval)."""
     if not plan.steps:
@@ -240,8 +262,8 @@ def build_renewal_pack(employee: Employee, plan: EmployeePlan, company_name: str
             f"Please keep your passport and a recent photo ready. SPIDY has put the dates in our calendar."
         )
     return {
-        "employee_id": str(employee.id),
-        "employee": employee.full_name,
+        "member_id": str(employee.id),
+        "member": employee.full_name,
         "reminders": reminders,
         "calendar_events": events,
         "draft_message": {"to": employee.full_name, "text": draft, "channel": "share_sheet"} if draft else None,
@@ -253,7 +275,7 @@ def pack_summary(pack: dict) -> str:
     items = f"{n} reminder{'s' if n != 1 else ''}"
     items += ", a calendar file and a draft message to them" if pack.get("draft_message") else " and a calendar file"
     return (
-        f"I've prepared a renewal pack for {pack['employee']}: {items}. "
+        f"I've prepared a renewal pack for {pack['member']}: {items}. "
         "Nothing is sent or paid. Approve it on your phone?"
     )
 
@@ -262,9 +284,8 @@ async def execute_pack(db: AsyncSession, user_id: uuid.UUID, pack: dict) -> dict
     created: list[str] = []
     for item in pack["reminders"]:
         due_at = datetime.fromisoformat(item["due_at"]).astimezone(timezone.utc)
-        reminder = Reminder(user_id=user_id, title=item["title"][:500], due_at=due_at, created_via="agent")
-        db.add(reminder)
-        await db.flush()
+        # ADR 0008: each pack reminder is a task in Plan with this row as its alarm.
+        reminder = await create_reminder_task(db, user_id, item["title"], due_at)
         created.append(str(reminder.id))
     calendar = build_calendar(
         [(date.fromisoformat(e["date"]), e["summary"], e["description"]) for e in pack["calendar_events"]]

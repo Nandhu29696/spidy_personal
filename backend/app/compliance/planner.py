@@ -42,11 +42,14 @@ class PlanStep:
     reason: str
     blocked_by: str | None
     verify_at: list[str]
+    # Everything this step waits for: doc types of the same person, and
+    # "sponsor:<name>" for the sponsor's visa. `blocked_by` keeps the first.
+    after: list[str] = dataclasses.field(default_factory=list)
 
 
 @dataclasses.dataclass
-class EmployeePlan:
-    employee: str
+class MemberPlan:
+    name: str
     severity: str
     documents: list[DocStatus]
     steps: list[PlanStep]
@@ -95,7 +98,7 @@ class SponsorInfo:
 
 def plan_for_person(
     person: str, docs: list[DocInput], today: date, sponsor: SponsorInfo | None = None, is_sponsor: bool = False
-) -> EmployeePlan:
+) -> MemberPlan:
     """Household plan for one person: identity documents plus everyday-life
     renewals, ordered by GATES, and a dependant's visa held behind the
     sponsor's visa. Pure function, same output shape for every family member."""
@@ -111,7 +114,12 @@ def plan_for_person(
     warnings = [f"No {DOC_LABELS[t]} on file." for t in _IDENTITY if t not in known]
     needs = {t for t, s in statuses.items() if s.status != "ok"}
     blocked_by: dict[str, str] = {}
+    after: dict[str, list[str]] = {}
     reasons: dict[str, str] = {}
+
+    def wait(gated: str, gate: str) -> None:
+        if gate not in after.setdefault(gated, []):
+            after[gated].append(gate)
 
     # Gates inside one person; iterate until stable (a gate can pull in another gate).
     changed = True
@@ -134,15 +142,18 @@ def plan_for_person(
                             f"before the {DOC_LABELS[gated]} (planning policy)."
                         )
                     blocked_by.setdefault(gated, gate)
+                    wait(gated, gate)
     if "residence_visa" in needs and "emirates_id" in statuses:
         needs.add("emirates_id")
         blocked_by["emirates_id"] = "residence_visa"
+        wait("emirates_id", "residence_visa")
 
     # Across the family: a dependant's visa follows the sponsor's visa.
     if sponsor is not None and "residence_visa" in needs and sponsor.visa is not None:
         own = statuses["residence_visa"]
         if sponsor.visa.status != "ok" or sponsor.visa.days_left < own.days_left + _DEFAULT_GATE_MARGIN_DAYS:
             blocked_by["residence_visa"] = f"sponsor:{sponsor.name}"
+            wait("residence_visa", f"sponsor:{sponsor.name}")
             reasons["residence_visa"] = (
                 f" {sponsor.name} sponsors this visa, so {sponsor.name}'s residence visa is renewed first."
             )
@@ -159,8 +170,8 @@ def plan_for_person(
         start_by = max(today, expiry - timedelta(days=rule.lead_days))
         reason = f"The {status.label} {_when(status.days_left)}."
         gate = blocked_by.get(doc_type)
-        if gate and not gate.startswith("sponsor:"):
-            reason += f" Needs the {DOC_LABELS[gate]} step first."
+        for own_gate in (g for g in after.get(doc_type, []) if not g.startswith("sponsor:")):
+            reason += f" Needs the {DOC_LABELS[own_gate]} step first."
         reason += reasons.get(doc_type, "")
         steps.append(
             PlanStep(
@@ -171,8 +182,9 @@ def plan_for_person(
                 reason=reason,
                 blocked_by=gate,
                 verify_at=list(rule.verify_at),
+                after=[g for g in after.get(doc_type, []) if g.startswith("sponsor:") or g in needs],
             )
         )
 
     severity = max((s.status for s in statuses.values()), key=SEVERITY_RANK.__getitem__, default="ok")
-    return EmployeePlan(employee=person, severity=severity, documents=list(statuses.values()), steps=steps, warnings=warnings)
+    return MemberPlan(name=person, severity=severity, documents=list(statuses.values()), steps=steps, warnings=warnings)

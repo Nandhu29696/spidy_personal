@@ -7,7 +7,10 @@ WORKDIR /src/app
 COPY app/package.json app/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY app ./
-RUN EXPO_PUBLIC_SPIDY_API_URL=same-origin npx expo export --platform web --output-dir /web
+# ADR 0048: "1" builds the judge demo (no sign-in, straight into the synthetic
+# family). Render passes the service's environment variables as build args.
+ARG EXPO_PUBLIC_SPIDY_DEMO=0
+RUN EXPO_PUBLIC_SPIDY_API_URL=same-origin EXPO_PUBLIC_SPIDY_DEMO=$EXPO_PUBLIC_SPIDY_DEMO npx expo export --platform web --output-dir /web
 
 # ---- backend
 FROM python:3.12-slim

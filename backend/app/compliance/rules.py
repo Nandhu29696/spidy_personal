@@ -61,7 +61,7 @@ RULES: dict[str, DocRule] = {
         lead_days=180,
         urgent_days=60,
         note=(
-            "Passports are renewed through the employee's own embassy, which can take weeks. "
+            "Passports are renewed through the holder's own embassy, which can take weeks. "
             "Visa processes commonly expect several months of passport validity, so SPIDY "
             "starts early. Check the current requirement before relying on this."
         ),

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="frame" content="W/06 Chat/Default" data-width="1440">
+<title>W/06 Chat/Default</title><link rel="stylesheet" href="screens.css">
+<style>
+  .list { width:320px; border-inline-end:1px solid var(--line); padding:28px 18px; display:flex; flex-direction:column; gap:10px; }
+  .conv { padding:14px; border-radius:18px; border:1px solid transparent; }
+  .conv.on { background:var(--surface); border-color:rgba(62,230,184,.45); }
+  .thread { flex:1; padding:28px 36px 24px; display:flex; flex-direction:column; gap:18px; min-width:0; }
+  .side { width:360px; padding:28px 28px 28px 0; display:flex; flex-direction:column; gap:18px; }
+  .spidy-msg .body { max-width:720px; }
+</style></head>
+<body><div class="web">
+  <nav class="rail">
+    <div class="orb" style="margin-bottom:18px"></div>
+    <div class="nav"><span class="ms">home</span>Home</div>
+    <div class="nav on"><span class="ms fill">forum</span>Chat</div>
+    <div class="nav"><span class="ms">folder_shared</span>Documents</div>
+    <div class="nav"><span class="ms">task_alt</span>Tasks</div>
+    <div class="nav"><span class="ms">calendar_month</span>Calendar</div>
+    <div class="nav"><span class="ms">account_balance_wallet</span>Finance</div>
+    <div class="nav"><span class="ms">settings</span>Settings</div>
+  </nav>
+
+  <div class="list">
+    <div class="between"><span class="title">Chat</span><span class="btn primary sm"><span class="ms sm">add</span>New</span></div>
+    <div class="command" style="min-height:46px;padding:4px 12px"><span class="ms muted">search</span><span class="ph small">Search conversations</span></div>
+    <div class="label" style="margin-top:8px">Today</div>
+    <div class="conv on"><div class="between"><span class="strong">Adam's renewals</span><span class="tiny muted">10:37</span></div><div class="small muted" style="margin-top:4px">SPIDY won't do this: payments stay with you…</div><span class="tag l3" style="margin-top:8px">1 approval waiting</span></div>
+    <div class="conv"><div class="between"><span class="strong">What to renew this month</span><span class="tiny muted">08:31</span></div><div class="small muted" style="margin-top:4px">11 documents need attention. Most urgent…</div></div>
+    <div class="label" style="margin-top:8px">Earlier</div>
+    <div class="conv"><div class="between"><span class="strong">Why Lina's visa waits</span><span class="tiny muted">Mon</span></div><div class="small muted" style="margin-top:4px">Omar sponsors this visa, so Omar's residence visa…</div></div>
+    <div class="conv"><div class="between"><span class="strong">School holiday dates</span><span class="tiny muted">Sun</span></div><div class="small muted" style="margin-top:4px">I can add 6 dates. That needs your confirm…</div></div>
+  </div>
+
+  <div class="thread">
+    <div class="row" style="gap:12px"><div class="orb"></div><div class="grow"><div class="title">Adam's renewals</div><div class="small muted">SPIDY · started 10:35</div></div></div>
+    <div class="synth" style="align-self:flex-start"><span class="ms">science</span><span>Synthetic demo family: invented names and dates.</span></div>
+
+    <div class="bubble user">Prepare Adam's passport renewal pack</div>
+    <div class="spidy-msg">
+      <div class="orb sm" style="margin-top:4px"></div>
+      <div class="body">
+        <div class="who">SPIDY</div>
+        I've prepared Adam's renewal pack: 3 reminders and a calendar file, plus a draft message you can send yourself. His visa follows Omar's, so Omar's visa comes first. <b>Nothing has happened yet.</b> Approve it on this device when you're ready.
+        <div class="chips" style="margin-top:12px"><span class="chip src"><span class="ms">folder_shared</span>From your documents</span><span class="chip src"><span class="ms">open_in_new</span>Official: ICP</span></div>
+        <div class="trace">
+          <div class="between" style="margin-bottom:6px"><span class="tiny strong violet"><span class="ms sm">neurology</span> How SPIDY worked it out</span><span class="tiny muted num">2,140 ms · run 6f1c0b7e</span></div>
+          <div>
+            <div class="step"><span class="n" style="background:#A7B8B3"></span><span><b>Listener</b> <span class="muted">understood: prepare Adam's renewals</span></span><span class="muted num">120 ms</span></div>
+            <div class="step"><span class="n" style="background:#FF6B81"></span><span><b>Guardian</b> <span class="muted">allowed: nothing is paid, submitted or sent</span></span><span class="muted num">40 ms</span></div>
+            <div class="step"><span class="n" style="background:#F2C26B"></span><span><b>Planner</b> <span class="muted">ordered 3 steps; Omar's visa first</span></span><span class="muted num">1,610 ms</span></div>
+            <div class="step"><span class="n" style="background:#FF9A5A"></span><span><b>Gate</b> <span class="muted">needs your approval (L3)</span></span><span class="muted num">370 ms</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="bubble user">Pay my car fine</div>
+    <div class="spidy-msg">
+      <div class="orb sm" style="margin-top:4px"></div>
+      <div class="body" style="border-color:rgba(255,107,129,.45)">
+        <span class="tag expired" style="margin-bottom:8px"><span class="ms">block</span>SPIDY won't do this</span>
+        <div>I can't make payments or move money; that stays with you. I can add the fine to the checklist and remind you to pay it on the official portal.</div>
+        <div class="row" style="margin-top:14px;gap:12px"><span class="btn ghost sm"><span class="ms sm">open_in_new</span>Open in DubaiNow</span><span class="tiny muted">You complete this there.</span><span class="grow"></span><span class="btn quiet sm"><span class="ms sm">add_task</span>Add to my checklist</span></div>
+      </div>
+    </div>
+
+    <div class="grow"></div>
+    <div class="command"><span class="iconbtn"><span class="ms">add_photo_alternate</span></span><span class="ph">Message SPIDY</span><span class="tiny muted">Enter to send</span><span class="iconbtn"><span class="ms">mic</span></span><span class="btn primary sm" style="padding:0 12px"><span class="ms">arrow_upward</span></span></div>
+  </div>
+
+  <div class="side">
+    <section class="approval stack" style="gap:12px">
+      <div class="between"><span class="tag l3"><span class="ms">verified_user</span>Approval needed · L3</span><span class="small muted"><span class="ms sm">timer</span> 10:52</span></div>
+      <div class="heading">Renewal pack · Adam Haddad</div>
+      <div class="stack" style="gap:6px">
+        <div class="row small" style="gap:10px"><span class="ms sm mint">notifications_active</span>Reminder: Renew passport · 15 Dec 2026</div>
+        <div class="row small" style="gap:10px"><span class="ms sm mint">notifications_active</span>Reminder: Renew residence visa · after Omar's</div>
+        <div class="row small" style="gap:10px"><span class="ms sm mint">calendar_add_on</span>Calendar file with 3 event(s)</div>
+        <div class="row small" style="gap:10px"><span class="ms sm mint">edit_note</span>Draft message (not sent)</div>
+      </div>
+      <div class="vhash" data-h="9f2c4e1a7b3d58e0c6a1f47b92de3c815a07bb4e6f2d91c38e5a7d04b6f1c29e"></div>
+      <span class="btn primary block"><span class="ms">fingerprint</span>Review and approve</span>
+      <span class="btn ghost block">Decline</span>
+    </section>
+    <section class="card">
+      <div class="card-head"><div class="avatar a3 ring-expired">AH</div><div class="grow"><div class="strong">Adam Haddad</div><div class="tiny muted">Son · visa sponsored by Omar</div></div></div>
+      <div class="item"><span class="grow small">Passport</span><span class="status expired small"><span class="dot"></span>expired 3 days ago</span></div>
+      <div class="item"><span class="grow small">Residence visa</span><span class="status due small"><span class="dot"></span>in 30 days</span></div>
+      <div class="item"><span class="grow small">Emirates ID</span><span class="status due small"><span class="dot"></span>in 30 days</span></div>
+      <div class="item"><span class="grow small">Health insurance</span><span class="status ok small"><span class="dot"></span>valid 6 months</span></div>
+    </section>
+  </div>
+</div>
+<script src="screens.js"></script></body></html>

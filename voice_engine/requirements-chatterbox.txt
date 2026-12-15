@@ -1,0 +1,2 @@
+# Resemble AI Chatterbox, MIT. Pins its own torch versions; keep it in its own venv. Upstream tested on Python 3.11.
+chatterbox-tts==0.1.7

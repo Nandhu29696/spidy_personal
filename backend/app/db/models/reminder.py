@@ -12,8 +12,9 @@ if TYPE_CHECKING:
 
 
 class Reminder(Base):
-    """A user reminder (§14: V1 = "a reminder with a date", no Important Days
-    intelligence yet; §35.2: reminders table).
+    """The alarm of a task (ADR 0008). Originally a stand-alone user reminder
+    (§14: V1 = "a reminder with a date"; §35.2: reminders table). Since Phase 2
+    the item itself is a Task shown in Plan; see app/household/alarms.py.
 
     KNOWN GAP: `title` is stored in plaintext. §10.4 requires AES-256-GCM
     envelope encryption for persistent sensitive data (`title_enc` in the
@@ -31,5 +32,10 @@ class Reminder(Base):
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="active")  # active | done | deleted
     created_via: Mapped[str] = mapped_column(String(32), nullable=False, default="agent")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # ADR 0008: a reminder is the alarm of one task, which is what Plan shows.
+    # Null for reminders made before a household existed.
+    task_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("tasks.id", ondelete="SET NULL", name="fk_reminders_task_id_tasks"), nullable=True, index=True
+    )
 
     user: Mapped["User"] = relationship(back_populates="reminders")

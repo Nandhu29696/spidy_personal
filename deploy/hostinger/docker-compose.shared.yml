@@ -1,0 +1,6 @@
+# For a VPS whose Nginx already serves other sites: SPIDY listens on the server's loopback only, and
+# Nginx passes one site to it. Caddy is not started. judge-demo.sh uses this file by itself.
+services:
+  app:
+    ports:
+      - "127.0.0.1:${SPIDY_LOCAL_PORT:?set SPIDY_LOCAL_PORT in .env}:8000"

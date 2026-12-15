@@ -15,6 +15,10 @@ services:
         value: production
       - key: SPIDY_JWT_SECRET
         generateValue: true
+      # ADR 0010: master secret for DC2 field encryption. Generated once; if it
+      # is lost or changed, every encrypted document number and phone is unreadable.
+      - key: SPIDY_DATA_KEY
+        generateValue: true
       - key: SPIDY_DATABASE_URL
         sync: false # Neon connection string (its own database)
       - key: GEMINI_API_KEY
@@ -23,9 +27,55 @@ services:
         value: gemini-3.5-flash-lite
       - key: GEMINI_FALLBACK_MODEL
         value: gemini-3-flash-preview
+      # ADR 0029: device nonces, rate-limit counters and live-feed signals live
+      # in this process's memory, which is right for one instance. Before a
+      # second instance, add a Redis (Render Key Value) and set
+      # SPIDY_STATE_BACKEND=redis and SPIDY_REDIS_URL.
       - key: SPIDY_NONCE_CACHE_BACKEND
         value: memory
       - key: SPIDY_INTEGRITY_VERIFIER
         value: dev
+      # ADR 0048: this service is the public judge demo (synthetic data only).
+      # The web build opens straight into a 24-hour demo family with no
+      # sign-in; the API makes the demo accounts, a few an hour per address and
+      # at most 200 at once, and the daily purge erases ended ones.
+      - key: SPIDY_DEMO_MODE
+        value: "true"
+      - key: EXPO_PUBLIC_SPIDY_DEMO
+        value: "1"
+      - key: SPIDY_DEMO_HOURS
+        value: "24"
+      # Per client address: judges in one office share one, so 5 would refuse the sixth.
+      - key: SPIDY_DEMO_STARTS_PER_HOUR
+        value: "30"
+      - key: SPIDY_DEMO_MAX_RUNNING
+        value: "200"
+      # AI caps, low because anyone with the link gets a demo: per account an
+      # hour, and per demo household a month (ADR 0030). Also set a spending
+      # limit on the Gemini key itself (a key used only by this demo).
       - key: SPIDY_AI_REQUESTS_PER_HOUR
-        value: "60"
+        value: "20"
+      - key: SPIDY_AI_MONTHLY_ACTIONS
+        value: "25"
+      - key: SPIDY_AI_MONTHLY_BUDGET_USD
+        value: "0.25"
+      # ADR 0012: the background worker (expiry scans, outbox) runs inside this
+      # web service, because a separate Render background worker is not free.
+      # A free web service sleeps when idle; due jobs run when it wakes.
+      - key: SPIDY_WORKER_MODE
+        value: inline
+      # ADR 0016: passkeys. The relying-party id is this service's host name
+      # (for example spidy-personal.onrender.com) and the origin is its https URL.
+      # Until both are set, passkey ceremonies fail closed (origin mismatch).
+      - key: SPIDY_WEBAUTHN_RP_ID
+        sync: false
+      - key: SPIDY_WEBAUTHN_ORIGINS
+        sync: false
+      # ADR 0020: optional connection string for the sign-in role spidy_personal_auth.
+      # Leave unset until the role can log in on Neon (see the ADR's operator steps).
+      - key: SPIDY_AUTH_DATABASE_URL
+        sync: false
+      # ADR 0021: optional connection string for the worker role spidy_personal_worker.
+      # Leave unset until the role can log in on Neon (see the ADR's operator steps).
+      - key: SPIDY_WORKER_DATABASE_URL
+        sync: false
