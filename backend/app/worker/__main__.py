@@ -6,7 +6,8 @@ import logging
 import signal
 
 from app.core.bus import get_bus
-from app.core.config import check_data_key, get_settings
+from app.core.config import check_data_key, check_deployment, get_settings
+from app.core.safe_errors import install_safe_logging
 from app.db.session import get_worker_session_factory
 from app.worker.runner import run_forever
 
@@ -14,6 +15,7 @@ from app.worker.runner import run_forever
 async def main() -> None:
     settings = get_settings()
     check_data_key(settings)
+    check_deployment(settings)
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):
@@ -31,6 +33,8 @@ async def main() -> None:
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    if get_settings().environment == "production":
+        install_safe_logging()
     try:
         asyncio.run(main())
     except KeyboardInterrupt:

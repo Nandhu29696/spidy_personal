@@ -13,6 +13,23 @@ fixing before any encryption is extended.
 
 Priorities: **P0** before any real family data; **P1** before a closed beta; **P2** planned improvement.
 
+## Fix status (15 December 2026)
+
+The findings below describe `main` at `1912319` and are kept as found. Fixed since, on this branch only.
+None of it is on `main` or any server, and no fix changes the database structure.
+
+| # | What changed | Checked by |
+|---|---|---|
+| F1 | A key is written only if none is stored, then read back, so two requests share one. Voice keys too. | `tests/test_key_races.py`; parallel requests on PostgreSQL in `tests/test_isolation_pg.py` |
+| F2 | Cached keys are dropped when a transaction or savepoint ends. | `tests/test_key_races.py` |
+| F3 | Engines hide parameters. The job table stores the error type and code location. Production tracebacks drop every message, including the web server's own. **Rows already in `jobs.last_error` are not cleaned:** that is a data change, for the migration step. | `tests/test_safe_errors.py` |
+| F4 | Chat, photo reading and embeddings check the switch before anything is sent. It covers the person asking: their chat can still mention other family members who have no switch of their own. | `tests/test_ai_consent.py` |
+| F5 | On a `family` server, an action above Level 1 from an unproven device needs a passkey. Real device checks are still not built (F20). | `tests/test_deployment_rules.py` |
+| F8 | `SPIDY_DEPLOYMENT` and its startup rules. A `family` server cannot start today. | same |
+| F10 | The database role is checked at startup: refused for `family`, a warning for the judge demo. | same, and PostgreSQL |
+
+**The verdict does not change:** most family text is still plaintext.
+
 ## 1. Defects to fix first
 
 | # | Finding | Evidence | Priority |

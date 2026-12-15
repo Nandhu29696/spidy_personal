@@ -1,6 +1,7 @@
 # 0053. Encrypt family and personal text with household, user and voice keys
 
-- **Status:** Proposed (15 Dec 2026). Not built. Four decisions are open (see "Decisions needed").
+- **Status:** Accepted (15 Dec 2026). Steps 1 and 2, the startup rules and the passkey rule for unproven
+  devices are built on `security/post-demo-data-protection`. **Encryption of family text (steps 3 to 9) is not built.**
 - **Relates to:** ADR 0010 (encrypted numbers and phones), ADR 0026 (key rotation), ADR 0041 (voice key),
   ADR 0016 (passkey step-up), ADR 0048 (judge demo), ADR 0046 (pgvector).
 - **Evidence:** [data protection audit](../security/data-protection-audit.md). F-numbers below are its findings.
@@ -117,19 +118,27 @@ needs the line added by hand before its next update.
 
 **Consequence:** a `family` server cannot start until a real integrity verifier exists. That is intended.
 
+**Built, with two differences from the table:**
+
+- A judge demo whose database role can bypass row-level security logs a warning and starts. It holds synthetic
+  data only, and some hosts give no other role. A `family` server refuses, also when it cannot check.
+- `judge-demo.sh` adds the missing line to an existing `.env` itself, so the VPS needs no hand edit. Any other
+  demo server does, including the Render service if its settings are not synced from `render.yaml`.
+- Both kinds of server refuse personal voice, so the hosted voice setup of ADR 0051 waits for its safety checks.
+
 ### 11. Approvals and device trust
 
-- Level 3 will need a fresh user check: a passkey on the web, and a biometric-bound `confirm_pubkey` signature on mobile. A device signature alone will no longer count.
-- A device whose integrity is unproven is limited to Level 1, as the blueprint says. A browser has no Play Integrity, so on the web a passkey check is what allows Levels 2 and 3.
+- **Not built.** Level 3 will need a fresh user check: a passkey on the web, and a biometric-bound `confirm_pubkey` signature on mobile. A device signature alone will no longer count.
+- **Built** (`needs_passkey` in `app/security/integrity.py`), for `family` servers. A device whose integrity is unproven is limited to Level 1, as the blueprint says. A browser has no Play Integrity, so on the web a passkey check is what allows Levels 2 and 3.
 - The signature covers the action id, payload hash and a single-use challenge.
 
 ## Order of work
 
-1. F1, F2, F3: key creation, the rollback cache and error logging. No schema change.
-2. F4: enforce the consent switch. No schema change.
+1. **Done.** F1, F2, F3: key creation, the rollback cache and error logging. No schema change.
+2. **Done.** F4: enforce the consent switch. No schema change. F5 and the startup rules of step 10 came with it.
 3. The field list, version 2 format, `user_keys`, and rotation for all three keys.
 4. Chat and trace. 5. Reminders and approvals. 6. Memories and embeddings. 7. Family, documents and tasks. 8. Money, notifications and insights. 9. Voice names.
-10. Startup rules with the deployment files; Level 3 checks; retention jobs.
+10. Level 3 checks; retention jobs. (The startup rules are done.)
 11. The contract migration, after `verify` passes.
 
 Each of steps 4 to 9 is its own commit, with its migration, backfill, response checks and tests.
@@ -156,14 +165,19 @@ Each of steps 4 to 9 is its own commit, with its migration, backfill, response c
 | Redis for `family` servers | a Redis instance |
 | Encrypted recordings on the voice server (F18) | a change to `voice_engine`, and who holds its key |
 
-## Decisions needed
+## Decisions taken
 
-| # | Question | Recommendation |
+All four recommendations were accepted on 15 December 2026.
+
+| # | Question | Decision |
 |---|---|---|
 | D1 | Encrypt document issue and expiry dates? The blueprint keeps them plain. | **Yes.** They reveal visa status, and planning already loads the whole family. |
 | D2 | Encrypt money amounts but keep category and month readable? | **Yes.** Totals are added up in the app; filters keep working. |
 | D3 | Keep semantic search for real families? Encrypted vectors cannot use pgvector. | **Keep it, ranked in code** from encrypted vectors. Drop the pgvector column for real data. |
 | D4 | What happens when a person switches off AI processing outside the UAE? | **Stop chat and photo reading** with a clear message. The rest of the app keeps working. |
+
+D4 left one case open: a person who was never asked. On a `family` server AI stays off until they turn it on.
+Local work and the judge demo hold synthetic data only, so AI works there until it is turned off.
 
 ## Limits that remain
 

@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import fanout
 from app.core.config import get_settings
+from app.core.problems import ProblemException
 from app.core.security import (
     create_access_token,
     generate_refresh_token,
@@ -24,7 +25,14 @@ from app.db.models.refresh_token import RefreshToken
 from app.db.models.user import User
 
 
+def _require_open_signup() -> None:
+    """A public judge demo holds synthetic data only: nobody makes a personal account there (ADR 0053)."""
+    if get_settings().deployment == "judge_demo":
+        raise ProblemException(403, "This is a public demo, so it does not take new accounts.", code="signup_closed")
+
+
 async def signup(db: AsyncSession, *, email: str, password: str) -> User:
+    _require_open_signup()
     existing = await db.scalar(select(User).where(User.email == email))
     if existing is not None:
         # §27.2-style discipline: don't leak whether the account exists via a
@@ -62,6 +70,7 @@ async def login_or_signup_with_google(db: AsyncSession, *, userinfo: GoogleUserI
 
     user = await db.scalar(select(User).where(User.email == userinfo.email))
     if user is None:
+        _require_open_signup()
         user = User(email=userinfo.email, password_hash=None)
         db.add(user)
         await db.flush()  # assigns user.id without ending the transaction

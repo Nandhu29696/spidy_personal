@@ -20,6 +20,11 @@ class Settings(BaseSettings):
     # the placeholder JWT secret.
     environment: Literal["dev", "production"] = "dev"
 
+    # What a production server is for (ADR 0053): "family" holds real people's
+    # data; "judge_demo" holds synthetic data only. Each has its own startup
+    # rules (check_deployment). Not used when environment is "dev".
+    deployment: Literal["family", "judge_demo"] = "family"
+
     # Folder with the entry's Expo web export (index.html), served at "/".
     web_dist: str | None = None
 
@@ -164,6 +169,11 @@ class Settings(BaseSettings):
     state_backend: Literal["redis", "memory"] | None = None
 
     @property
+    def is_family_server(self) -> bool:
+        """A hosted server meant for real people's data: the stricter rules of ADR 0053 apply."""
+        return self.environment == "production" and self.deployment == "family"
+
+    @property
     def shared_state_backend(self) -> Literal["redis", "memory"]:
         return self.state_backend or self.nonce_cache_backend
 
@@ -182,8 +192,9 @@ class Settings(BaseSettings):
     access_token_ttl_minutes: int = 15
     refresh_token_ttl_days: int = 30
 
-    # "dev" (accepts any non-empty token, local dev only) or "play_integrity"
-    # (not implemented — see IntegrityVerifier in app/security/integrity.py)
+    # "dev" accepts any token and proves nothing: for local work and the judge
+    # demo. "play_integrity" is not implemented (app/security/integrity.py).
+    # A family server starts with neither (check_deployment).
     integrity_verifier: Literal["dev", "play_integrity"] = "dev"
 
     # Request-signature replay window (§10.6)
@@ -273,6 +284,38 @@ def check_production_settings(settings: "Settings") -> None:
         if settings.environment == "production" and not (url.startswith("https://") or local):
             raise RuntimeError("SPIDY_VOICE_ENGINE_URL must use https:// in production "
                                "(or http:// to a service on the same host, e.g. http://voice:8020)")
+
+
+def check_deployment(settings: "Settings") -> None:
+    """ADR 0053: what a production server must and must not run with, by what it
+    is for. Every problem is named at once. The database role is checked when the
+    server starts (app/db/role_check.py)."""
+    if settings.environment != "production":
+        return
+    problems: list[str] = []
+    if settings.deployment == "family":
+        if settings.demo_mode:
+            problems.append("SPIDY_DEMO_MODE must be off (if this is the public judge demo, "
+                            "set SPIDY_DEPLOYMENT=judge_demo)")
+        if settings.integrity_verifier == "dev":
+            problems.append("SPIDY_INTEGRITY_VERIFIER=dev accepts any device, so it is not allowed")
+        else:
+            problems.append("SPIDY_INTEGRITY_VERIFIER=play_integrity is not built yet, "
+                            "so this server cannot check devices")
+        if settings.shared_state_backend == "memory":
+            problems.append("SPIDY_STATE_BACKEND must be redis, not memory")
+        if settings.voice_enabled:
+            problems.append("SPIDY_VOICE_ENABLED must be off until the voice safety checks pass")
+    else:
+        if not settings.demo_mode:
+            problems.append("SPIDY_DEMO_MODE must be true on a judge demo")
+        if settings.voice_enabled:
+            problems.append("SPIDY_VOICE_ENABLED must be off on a judge demo")
+    if settings.embeddings_provider == "mock":
+        problems.append("SPIDY_EMBEDDINGS_PROVIDER=mock is for tests only")
+    if problems:
+        raise RuntimeError(f"this server cannot start as SPIDY_DEPLOYMENT={settings.deployment}: "
+                           + "; ".join(problems))
 
 
 def check_data_key(settings: "Settings") -> None:

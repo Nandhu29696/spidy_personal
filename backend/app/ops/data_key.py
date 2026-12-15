@@ -306,7 +306,8 @@ def _session_factory() -> tuple[SessionFactory, Callable]:
     from app.core.config import get_settings
 
     settings = get_settings()
-    engine = create_async_engine(settings.ops_database_url or settings.database_url, poolclass=NullPool)
+    engine = create_async_engine(settings.ops_database_url or settings.database_url, poolclass=NullPool,
+                                 hide_parameters=True)
     return async_sessionmaker(bind=engine, expire_on_commit=False, class_=AsyncSession), engine.dispose
 
 

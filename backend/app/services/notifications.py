@@ -29,6 +29,8 @@ from datetime import datetime
 from sqlalchemy.exc import IntegrityError
 
 from app.core.bus import Delivery, EventBus, Message
+from app.core.config import check_data_key, check_deployment, get_settings
+from app.core.safe_errors import describe, install_safe_logging
 from app.core.time import utcnow
 from app.db.models.jobs import ConsumedEvent
 from app.db.tenancy import set_context
@@ -58,8 +60,8 @@ class NotificationsService:
             try:
                 acted = await self.handle(delivery.message)
             except Exception as exc:  # noqa: BLE001 - go back to it; the next poll tries again
-                logger.warning("event %s (%s) failed, will retry: %s: %s", delivery.message.id,
-                               delivery.message.type, type(exc).__name__, exc)
+                logger.warning("event %s (%s) failed, will retry: %s", delivery.message.id,
+                               delivery.message.type, describe(exc))
                 stats["failed"] += 1
                 await self._rewind(deliveries[i:])
                 break
@@ -109,7 +111,7 @@ async def run_forever(session_factory: SessionFactory, bus: EventBus, *, poll_se
             if not stats["failed"]:
                 continue
         except Exception as exc:  # noqa: BLE001 - Kafka or the database restarting must not stop the loop
-            logger.warning("notifications tick failed: %s: %s", type(exc).__name__, exc)
+            logger.warning("notifications tick failed: %s", describe(exc))
         try:
             await asyncio.wait_for(stop.wait(), timeout=retry_seconds)
         except asyncio.TimeoutError:
@@ -118,11 +120,11 @@ async def run_forever(session_factory: SessionFactory, bus: EventBus, *, poll_se
 
 async def main() -> None:
     from app.core.bus import get_bus
-    from app.core.config import check_data_key, get_settings
     from app.db.session import get_worker_session_factory
 
     settings = get_settings()
     check_data_key(settings)
+    check_deployment(settings)
     bus = get_bus()
     if bus is None:
         raise SystemExit("SPIDY_EVENT_BUS is 'outbox': the worker runs the subscribers itself, "
@@ -142,6 +144,8 @@ async def main() -> None:
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    if get_settings().environment == "production":
+        install_safe_logging()
     try:
         asyncio.run(main())
     except KeyboardInterrupt:

@@ -78,6 +78,7 @@ locals {
       SPIDY_NONCE_CACHE_BACKEND = { value = "memory" } # ADR 0029: one instance
       SPIDY_INTEGRITY_VERIFIER  = { value = "dev" }
       # ADR 0048: the public judge demo (synthetic data only, no sign-in), with low AI caps.
+      SPIDY_DEPLOYMENT            = { value = "judge_demo" } # ADR 0053
       SPIDY_DEMO_MODE             = { value = "true" }
       EXPO_PUBLIC_SPIDY_DEMO      = { value = "1" }
       SPIDY_DEMO_HOURS            = { value = "24" }

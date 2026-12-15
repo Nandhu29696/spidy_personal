@@ -12,14 +12,19 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api.v1 import api_router
 from app.core import problems, shared_state
-from app.core.config import check_data_key, check_production_settings, get_settings
+from app.core.config import check_data_key, check_deployment, check_production_settings, get_settings
 from app.core.idempotency import IdempotencyMiddleware
 from app.core.rate_limit import RateLimitHeaders
+from app.core.safe_errors import install_safe_logging
+from app.db.role_check import check_database_roles
 from app.db.session import get_db
 from app.mcp.server import router as mcp_router
 
+if get_settings().environment == "production":
+    install_safe_logging()  # tracebacks keep the code locations, never the message (audit F3)
 check_production_settings(get_settings())
 check_data_key(get_settings())
+check_deployment(get_settings())
 if get_settings().environment == "production" and get_settings().shared_state_backend == "memory":
     # Correct for one process only (ADR 0029): a second API process would not
     # share nonces, rate limits or live-feed signals.
@@ -32,6 +37,7 @@ if get_settings().environment == "production" and get_settings().shared_state_ba
 async def lifespan(_app: FastAPI):
     """SPIDY_WORKER_MODE=inline runs the background worker in this process (ADR 0012)."""
     settings = get_settings()
+    await check_database_roles(settings)
     if settings.worker_mode != "inline":
         yield
         return

@@ -39,6 +39,9 @@ services:
       # The web build opens straight into a 24-hour demo family with no
       # sign-in; the API makes the demo accounts, a few an hour per address and
       # at most 200 at once, and the daily purge erases ended ones.
+      # ADR 0053: what this server is for. Without it, production means "family" and demo mode is refused.
+      - key: SPIDY_DEPLOYMENT
+        value: judge_demo
       - key: SPIDY_DEMO_MODE
         value: "true"
       - key: EXPO_PUBLIC_SPIDY_DEMO

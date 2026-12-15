@@ -12,6 +12,7 @@ from app.db.models.device import Device
 from app.db.models.user import User
 from app.db.session import get_db
 from app.schemas.agent import ActionResultOut, AuthorizeRequest, PendingActionOut, TraceStepOut
+from app.security.integrity import needs_passkey
 from app.security.signing import verify_device_signature
 from app.tools import ToolRegistry
 
@@ -59,7 +60,8 @@ async def step_up_options(
     """L4 step-up (ADR 0016): a passkey challenge bound to this action. The
     assertion goes back in `X-Spidy-StepUp` on the signed authorize call."""
     action = await service.get_pending(db, user_id=user.id, action_id=action_id)
-    if action.level < passkeys.STEP_UP_LEVEL:
+    # The signing device is not known here, so on a family server any action above L1 may ask (ADR 0053).
+    if action.level < passkeys.STEP_UP_LEVEL and not needs_passkey(action.level, None):
         raise ProblemException(409, "This action does not need a step-up", code="step_up_not_needed")
     return await passkeys.step_up_options(db, user, action)
 

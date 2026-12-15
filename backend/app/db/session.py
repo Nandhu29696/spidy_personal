@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from app.core.config import get_settings
 
 _settings = get_settings()
+# hide_parameters: the text of a database error never repeats the values being saved (audit F3).
 
 
 def enforce_sqlite_foreign_keys(engine: AsyncEngine) -> AsyncEngine:
@@ -23,17 +24,20 @@ def enforce_sqlite_foreign_keys(engine: AsyncEngine) -> AsyncEngine:
     return engine
 
 
-engine = enforce_sqlite_foreign_keys(create_async_engine(_settings.database_url, pool_pre_ping=True))
+engine = enforce_sqlite_foreign_keys(create_async_engine(_settings.database_url, pool_pre_ping=True,
+                                                         hide_parameters=True))
 SessionLocal = async_sessionmaker(bind=engine, expire_on_commit=False, class_=AsyncSession)
 
 # The sign-in role's own small pool (§12.7; ADR 0020), only when configured.
-_auth_engine = (create_async_engine(_settings.auth_database_url, pool_pre_ping=True, pool_size=2, max_overflow=3)
+_auth_engine = (create_async_engine(_settings.auth_database_url, pool_pre_ping=True, pool_size=2, max_overflow=3,
+                                    hide_parameters=True)
                 if _settings.auth_database_url else None)
 AuthSessionLocal = (async_sessionmaker(bind=_auth_engine, expire_on_commit=False, class_=AsyncSession)
                     if _auth_engine is not None else None)
 
 # The worker role's own small pool (ADR 0021), only when configured.
-_worker_engine = (create_async_engine(_settings.worker_database_url, pool_pre_ping=True, pool_size=2, max_overflow=2)
+_worker_engine = (create_async_engine(_settings.worker_database_url, pool_pre_ping=True, pool_size=2, max_overflow=2,
+                                      hide_parameters=True)
                   if _settings.worker_database_url else None)
 WorkerSessionLocal = (async_sessionmaker(bind=_worker_engine, expire_on_commit=False, class_=AsyncSession)
                       if _worker_engine is not None else None)
