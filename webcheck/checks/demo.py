@@ -113,6 +113,11 @@ async def run(ctx: Context) -> None:
     ctx.check("a reload keeps the same demo", len(ctx.db(DEMO_USERS)) == 1)
 
     await p.click_text("^Start over$")
+    # The old family stays on screen until the new one is ready, so wait for the new account first.
+    for _ in range(60):
+        if len(ctx.db(DEMO_USERS)) == 2:
+            break
+        await asyncio.sleep(0.5)
     await p.wait_for("document.body.innerText.includes('Adam Haddad')", 60)
     await asyncio.sleep(2.0)
     users = ctx.db(DEMO_USERS)

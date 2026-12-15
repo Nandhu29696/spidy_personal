@@ -15,6 +15,9 @@ for _name in ("SPIDY_OPS_DATABASE_URL", "SPIDY_AUTH_DATABASE_URL", "SPIDY_WORKER
     os.environ[_name] = ""
 # The judge demo stays off unless a test turns it on, whatever backend/.env says locally (ADR 0048).
 os.environ["SPIDY_DEMO_MODE"] = "false"
+# And the ordinary limits, not the lower judge-demo ones a local .env may carry.
+os.environ.update({"SPIDY_AI_REQUESTS_PER_HOUR": "60", "SPIDY_AI_MONTHLY_ACTIONS": "600",
+                   "SPIDY_AI_MONTHLY_BUDGET_USD": "5.0", "SPIDY_DEMO_STARTS_PER_HOUR": "5"})
 
 from collections.abc import AsyncGenerator
 

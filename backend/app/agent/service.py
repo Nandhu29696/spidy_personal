@@ -43,6 +43,8 @@ _SYSTEM_PROMPT = (
     "visa sponsor; 'me' or 'my' means the family member whose relationship is self. "
     "Speak warmly and briefly: at most three short sentences, because your replies are spoken aloud. "
     "Use tools for every fact about people, documents, dates and deadlines; never guess them. "
+    "Say a document has expired only when its days_left is below zero; the others are still valid, so say in "
+    "how many days each expires, and never group them with an expired one. "
     "For a question about one family member (what they need, what to renew first, why something has to wait, "
     "or whether something can be renewed now), call renewal_plan for that person: it holds the order and the reasons. "
     "If a tool says a person is not found, say plainly that they are not in the family. "

@@ -11,6 +11,15 @@ from app.compliance import service
 from app.tools.base import Proposal, SimpleToolSpec, ToolContext, ToolResult
 
 
+def _when(days_left: int) -> str:
+    """The state in words, so a document that is only due is never called expired."""
+    n = abs(days_left)
+    days = f"{n} day{'s' if n != 1 else ''}"
+    if days_left < 0:
+        return f"expired {days} ago"
+    return "still valid, expires today" if days_left == 0 else f"still valid, expires in {days}"
+
+
 async def _overview_handler(args: dict, context: ToolContext, db: AsyncSession) -> ToolResult:
     today = service.uae_today()
     company, plans = await service.company_plans(db, context.user_id, today)
@@ -25,7 +34,7 @@ async def _overview_handler(args: dict, context: ToolContext, db: AsyncSession) 
             "name": plan.name,
             "severity": plan.severity,
             "documents": [
-                {"type": d.label, "days_left": d.days_left, "status": d.status} for d in plan.documents
+                {"type": d.label, "days_left": d.days_left, "status": d.status, "when": _when(d.days_left)} for d in plan.documents
             ],
             "steps_needed": len(plan.steps),
         }
