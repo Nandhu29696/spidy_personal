@@ -58,7 +58,7 @@ async def send_message(
     embeddings = get_embedding_provider()  # None when off: recall by keywords (ADR 0036)
     embedder = (Metered(embeddings, db, user_id=user.id, kind="embedding", execution_id=run_id)
                 if embeddings is not None else None)
-    context = ToolContext(user_id=user.id, device_id=signed_device.id)
+    context = ToolContext(user_id=user.id, device_id=signed_device.id, llm=metered)
     conversation = await open_conversation(db, user.id, payload.text, conversation_id=payload.conversation_id,
                                            new=payload.new_conversation)
     result = await run_agent_turn(

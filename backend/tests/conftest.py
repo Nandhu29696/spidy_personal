@@ -125,6 +125,19 @@ def _embeddings_off():
 
 
 @pytest.fixture(autouse=True)
+def _weather_offline():
+    """No test reaches Open-Meteo: every weather request fails unless a test
+    hands the tool its own transport."""
+    from httpx import MockTransport, Response
+
+    from app.tools import weather
+
+    weather.set_transport(MockTransport(lambda request: Response(599, text="tests stay offline")))
+    yield
+    weather.set_transport(None)
+
+
+@pytest.fixture(autouse=True)
 def _bus_off():
     """No test reaches Kafka, whatever SPIDY_EVENT_BUS says locally (ADR 0047):
     tests that want a bus hand the worker one."""

@@ -10,7 +10,7 @@ and creates a PendingAction instead (§8.1, §19.3).
 
 import dataclasses
 import uuid
-from typing import Awaitable, Callable, Protocol
+from typing import Any, Awaitable, Callable, Protocol
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,6 +25,10 @@ class ToolContext:
     # True only when the registry runs an owner-approved PendingAction
     # (POST /actions/{id}/authorize): the args are then the approved payload.
     approved: bool = False
+    # The turn's metered model (app.providers.gateway.Metered), for a tool
+    # that needs a model call of its own (web_research). None outside an
+    # agent turn, e.g. for MCP clients: such a tool then says it is unavailable.
+    llm: Any = None
 
 
 @dataclasses.dataclass

@@ -1,0 +1,78 @@
+# Dubai demo plan (17 Dec 2026)
+
+**Goal:** show SPIDY as a personal AI agent, not a chatbot. It listens, remembers, finds facts, plans, and does one real task after the family approves it.
+
+**Source:** two feature lists from the user (16–17 Dec 2026):
+
+- a ten-item agent list;
+- "5 key features for the Dubai demo".
+
+**Status:** a plan. Only the rows marked *Built* exist today. Every estimate assumes one developer and is a guess, not a commitment.
+
+## The five demo features
+
+| # | Feature | Today | Gap to close | Estimate |
+|---|---|---|---|---|
+| 1 | 3D assistant | A 2D animated orb | A stylised 3D SPIDY character that reacts to listening, thinking and speaking. Not a realistic human face | 1–2 weeks |
+| 2 | Voice AI | Browser speech input and the browser's robotic text-to-speech | Natural two-way voice, for example Gemini Live. Test Arabic. Audio goes to Google, so voice follows the AI switch and needs its own consent | 1–2 weeks |
+| 3 | Memory | *Built:* "remember that…", recall, forget, and the memory screen | Demo polish only | 2–3 days |
+| 4 | Smart agent | *Built:* task management and record lookup. **This branch adds weather and web research** | Polish after demo rehearsal | about 1 week |
+| 5 | Live automation | Reminders and a calendar file inside the app only | After approval, a real Google Calendar event (Google test mode, named test users), plus the checklist emailed to the user's own address through an email-sending service. A WhatsApp test number is possible but untested | about 1 week |
+
+**Total:** about 4–6 weeks.
+
+### Rules that stay in force
+
+- SPIDY never pays or submits.
+- SPIDY sends only after approval, and only to the family's own verified addresses.
+- The demo family stays synthetic.
+
+## Demo story (about 90 seconds)
+
+1. The presenter speaks to 3D SPIDY: "We're going to London next week."
+2. SPIDY answers aloud with London's weather.
+3. It finds that Adam's passport has expired.
+4. It shows the UK entry rules with the official source link.
+5. The presenter says, "Remember we prefer morning appointments." The plan changes.
+6. The presenter says, "Prepare it." The approval appears on the phone.
+7. The calendar event and the email arrive live.
+
+## Build order
+
+1. **Weather and research tools.** Started on branch `feat/weather-research`; see below.
+2. **Live automation:** calendar and email after approval.
+3. **Voice.**
+4. **3D assistant.**
+5. **Memory polish.**
+
+## The wider ten-item plan
+
+| Phase | When | What |
+|---|---|---|
+| 0 | Now | A page that reads without JavaScript, for reviewers whose tools can't run the app. A README section. Call SPIDY an "agent", not a "chatbot" |
+| 1 | January 2027 | ADR 0053 encryption steps 3–9; push notifications |
+| 2 | February–March | Travel and weather, research, voice, routines, finance |
+| 3 | From March | Emergency card. Email and WhatsApp as drafts. Apply to Google and Meta early, because their reviews take weeks |
+| 4 | Later | 3D assistant, if it hasn't moved earlier for the demo |
+
+## Weather and research: what this branch builds
+
+| Tool | Level | What leaves the server | Notes |
+|---|---|---|---|
+| `weather_forecast` | L0, read-only | Only the city name and its coordinates, sent to Open-Meteo | Open-Meteo needs no key. Its free tier is for non-commercial use and needs attribution (CC BY 4.0). Before launch, buy a commercial plan or switch provider. Default city: Dubai |
+| `web_research` | L0, read-only | The research question, sent to Google Gemini with Google Search grounding | Runs as a separate model call; the turn's meter counts its tokens. Google bills search grounding separately, and the meter does not count that charge. Card numbers are masked; the model is told to keep family names and document numbers out of the question. The answer lists its source links. Not offered to MCP clients |
+
+**Before launch, still open:**
+
+- **Google Search grounding terms.** Google asks apps to show the "Search Suggestions" it returns. Check the current terms and show them if they're required.
+- **Source links.** Google returns them as redirect links. SPIDY shows the link and the site name Google gives.
+
+## Decisions waiting for the user
+
+- The Dubai demo date.
+- The live automation channel:
+  - calendar plus email (recommended);
+  - or WhatsApp.
+- The 3D style: a SPIDY character or a 3D orb.
+- Whether voice audio may go to Google.
+- Whether to start the Google and Meta applications in January.

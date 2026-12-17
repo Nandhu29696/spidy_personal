@@ -227,6 +227,7 @@
     "reader": "Reader",
     "doer": "Doer",
     "watcher": "Watcher",
+    "scout": "Scout",
     "gate": "Approval gate",
     "memory": "Memory"
   },

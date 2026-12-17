@@ -65,6 +65,11 @@ _SYSTEM_PROMPT = (
     "you never pay them. When a tool result says it is waiting for a one-tap confirm, say the user can confirm "
     "it in the app. Call memory_save only when the user explicitly asks you to remember something; if memory "
     "is off, say they can turn it on in Memory and privacy. Never save card numbers, passwords or health details. "
+    "For weather call weather_forecast (Dubai unless the user names a city) and give the temperature in °C and "
+    "the chance of rain. For public information outside SPIDY's records, such as another country's entry or visa "
+    "rules, official procedures, holidays or news, call web_research with a general question that leaves out "
+    "names, document numbers and other personal details; say the answer comes from the web, name its main "
+    "source, and suggest checking the official site. Never use web_research for facts about this family. "
     "Reply in the language the user writes in, Arabic or English; keep names and document numbers as the tools "
     "give them. Today's date in the UAE is {today}."
 )
@@ -230,6 +235,10 @@ def _brief(data: dict) -> dict:
             continue
         if isinstance(value, (str, int, float, bool)) or value is None:
             keep[key] = value
+        elif key == "sources" and isinstance(value, list):
+            # web_research: the links the answer came from, shown in "Why?".
+            keep[key] = [{"title": str(s.get("title", ""))[:120], "url": str(s.get("url", ""))}
+                         for s in value[:6] if isinstance(s, dict)]
         elif isinstance(value, list):
             keep[key] = f"{len(value)} item(s)"
     return keep
