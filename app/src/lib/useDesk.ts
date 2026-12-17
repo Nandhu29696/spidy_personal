@@ -26,6 +26,28 @@ export interface ChatMessage {
   runId?: string;
   actionId?: string | null;
   failed?: boolean;
+  /** Web pages a web_research answer came from (from this run's trace; not stored with the message). */
+  sources?: Source[];
+}
+
+export interface Source {
+  title: string;
+  url: string;
+}
+
+/** The web sources in a run's trace: http(s) links only, each once. */
+export function sourcesOf(trace: TraceStep[]): Source[] {
+  const out: Source[] = [];
+  for (const s of trace) {
+    const list = (s.kind === "tool_result" ? (s.detail as any)?.sources : null) ?? [];
+    if (!Array.isArray(list)) continue;
+    for (const x of list) {
+      const url = typeof x?.url === "string" ? x.url : "";
+      if (!/^https?:\/\//i.test(url) || out.some((o) => o.url === url)) continue;
+      out.push({ title: typeof x.title === "string" && x.title.trim() ? x.title.trim() : url, url });
+    }
+  }
+  return out.slice(0, 6);
 }
 
 /** How an approval ended (the ApprovalSheet shows each). */
@@ -159,7 +181,8 @@ export function useDesk(client: SpidyClient) {
       if (res.conversation_id) setThread(res.conversation_id);
       setSteps((cur) => merge(cur, res.trace));
       setReply(res.reply);
-      setMessages((m) => [...m, { role: "spidy", text: res.reply, id: res.reply_message_id ?? null, runId, actionId: res.pending_action?.id ?? null }]);
+      setMessages((m) => [...m, { role: "spidy", text: res.reply, id: res.reply_message_id ?? null, runId, actionId: res.pending_action?.id ?? null,
+        sources: sourcesOf(res.trace ?? []) }]);
       setRunState(res.pending_action ? "waiting" : "done");
       setMeta(`${Date.now() - t0} ms end to end · run ${String(res.run_id).slice(0, 8)}`);
     } catch (e: any) {

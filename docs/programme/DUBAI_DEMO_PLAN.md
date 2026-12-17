@@ -62,10 +62,17 @@
 | `weather_forecast` | L0, read-only | Only the city name and its coordinates, sent to Open-Meteo | Open-Meteo needs no key. Its free tier is for non-commercial use and needs attribution (CC BY 4.0). Before launch, buy a commercial plan or switch provider. Default city: Dubai |
 | `web_research` | L0, read-only | The research question, sent to Google Gemini with Google Search grounding | Runs as a separate model call; the turn's meter counts its tokens. Google bills search grounding separately, and the meter does not count that charge. Card numbers are masked; the model is told to keep family names and document numbers out of the question. The answer lists its source links. Not offered to MCP clients |
 
+**Live check, 17 Dec 2026:**
+
+- **Weather works.** Open-Meteo returned real London and Dubai weather. SPIDY chose the weather tool on its own and answered in English and Arabic.
+- **Research is blocked.** Google refused every Google Search request from the current key: "You exceeded your current quota, please check your plan and billing details." Ordinary Gemini calls on the same key work. Search grounding seems to need billing turned on in Google AI Studio. Until then, SPIDY says it couldn't look the question up and points to the official site.
+- **Research is not yet proven live.** Google's real research reply has not been seen yet. The code follows Google's documentation, and the tests use a fake.
+- **Research pauses after a refusal.** After Google refuses, research pauses for five minutes, so one message doesn't wait on Google again and again.
+
 **Before launch, still open:**
 
 - **Google Search grounding terms.** Google asks apps to show the "Search Suggestions" it returns. Check the current terms and show them if they're required.
-- **Source links.** Google returns them as redirect links. SPIDY shows the link and the site name Google gives.
+- **Source links.** Google returns them as redirect links. SPIDY shows the site name Google gives, as a "Sources from the web" line under the reply, and in "Why?". The chat stores only the reply's text. After a reload, the line goes, but the links stay in the activity trace.
 
 ## Decisions waiting for the user
 

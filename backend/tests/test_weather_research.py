@@ -137,24 +137,34 @@ async def test_research_answers_with_sources(db_session) -> None:
 async def test_research_without_a_model_is_unavailable(db_session) -> None:
     # MCP clients and other callers outside an agent turn have no metered model.
     result = await build_default_registry().invoke("web_research", {"question": "UK holidays"}, _ctx(), db_session)
-    assert not result.ok and result.data == {"error": "research_unavailable"}
+    assert not result.ok and result.data["error"] == "research_unavailable"
+    assert "Do not call web_research again" in result.data["note"]
     # Nor does a model without search grounding.
     plain = Metered(object(), db_session, user_id=uuid.uuid4(), kind="agent_turn", execution_id=uuid.uuid4())
     result = await build_default_registry().invoke("web_research", {"question": "UK holidays"}, _ctx(plain),
                                                    db_session)
-    assert result.data == {"error": "research_unavailable"}
+    assert result.data["error"] == "research_unavailable"
 
 
 async def test_research_when_google_fails_or_finds_nothing(db_session) -> None:
     registry = build_default_registry()
-    failed = await registry.invoke("web_research", {"question": "UK holidays"}, _ctx(_Researcher(fail=True)),
-                                   db_session)
-    assert failed.data == {"error": "research_unavailable"}
     empty = await registry.invoke("web_research", {"question": "UK holidays"}, _ctx(_Researcher(answer=None)),
                                   db_session)
     assert empty.data["error"] == "no_answer"
     blank = await registry.invoke("web_research", {"question": "   "}, _ctx(_Researcher()), db_session)
     assert blank.data == {"error": "empty_question"}
+
+
+async def test_research_pauses_after_google_refuses(db_session) -> None:
+    registry = build_default_registry()
+    refusing = _Researcher(fail=True)
+    failed = await registry.invoke("web_research", {"question": "UK holidays"}, _ctx(refusing), db_session)
+    assert failed.data["error"] == "research_unavailable"
+    # The next calls don't wait on Google again, even with a working model.
+    working = _Researcher()
+    again = await registry.invoke("web_research", {"question": "UK holidays"}, _ctx(working), db_session)
+    assert again.data["error"] == "research_unavailable" and working.questions == []
+    assert refusing.questions == ["UK holidays"]
 
 
 def test_both_tools_are_read_only_and_kept_from_mcp() -> None:

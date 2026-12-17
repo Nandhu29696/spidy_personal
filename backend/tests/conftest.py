@@ -127,14 +127,16 @@ def _embeddings_off():
 @pytest.fixture(autouse=True)
 def _weather_offline():
     """No test reaches Open-Meteo: every weather request fails unless a test
-    hands the tool its own transport."""
+    hands the tool its own transport. Web research starts unpaused."""
     from httpx import MockTransport, Response
 
-    from app.tools import weather
+    from app.tools import research, weather
 
     weather.set_transport(MockTransport(lambda request: Response(599, text="tests stay offline")))
+    research.reset()
     yield
     weather.set_transport(None)
+    research.reset()
 
 
 @pytest.fixture(autouse=True)
