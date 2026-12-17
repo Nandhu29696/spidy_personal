@@ -84,10 +84,19 @@ async def _on_invitation_accepted(db: AsyncSession, event: DomainEvent, now: dat
                       payload={"user_id": str(event.user_id), "trigger": event.type})
 
 
+async def _on_renewal_pack_executed(db: AsyncSession, event: DomainEvent, now: datetime) -> None:
+    # Not coalesced: each adult's packs are their own (RLS on user_id), and the
+    # job itself sends each pack once (ADR 0054).
+    if event.tenant_id is not None and event.user_id is not None:
+        db.add(Job(kind="pack_email", tenant_id=event.tenant_id, status="queued", run_after=now,
+                   payload={"user_id": str(event.user_id), "trigger": event.type}))
+
+
 # event type -> subscriber. Events with no subscriber are marked dispatched.
 # A subscriber reads only `type`, `tenant_id` and `user_id`, so it takes a
 # DomainEvent here or a bus Message in the notifications service.
-SUBSCRIBERS = {"document.saved": _on_document_saved, "invitation.accepted": _on_invitation_accepted}
+SUBSCRIBERS = {"document.saved": _on_document_saved, "invitation.accepted": _on_invitation_accepted,
+               "renewal_pack.executed": _on_renewal_pack_executed}
 
 
 class NoHandler(LookupError):

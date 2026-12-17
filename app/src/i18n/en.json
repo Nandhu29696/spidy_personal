@@ -1065,5 +1065,21 @@
     "aiAgent": "AI agent",
     "firstRun": "You're talking to SPIDY, an AI agent. It can make mistakes, and it never pays, sends or submits anything without your approval.",
     "gotIt": "Got it"
+  },
+  "delivery": {
+    "title": "Email approved checklists to me",
+    "note": "After you approve a renewal pack, SPIDY can email its checklist and calendar file to your own address. Never to anyone else, and never without your approval.",
+    "mockNote": "Mock email on this server: nothing is really sent.",
+    "addressLabel": "Your email address",
+    "sendCode": "Send a code",
+    "resend": "Send a new code",
+    "codeSent": "Code sent. Check your email.",
+    "codeLabel": "6-digit code from the email",
+    "verify": "Verify",
+    "done": "Address verified",
+    "verified": "Verified",
+    "sendingTo": "Approved checklists go to {address}",
+    "remove": "Remove",
+    "removed": "Removed. Nothing more will be emailed."
   }
 }

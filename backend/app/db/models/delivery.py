@@ -1,0 +1,57 @@
+"""Sending after approval (ADR 0054): the person's own verified address, and
+one row per send so an approved pack is emailed at most once."""
+
+import uuid
+from datetime import datetime
+
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint, Uuid, func
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db.base import Base
+
+
+class DeliveryAddress(Base):
+    """Where SPIDY may send this person's own approved items. One per channel.
+    Usable only once `verified_at` is set; changing the address clears it."""
+    __tablename__ = "delivery_addresses"
+    __table_args__ = (
+        UniqueConstraint("user_id", "channel", name="uq_delivery_addresses__user_id_channel"),
+        CheckConstraint("channel IN ('email')", name="ck_delivery_addresses__channel"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    channel: Mapped[str] = mapped_column(String(16), nullable=False, default="email")
+    address: Mapped[str] = mapped_column(String(320), nullable=False)
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # The pending code: only its hash, when it expires and the tries used.
+    code_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    code_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    code_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # Codes sent in the current hour, for the limit.
+    codes_window_start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    codes_sent: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class Delivery(Base):
+    """One send of one approved action on one channel. `dedupe_key`
+    (`email:<action id>`) makes it once, however many jobs or events ask."""
+    __tablename__ = "deliveries"
+    __table_args__ = (
+        UniqueConstraint("dedupe_key", name="uq_deliveries__dedupe_key"),
+        Index("ix_deliveries__user_id", "user_id"),
+        CheckConstraint("status IN ('sent', 'mock', 'failed', 'skipped')", name="ck_deliveries__status"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    action_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("pending_actions.id", ondelete="CASCADE"),
+                                                 nullable=False)
+    channel: Mapped[str] = mapped_column(String(16), nullable=False)
+    masked_to: Mapped[str] = mapped_column(String(320), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    detail: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    dedupe_key: Mapped[str] = mapped_column(String(120), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)

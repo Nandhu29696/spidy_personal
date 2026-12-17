@@ -71,6 +71,19 @@ class Settings(BaseSettings):
     demo_starts_per_hour: int = 5
     demo_max_running: int = 200
 
+    # Email after approval (ADR 0054), to the person's own verified address only.
+    # "off": nothing can be added or sent. "mock": nothing leaves the server; the
+    # app labels it as a mock. "smtp": a real mailbox. A judge demo allows only
+    # "mock" unless SPIDY_EMAIL_IN_DEMO is set.
+    email_provider: Literal["off", "mock", "smtp"] = "off"
+    email_from: str | None = None
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_username: str | None = None
+    smtp_password: str | None = None
+    smtp_ssl: bool = False  # True: SSL from the start (port 465); False: STARTTLS
+    email_in_demo: bool = False
+
     # Embeddings for memory recall (§7.6; ADR 0036). "off": keyword recall
     # only. "azure": Azure OpenAI text-embedding-3-small (UAE North in the
     # blueprint), not yet run against Azure. "mock": a word-hashing MOCK for
@@ -313,6 +326,14 @@ def check_deployment(settings: "Settings") -> None:
             problems.append("SPIDY_VOICE_ENABLED must be off on a judge demo")
     if settings.embeddings_provider == "mock":
         problems.append("SPIDY_EMBEDDINGS_PROVIDER=mock is for tests only")
+    if settings.email_provider == "mock" and settings.deployment == "family":
+        problems.append("SPIDY_EMAIL_PROVIDER=mock is for tests and the judge demo")
+    if settings.email_provider == "smtp":
+        if settings.deployment == "judge_demo" and not settings.email_in_demo:
+            problems.append("SPIDY_EMAIL_PROVIDER=smtp on a judge demo needs SPIDY_EMAIL_IN_DEMO=true "
+                            "(anyone can use the demo)")
+        if not (settings.smtp_host and settings.email_from):
+            problems.append("SPIDY_EMAIL_PROVIDER=smtp needs SPIDY_SMTP_HOST and SPIDY_EMAIL_FROM")
     if problems:
         raise RuntimeError(f"this server cannot start as SPIDY_DEPLOYMENT={settings.deployment}: "
                            + "; ".join(problems))

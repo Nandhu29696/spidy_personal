@@ -8,6 +8,7 @@ sends a message on its own."""
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.compliance import service
+from app.delivery import service as delivery
 from app.tools.base import Proposal, SimpleToolSpec, ToolContext, ToolResult
 
 
@@ -85,6 +86,9 @@ async def _prepare_pack(args: dict, context: ToolContext, db: AsyncSession) -> P
     pack = service.build_renewal_pack(employee, plan, company.name)
     if pack is None:
         return Proposal(args=None, error={"error": "nothing_due", "member": employee.full_name})
+    address = await delivery.verified_email(db, context.user_id)
+    if address is not None:  # ADR 0054: named in the approved payload, so bound to the approval
+        pack["email_to"] = {"address_id": str(address.id), "masked": delivery.mask(address.address)}
     return Proposal(args=pack, summary=service.pack_summary(pack))
 
 
@@ -93,16 +97,15 @@ async def _execute_pack(args: dict, context: ToolContext, db: AsyncSession) -> T
         return ToolResult(ok=False, data={"error": "empty_pack"}, spoken_hint="There was nothing to do.")
     result = await service.execute_pack(db, context.user_id, args)
     n = len(result["reminder_ids"])
-    return ToolResult(
-        ok=True,
-        data=result,
-        spoken_hint=(
-            f"Done. {n} reminder{'s' if n != 1 else ''} set, the calendar file is ready, and the "
-            f"draft message to {args['member']} is waiting for you to send."
-            if args.get("draft_message")
-            else f"Done. {n} reminder{'s' if n != 1 else ''} set and the calendar file is ready."
-        ),
+    hint = (
+        f"Done. {n} reminder{'s' if n != 1 else ''} set, the calendar file is ready, and the "
+        f"draft message to {args['member']} is waiting for you to send."
+        if args.get("draft_message")
+        else f"Done. {n} reminder{'s' if n != 1 else ''} set and the calendar file is ready."
     )
+    if args.get("email_to"):
+        hint += f" The checklist is on its way to {args['email_to']['masked']}."
+    return ToolResult(ok=True, data=result, spoken_hint=hint)
 
 
 COMPLIANCE_OVERVIEW_TOOL = SimpleToolSpec(
@@ -152,4 +155,5 @@ PREPARE_RENEWAL_PACK_TOOL = SimpleToolSpec(
     agent="doer",
     prepare=_prepare_pack,
     approval_ttl_seconds=600,
+    emits="renewal_pack.executed",
 )

@@ -6,6 +6,7 @@ from app.agent.router import router as agent_router
 from app.auth.passkey_router import router as passkey_router
 from app.auth.router import router as auth_router
 from app.compliance.router import router as compliance_router
+from app.delivery.router import router as delivery_router
 from app.demo.router import router as demo_router
 from app.devices.router import router as devices_router
 from app.household.aliases import router as household_aliases_router
@@ -36,3 +37,4 @@ api_router.include_router(notification_preferences_router)
 api_router.include_router(voice_router)
 api_router.include_router(voice_speak_router)
 api_router.include_router(voice_speakers_router)
+api_router.include_router(delivery_router)

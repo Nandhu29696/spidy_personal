@@ -378,6 +378,82 @@ function JoinHousehold({ client }: { client: SpidyClient }) {
   );
 }
 
+/** GET /me/delivery/email (ADR 0054). */
+interface EmailDelivery {
+  available: boolean;
+  mock: boolean;
+  address: string | null;
+  masked: string | null;
+  verified: boolean;
+  code_pending: boolean;
+}
+
+/** The person's own address for approved checklists: add it, verify it with a
+ * code, or remove it. Hidden when email is off on this server. */
+function EmailDeliveryCard({ client }: { client: SpidyClient }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const toast = useToast();
+  const state = useLoad(() => client.get<EmailDelivery>("/me/delivery/email"), [client]);
+  const [address, setAddress] = useState("");
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const s = state.data;
+  if (!s?.available) return null;
+  const act = async (call: () => Promise<unknown>, done: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await call();
+      state.reload();
+      toast({ text: done });
+    } catch (e: any) {
+      setError(e?.message ?? tr("plan.failed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const typed = address.trim() || s.address || "";
+  return (
+    <Card title={tr("delivery.title")} icon="mail"
+      right={s.verified ? <Tag label={tr("delivery.verified")} color={t.ok} /> : null}>
+      <T size={13} muted>{tr("delivery.note")}</T>
+      {s.mock ? <T size={12} color={t.due}>{tr("delivery.mockNote")}</T> : null}
+      {s.verified ? (
+        <View style={[styles.row, { gap: 12, alignItems: "center" }]}>
+          <T size={14} style={{ flex: 1 }}>{tr("delivery.sendingTo", { address: s.address ?? "" })}</T>
+          <Button small kind="ghost" icon="delete-outline" label={tr("delivery.remove")} busy={busy}
+            onPress={() => void act(() => client.send("DELETE", "/me/delivery/email"), tr("delivery.removed"))} />
+        </View>
+      ) : (
+        <>
+          <Field label={tr("delivery.addressLabel")} value={address || s.address || ""} onChange={setAddress}
+            placeholder="name@example.com" ltr testId="delivery-address" />
+          <Button small icon="send" label={s.code_pending ? tr("delivery.resend") : tr("delivery.sendCode")}
+            busy={busy} disabled={!typed}
+            onPress={() => void act(() => client.send("PUT", "/me/delivery/email", { address: typed }),
+              tr("delivery.codeSent"))} />
+          {s.code_pending ? (
+            <>
+              <Field label={tr("delivery.codeLabel")} value={code} onChange={setCode} keyboard="numbers-and-punctuation"
+                ltr testId="delivery-code"
+                onSubmit={() => void act(() => client.send("POST", "/me/delivery/email/verify", { code: code.trim() }),
+                  tr("delivery.done"))} />
+              <Button small icon="verified" label={tr("delivery.verify")} busy={busy} disabled={code.trim().length < 6}
+                onPress={() => void act(async () => {
+                  await client.send("POST", "/me/delivery/email/verify", { code: code.trim() });
+                  setCode("");
+                }, tr("delivery.done"))} />
+            </>
+          ) : null}
+        </>
+      )}
+      <ErrorLine text={error} />
+    </Card>
+  );
+}
+
 function Privacy({ client, hid, desk }: { client: SpidyClient; hid: string; desk: Desk }) {
   const t = useTheme();
   const { t: tr, date } = useI18n();
@@ -446,6 +522,7 @@ function Privacy({ client, hid, desk }: { client: SpidyClient; hid: string; desk
           );
         })}
       </Card>
+      <EmailDeliveryCard client={client} />
       {!desk.can("memory.own") ? null : <Card title={tr("privacy.memoryTitle")} icon="psychology" right={<Tag label={enabled ? tr("privacy.on") : tr("privacy.off")} color={enabled ? t.ok : t.muted} />}>
         <T size={13} muted>{enabled ? tr("privacy.memoryOn") : tr("privacy.memoryOff")}</T>
         {!memories.loading && !(memories.data?.items ?? []).length ? <Empty icon="psychology" text={tr("privacy.noMemories")} /> : null}
