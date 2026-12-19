@@ -232,3 +232,12 @@ async def test_an_agent_turn_can_research_and_shows_the_sources(client: AsyncCli
     rows = (await db_session.scalars(select(UsageRecord))).all()
     assert len(rows) == 3  # two turns of the conversation and one search, all one action
     assert {r.execution_id for r in rows} == {uuid.UUID(turn.json()["run_id"])}
+
+
+def test_spidy_is_told_to_answer_general_questions_and_use_the_weather_tool() -> None:
+    # The user asked (19 Dec 2026) that chat and voice answer general questions too.
+    from app.agent.service import _SYSTEM_PROMPT
+
+    assert "answer any harmless general question" in _SYSTEM_PROMPT
+    assert "never refuse one just because it is not about the family" in _SYSTEM_PROMPT
+    assert "Never say you cannot get the weather: call weather_forecast." in _SYSTEM_PROMPT

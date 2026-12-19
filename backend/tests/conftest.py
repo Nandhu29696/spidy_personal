@@ -140,6 +140,23 @@ def _weather_offline():
 
 
 @pytest.fixture(autouse=True)
+def _email_off():
+    """No test reaches a real mailbox (ADR 0054): email is off unless a test
+    hands SPIDY a mock sender."""
+    from httpx import MockTransport, Response
+
+    from app.delivery import google_calendar
+    from app.providers.email import reset_email_sender, set_email_sender
+
+    set_email_sender(None)
+    # Nor Google: every Calendar request fails unless a test supplies its own transport.
+    google_calendar.set_transport(MockTransport(lambda request: Response(599, text="tests stay offline")))
+    yield
+    reset_email_sender()
+    google_calendar.set_transport(None)
+
+
+@pytest.fixture(autouse=True)
 def _bus_off():
     """No test reaches Kafka, whatever SPIDY_EVENT_BUS says locally (ADR 0047):
     tests that want a bus hand the worker one."""

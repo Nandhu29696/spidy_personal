@@ -67,11 +67,12 @@ PROTECTED = {"family_groups", "family_members", "documents", "tasks", "calendar_
              "item_embeddings",  # ADR 0046
              "consumed_events",  # ADR 0047
              "insights",  # ADR 0049
-             "voice_speakers", "voice_speaker_takes"}  # ADR 0052
+             "voice_speakers", "voice_speaker_takes",  # ADR 0052
+             "delivery_addresses", "deliveries", "calendar_connections"}  # ADR 0054
 LATER = ("('conversations', 'memory_embeddings', "  # tables created after 0018
          "'voice_consent_records', 'voice_profiles', 'voice_settings', 'voice_keys', "
          "'voice_recordings', 'voice_quality_reports', 'item_embeddings', 'consumed_events', 'insights', "
-         "'voice_speakers', 'voice_speaker_takes')")
+         "'voice_speakers', 'voice_speaker_takes', 'delivery_addresses', 'deliveries', 'calendar_connections')")
 IDENTITY = {"alembic_version", "roles", "permissions", "role_permissions"}  # outside RLS: global, fixed rows (ADR 0022, 0023)
 # Every household table keys the household as tenant_id since ADR 0019 (documents included).
 HOUSEHOLD_COLUMN = {t: "tenant_id" for t in ("family_members", "documents", "tasks", "calendar_events", "shopping_lists",
@@ -85,7 +86,8 @@ USER_COLUMN = {"reminders": "user_id", "pending_actions": "user_id", "agent_even
                "conversations": "user_id", "memory_embeddings": "owner_user_id", "insights": "user_id",
                **{t: "user_id" for t in ("voice_consent_records", "voice_profiles", "voice_settings", "voice_keys",
                                          "voice_recordings", "voice_quality_reports",
-                                         "voice_speakers", "voice_speaker_takes")}}
+                                         "voice_speakers", "voice_speaker_takes",
+                                         "delivery_addresses", "deliveries", "calendar_connections")}}
 
 
 async def _grant_app_role() -> None:

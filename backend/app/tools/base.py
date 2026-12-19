@@ -83,6 +83,9 @@ class SimpleToolSpec:
     # Optional per-call level: e.g. a task for yourself is L1, the same task
     # assigned to another family member is L2 (§10). Defaults to risk_level.
     level_for: Callable[[dict], int] | None = None
+    # Event emitted through the outbox when an approved action of this tool has
+    # run (e.g. "renewal_pack.executed": the worker emails it, ADR 0054).
+    emits: str | None = None
 
     def effective_level(self, args: dict) -> int:
         return self.level_for(args) if self.level_for is not None else self.risk_level

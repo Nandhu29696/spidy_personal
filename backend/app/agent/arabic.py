@@ -82,6 +82,14 @@ async def proposal_summary(tool_id: str, args: dict, db: AsyncSession) -> str | 
         n = len(args.get("reminders") or [])
         items = _count(n, "تذكير واحد", "تذكيران", "تذكيرات", "تذكيرًا")
         items += "، وملف تقويم، ومسودة رسالة إليهم" if args.get("draft_message") else " وملف تقويم"
+        email, google = args.get("email_to"), args.get("calendar_to")
+        if email:
+            items += f"، وإرسال القائمة إلى بريدك {email['masked']}"
+        if google:
+            items += f"، وإضافة المواعيد إلى تقويم Google الخاص بك ({google['account']})"
+        if email or google:
+            return (f"جهّزت حزمة تجديد لـ{args['member']}: {items}. "
+                    "لا يُدفع أي شيء ولا يُقدَّم، ولا يُرسَل شيء لأي شخص آخر. هل توافق عليها من هاتفك؟")
         return (f"جهّزت حزمة تجديد لـ{args['member']}: {items}. "
                 "لا يُرسَل أي شيء ولا يُدفع. هل توافق عليها من هاتفك؟")
     if tool_id == "reminder_delete":

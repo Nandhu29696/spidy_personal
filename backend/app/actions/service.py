@@ -6,7 +6,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import passkeys
 from app.compliance.service import Trace, payload_hash
+from app.core.outbox import emit
 from app.core.time import is_past, utcnow
+from app.db.membership import first_household_id
 from app.db.models.device import Device
 from app.db.models.pending_action import PendingAction
 from app.security.integrity import needs_passkey
@@ -90,6 +92,10 @@ async def authorize_action(
 
     action.status = "executed" if result.ok else "failed"
     action.executed_at = utcnow()
+    if result.ok and spec is not None and spec.emits:
+        # Committed with the status, so the worker only ever sees an executed action (ADR 0054).
+        emit(db, tenant_id=await first_household_id(db, user_id), user_id=user_id, aggregate="pending_action",
+             aggregate_id=action.id, type=spec.emits, payload={"action_id": str(action.id)})
     action.result = result.data if action.payload_hash is not None else None
     trace.add(spec.agent if spec else "doer", "executed" if result.ok else "failed", result.spoken_hint,
               {k: (f"{len(v)} item(s)" if isinstance(v, list) else v) for k, v in result.data.items()
