@@ -245,3 +245,31 @@ def test_the_smtp_message_carries_the_calendar_file() -> None:
     assert msg["To"] == "omar@example.com" and "spidy@example.com" in msg["From"]
     parts = list(msg.iter_attachments())
     assert parts[0].get_filename() == "spidy.ics" and parts[0].get_content_type() == "text/calendar"
+
+
+async def test_mock_email_shows_its_code_in_the_app(client: AsyncClient, mailbox: MockSender, monkeypatch) -> None:
+    """Mock email sends nothing, so the code is shown instead, labelled mock; never on a family server."""
+    me = await _owner(client, "mockcode@example.com")
+    r = await me.send("PUT", ME, {"address": "omar.haddad@example.com"})
+    assert r.status_code == 200 and r.json()["mock"] is True
+    assert r.json()["mock_code"] == _code(mailbox)
+    ok = await me.send("POST", ME + "/verify", {"code": r.json()["mock_code"]})
+    assert ok.status_code == 200 and ok.json()["verified"] is True
+    assert "mock_code" not in ok.json() and "mock_code" not in (await me.get(ME)).json()
+
+    from app.core.config import get_settings
+    settings = get_settings()
+    monkeypatch.setattr(settings, "environment", "production")
+    monkeypatch.setattr(settings, "deployment", "family")
+    again = await me.send("PUT", ME, {"address": "sara.haddad@example.com"})
+    assert again.status_code == 200 and "mock_code" not in again.json()
+
+
+async def test_a_real_mailbox_never_shows_the_code(client: AsyncClient) -> None:
+    class RealLooking(MockSender):
+        status = "sent"
+
+    set_email_sender(RealLooking())
+    me = await _owner(client, "realcode@example.com")
+    r = await me.send("PUT", ME, {"address": "omar.haddad@example.com"})
+    assert r.status_code == 200 and r.json()["mock"] is False and "mock_code" not in r.json()

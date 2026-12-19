@@ -80,8 +80,9 @@ def state(row: DeliveryAddress | None) -> dict:
     }
 
 
-async def start(db: AsyncSession, user_id: uuid.UUID, address: str, now: datetime) -> DeliveryAddress:
-    """Set the address and email it a code. A new address is unverified until the code comes back."""
+async def start(db: AsyncSession, user_id: uuid.UUID, address: str, now: datetime) -> tuple[DeliveryAddress, str]:
+    """Set the address and email it a code. A new address is unverified until the code comes back.
+    Returns the row and the code; only the route decides whether a mock code may be shown."""
     sender = _sender_or_off()
     address = normalise(address)
     row = await email_row(db, user_id)
@@ -112,7 +113,7 @@ async def start(db: AsyncSession, user_id: uuid.UUID, address: str, now: datetim
         ))
     except SendFailed as exc:
         raise ProblemException(502, f"The code could not be sent: {exc}", code="email_failed") from exc
-    return row
+    return row, code
 
 
 async def verify(db: AsyncSession, user_id: uuid.UUID, code: str, now: datetime) -> DeliveryAddress:
