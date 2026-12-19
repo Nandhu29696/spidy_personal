@@ -1104,6 +1104,8 @@
     "title": "Email approved checklists to me",
     "note": "After you approve a renewal pack, SPIDY can email its checklist and calendar file to your own address. Never to anyone else, and never without your approval.",
     "mockNote": "Mock email on this server: nothing is really sent.",
+    "mockCode": "Mock email: nothing was sent. Your code is {code}.",
+    "mockCodeShown": "Mock email: the code is shown below.",
     "addressLabel": "Your email address",
     "sendCode": "Send a code",
     "resend": "Send a new code",

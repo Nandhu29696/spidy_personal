@@ -46,6 +46,8 @@ the account email as a verified place to send to.
    - `SPIDY_EMAIL_PROVIDER=off|mock|smtp`.
    - `off`: no address can be added and no pack offers email.
    - `mock`: nothing leaves the server. The email is recorded, and the app labels it "Mock: not really sent".
+     Because the verification code can never arrive, the app shows it instead, labelled as a mock (added
+     19 Dec 2026). This never happens on a family server, or when a real mailbox sends the code.
    - `smtp`: a real mailbox (`SPIDY_SMTP_HOST`, `_PORT`, `_USERNAME`, `_PASSWORD`, `SPIDY_EMAIL_FROM`), for
      example the domain's own mailbox.
    - Tests use only `mock` or a fake sender.

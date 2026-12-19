@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.deps import get_current_user
 from app.compliance.service import Trace
+from app.core.config import get_settings
 from app.core.problems import ProblemException
 from app.core.time import utcnow
 from app.db.models.device import Device
@@ -50,14 +51,19 @@ async def set_email(payload: AddressIn, user: User = Depends(get_current_user),
     """Set the address and email it a code."""
     _same_owner(device, user)
     try:
-        row = await service.start(db, user.id, payload.address, utcnow())
+        row, code = await service.start(db, user.id, payload.address, utcnow())
     except ProblemException:
         await db.commit()  # keeps the hourly count
         raise
     Trace(db, user.id).add("guardian", "delivery", f"Sent a code to {service.mask(row.address)}",
                            {"channel": "email"})
     await db.commit()
-    return service.state(row)
+    out = service.state(row)
+    # Mock email sends nothing, so the code could never arrive: show it in the app instead, labelled as a
+    # mock. Never on a family server, and never when a real mailbox sends the code.
+    if out["mock"] and not get_settings().is_family_server:
+        out["mock_code"] = code
+    return out
 
 
 @router.post("/me/delivery/email/verify")

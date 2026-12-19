@@ -397,6 +397,8 @@ function EmailDeliveryCard({ client }: { client: SpidyClient }) {
   const state = useLoad(() => client.get<EmailDelivery>("/me/delivery/email"), [client]);
   const [address, setAddress] = useState("");
   const [code, setCode] = useState("");
+  /** Mock email sends nothing: the server shows its code here instead (never with a real mailbox). */
+  const [mockCode, setMockCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const s = state.data;
@@ -432,8 +434,13 @@ function EmailDeliveryCard({ client }: { client: SpidyClient }) {
             placeholder="name@example.com" ltr testId="delivery-address" />
           <Button small icon="send" label={s.code_pending ? tr("delivery.resend") : tr("delivery.sendCode")}
             busy={busy} disabled={!typed}
-            onPress={() => void act(() => client.send("PUT", "/me/delivery/email", { address: typed }),
-              tr("delivery.codeSent"))} />
+            onPress={() => void act(async () => {
+              const sent = await client.send<EmailDelivery & { mock_code?: string }>("PUT", "/me/delivery/email", { address: typed });
+              setMockCode(sent.mock_code ?? null);
+            }, s.mock ? tr("delivery.mockCodeShown") : tr("delivery.codeSent"))} />
+          {s.code_pending && mockCode ? (
+            <T size={13} color={t.due} testID="delivery-mock-code">{tr("delivery.mockCode", { code: mockCode })}</T>
+          ) : null}
           {s.code_pending ? (
             <>
               <Field label={tr("delivery.codeLabel")} value={code} onChange={setCode} keyboard="numbers-and-punctuation"
@@ -444,6 +451,7 @@ function EmailDeliveryCard({ client }: { client: SpidyClient }) {
                 onPress={() => void act(async () => {
                   await client.send("POST", "/me/delivery/email/verify", { code: code.trim() });
                   setCode("");
+                  setMockCode(null);
                 }, tr("delivery.done"))} />
             </>
           ) : null}
