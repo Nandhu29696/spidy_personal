@@ -346,7 +346,7 @@ export function useDesk(client: SpidyClient) {
 
   return {
     overview, briefing, household, households, can, loaded, pending, expired, done, audit, steps, runState, setRunState, reply, meta, busyAction, metrics,
-    conversations, thread, chatsFailed, threadLoading: opening || (conversations === null && !chatsFailed && thread === null), startChat, openThread, newThread, removeThread, editAndRun,
+    conversations, thread, chatsFailed, threadLoading: opening || (conversations === null && !chatsFailed && thread === null), startChat, openThread, newThread, removeThread, editAndRun, loadConversations,
     run, decide, seed, errorFor: (id: string) => (approvalError?.id === id ? approvalError.text : undefined), refreshAll, showRun, setReply, messages, transport, loadActions, changes, bump: () => setChanges((n) => n + 1),
   };
 }

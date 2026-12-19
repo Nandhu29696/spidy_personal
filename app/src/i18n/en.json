@@ -265,6 +265,39 @@
     "undo": "Undo",
     "done": "Undone."
   },
+  "live": {
+    "talk": "Talk live",
+    "title": "Live voice",
+    "connecting": "Connecting…",
+    "listening": "Listening",
+    "speaking": "SPIDY is speaking",
+    "left": "{time} left",
+    "stop": "Stop",
+    "end": "End",
+    "you": "You",
+    "hint": "Speak naturally. To cut SPIDY short, press Stop.",
+    "privacy": "Your voice goes to Google to understand you. Nothing is recorded; the words are saved as text in this chat.",
+    "consentTitle": "Turn on live voice?",
+    "consentBody": "In a live call, your voice goes through SPIDY to Google Gemini, outside the UAE, so SPIDY can understand you and answer aloud. No recording is kept. What you both say is saved as text in your chats, and you can delete it. You can turn live voice off at any time in Privacy.",
+    "consentYes": "Turn on and start",
+    "consentNo": "Not now",
+    "approval": "That is waiting for your approval in the app.",
+    "ended": {
+      "time_limit": "The live call reached its time limit.",
+      "quota_exceeded": "This month's AI allowance is used up, so the live call ended."
+    },
+    "error": {
+      "connect_failed": "The live call couldn't start. Try again.",
+      "ai_consent_off": "AI processing outside the UAE is off. Turn it on in Privacy to talk live.",
+      "voice_consent_off": "Live voice is off. Turn it on in Privacy.",
+      "busy": "A live call is already open for this account. End it first.",
+      "model_unavailable": "Live voice isn't available right now. Try again soon.",
+      "quota_exceeded": "This month's AI allowance is used up.",
+      "signed_out": "Sign in again to talk live.",
+      "mic": "SPIDY needs your microphone. Allow it in the browser, then try again.",
+      "live_voice_off": "Live voice is not turned on for this server."
+    }
+  },
   "chat": {
     "sources": "Sources from the web",
     "openSource": "Open {site}",
@@ -610,8 +643,8 @@
         "body": "Read and write your Google or Outlook calendar."
       },
       "voice": {
-        "title": "Voice in the cloud",
-        "body": "Send voice recordings for transcription."
+        "title": "Live voice",
+        "body": "Talk with SPIDY in a live call. Your voice goes to Google Gemini, outside the UAE, to understand you. Nothing is recorded."
       },
       "learning": {
         "title": "SPIDY learns",
@@ -666,7 +699,7 @@
     "settings": "Settings",
     "notYet": "Not available yet",
     "blocked": {
-      "voice": "Voice transcription in the cloud (needs Azure speech in the UAE). The browser's own speech input works today.",
+      "voice": "Voice processed inside the UAE (needs Azure speech in the UAE). Live voice uses Google Gemini today, with your consent.",
       "calendarSync": "Google and Outlook calendar sync (needs app registration and Google verification).",
       "push": "Push notifications (needs a push service set up).",
       "scans": "Keeping document photos (needs the UAE storage vault).",

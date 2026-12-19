@@ -123,6 +123,11 @@ class Metered:
             latency_ms=int((time.perf_counter() - started) * 1000), occurred_at=now,
         ))
 
+    def record(self, usage: dict | None, started: float) -> None:
+        """Meter usage reported outside a provider call, e.g. by a Gemini Live
+        session (ADR 0056), under this action."""
+        self._record(usage, started)
+
     async def complete(self, *, system_prompt: str, history: list[ConversationTurn],
                        tools: list[ToolDeclaration]) -> LLMResponse:
         started = time.perf_counter()

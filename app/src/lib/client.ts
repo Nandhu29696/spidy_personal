@@ -4,7 +4,7 @@ import { bytesToHex, randomBytes, utf8ToBytes } from "@noble/hashes/utils";
 import { base64, DeviceKey, KeyValueStore } from "./keys";
 import { setOnline } from "./network";
 import { createPasskey, getPasskey, stepUpHeader } from "./passkey";
-import type { ActionResult, AgentReply, AiUsage, Briefing, ConversationSummary, ConversationThread, Extraction, HouseholdSummary, NotificationPage, NotificationStreamEvent, Overview, PendingAction, TraceStep } from "./types";
+import type { ActionResult, AgentReply, AiUsage, Briefing, ConversationSummary, ConversationThread, Extraction, HouseholdSummary, LiveStatus, LiveTicket, NotificationPage, NotificationStreamEvent, Overview, PendingAction, TraceStep } from "./types";
 
 export class SpidyError extends Error {
   /** `code` and `traceId` come from the API's Problem Details body (ADR 0011), when present;
@@ -337,6 +337,14 @@ export class SpidyClient {
   deleteConversation = (id: string) => this.inHousehold(
     (hid) => this.send("DELETE", `/households/${hid}/conversations/${id}`),
     () => this.send("DELETE", `/me/conversations/${id}`), ALL_RECORDS);
+
+  /** Live voice (ADR 0056): whether it can start here, and a one-time ticket for its socket. */
+  liveStatus = () => this.request<LiveStatus>("GET", "/me/voice/live");
+  liveTicket = () => this.request<LiveTicket>("POST", "/me/voice/live/ticket", undefined, { signed: true });
+  /** The socket address for a ticket's path: the API's own host, ws(s) for http(s). */
+  socketUrl(path: string): string {
+    return this.opts.baseUrl.replace(/^http/i, "ws") + path;
+  }
 
   /** True where fetch exposes a readable body stream (web). Native falls back to polling. */
   get canStream(): boolean {
