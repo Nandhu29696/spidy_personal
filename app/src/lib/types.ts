@@ -290,3 +290,13 @@ export interface InvitationPreview {
   expires_at: string;
   synthetic: boolean;
 }
+
+/** Live voice (ADR 0056). `reason` says why it cannot start: the server has it off, the AI switch or the
+ * person's own voice consent is off, or a call is already open. */
+export type LiveStatus = {
+  available: boolean;
+  reason: "live_voice_off" | "ai_consent_off" | "voice_consent_off" | "busy" | null;
+  model: string | null;
+  max_seconds: number;
+};
+export type LiveTicket = { ticket: string; protocol: string; path: string; expires_in: number; max_seconds: number };

@@ -22,7 +22,7 @@ import { Approvals, Desk } from "./Shell";
 const RELATIONSHIPS = ["spouse", "child", "parent", "domestic_worker", "other"];
 const PURPOSES = ["memory_long_term", "learning", "cross_border_model_calls", "scan_storage", "calendar_sync", "voice"];
 // Purposes whose feature is not built yet: the switch is shown but disabled.
-const NOT_BUILT = new Set(["scan_storage", "calendar_sync", "voice"]);
+const NOT_BUILT = new Set(["scan_storage", "calendar_sync"]);
 
 function Members({ client, hid, desk }: { client: SpidyClient; hid: string; desk: Desk }) {
   const t = useTheme();

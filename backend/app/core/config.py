@@ -78,6 +78,14 @@ class Settings(BaseSettings):
     speech_model: str = "gemini-3.8-flash-lite-tts"
     speech_voice: str = "Kore"
 
+    # Live two-way voice (ADR 0056): the person's microphone audio is relayed through
+    # this server to Gemini Live and its spoken answer back. The person's voice goes
+    # to Google, so it also needs their own "voice" consent; no audio is stored.
+    live_voice: Literal["off", "gemini"] = "off"
+    live_model: str = "gemini-3.8-live"
+    live_voice_name: str = "Kore"
+    live_max_seconds: int = Field(default=300, ge=30, le=1800)
+
     # Email after approval (ADR 0054), to the person's own verified address only.
     # "off": nothing can be added or sent. "mock": nothing leaves the server; the
     # app labels it as a mock. "smtp": a real mailbox. A judge demo allows only

@@ -216,6 +216,18 @@ server {
     client_max_body_size 25m;
     add_header Strict-Transport-Security "max-age=31536000" always;
     add_header X-Content-Type-Options nosniff always;
+    # Live voice (ADR 0056): the one path that upgrades to a WebSocket.
+    location = /api/v1/me/voice/live/socket {
+        proxy_pass http://127.0.0.1:@PORT@;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_read_timeout 1900s;
+        proxy_send_timeout 1900s;
+    }
     location / {
         proxy_pass http://127.0.0.1:@PORT@;
         proxy_http_version 1.1;

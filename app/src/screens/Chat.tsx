@@ -14,6 +14,7 @@ import { canListen, listenOnce, speak, speakReply, stopSpeaking } from "../home/
 import { ConfirmInline, Empty, ErrorLine, TitleRow, TopBar, useToast, useWide } from "./kit";
 import { Desk } from "./Shell";
 import { AiNote, AiTag } from "./Trust";
+import { LiveVoice } from "./LiveVoice";
 
 /** The stored chats: open one, start a new one, delete one (inline confirm, no undo). */
 function ChatList({ desk, onOpened }: { desk: Desk; onOpened?: () => void }) {
@@ -440,7 +441,10 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
         )}
       </ScrollView>
       <View style={{ borderTopWidth: 1, borderTopColor: t.line, backgroundColor: t.bg, paddingHorizontal: wide ? 32 : 12, paddingVertical: 10 }}>
-        <View style={{ maxWidth: 1176, width: "100%", alignSelf: "center" }}>{composer}</View>
+        <View style={{ maxWidth: 1176, width: "100%", alignSelf: "center" }}>
+          <LiveVoice desk={desk} />
+          {composer}
+        </View>
       </View>
       {sheet ? (
         <ApprovalSheet action={sheet} wide={wide} deviceNote={deviceNote} error={desk.errorFor(sheet.id)} onClose={closeSheet}

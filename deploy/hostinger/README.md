@@ -69,6 +69,33 @@ docker compose -f docker-compose.yml -f docker-compose.shared.yml down -v
 - **Wrong Gemini key:** change `GEMINI_API_KEY` in `.env` and run the script again.
 - **No certificate:** check that the hPanel firewall, if it is on, allows ports 80 and 443.
 
+### Live voice (optional, ADR 0056)
+
+Live voice is off unless `.env` says `SPIDY_LIVE_VOICE=gemini`. Even then, each person must turn on **Live
+voice** in Privacy first, because their voice goes to Google. Never turn it on where a real family's voice
+could be sent before that has been reviewed.
+
+The live call uses a WebSocket at `/api/v1/me/voice/live/socket`.
+
+- **Caddy** (an empty VPS) passes it through as it is.
+- **Nginx, set up by `judge-demo.sh`:** running the script again writes the extra location.
+- **Nginx site written by hand** (for example a separate API subdomain): it needs this `location`, put
+  before `location /` in the API's `server` block, then `nginx -t && systemctl reload nginx`:
+
+```nginx
+location = /api/v1/me/voice/live/socket {
+    proxy_pass http://127.0.0.1:<SPIDY's port>;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_read_timeout 1900s;
+    proxy_send_timeout 1900s;
+}
+```
+
 ## 1. The VPS
 
 - **Plan:** KVM 2 (2 vCPU, 8 GB RAM) is comfortable for SPIDY plus a Piper voice. SPIDY alone runs on KVM 1.
