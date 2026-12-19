@@ -78,9 +78,14 @@ export async function naturalVoiceAvailable(client: SpeakClient): Promise<boolea
 /** Forget whether the natural voice is available, e.g. after the AI switch changes. */
 export function resetNaturalVoice() {
   naturalAvailable = null;
+  naturalPausedUntil = 0;
 }
 
 const NATURAL_WAIT_MS = 10000;
+
+// When the server says the AI voice is paused (Google refused it), replies go straight to the device voice
+// until the pause ends, instead of asking again for each reply.
+let naturalPausedUntil = 0;
 
 /** Asks the server for one reply's audio and plays it, unless a newer speech started meanwhile.
  * Throws when the server refuses, is too slow, or the browser blocks playback. */
@@ -116,12 +121,14 @@ export async function speakReply(client: SpeakClient, messageId: string, text: s
       // refused (e.g. the reply repeats the user's words), server down, or autoplay blocked
     }
   }
-  if (web && mine === generation && (await naturalVoiceAvailable(client))) {
+  if (web && mine === generation && Date.now() >= naturalPausedUntil && (await naturalVoiceAvailable(client))) {
     try {
       await playFromServer(client, "/me/voice/natural", { message_id: messageId }, mine, onDone, NATURAL_WAIT_MS);
       return "natural";
-    } catch {
+    } catch (e) {
       // the AI switch is off, the allowance is used up, the model is slow or down, or autoplay blocked
+      const err = e as { code?: string; retryAfter?: number };
+      if (err?.code === "voice_paused") naturalPausedUntil = Date.now() + (err.retryAfter || 300) * 1000;
     }
   }
   if (mine === generation) speak(text, onDone);

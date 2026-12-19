@@ -26,7 +26,7 @@ export interface ChatMessage {
   runId?: string;
   actionId?: string | null;
   failed?: boolean;
-  /** Web pages a web_research answer came from (from this run's trace; not stored with the message). */
+  /** Web pages a web_research answer came from (from the run's trace, and stored with the reply). */
   sources?: Source[];
 }
 
@@ -275,7 +275,8 @@ export function useDesk(client: SpidyClient) {
       setOpening(false);
     }
     setThread(found.id);
-    setMessages(found.messages.map((m) => ({ role: m.role === "you" ? "user" : "spidy", text: m.text, id: m.id })));
+    setMessages(found.messages.map((m) => ({ role: m.role === "you" ? "user" : "spidy", text: m.text, id: m.id,
+      sources: m.role === "spidy" && m.sources?.length ? m.sources : undefined })));
     setSteps([]);
     setReply("");
     setMeta("");

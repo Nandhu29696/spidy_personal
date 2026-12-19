@@ -234,6 +234,46 @@ async def test_an_agent_turn_can_research_and_shows_the_sources(client: AsyncCli
     assert {r.execution_id for r in rows} == {uuid.UUID(turn.json()["run_id"])}
 
 
+async def test_the_sources_are_kept_with_the_reply(client: AsyncClient) -> None:
+    me = await _owner(client, "scout2@example.com")
+    fake = _override_llm([
+        LLMResponse(text=None, tool_calls=[ToolCall(call_id="c1", name="web_research",
+                                                    args={"question": "UK entry rules for UAE residents"})],
+                    usage=USAGE),
+        LLMResponse(text="You need a UK ETA before you fly, says gov.uk.", tool_calls=[], usage=USAGE),
+        LLMResponse(text="Tokyo.", tool_calls=[], usage=USAGE),
+    ])
+    fake.research = _Researcher().research
+    assert (await me.send("POST", me.h("/agent/messages"), {"text": "What do we need to enter the UK?"})).status_code == 200
+    assert (await me.send("POST", me.h("/agent/messages"), {"text": "Capital of Japan?"})).status_code == 200
+    convo = (await me.get("/api/v1/me/conversations")).json()[0]["id"]
+    said = (await me.get(f"/api/v1/me/conversations/{convo}/messages")).json()["messages"]
+    assert [(m["role"], m.get("sources")) for m in said] == [
+        ("you", None), ("spidy", [{"title": "gov.uk", "url": "https://example.test/gov-uk-eta"}]),
+        ("you", None), ("spidy", None)]  # after a reload, only the researched reply shows its sources
+
+
+def test_only_web_links_are_kept_as_sources() -> None:
+    from types import SimpleNamespace
+
+    from app.agent.service import sources_of
+
+    def step(kind, sources):
+        return SimpleNamespace(kind=kind, detail={"sources": sources})
+
+    steps = [
+        step("tool_result", [{"title": "A", "url": "https://a.test/1"}, {"title": "", "url": "http://b.test"},
+                             {"title": "bad", "url": "javascript:alert(1)"}, {"title": "A again", "url": "https://a.test/1"},
+                             "not a source"]),
+        step("heard", [{"title": "not a tool", "url": "https://c.test"}]),
+        step("tool_result", [{"title": f"n{i}", "url": f"https://n.test/{i}"} for i in range(9)]),
+    ]
+    kept = sources_of(steps)
+    assert kept[:2] == [{"title": "A", "url": "https://a.test/1"}, {"title": "http://b.test", "url": "http://b.test"}]
+    assert len(kept) == 6 and all(s["url"].startswith(("http://", "https://")) for s in kept)
+    assert sources_of([]) == []
+
+
 def test_spidy_is_told_to_answer_general_questions_and_use_the_weather_tool() -> None:
     # The user asked (19 Dec 2026) that chat and voice answer general questions too.
     from app.agent.service import _SYSTEM_PROMPT

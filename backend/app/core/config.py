@@ -76,6 +76,8 @@ class Settings(BaseSettings):
     # does); no recording of the person is made or stored. "off" keeps the device voice.
     speech_provider: Literal["off", "gemini"] = "off"
     speech_model: str = "gemini-3.8-flash-lite-tts"
+    # Tried once when the first model is refused or fails; empty, or the same as speech_model, for none.
+    speech_fallback_model: str = "gemini-3.8-flash-tts"
     speech_voice: str = "Kore"
 
     # Live two-way voice (ADR 0056): the person's microphone audio is relayed through

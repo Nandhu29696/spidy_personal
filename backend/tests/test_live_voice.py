@@ -245,8 +245,11 @@ async def test_a_spoken_turn_runs_tools_and_is_kept_as_text(client: AsyncClient,
         steps = (await db.scalars(select(AgentEvent).where(AgentEvent.run_id == uuid.UUID(done["run_id"]))
                                   .order_by(AgentEvent.seq))).all()
         usage = (await db.scalars(select(UsageRecord).where(UsageRecord.kind == "live_voice"))).all()
-    assert convo.channel == "voice"
+    assert convo.channel == "voice" and convo.call_seconds == 1  # a call of under a second counts as 1 s
+    listed = next(c for c in (await me.get("/api/v1/me/conversations")).json() if c["id"] == str(convo.id))
+    assert listed["channel"] == "voice" and listed["call_seconds"] == 1
     assert [(m.role, m.text) for m in said] == [("user", "What needs attention?"), ("model", "Adam's passport has expired.")]
+    assert said[1].sources is None  # no web research in this turn
     assert str(said[1].id) == done["reply_message_id"]
     assert [(s.agent, s.kind) for s in steps] == [("listener", "heard"), ("guardian", "allowed"),
                                                    ("planner", "tool_result"), ("spidy", "replied")]

@@ -32,7 +32,7 @@ from starlette.websockets import WebSocketState
 
 from app.agent import arabic, conversations
 from app.agent.router import get_tool_registry
-from app.agent.service import _SYSTEM_PROMPT, _brief, _remember, create_proposal
+from app.agent.service import _SYSTEM_PROMPT, _brief, _remember, create_proposal, sources_of
 from app.auth.demo import demo_over
 from app.auth.deps import get_current_user
 from app.compliance.guard import GuardDecision, check_request
@@ -317,6 +317,7 @@ class LiveBridge:
             await self.ws.send_text(json.dumps(event, ensure_ascii=False, default=str))
 
     async def run(self) -> str:
+        started = time.monotonic()
         await self._send({"type": "ready", "max_seconds": self.max_seconds, "model": self.model})
         browser = asyncio.create_task(self._from_browser())
         model = asyncio.create_task(self._from_model())
@@ -341,6 +342,9 @@ class LiveBridge:
         await asyncio.gather(model, return_exceptions=True)
         try:
             await self._finish_turn()
+            if self.conversation is not None:  # the chat list shows how long the call lasted
+                self.conversation.call_seconds = max(1, round(time.monotonic() - started))
+                await self.db.commit()
         except Exception as exc:  # noqa: BLE001 — the call is over either way; keep what was committed
             logger.warning("live turn not saved: %s", type(exc).__name__)
             await self.db.rollback()
@@ -513,7 +517,8 @@ class LiveBridge:
         if self.conversation is None:
             self.conversation = await conversations.open_conversation(self.db, self.user_id, heard or said, new=True)
             self.conversation.channel = VOICE_CHANNEL
-        reply_id = _remember(self.db, self.conversation, heard or "(speech)", said or "(no words)")
+        reply_id = _remember(self.db, self.conversation, heard or "(speech)", said or "(no words)",
+                             sources_of(turn.trace.steps))
         await self.db.commit()
         await self._send({"type": "turn_done", "run_id": str(turn.run_id), "conversation_id": str(self.conversation.id),
                           "reply_message_id": str(reply_id), "at": utcnow().isoformat()})

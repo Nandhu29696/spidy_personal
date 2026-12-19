@@ -205,14 +205,28 @@ async def _load_memory(db: AsyncSession, conversation: Conversation) -> list[Con
     return [ConversationTurn(role=r.role, text=r.text) for r in reversed(rows)]
 
 
-def _remember(db: AsyncSession, conversation: Conversation, user_text: str, reply: str) -> uuid.UUID:
+def sources_of(steps) -> list[dict]:
+    """The web pages in a turn's trace (web_research results): http(s) links only, each
+    once, at most 6. Kept with SPIDY's reply, so the sources outlive a reload."""
+    out: list[dict] = []
+    for step in steps:
+        found = (step.detail or {}).get("sources") if step.kind == "tool_result" else None
+        for s in found if isinstance(found, list) else []:
+            url = str(s.get("url", "")) if isinstance(s, dict) else ""
+            if url.lower().startswith(("http://", "https://")) and all(o["url"] != url for o in out):
+                out.append({"title": str(s.get("title", "")).strip()[:120] or url[:120], "url": url[:500]})
+    return out[:6]
+
+
+def _remember(db: AsyncSession, conversation: Conversation, user_text: str, reply: str,
+              sources: list[dict] | None = None) -> uuid.UUID:
     # Explicit, strictly increasing timestamps: both rows are written in the
     # same instant, and memory is read back in created_at order.
     now = utcnow()
     common = {"user_id": conversation.user_id, "conversation_id": conversation.id}
     db.add(ConversationMessage(**common, role="user", text=user_text[:4000], created_at=now))
     reply_id = uuid.uuid4()
-    db.add(ConversationMessage(**common, id=reply_id, role="model", text=reply[:4000],
+    db.add(ConversationMessage(**common, id=reply_id, role="model", text=reply[:4000], sources=sources or None,
                                created_at=now + timedelta(milliseconds=1)))
     conversation.last_message_at = now + timedelta(milliseconds=1)
     return reply_id
@@ -314,7 +328,7 @@ async def run_agent_turn(
 
     def finish(reply: str, pending: PendingAction | None = None) -> AgentTurnResult:
         trace.add("spidy", "replied", reply[:300], {"total_ms": trace.elapsed_ms()})
-        reply_id = _remember(db, conversation, user_text, reply)
+        reply_id = _remember(db, conversation, user_text, reply, sources_of(trace.steps))
         return AgentTurnResult(
             reply=reply,
             pending_action_id=pending.id if pending else None,

@@ -72,7 +72,7 @@
 **Before launch, still open:**
 
 - **Google Search grounding terms.** Google asks apps to show the "Search Suggestions" it returns. Check the current terms and show them if they're required.
-- **Source links.** Google returns them as redirect links. SPIDY shows the site name Google gives, as a "Sources from the web" line under the reply, and in "Why?". The chat stores only the reply's text. After a reload, the line goes, but the links stay in the activity trace.
+- **Source links.** Google returns them as redirect links. SPIDY shows the site name Google gives, as a "Sources from the web" line under the reply, and in "Why?". Since 19 Dec 2026 (migration 0034) the links are stored with the reply, so the line stays after a reload; they are also in the activity trace.
 
 ## Decisions waiting for the user
 

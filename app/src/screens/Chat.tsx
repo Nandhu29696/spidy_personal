@@ -71,8 +71,15 @@ function ChatList({ desk, onOpened }: { desk: Desk; onOpened?: () => void }) {
                   accessibilityLabel={tr("chat.open", { title: c.title })} accessibilityState={{ selected }}
                   style={({ pressed }) => ({ flex: 1, borderRadius: 12, padding: 8, gap: 2, opacity: pressed ? 0.8 : 1,
                     backgroundColor: selected ? t.accentTint : "transparent" })}>
-                  <T w={selected ? 800 : 600} size={14} numberOfLines={1}>{c.title}</T>
-                  <T size={12} muted>{[tn("chat.messages", c.messages), tr("chat.lastAt", { date: date(c.last_message_at, false) })].join(" · ")}</T>
+                  <View style={[styles.row, { gap: 4 }]}>
+                    {c.channel === "voice" ? <Icon name="mic" size={15} color={t.accent} /> : null}
+                    <T w={selected ? 800 : 600} size={14} numberOfLines={1} style={{ flex: 1 }}>{c.title}</T>
+                  </View>
+                  <T size={12} muted>{[
+                    c.channel === "voice" ? tr("chat.liveCall") : null,
+                    c.channel === "voice" && c.call_seconds ? callLength(c.call_seconds, tr) : null,
+                    tn("chat.messages", c.messages), tr("chat.lastAt", { date: date(c.last_message_at, false) }),
+                  ].filter(Boolean).join(" · ")}</T>
                 </Pressable>
                 <IconButton icon="delete-outline" label={tr("chat.delete", { title: c.title })}
                   onPress={() => setConfirming(confirming === c.id ? null : c.id)} />
@@ -85,6 +92,12 @@ function ChatList({ desk, onOpened }: { desk: Desk; onOpened?: () => void }) {
         })}
     </View>
   );
+}
+
+/** A live call's length for the chat list: "45 s" or "2 min 15 s". */
+function callLength(seconds: number, tr: (key: string, vars?: Record<string, string | number>) => string): string {
+  const s = Math.max(1, Math.round(seconds));
+  return s < 60 ? tr("chat.callSeconds", { s }) : tr("chat.callMinutes", { m: Math.floor(s / 60), s: s % 60 });
 }
 
 /** The agents a request passes through, shown before the first step of a run arrives. */

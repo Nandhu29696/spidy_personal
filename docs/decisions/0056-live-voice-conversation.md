@@ -123,5 +123,8 @@ replies left the server.
 - **Google's own terms** say how long it may keep audio sent to the API. That needs checking against the paid
   tier's data terms before launch.
 - **Guard gap:** the guard sees the transcript only, after Gemini has heard the audio (decision 5).
+- **In the chat list** (added 19 Dec 2026): a call's chat shows a microphone, "Live call" and how long the call
+  lasted. Migration 0034 adds `conversations.call_seconds`, set when the call ends (at least 1 s). Web
+  sources found during a call are kept with SPIDY's reply, as in typed chat.
 - **Not done here:** live voice on phones, Live session resumption after a network drop, and pricing for Live
   audio tokens.
