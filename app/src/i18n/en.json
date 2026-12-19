@@ -227,6 +227,7 @@
     "reader": "Reader",
     "doer": "Doer",
     "watcher": "Watcher",
+    "scout": "Scout",
     "gate": "Approval gate",
     "memory": "Memory"
   },
@@ -265,6 +266,9 @@
     "done": "Undone."
   },
   "chat": {
+    "sources": "Sources from the web",
+    "openSource": "Open {site}",
+    "sourcesNote": "Found on the web. Rules change: check the official site.",
     "title": "Chat with SPIDY",
     "subtitle": "Ask about documents, plans, lists or money. Steps appear as they happen.",
     "helloTitle": "What can I take off your plate?",

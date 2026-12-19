@@ -5,11 +5,11 @@
 // "Chats" button when compact.
 import * as Clipboard from "expo-clipboard";
 import React, { useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, TextInput, View } from "react-native";
+import { Linking, Pressable, ScrollView, TextInput, View } from "react-native";
 
 import { useI18n } from "../i18n";
 import { agentColor, ApprovalSheet, Button, CommandBar, Icon, IconButton, IconName, Orb, Skeleton, styles, T, Tag, TraceTimeline, useTheme, WorkflowGraph } from "../ui";
-import { useOnline, useSession, type PendingAction } from "../lib";
+import { useOnline, useSession, type PendingAction, type Source } from "../lib";
 import { canListen, listenOnce, speak, speakReply, stopSpeaking } from "../home/voice";
 import { ConfirmInline, Empty, ErrorLine, TitleRow, TopBar, useToast, useWide } from "./kit";
 import { Desk } from "./Shell";
@@ -140,7 +140,7 @@ function MessageAction({ icon, label, onPress }: { icon: IconName; label: string
  * Edit turns the person's message into a box in its place; Send asks it again
  * and SPIDY's answers after it are replaced, as in other chat apps. */
 function Bubble({ m, waiting, onReview, onSend, reading, onRead }: {
-  m: { role: string; text: string; failed?: boolean }; waiting: boolean; onReview: () => void;
+  m: { role: string; text: string; failed?: boolean; sources?: Source[] }; waiting: boolean; onReview: () => void;
   /** This reply is being read aloud now. */
   reading?: boolean;
   /** Reads this reply aloud, or stops it; absent for the person's own messages. */
@@ -215,6 +215,7 @@ function Bubble({ m, waiting, onReview, onSend, reading, onRead }: {
             </View>
           ) : null}
           <T size={15} color={mine ? t.onAccent : undefined} style={{ lineHeight: 22 }}>{m.text}</T>
+          {!mine && m.sources?.length ? <Sources sources={m.sources} /> : null}
           {waiting ? (
             <Pressable onPress={onReview} accessibilityRole="button" style={{ alignSelf: "flex-start" }}>
               <Tag label={tr("chat.reviewApproval")} color={t.violet} tint={t.violetTint} icon="touch-app" />
@@ -228,6 +229,28 @@ function Bubble({ m, waiting, onReview, onSend, reading, onRead }: {
           onPress={onRead} /> : null}
         {mine && onSend ? <MessageAction icon="edit" label={tr("chat.edit")} onPress={() => { setValue(m.text); setEditing(true); }} /> : null}
       </View>
+    </View>
+  );
+}
+
+/** The web pages a researched answer came from; each opens in the browser. */
+function Sources({ sources }: { sources: Source[] }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  return (
+    <View style={{ gap: 4, paddingTop: 6, borderTopWidth: 1, borderTopColor: t.line }}>
+      <View style={[styles.row, { gap: 6 }]}>
+        <Icon name="public" size={13} color={t.muted} />
+        <T size={12} w={700} muted>{tr("chat.sources")}</T>
+      </View>
+      {sources.map((s, k) => (
+        <Pressable key={s.url} onPress={() => void Linking.openURL(s.url)} accessibilityRole="link"
+          accessibilityLabel={tr("chat.openSource", { site: s.title })} {...({ title: s.url } as any)}
+          style={({ hovered }: any) => ({ alignSelf: "flex-start", opacity: hovered ? 0.75 : 1 })}>
+          <T size={13} color={t.accent} style={{ textDecorationLine: "underline" }}>{`${k + 1}. ${s.title}`}</T>
+        </Pressable>
+      ))}
+      <T size={11} muted>{tr("chat.sourcesNote")}</T>
     </View>
   );
 }

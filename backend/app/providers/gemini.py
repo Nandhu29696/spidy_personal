@@ -189,6 +189,50 @@ class GeminiProvider:
             )
         return response
 
+    async def research(self, *, question: str, instruction: str) -> tuple[str | None, list[dict], dict]:
+        """One `generateContent` call with Google Search grounding: the answer,
+        its web sources ({"title", "url"}) and the usage for the meter.
+        Primary model first, then the fallback model once, like `complete`.
+        Google bills the search grounding itself separately from tokens."""
+        try:
+            return await self._research_with(self._model, question, instruction)
+        except (httpx.TimeoutException, httpx.TransportError, HTTPException):
+            if self._fallback_model is None:
+                raise
+            return await self._research_with(self._fallback_model, question, instruction)
+
+    async def _research_with(self, model: str, question: str, instruction: str) -> tuple[str | None, list[dict], dict]:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        body = {
+            "system_instruction": {"parts": [{"text": instruction}]},
+            "contents": [{"role": "user", "parts": [{"text": question}]}],
+            "tools": [{"google_search": {}}],
+        }
+        payload = (await self._post(url, body)).json()
+        meta = payload.get("usageMetadata") or {}
+        usage = {
+            "model": model,
+            "prompt_tokens": meta.get("promptTokenCount", 0) + meta.get("toolUsePromptTokenCount", 0),
+            "output_tokens": meta.get("candidatesTokenCount", 0) + meta.get("thoughtsTokenCount", 0),
+            "total_tokens": meta.get("totalTokenCount", 0),
+        }
+        candidates = payload.get("candidates") or []
+        if not candidates:
+            return None, [], usage
+        candidate = candidates[0]
+        parts = candidate.get("content", {}).get("parts", [])
+        text = " ".join(p["text"] for p in parts if p.get("text")).strip() or None
+        sources: list[dict] = []
+        seen: set[str] = set()
+        for chunk in (candidate.get("groundingMetadata") or {}).get("groundingChunks") or []:
+            web = chunk.get("web") or {}
+            link = web.get("uri")
+            if not link or link in seen:
+                continue
+            seen.add(link)
+            sources.append({"title": str(web.get("title") or "")[:120], "url": link})
+        return text, sources, usage
+
     async def extract_json(self, *, prompt: str, image: bytes, mime_type: str, schema: dict) -> dict:
         """Multimodal, schema-constrained extraction (used by the Reader)."""
         return (await self.extract_json_with_usage(prompt=prompt, image=image, mime_type=mime_type, schema=schema))[0]

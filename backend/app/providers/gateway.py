@@ -141,6 +141,18 @@ class Metered:
         self._record(usage, started)
         return data
 
+    @property
+    def can_research(self) -> bool:
+        return getattr(self._inner, "research", None) is not None
+
+    async def research(self, *, question: str, instruction: str) -> tuple[str | None, list[dict], dict]:
+        """Web research with Google Search grounding (the `web_research` tool),
+        metered under the same action: its tokens add cost, not a second action."""
+        started = time.perf_counter()
+        answer, sources, usage = await self._inner.research(question=question, instruction=instruction)
+        self._record(usage, started)
+        return answer, sources, usage
+
     # Embeddings (ADR 0036): metered as kind "embedding" under the same action,
     # so they add cost but never count as a second AI action.
     @property

@@ -7,12 +7,15 @@ from app.tools.compliance import (
 from app.tools.datetime_tool import DATETIME_NOW_TOOL
 from app.tools.household import AGENT_TOOLS, APP_ONLY_TOOLS
 from app.tools.reminders import REMINDER_CREATE_TOOL, REMINDER_DELETE_TOOL
+from app.tools.research import WEB_RESEARCH_TOOL
+from app.tools.weather import WEATHER_FORECAST_TOOL
 from app.voice.tools import VOICE_PROFILE_DELETE_TOOL
 
 
 def build_default_registry() -> ToolRegistry:
-    """The P0 tool set (§19.2), minus route_distance/route_duration/web_search/
-    alarm/app_launch — not implemented yet, see backend/README.md."""
+    """The P0 tool set (§19.2), minus route_distance/route_duration/alarm/
+    app_launch — not implemented yet, see backend/README.md. web_search is
+    built as web_research (docs/programme/DUBAI_DEMO_PLAN.md)."""
     registry = ToolRegistry()
     domain = (COMPLIANCE_OVERVIEW_TOOL, RENEWAL_PLAN_TOOL, PREPARE_RENEWAL_PACK_TOOL)
     for tool in (
@@ -22,6 +25,8 @@ def build_default_registry() -> ToolRegistry:
         *AGENT_TOOLS, *APP_ONLY_TOOLS,
         # Personal voice V2: deleting a voice with recordings (ADR 0042).
         VOICE_PROFILE_DELETE_TOOL,
+        # The outside world, read-only (Dubai demo plan): weather and web research.
+        WEATHER_FORECAST_TOOL, WEB_RESEARCH_TOOL,
     ):
         registry.register(tool)
     return registry
