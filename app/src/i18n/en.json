@@ -1081,5 +1081,17 @@
     "sendingTo": "Approved checklists go to {address}",
     "remove": "Remove",
     "removed": "Removed. Nothing more will be emailed."
+  },
+  "calendar": {
+    "title": "Add approved dates to Google Calendar",
+    "note": "After you approve a renewal pack, SPIDY adds its dates to your own Google Calendar. It can only add and change events, and only after your approval.",
+    "connect": "Connect Google Calendar",
+    "reconnect": "Connect again",
+    "reconnectNote": "Google access ended, so dates are not being added. Connect again to continue.",
+    "check": "I've finished in Google",
+    "connected": "Connected",
+    "addingTo": "Approved dates go to {account}",
+    "disconnect": "Disconnect",
+    "disconnected": "Disconnected. SPIDY's access at Google was removed."
   }
 }

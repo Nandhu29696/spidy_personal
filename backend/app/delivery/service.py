@@ -138,7 +138,7 @@ async def remove(db: AsyncSession, user_id: uuid.UUID) -> None:
         await db.delete(row)
 
 
-# --- the pack email, sent by the worker (handlers.pack_email) ------------------
+# --- the pack email, sent by the worker (handlers.pack_delivery) ------------------
 
 def pack_email(to: str, pack: dict, calendar_ics: str | None) -> Email:
     member = pack.get("member", "your family member")

@@ -1,5 +1,5 @@
 from app.db.models.compliance import AgentEvent, FamilyGroup, Conversation, ConversationMessage, FamilyMember, Document
-from app.db.models.delivery import Delivery, DeliveryAddress
+from app.db.models.delivery import CalendarConnection, Delivery, DeliveryAddress
 from app.db.models.device import Device
 from app.db.models.household import (
     Budget,
@@ -37,6 +37,6 @@ __all__ = [
     "FamilyMember",
     "Document",
     "Budget", "CalendarEvent", "Consent", "Expense", "Insight", "ItemEmbedding", "MemoryEmbedding", "MemoryRecord", "ShoppingList", "ShoppingListItem", "Task",
-    "ConsumedEvent", "Delivery", "DeliveryAddress", "Device", "DomainEvent", "IdempotencyKey", "Invitation", "Job", "Membership", "Permission", "Role", "RolePermission", "Notification", "NotificationPreference", "Schedule", "OAuthAccount", "Passkey", "PendingAction", "RefreshToken", "Reminder", "UsageRecord", "User", "WebAuthnChallenge",
+    "CalendarConnection", "ConsumedEvent", "Delivery", "DeliveryAddress", "Device", "DomainEvent", "IdempotencyKey", "Invitation", "Job", "Membership", "Permission", "Role", "RolePermission", "Notification", "NotificationPreference", "Schedule", "OAuthAccount", "Passkey", "PendingAction", "RefreshToken", "Reminder", "UsageRecord", "User", "WebAuthnChallenge",
     "VoiceConsentRecord", "VoiceKey", "VoiceProfile", "VoiceQualityReport", "VoiceRecording", "VoiceSettings",
     "VoiceSpeaker", "VoiceSpeakerTake"]

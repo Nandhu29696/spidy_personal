@@ -4,6 +4,8 @@
   channel (email only for now); a hash of the pending code, never the code.
 - `deliveries`: one row per send of one approved action, unique `dedupe_key`
   (`email:<action id>`), so an approved pack is emailed at most once.
+- `calendar_connections`: the person's own Google Calendar; the refresh token sealed with
+  the household data key, a pending connect's `state` kept only as a hash.
 - Created in schema `personal` on PostgreSQL, with forced RLS: the user's own rows,
   `user_id = app_current_user()`, as in 0024, 0025 and 0030.
 - Downgrade drops the tables.
@@ -26,7 +28,7 @@ branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 USER = "app_current_user()"
-TABLES = ("delivery_addresses", "deliveries")
+TABLES = ("delivery_addresses", "deliveries", "calendar_connections")
 
 
 def upgrade() -> None:
@@ -73,6 +75,30 @@ def upgrade() -> None:
     )
     op.create_index('ix_deliveries__user_id', 'deliveries', ['user_id'], unique=False)
 
+    op.create_table(
+        'calendar_connections',
+        sa.Column('id', sa.Uuid(), nullable=False),
+        sa.Column('user_id', sa.Uuid(), nullable=False),
+        sa.Column('tenant_id', sa.Uuid(), nullable=False),
+        sa.Column('provider', sa.String(length=16), nullable=False),
+        sa.Column('status', sa.String(length=16), nullable=False),
+        sa.Column('account_email', sa.String(length=320), nullable=True),
+        sa.Column('refresh_token_enc', sa.LargeBinary(), nullable=True),
+        sa.Column('state_sha256', sa.String(length=64), nullable=True),
+        sa.Column('state_expires_at', sa.DateTime(timezone=True), nullable=True),
+        sa.Column('connected_at', sa.DateTime(timezone=True), nullable=True),
+        sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+        sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+        sa.CheckConstraint("provider IN ('google')", name='ck_calendar_connections__provider'),
+        sa.CheckConstraint("status IN ('pending', 'connected', 'needs_reconnect')",
+                           name='ck_calendar_connections__status'),
+        sa.ForeignKeyConstraint(['user_id'], ['users.id'], ondelete='CASCADE'),
+        sa.ForeignKeyConstraint(['tenant_id'], ['family_groups.id'], ondelete='CASCADE'),
+        sa.PrimaryKeyConstraint('id'),
+        sa.UniqueConstraint('user_id', 'provider', name='uq_calendar_connections__user_id_provider'),
+        schema=table_schema('calendar_connections', dialect),
+    )
+
     if dialect != "postgresql":
         return
     for table in TABLES:
@@ -82,6 +108,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.drop_table('calendar_connections')
     op.drop_index('ix_deliveries__user_id', table_name='deliveries')
     op.drop_table('deliveries')
     op.drop_table('delivery_addresses')  # their policies go with them

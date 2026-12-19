@@ -20,6 +20,7 @@ from app.db.models.compliance import FamilyGroup, FamilyMember
 from app.db.models.idempotency import IdempotencyKey
 from app.db.models.jobs import Job, Notification
 from app.db.models.membership import Invitation
+from app.delivery.calendar import send_pack_calendar
 from app.delivery.service import send_pack_emails
 from app.household import removal
 from app.household.invites import role_code
@@ -128,16 +129,19 @@ async def invitation_notice(db: AsyncSession, job: Job, now: datetime) -> dict:
     return {"new_notifications": len(new)}
 
 
-async def pack_email(db: AsyncSession, job: Job, now: datetime) -> dict:
-    """Email this person's approved renewal packs that asked for it, once each (ADR 0054)."""
-    return await send_pack_emails(db, uuid.UUID(job.payload["user_id"]), job.tenant_id, now, job.id)
+async def pack_delivery(db: AsyncSession, job: Job, now: datetime) -> dict:
+    """Email this person's approved renewal packs and add their dates to Google
+    Calendar, where each pack asked for it, once each (ADR 0054)."""
+    user_id = uuid.UUID(job.payload["user_id"])
+    return {**await send_pack_emails(db, user_id, job.tenant_id, now, job.id),
+            **await send_pack_calendar(db, user_id, job.tenant_id, now, job.id)}
 
 
 HANDLERS: dict[str, Handler] = {"expiry_scan": expiry_scan, "idempotency_sweep": idempotency_sweep,
                                 "account_purge": account_purge, "invitation_notice": invitation_notice,
-                                "pack_email": pack_email}
+                                "pack_delivery": pack_delivery}
 # Kinds that run in one household's RLS scope (tenant and owner from the job).
-HOUSEHOLD_KINDS = {"expiry_scan", "invitation_notice", "pack_email"}
+HOUSEHOLD_KINDS = {"expiry_scan", "invitation_notice", "pack_delivery"}
 
 
 def job_scope(job: Job) -> tuple[uuid.UUID | None, uuid.UUID | None]:

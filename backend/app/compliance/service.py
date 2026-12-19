@@ -274,10 +274,12 @@ def pack_summary(pack: dict) -> str:
     n = len(pack["reminders"])
     items = f"{n} reminder{'s' if n != 1 else ''}"
     items += ", a calendar file and a draft message to them" if pack.get("draft_message") else " and a calendar file"
-    email = pack.get("email_to")
+    email, google = pack.get("email_to"), pack.get("calendar_to")
     if email:  # ADR 0054: the person's own verified address, named in what they approve
-        items += f", and the checklist emailed to you at {email['masked']}"
-    safety = ("Nothing is paid or submitted, and nothing goes to anyone else." if email
+        items += f", the checklist emailed to you at {email['masked']}"
+    if google:  # and their own connected Google Calendar
+        items += f", the dates added to your Google Calendar ({google['account']})"
+    safety = ("Nothing is paid or submitted, and nothing goes to anyone else." if email or google
               else "Nothing is sent or paid.")
     return f"I've prepared a renewal pack for {pack['member']}: {items}. {safety} Approve it on your phone?"
 
@@ -298,4 +300,5 @@ async def execute_pack(db: AsyncSession, user_id: uuid.UUID, pack: dict) -> dict
         "calendar_ics": calendar,
         "draft_message": pack.get("draft_message"),
         **({"email_to": pack["email_to"]["masked"]} if pack.get("email_to") else {}),
+        **({"calendar_to": pack["calendar_to"]["account"]} if pack.get("calendar_to") else {}),
     }

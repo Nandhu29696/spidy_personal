@@ -88,7 +88,7 @@ async def _on_renewal_pack_executed(db: AsyncSession, event: DomainEvent, now: d
     # Not coalesced: each adult's packs are their own (RLS on user_id), and the
     # job itself sends each pack once (ADR 0054).
     if event.tenant_id is not None and event.user_id is not None:
-        db.add(Job(kind="pack_email", tenant_id=event.tenant_id, status="queued", run_after=now,
+        db.add(Job(kind="pack_delivery", tenant_id=event.tenant_id, status="queued", run_after=now,
                    payload={"user_id": str(event.user_id), "trigger": event.type}))
 
 

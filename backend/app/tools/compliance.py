@@ -8,6 +8,7 @@ sends a message on its own."""
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.compliance import service
+from app.delivery import calendar as delivery_calendar
 from app.delivery import service as delivery
 from app.tools.base import Proposal, SimpleToolSpec, ToolContext, ToolResult
 
@@ -89,6 +90,11 @@ async def _prepare_pack(args: dict, context: ToolContext, db: AsyncSession) -> P
     address = await delivery.verified_email(db, context.user_id)
     if address is not None:  # ADR 0054: named in the approved payload, so bound to the approval
         pack["email_to"] = {"address_id": str(address.id), "masked": delivery.mask(address.address)}
+    connected = await delivery_calendar.connected_calendar(db, context.user_id)
+    if connected is not None:  # ADR 0054 step 2: the dates go to the person's own Google Calendar
+        pack["calendar_to"] = {"connection_id": str(connected.id),
+                               "account": delivery.mask(connected.account_email) if connected.account_email
+                               else "your Google Calendar"}
     return Proposal(args=pack, summary=service.pack_summary(pack))
 
 
@@ -105,6 +111,8 @@ async def _execute_pack(args: dict, context: ToolContext, db: AsyncSession) -> T
     )
     if args.get("email_to"):
         hint += f" The checklist is on its way to {args['email_to']['masked']}."
+    if args.get("calendar_to"):
+        hint += " The dates are being added to your Google Calendar."
     return ToolResult(ok=True, data=result, spoken_hint=hint)
 
 

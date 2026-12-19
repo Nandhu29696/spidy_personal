@@ -75,6 +75,7 @@ SCHEMA_OF: dict[str, str] = {
     "voice_speaker_takes": PERSONAL,
     "delivery_addresses": PERSONAL,  # ADR 0054, migration 0031
     "deliveries": PERSONAL,
+    "calendar_connections": PERSONAL,
 }
 
 

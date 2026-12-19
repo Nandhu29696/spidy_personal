@@ -4,7 +4,9 @@ one row per send so an approved pack is emailed at most once."""
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint, Uuid, func
+from sqlalchemy import (
+    CheckConstraint, DateTime, ForeignKey, Index, Integer, LargeBinary, String, UniqueConstraint, Uuid, func,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -31,6 +33,33 @@ class DeliveryAddress(Base):
     # Codes sent in the current hour, for the limit.
     codes_window_start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     codes_sent: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class CalendarConnection(Base):
+    """The person's own Google Calendar (ADR 0054, step 2). The refresh token is
+    sealed with the household's data key (`calendar.refresh_token`); a pending
+    connect keeps only a hash of its `state`."""
+    __tablename__ = "calendar_connections"
+    __table_args__ = (
+        UniqueConstraint("user_id", "provider", name="uq_calendar_connections__user_id_provider"),
+        CheckConstraint("provider IN ('google')", name="ck_calendar_connections__provider"),
+        CheckConstraint("status IN ('pending', 'connected', 'needs_reconnect')",
+                        name="ck_calendar_connections__status"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("family_groups.id", ondelete="CASCADE"),
+                                                 nullable=False)
+    provider: Mapped[str] = mapped_column(String(16), nullable=False, default="google")
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
+    account_email: Mapped[str | None] = mapped_column(String(320), nullable=True)
+    refresh_token_enc: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    state_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    state_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    connected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 

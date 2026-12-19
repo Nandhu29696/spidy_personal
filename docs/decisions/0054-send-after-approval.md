@@ -1,8 +1,8 @@
-# 0054. Live automation: email after approval, to your own verified address
+# 0054. Live automation: email and Google Calendar after approval, only to your own
 
 - **Status:** Accepted (17 Dec 2026), on the user's instruction to start the Dubai demo plan's live automation
-  ("need to start impl"), using the recommended channel: calendar plus email. This ADR covers **email**;
-  Google Calendar is step 2 and gets its own section when it is built.
+  ("need to start impl"), using the recommended channel: calendar plus email. Email is step 1;
+  Google Calendar is step 2 ("next start google calendar", same day), below.
 - **Relates to:** `docs/programme/DUBAI_DEMO_PLAN.md` (feature 5), ADR 0012 (outbox and worker),
   ADR 0016 (approvals bound to a payload hash), ADR 0047 (events run once), ADR 0048 (judge demo),
   ADR 0053 (family server rules).
@@ -63,8 +63,35 @@ the account email as a verified place to send to.
 - A real mailbox needs its password in the server's environment, like every other secret.
 - An email provider sees the checklist. The person chose this by adding the address and approving each pack.
 
+## Step 2: Google Calendar
+
+1. **The person connects their own Google Calendar** in Memory and privacy.
+   - It uses the existing Google OAuth client (`GOOGLE_OAUTH_CLIENT_ID`, `_SECRET`) and this server's callback
+     (`GOOGLE_CALENDAR_REDIRECT_URI`). Calendar is offered only when all three are set.
+   - Scopes: `openid email calendar.events`. SPIDY can add and change events, nothing more. If the person
+     unticks calendar access, nothing is connected.
+   - The browser comes back to `GET /api/v1/calendar/google/callback` without SPIDY's sign-in. A random
+     `state` decides whose calendar it is: 256 random bits, kept only as a hash, for 10 minutes, usable once.
+     A wrong guess does not cancel the real link, so knowing someone's user id cannot block their connect.
+   - The refresh token is sealed with the household's data key (`calendar.refresh_token`) and never stored as
+     text. `python -m app.ops.data_key rotate` re-wraps the household data key, so the token still opens.
+     `--new-deks` gives the household a new data key and does not know this field, so the token then no longer
+     opens: SPIDY marks the connection "needs reconnect" and tells the
+     person.
+   - Disconnecting revokes the token at Google and deletes it.
+2. **The approval names it.** The pack's payload includes `calendar_to: {connection_id, account}`, and the
+   approval card says "the dates added to your Google Calendar (o•••@gmail.com)".
+3. **The worker adds the dates once.**
+   - The same `pack_delivery` job as email, key `calendar:<action id>`.
+   - Each date becomes an all-day event with a fixed id made from the action and the step. If the job ever runs
+     again, Google refuses the same id (409), which counts as done, so there are no duplicates.
+   - If Google says access was removed, the connection is marked "needs reconnect", the person is told, and
+     packs stop offering Calendar until they reconnect.
+4. **Before real families use it:**
+   - The Google OAuth app stays in **test mode** with named test users.
+   - Publishing it needs Google's verification of the `calendar.events` scope, which takes weeks.
+
 ## Not built yet
 
-- Step 2: Google Calendar events after approval (Google sign-in with the `calendar.events` scope, test mode,
-  named test users).
 - WhatsApp.
+- A mock calendar for the judge demo. Today Calendar appears only on a server with a Google client.

@@ -231,6 +231,10 @@ class Settings(BaseSettings):
     google_oauth_client_id: str | None = Field(default=None, validation_alias="GOOGLE_OAUTH_CLIENT_ID")
     google_oauth_client_secret: str | None = Field(default=None, validation_alias="GOOGLE_OAUTH_CLIENT_SECRET")
     google_oauth_redirect_uri: str | None = Field(default=None, validation_alias="GOOGLE_OAUTH_REDIRECT_URI")
+    # Google Calendar after approval (ADR 0054, step 2): the same OAuth client, and this
+    # server's callback, e.g. https://api.example.com/api/v1/calendar/google/callback.
+    # Calendar is offered only when the client id, secret and this are all set.
+    google_calendar_redirect_uri: str | None = Field(default=None, validation_alias="GOOGLE_CALENDAR_REDIRECT_URI")
 
     @field_validator("database_url", "auth_database_url", "worker_database_url", "ops_database_url")
     @classmethod
