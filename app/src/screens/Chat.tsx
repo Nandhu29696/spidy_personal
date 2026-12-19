@@ -278,7 +278,8 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
     if (sheet) setDismissed((d) => [...d, sheet.id]);
     setSheet(null);
   };
-  /** Reads a reply in the personal voice when this account has one (labelled AI voice), else the device voice. */
+  /** Reads a reply in the personal voice when this account has one, else SPIDY's natural AI voice when it is on
+   * (both labelled AI voice), else the device voice. */
   const readAloud = async (k: number, m: { id?: string | null; text: string }) => {
     if (reading === k) {
       stopSpeaking();
@@ -288,7 +289,9 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
     setReading(k);
     const done = () => setReading((r) => (r === k ? null : r));
     if (!m.id) return speak(m.text, done);  // not stored on the server: the device voice
-    if ((await speakReply(client, m.id, m.text, 1.0, done)) === "personal") toast({ text: tr("chat.readInPersonalVoice") });
+    const voice = await speakReply(client, m.id, m.text, 1.0, done);
+    if (voice === "personal") toast({ text: tr("chat.readInPersonalVoice") });
+    else if (voice === "natural") toast({ text: tr("chat.readInNaturalVoice") });
   };
   useEffect(() => () => stopSpeaking(), []);
   useEffect(() => {  // another chat: whatever was being read belongs to the old one

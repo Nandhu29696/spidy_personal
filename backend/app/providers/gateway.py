@@ -141,6 +141,13 @@ class Metered:
         self._record(usage, started)
         return data
 
+    async def speech(self, *, text: str, voice: str, model: str) -> tuple[bytes, str, dict]:
+        """Text to speech (ADR 0055), metered under the same action."""
+        started = time.perf_counter()
+        audio, mime, usage = await self._inner.speech(text=text, voice=voice, model=model)
+        self._record(usage, started)
+        return audio, mime, usage
+
     @property
     def can_research(self) -> bool:
         return getattr(self._inner, "research", None) is not None

@@ -43,7 +43,6 @@ function stopNow() {
 // ---- Personal voice (ADR 0051): SPIDY's replies in the consented speaker's voice, from the voice server.
 
 type SpeakClient = { request<T>(method: string, path: string, body?: unknown): Promise<T> };
-type SpeakOut = { mime_type: string; base64: string; ai_generated: boolean; label: string; is_mock: boolean };
 
 let personalAudio: { pause(): void } | null = null;
 let personalAvailable: boolean | null = null;
@@ -60,25 +59,69 @@ export async function personalVoiceAvailable(client: SpeakClient): Promise<boole
   return personalAvailable;
 }
 
-/** Reads one of SPIDY's replies (by its message id) in the personal voice, labelled as an AI voice.
- * Falls back to the device voice when the personal voice is off, unavailable, refused, or on a phone
- * (native playback needs an audio module in a development build; until then phones use the device voice).
+// ---- Natural voice (ADR 0055): SPIDY's replies read by an AI text-to-speech voice, not the device voice.
+
+let naturalAvailable: boolean | null = null;
+
+/** Whether this account can hear replies in the natural AI voice (asked once per session). */
+export async function naturalVoiceAvailable(client: SpeakClient): Promise<boolean> {
+  if (naturalAvailable === null) {
+    try {
+      naturalAvailable = (await client.request<{ available: boolean }>("GET", "/me/voice/natural")).available;
+    } catch {
+      naturalAvailable = false;
+    }
+  }
+  return naturalAvailable;
+}
+
+/** Forget whether the natural voice is available, e.g. after the AI switch changes. */
+export function resetNaturalVoice() {
+  naturalAvailable = null;
+}
+
+const NATURAL_WAIT_MS = 10000;
+
+/** Asks the server for one reply's audio and plays it, unless a newer speech started meanwhile.
+ * Throws when the server refuses, is too slow, or the browser blocks playback. */
+async function playFromServer(client: SpeakClient, path: string, body: unknown, mine: number,
+    onDone?: () => void, waitMs?: number): Promise<void> {
+  const asked = client.request<{ mime_type: string; base64: string }>("POST", path, body);
+  const out = waitMs
+    ? await Promise.race([asked, new Promise<never>((_, no) => setTimeout(() => no(new Error("slow")), waitMs))])
+    : await asked;
+  if (mine !== generation) return;
+  const audio = new (window as any).Audio(`data:${out.mime_type};base64,${out.base64}`);
+  if (onDone) audio.onended = onDone;
+  personalAudio = audio;
+  await audio.play();
+}
+
+export type ReplyVoice = "personal" | "natural" | "device";
+
+/** Reads one of SPIDY's replies (by its message id) aloud: in the personal voice when the account has one,
+ * else in the natural AI voice when it is on, else in the device voice. Each falls back to the next when it is
+ * off, refused, too slow, or on a phone (native playback needs an audio module in a development build).
  * Returns which voice was used, so the screen can show the "AI voice" label. */
 export async function speakReply(client: SpeakClient, messageId: string, text: string, speed = 1.0,
-    onDone?: () => void): Promise<"personal" | "device"> {
+    onDone?: () => void): Promise<ReplyVoice> {
   const mine = ++generation;
   stopNow();
-  if (Platform.OS === "web" && typeof window !== "undefined" && (await personalVoiceAvailable(client))) {
+  const web = Platform.OS === "web" && typeof window !== "undefined" && Boolean((window as any).Audio);
+  if (web && (await personalVoiceAvailable(client))) {
     try {
-      const out = await client.request<SpeakOut>("POST", "/me/voice/speak", { message_id: messageId, speed });
-      if (mine !== generation) return "personal";
-      const audio = new (window as any).Audio(`data:${out.mime_type};base64,${out.base64}`);
-      if (onDone) audio.onended = onDone;
-      personalAudio = audio;
-      await audio.play();
+      await playFromServer(client, "/me/voice/speak", { message_id: messageId, speed }, mine, onDone);
       return "personal";
     } catch {
-      // refused (e.g. the reply repeats the user's words), server down, or autoplay blocked: use the device voice
+      // refused (e.g. the reply repeats the user's words), server down, or autoplay blocked
+    }
+  }
+  if (web && mine === generation && (await naturalVoiceAvailable(client))) {
+    try {
+      await playFromServer(client, "/me/voice/natural", { message_id: messageId }, mine, onDone, NATURAL_WAIT_MS);
+      return "natural";
+    } catch {
+      // the AI switch is off, the allowance is used up, the model is slow or down, or autoplay blocked
     }
   }
   if (mine === generation) speak(text, onDone);

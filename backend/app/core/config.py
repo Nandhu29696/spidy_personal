@@ -71,6 +71,13 @@ class Settings(BaseSettings):
     demo_starts_per_hour: int = 5
     demo_max_running: int = 200
 
+    # SPIDY's natural speaking voice (ADR 0055): replies read by a Gemini TTS model
+    # instead of the device's robotic voice. The reply text goes to Google (as chat
+    # does); no recording of the person is made or stored. "off" keeps the device voice.
+    speech_provider: Literal["off", "gemini"] = "off"
+    speech_model: str = "gemini-3.8-flash-lite-tts"
+    speech_voice: str = "Kore"
+
     # Email after approval (ADR 0054), to the person's own verified address only.
     # "off": nothing can be added or sent. "mock": nothing leaves the server; the
     # app labels it as a mock. "smtp": a real mailbox. A judge demo allows only

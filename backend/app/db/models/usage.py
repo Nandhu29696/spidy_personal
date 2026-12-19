@@ -25,7 +25,7 @@ class UsageRecord(Base):
 
     __tablename__ = "usage_records"
     __table_args__ = (
-        CheckConstraint("kind IN ('agent_turn', 'document_read', 'embedding', 'stt')", name="ck_usage_records__kind"),
+        CheckConstraint("kind IN ('agent_turn', 'document_read', 'embedding', 'stt', 'speech')", name="ck_usage_records__kind"),
         Index("ix_usage_records__tenant_id_occurred_at", "tenant_id", "occurred_at"),
         Index("ix_usage_records__user_id_occurred_at", "user_id", "occurred_at"),
     )

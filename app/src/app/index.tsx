@@ -11,7 +11,7 @@ import { ActivityIndicator, Linking, Platform, ScrollView, useWindowDimensions, 
 import { Caught } from "../home/Caught";
 import { FamilyWallet, sortMembers } from "../home/Family";
 import { Tour, useTour } from "../home/Tour";
-import { canListen, listenOnce, speak } from "../home/voice";
+import { canListen, listenOnce, speak, speakReply } from "../home/voice";
 import { ChatScreen } from "../screens/Chat";
 import { Bell, BellProvider, Empty, money, Row, ToastHost, TopBar, useLoad, useWide } from "../screens/kit";
 import { MoneyScreen } from "../screens/Money";
@@ -189,7 +189,10 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
   const [heroSize, setHeroSize] = useState({ w: 0, h: 0 });
 
   useEffect(() => {
-    if (readAloud && desk.reply) speak(desk.reply);
+    if (!readAloud || !desk.reply) return;
+    const last = desk.messages[desk.messages.length - 1];  // SPIDY's stored reply: the natural voice can read it
+    if (last?.role === "spidy" && last.id && last.text === desk.reply) speakReply(client, last.id, last.text);
+    else speak(desk.reply);
   }, [desk.reply]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const online = useOnline();
