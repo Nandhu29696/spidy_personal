@@ -214,10 +214,12 @@ function Bubble({ m, waiting, onReview, onSend, reading, onRead }: {
   }
   return (
     <View style={{ gap: 2, alignItems: mine ? "flex-end" : "flex-start" }}>
-      <View style={[styles.row, { gap: 10, alignItems: "flex-end", justifyContent: mine ? "flex-end" : "flex-start" }]}>
+      {/* The row spans the chat column, so a bubble's 80% is of the column, not of its own text. */}
+      <View style={[styles.row, { alignSelf: "stretch", gap: 10, alignItems: "flex-end",
+        justifyContent: mine ? "flex-end" : "flex-start" }]}>
         {!mine ? <View style={{ paddingBottom: 4 }}><Orb size={28} /></View> : null}
         <View style={{
-          maxWidth: "80%", borderRadius: 18, paddingVertical: 10, paddingHorizontal: 14, gap: 6,
+          maxWidth: "80%", flexShrink: 1, borderRadius: 18, paddingVertical: 10, paddingHorizontal: 14, gap: 6,
           backgroundColor: mine ? t.accent : m.failed ? t.expiredTint : t.panel2,
           borderWidth: mine ? 0 : 1, borderColor: m.failed ? t.expired : t.line,
           borderBottomEndRadius: mine ? 6 : 18, borderBottomStartRadius: mine ? 18 : 6,
