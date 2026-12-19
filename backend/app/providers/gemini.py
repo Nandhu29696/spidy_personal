@@ -51,6 +51,16 @@ def _turn_to_gemini_content(turn: ConversationTurn) -> dict:
 _MAX_RETRY_WAIT_SECONDS = 8.0
 
 
+class ProviderUnavailable(HTTPException):
+    """Google answered with an error: a 503 to the caller, with Google's own status kept,
+    so a caller can tell a refusal (429 quota, 503 overload) from other failures."""
+
+    def __init__(self, upstream_status: int) -> None:
+        super().__init__(status.HTTP_503_SERVICE_UNAVAILABLE,
+                         f"The AI provider is unavailable right now ({upstream_status}). Nothing was changed.")
+        self.upstream_status = upstream_status
+
+
 def _retry_delay_seconds(response: httpx.Response) -> float:
     """Reads Google's RetryInfo ("retryDelay": "17s") or Retry-After; capped
     so a voice turn never stalls for long. Defaults to 2 s."""
@@ -174,19 +184,17 @@ class GeminiProvider:
 
         return LLMResponse(text=" ".join(text_parts) if text_parts else None, tool_calls=tool_calls, usage=usage)
 
-    async def _post(self, url: str, body: dict) -> httpx.Response:
+    async def _post(self, url: str, body: dict, *, retry: bool = True) -> httpx.Response:
         # API key in a header, not the query string, so it never lands in URL logs.
+        # retry=False: answer a refusal at once, for callers with a faster fallback of their own.
         async with httpx.AsyncClient(timeout=self._timeout) as client:
             response = await client.post(url, headers={"x-goog-api-key": self._api_key}, json=body)
-            if response.status_code in (429, 503):
+            if retry and response.status_code in (429, 503):
                 # Quota / overload: wait what Google suggests (capped), retry once.
                 await asyncio.sleep(_retry_delay_seconds(response))
                 response = await client.post(url, headers={"x-goog-api-key": self._api_key}, json=body)
         if response.status_code != 200:
-            raise HTTPException(
-                status.HTTP_503_SERVICE_UNAVAILABLE,
-                f"The AI provider is unavailable right now ({response.status_code}). Nothing was changed.",
-            )
+            raise ProviderUnavailable(response.status_code)
         return response
 
     async def research(self, *, question: str, instruction: str) -> tuple[str | None, list[dict], dict]:
@@ -244,7 +252,8 @@ class GeminiProvider:
             "generationConfig": {"responseModalities": ["AUDIO"],
                                  "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}}},
         }
-        payload = (await self._post(url, body)).json()
+        # No wait-and-retry here: the natural voice route tries its second model instead (ADR 0055).
+        payload = (await self._post(url, body, retry=False)).json()
         meta = payload.get("usageMetadata") or {}
         usage = {"model": model, "prompt_tokens": meta.get("promptTokenCount", 0),
                  "output_tokens": meta.get("candidatesTokenCount", 0), "total_tokens": meta.get("totalTokenCount", 0)}

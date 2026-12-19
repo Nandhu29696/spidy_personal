@@ -49,6 +49,16 @@ Natural voice comes in two steps. **This record covers step 1 only.**
    voice reads instead. Home's automatic read-aloud uses the same order. Phones keep the device voice until
    the app has a native audio player.
 7. **Labelled as AI:** every answer from the route says `ai_generated: true` and the label "AI voice".
+8. **When Google refuses** (added 19 Dec 2026, after the public demo hit Google's free limit for voice):
+   - The route no longer waits and retries the same model, which made each refused reading take about
+     8 seconds. It tries a second model once instead: `SPIDY_SPEECH_FALLBACK_MODEL`, default
+     `gemini-3.8-flash-tts`. Empty, or the same as `SPIDY_SPEECH_MODEL`, means no second model.
+   - When every model is refused (Google's 429 or 503), the natural voice pauses for 5 minutes for the whole
+     server. During the pause a reading is refused at once with `503 voice_paused` and a `Retry-After`
+     header, and Google is not asked. Replays from memory still work.
+   - The app remembers the pause and reads replies in the device voice straight away until it ends.
+   - Other failures (a fault, no audio) do not pause the voice; the next reading asks Google again.
+   - A refused call is not metered.
 
 ## Consequences
 

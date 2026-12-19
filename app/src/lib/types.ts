@@ -43,12 +43,16 @@ export interface ConversationSummary {
   created_at: string;
   last_message_at: string;
   messages: number;
+  /** A live voice call (channel "voice", ADR 0056): how long it lasted. */
+  call_seconds?: number | null;
 }
 
 export interface ConversationThread {
   id: string;
   title: string;
-  messages: { id: string; role: "you" | "spidy"; text: string; created_at: string }[];
+  /** `sources`: on SPIDY's reply, the web pages a web_research answer came from. */
+  messages: { id: string; role: "you" | "spidy"; text: string; created_at: string;
+    sources?: { title: string; url: string }[] }[];
 }
 
 export interface ActionResult {

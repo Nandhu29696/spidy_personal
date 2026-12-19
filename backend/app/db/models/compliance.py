@@ -125,6 +125,8 @@ class Conversation(Base):
     title: Mapped[str] = mapped_column(String(120), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
     last_message_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
+    # A live voice call (channel "voice", ADR 0056): how long the call lasted. NULL for typed chats.
+    call_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class ConversationMessage(Base):
@@ -142,4 +144,7 @@ class ConversationMessage(Base):
         Uuid, ForeignKey("conversations.id", ondelete="CASCADE"), nullable=True, index=True)
     role: Mapped[str] = mapped_column(String(16), nullable=False)  # user | model
     text: Mapped[str] = mapped_column(String(4000), nullable=False)
+    # SPIDY's reply only: the public web pages a web_research answer came from ([{title, url}], at most 6),
+    # so "Sources from the web" still shows after a reload. NULL when the reply used no web research.
+    sources: Mapped[list | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())

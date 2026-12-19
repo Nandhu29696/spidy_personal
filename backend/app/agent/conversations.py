@@ -114,7 +114,8 @@ async def _list(db: AsyncSession, user_id: uuid.UUID, limit: int, tenant_id: uui
     rows = (await db.execute(query.order_by(Conversation.last_message_at.desc()).limit(limit))).all()
     return [
         {"id": str(c.id), "title": c.title, "channel": c.channel, "household_id": str(c.tenant_id) if c.tenant_id else None,
-         "created_at": _iso(c.created_at), "last_message_at": _iso(c.last_message_at), "messages": n or 0}
+         "created_at": _iso(c.created_at), "last_message_at": _iso(c.last_message_at), "messages": n or 0,
+         "call_seconds": c.call_seconds}
         for c, n in rows
     ]
 
@@ -129,7 +130,8 @@ async def _messages(db: AsyncSession, row: Conversation, limit: int) -> dict:
     return {
         "id": str(row.id), "title": row.title,
         "messages": [{"id": str(m.id), "role": "spidy" if m.role == "model" else "you", "text": m.text,
-                      "created_at": _iso(m.created_at)} for m in reversed(turns)],
+                      "created_at": _iso(m.created_at), **({"sources": m.sources} if m.sources else {})}
+                     for m in reversed(turns)],
     }
 
 
