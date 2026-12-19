@@ -369,6 +369,7 @@
     "readAloud": "قراءة بصوت عالٍ",
     "stopReading": "إيقاف القراءة",
     "readInPersonalVoice": "تُقرأ بالصوت الشخصي (صوت ذكاء اصطناعي).",
+    "readInNaturalVoice": "يقرؤها صوت SPIDY بالذكاء الاصطناعي.",
     "copyFailed": "لم يسمح المتصفح بالنسخ. حدّد النص بدلًا من ذلك.",
     "editLabel": "عدّل رسالتك",
     "cancel": "إلغاء",

@@ -15,6 +15,7 @@ from app.household.invitations import router as invitations_router
 from app.household.router import router as household_router
 from app.notifications.preferences import router as notification_preferences_router
 from app.notifications.router import router as notifications_router
+from app.voice.natural import router as voice_natural_router
 from app.voice.router import router as voice_router
 from app.voice.speak import router as voice_speak_router
 from app.voice.speakers import router as voice_speakers_router
@@ -36,5 +37,6 @@ api_router.include_router(notifications_router)
 api_router.include_router(notification_preferences_router)
 api_router.include_router(voice_router)
 api_router.include_router(voice_speak_router)
+api_router.include_router(voice_natural_router)
 api_router.include_router(voice_speakers_router)
 api_router.include_router(delivery_router)

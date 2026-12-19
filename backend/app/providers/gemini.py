@@ -233,6 +233,33 @@ class GeminiProvider:
             sources.append({"title": str(web.get("title") or "")[:120], "url": link})
         return text, sources, usage
 
+    async def speech(self, *, text: str, voice: str, model: str) -> tuple[bytes, str, dict]:
+        """Text to speech with a Gemini TTS model (ADR 0055): (audio, mime type, usage).
+        Google answers WAV for the current TTS models; raw 16-bit PCM is wrapped as WAV."""
+        import base64
+
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        body = {
+            "contents": [{"parts": [{"text": text}]}],
+            "generationConfig": {"responseModalities": ["AUDIO"],
+                                 "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}}},
+        }
+        payload = (await self._post(url, body)).json()
+        meta = payload.get("usageMetadata") or {}
+        usage = {"model": model, "prompt_tokens": meta.get("promptTokenCount", 0),
+                 "output_tokens": meta.get("candidatesTokenCount", 0), "total_tokens": meta.get("totalTokenCount", 0)}
+        try:
+            inline = payload["candidates"][0]["content"]["parts"][0]["inlineData"]
+            audio, mime = base64.b64decode(inline["data"]), str(inline.get("mimeType", ""))
+        except (KeyError, IndexError, ValueError) as exc:
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE,
+                                "The AI voice gave no audio. Nothing was changed.") from exc
+        if not audio:
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "The AI voice gave no audio. Nothing was changed.")
+        if mime.startswith("audio/wav") or audio[:4] == b"RIFF":
+            return audio, "audio/wav", usage
+        return pcm_to_wav(audio, _rate_of(mime)), "audio/wav", usage
+
     async def extract_json(self, *, prompt: str, image: bytes, mime_type: str, schema: dict) -> dict:
         """Multimodal, schema-constrained extraction (used by the Reader)."""
         return (await self.extract_json_with_usage(prompt=prompt, image=image, mime_type=mime_type, schema=schema))[0]
@@ -270,6 +297,26 @@ class GeminiProvider:
         except (KeyError, IndexError, ValueError):
             return {}, usage
         return (data if isinstance(data, dict) else {}), usage
+
+
+def _rate_of(mime: str) -> int:
+    """'audio/L16;codec=pcm;rate=24000' -> 24000 (Gemini's TTS default)."""
+    match = re.search(r"rate=(\d+)", mime)
+    return int(match.group(1)) if match else 24000
+
+
+def pcm_to_wav(pcm: bytes, rate: int = 24000, channels: int = 1, sample_bytes: int = 2) -> bytes:
+    """A WAV header around raw little-endian PCM, so a browser can play it."""
+    import io
+    import wave
+
+    out = io.BytesIO()
+    with wave.open(out, "wb") as w:
+        w.setnchannels(channels)
+        w.setsampwidth(sample_bytes)
+        w.setframerate(rate)
+        w.writeframes(pcm)
+    return out.getvalue()
 
 
 def get_llm_provider() -> GeminiProvider:

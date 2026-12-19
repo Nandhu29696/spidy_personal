@@ -14,10 +14,10 @@
 | # | Feature | Today | Gap to close | Estimate |
 |---|---|---|---|---|
 | 1 | 3D assistant | A 2D animated orb | A stylised 3D SPIDY character that reacts to listening, thinking and speaking. Not a realistic human face | 1–2 weeks |
-| 2 | Voice AI | Browser speech input and the browser's robotic text-to-speech | Natural two-way voice, for example Gemini Live. Test Arabic. Audio goes to Google, so voice follows the AI switch and needs its own consent | 1–2 weeks |
+| 2 | Voice AI | *Built, step 1 (branch `feat/natural-voice`, ADR 0055):* SPIDY's replies read by a natural Gemini AI voice on the web, in English and Arabic, off by default. Listening is still the browser's speech recognition | Step 2: live two-way voice with Gemini Live, through SPIDY's backend. The family's voice would go to Google, so it needs its own record and the voice-data checks first | step 2 about 1 week |
 | 3 | Memory | *Built:* "remember that…", recall, forget, and the memory screen | Demo polish only | 2–3 days |
-| 4 | Smart agent | *Built:* task management and record lookup. **This branch adds weather and web research** | Polish after demo rehearsal | about 1 week |
-| 5 | Live automation | Reminders and a calendar file inside the app only | After approval, a real Google Calendar event (Google test mode, named test users), plus the checklist emailed to the user's own address through an email-sending service. A WhatsApp test number is possible but untested | about 1 week |
+| 4 | Smart agent | *Built:* task management, record lookup, general questions, weather and web research (PR #9, #10). Research is refused by the current key's quota until billing is on | Polish after demo rehearsal | about 1 week |
+| 5 | Live automation | *Built (PR #10, ADR 0054):* email and Google Calendar after approval, only to the person's own verified address or calendar. Not yet tried with a real mailbox or Google account | Set up a real mailbox and the Google OAuth callback with named test users, then try both end to end. A WhatsApp test number is possible but untested | setup only |
 
 **Total:** about 4–6 weeks.
 
@@ -39,9 +39,9 @@
 
 ## Build order
 
-1. **Weather and research tools.** Started on branch `feat/weather-research`; see below.
-2. **Live automation:** calendar and email after approval.
-3. **Voice.**
+1. **Weather and research tools.** Done (PR #9); see below.
+2. **Live automation:** calendar and email after approval. Done (PR #10).
+3. **Voice.** Step 1, natural speaking voice, on `feat/natural-voice`. Step 2, live two-way voice, next.
 4. **3D assistant.**
 5. **Memory polish.**
 

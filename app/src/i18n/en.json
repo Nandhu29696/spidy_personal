@@ -341,6 +341,7 @@
     "readAloud": "Read aloud",
     "stopReading": "Stop reading",
     "readInPersonalVoice": "Read in the personal voice (AI voice).",
+    "readInNaturalVoice": "Read by SPIDY's AI voice.",
     "copyFailed": "This browser would not copy. Select the text instead.",
     "editLabel": "Edit your message",
     "cancel": "Cancel",
