@@ -115,6 +115,8 @@ async def test_end_to_end_plan_propose_approve_execute(client: AsyncClient, db_s
                 ToolCall(call_id="b", name="renewal_plan", args={"member": "me"}),
             ]),
             _pack_call(),
+            # The turn carries on after the proposal (ADR 0057), so the model can finish the plan.
+            LLMResponse(text="Your Emirates ID comes first.", tool_calls=[]),
         ]
     )
     response = await _post_signed(client, "/api/v1/agent/message", key, device_id, token,
@@ -128,9 +130,12 @@ async def test_end_to_end_plan_propose_approve_execute(client: AsyncClient, db_s
     assert reminders >= 3  # health insurance, visa, Emirates ID, car documents...
     agents = [s["agent"] for s in body["trace"]]
     assert agents[0] == "listener" and "guardian" in agents and "planner" in agents
-    assert body["trace"][-2]["kind"] == "approval_requested"
+    kinds = [s["kind"] for s in body["trace"]]
+    assert "approval_requested" in kinds and kinds[-1] == "replied"
+    assert body["reply"].startswith("Your Emirates ID comes first.") and action["spoken_summary"] in body["reply"]
     # Second LLM round saw both tool results.
-    assert [t.tool_name for t in fake.calls[1] if t.role == "tool"] == ["compliance_overview", "renewal_plan"]
+    # (the fake keeps the live history list, which by now also holds the later turns)
+    assert [t.tool_name for t in fake.calls[1] if t.role == "tool"][:2] == ["compliance_overview", "renewal_plan"]
 
     # Nothing executed before approval.
     assert (await db_session.scalars(select(Reminder))).all() == []
@@ -157,7 +162,7 @@ async def test_end_to_end_plan_propose_approve_execute(client: AsyncClient, db_s
 
     activity = await client.get("/api/v1/compliance/activity", headers={"Authorization": f"Bearer {token}"})
     kinds = [s["kind"] for s in activity.json()]
-    assert "approval_requested" in kinds and "approved" in kinds and "executed" in kinds
+    assert "approval_requested" in kinds and "approved" in kinds and "executed" in kinds and "verified" in kinds
 
 
 async def test_tampered_payload_is_rejected(client: AsyncClient, db_session) -> None:

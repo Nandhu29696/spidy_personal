@@ -32,6 +32,8 @@ FIXED = {
                     "ليس لديّ رد على ذلك."),
     "rephrase": ("I'm having trouble finishing that -- could you rephrase?",
                  "أواجه صعوبة في إتمام ذلك. هل يمكنك إعادة صياغة طلبك؟"),
+    "waiting_list": ("Waiting for your approval in the SPIDY app (nothing has been done yet):",
+                     "بانتظار موافقتك في تطبيق SPIDY (لم يُنفَّذ شيء بعد):"),
 }
 
 

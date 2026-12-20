@@ -322,7 +322,7 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
   // A request in this chat that needs an OK opens it in a pop-up straight away.
   useEffect(() => {
     if (sheet) return;
-    const ids = desk.messages.map((m) => m.actionId).filter(Boolean).reverse();
+    const ids = desk.messages.flatMap((m) => m.actionIds ?? (m.actionId ? [m.actionId] : [])).reverse();
     const next = desk.pending.find((p) => ids.includes(p.id) && !dismissed.includes(p.id));
     if (next) setSheet(next);
   }, [desk.pending, desk.messages, dismissed, sheet]);
@@ -378,7 +378,8 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
           </View>
         ) : null}
         {desk.messages.map((m, k) => (
-          <Bubble key={k} m={m} waiting={!!m.actionId && desk.pending.some((p) => p.id === m.actionId)} onReview={() => review(m.actionId)}
+          <Bubble key={k} m={m} waiting={desk.pending.some((p) => (m.actionIds ?? [m.actionId]).includes(p.id))}
+            onReview={() => review(desk.pending.find((p) => (m.actionIds ?? [m.actionId]).includes(p.id))?.id)}
             onSend={running || !online ? undefined : (text) => desk.editAndRun(k, text)}
             reading={reading === k} onRead={m.role === "user" || m.failed ? undefined : () => void readAloud(k, m)} />
         ))}

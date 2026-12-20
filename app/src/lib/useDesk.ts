@@ -25,6 +25,8 @@ export interface ChatMessage {
   id?: string | null;
   runId?: string;
   actionId?: string | null;
+  /** Every approval the reply created (actionId is the first), e.g. one renewal pack per family member. */
+  actionIds?: string[];
   failed?: boolean;
   /** Web pages a web_research answer came from (from the run's trace, and stored with the reply). */
   sources?: Source[];
@@ -181,9 +183,11 @@ export function useDesk(client: SpidyClient) {
       if (res.conversation_id) setThread(res.conversation_id);
       setSteps((cur) => merge(cur, res.trace));
       setReply(res.reply);
-      setMessages((m) => [...m, { role: "spidy", text: res.reply, id: res.reply_message_id ?? null, runId, actionId: res.pending_action?.id ?? null,
-        sources: sourcesOf(res.trace ?? []) }]);
-      setRunState(res.pending_action ? "waiting" : "done");
+      const actionIds = (res.pending_actions?.length ? res.pending_actions : res.pending_action ? [res.pending_action] : [])
+        .map((p) => p.id);
+      setMessages((m) => [...m, { role: "spidy", text: res.reply, id: res.reply_message_id ?? null, runId,
+        actionId: actionIds[0] ?? null, actionIds, sources: sourcesOf(res.trace ?? []) }]);
+      setRunState(actionIds.length ? "waiting" : "done");
       setMeta(`${Date.now() - t0} ms end to end · run ${String(res.run_id).slice(0, 8)}`);
     } catch (e: any) {
       const msg = e?.code === "owner_only" ? tr("household.ownerOnly") : limitMessage(e, tr, date) ?? e?.message ?? tr("ask.failed");
