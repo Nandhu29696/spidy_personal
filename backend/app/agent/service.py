@@ -15,26 +15,31 @@ is stored in its conversation; the last few turns of the same conversation
 are the short-term memory (ADR 0034).
 """
 
+import asyncio
 import dataclasses
+import json
+import logging
 import time
 import uuid
 from datetime import timedelta
 
+import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.compliance.guard import check_request
 from app.compliance.service import Trace, payload_hash, uae_today
+from app.core.config import get_settings
 from app.core.time import is_past, utcnow
 from app.agent import arabic, conversations
 from app.agent.grounding import check as check_grounding
 from app.agent.recall import recall
-from app.db.models.compliance import Conversation, ConversationMessage
+from app.db.models.compliance import AgentEvent, Conversation, ConversationMessage
 from app.db.models.pending_action import PendingAction
 from app.db.models.reminder import Reminder
 from app.household.service import mask_card_numbers
 from app.providers.llm import ConversationTurn, LLMProvider, ToolDeclaration
-from app.tools import ToolContext, ToolRegistry
+from app.tools import ToolContext, ToolRegistry, ToolResult
 
 _SYSTEM_PROMPT = (
     "You are SPIDY, a voice-first personal assistant for a family living in the UAE. "
@@ -169,7 +174,13 @@ def _check_grounding(trace: Trace, reply: str, history: list[ConversationTurn], 
     trace.add("guardian", "grounding", title, found.detail())
 
 
-_MAX_TOOL_ROUNDS = 6
+logger = logging.getLogger("spidy.agent")
+
+# Failures worth one more try for a read-only tool: the network or a slow service, not a bug.
+_TRANSIENT = (TimeoutError, httpx.TransportError, ConnectionError)
+# Read-only tools that are still not tried twice: each web_research call is a paid Google Search.
+_NO_RETRY = {"web_research"}
+CANCEL_KIND = "cancel_requested"
 # Approvals one turn may create (e.g. one renewal pack per family member); more are refused to the model.
 _MAX_PROPOSALS = 5
 
@@ -388,7 +399,78 @@ async def run_agent_turn(
     memories += await _records_block(db, context.user_id, user_text, trace, embedder)
     system_prompt = _SYSTEM_PROMPT.format(today=uae_today().isoformat()) + memories
 
-    for _ in range(_MAX_TOOL_ROUNDS):
+    settings = get_settings()
+    # Identical read-only calls in one turn reuse the first result instead of running again.
+    seen: dict[tuple[str, str], ToolResult] = {}
+    calls_made = 0
+
+    async def cancelled() -> bool:
+        """Has the user pressed Stop for this run? (POST /agent/runs/{id}/cancel; ADR 0058)"""
+        return await db.scalar(select(AgentEvent.id).where(
+            AgentEvent.run_id == trace.run_id, AgentEvent.user_id == context.user_id,
+            AgentEvent.kind == CANCEL_KIND).limit(1)) is not None
+
+    async def stop(kind: str, title: str, key: str) -> AgentTurnResult:
+        trace.add("spidy", kind, title, {"approvals_waiting": len(proposals)} if proposals else {})
+        return await done(arabic.fixed(key, lang))
+
+    async def resync() -> None:
+        """After a rollback every loaded row is expired; reload the ones this turn still reads."""
+        for obj in [*trace.steps, conversation, *(p for p, _ in proposals)]:
+            await db.refresh(obj)
+
+    async def run_tool(call, spec, level: int) -> ToolResult:
+        read_only = level == 0
+        # Writes are never retried: they may have happened.
+        attempts = 2 if read_only and call.name not in _NO_RETRY else 1
+        result = None
+        for attempt in range(1, attempts + 1):
+            started = time.perf_counter()
+            retryable = False
+            try:
+                running = tools.invoke(call.name, call.args, context, db)
+                # Only reads are stopped on a timeout; a write is never cut off halfway.
+                result = await (asyncio.wait_for(running, settings.agent_tool_timeout_seconds) if read_only
+                                else running)
+                retryable = not result.ok and result.data.get("retryable") is True
+                failure = None
+            except TimeoutError:
+                failure, retryable = "timeout", True
+            except _TRANSIENT as exc:
+                failure, retryable = type(exc).__name__, True
+            except Exception as exc:  # noqa: BLE001 — a failing tool must not end the turn; the model is told
+                logger.warning("tool %s failed: %s", call.name, type(exc).__name__, exc_info=True)
+                failure = type(exc).__name__
+            ms = int((time.perf_counter() - started) * 1000)
+            if failure is not None:
+                await db.rollback()
+                await resync()
+                timed_out = failure == "timeout"
+                result = ToolResult(ok=False, data={
+                    "error": "timeout" if timed_out else "tool_failed",
+                    "say": ("That took too long and was stopped." if timed_out else "That didn't work.")
+                    + " Nothing was changed by it; tell the user plainly and don't guess the answer."},
+                    spoken_hint="That didn't work.")
+                trace.add(spec.agent, "tool_failed",
+                          f"{call.name}: " + (f"timed out after {settings.agent_tool_timeout_seconds:g} s"
+                                              if timed_out else f"failed ({failure})"),
+                          {"error": failure, "attempt": attempt}, duration_ms=ms)
+            else:
+                trace.add(spec.agent, "tool_result",
+                          f"{call.name}: {'ok' if result.ok else result.data.get('error', 'failed')}",
+                          _brief(result.data), duration_ms=ms)
+            await db.commit()
+            if not (retryable and attempt < attempts):
+                break
+            trace.add(spec.agent, "retrying", f"{call.name}: trying once more", {"attempt": attempt + 1})
+            await db.commit()  # saved before the retry, so a second rollback cannot lose it
+        return result
+
+    for _ in range(settings.agent_max_rounds):
+        if await cancelled():
+            return await stop("cancelled", "Stopped by the user", "cancelled")
+        if trace.elapsed_ms() > settings.agent_turn_budget_seconds * 1000:
+            return await stop("stopped", "Took too long, so the turn was stopped", "too_long")
         started = time.perf_counter()
         try:
             response = await llm.complete(system_prompt=system_prompt, history=history, tools=tool_declarations)
@@ -416,7 +498,14 @@ async def run_agent_turn(
         await db.commit()
 
         for call in response.tool_calls:
+            if await cancelled():  # Stop is honoured before each tool, never in the middle of one
+                return await stop("cancelled", "Stopped by the user", "cancelled")
             history.append(ConversationTurn(role="model", tool_call=call))
+            calls_made += 1
+            if calls_made > settings.agent_max_tool_calls:
+                history.append(ConversationTurn(role="tool", tool_name=call.name, tool_response={
+                    "error": "too_many_tool_calls", "say": "That is enough tool calls for one message; answer now."}))
+                continue
             spec = tools.get(call.name)
             if spec is None or not spec.exposed_to_model:
                 trace.add("guardian", "rejected", f"Unknown tool {call.name}")
@@ -447,16 +536,14 @@ async def run_agent_turn(
                             "do not say it is done."}))
                 continue
 
-            started = time.perf_counter()
-            tool_result = await tools.invoke(call.name, call.args, context, db)
-            trace.add(
-                spec.agent,
-                "tool_result",
-                f"{call.name}: {'ok' if tool_result.ok else tool_result.data.get('error', 'failed')}",
-                _brief(tool_result.data),
-                duration_ms=int((time.perf_counter() - started) * 1000),
-            )
+            key = (call.name, json.dumps(call.args, sort_keys=True, default=str))
+            if level == 0 and key in seen:
+                tool_result = seen[key]
+                trace.add(spec.agent, "reused", f"{call.name}: same question as before, reused the answer")
+            else:
+                tool_result = await run_tool(call, spec, level)
+                if level == 0 and tool_result.ok:
+                    seen[key] = tool_result
             history.append(ConversationTurn(role="tool", tool_name=call.name, tool_response=tool_result.data))
-            await db.commit()
 
     return await done("" if proposals else arabic.fixed("rephrase", lang))

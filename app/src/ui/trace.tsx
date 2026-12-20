@@ -56,6 +56,13 @@ function stepTitle(step: TraceStep, tn: (key: string, n: number, vars?: Record<s
   // ADR 0039: the common steps are worded on the device, so an Arabic screen
   // does not show the server's English. Tool ids stay as they are.
   if (step.agent === "guardian" && step.kind === "allowed") return tr("trace.allowed");
+  const tool = String(step.title).split(":")[0];
+  if (step.kind === "tool_failed") return tr("trace.toolFailed", { tool });
+  if (step.kind === "retrying") return tr("trace.retrying", { tool });
+  if (step.kind === "reused") return tr("trace.reused", { tool });
+  if (step.agent === "spidy" && step.kind === "cancelled") return tr("trace.cancelled");
+  if (step.agent === "spidy" && step.kind === "stopped") return tr("trace.tooLong");
+  if (step.kind === "cancel_requested") return tr("trace.stopPressed");
   if (step.agent === "guardian" && step.kind === "verified") return tr("trace.verified");
   if (step.agent === "guardian" && step.kind === "unverified") return tr("trace.unverified");
   if (step.agent === "guardian" && step.kind === "not_checked") return tr("trace.notChecked");

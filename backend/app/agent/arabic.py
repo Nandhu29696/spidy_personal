@@ -32,6 +32,10 @@ FIXED = {
                     "ليس لديّ رد على ذلك."),
     "rephrase": ("I'm having trouble finishing that -- could you rephrase?",
                  "أواجه صعوبة في إتمام ذلك. هل يمكنك إعادة صياغة طلبك؟"),
+    "cancelled": ("Stopped. I didn't do anything more after you pressed Stop.",
+                  "توقفت. لم أفعل أي شيء آخر بعد أن ضغطت على إيقاف."),
+    "too_long": ("That was taking too long, so I stopped. Nothing more was changed; please try a simpler request.",
+                 "استغرق ذلك وقتاً طويلاً فتوقفت. لم يتغيّر شيء آخر؛ جرّب طلباً أبسط من فضلك."),
     "waiting_list": ("Waiting for your approval in the SPIDY app (nothing has been done yet):",
                      "بانتظار موافقتك في تطبيق SPIDY (لم يُنفَّذ شيء بعد):"),
 }

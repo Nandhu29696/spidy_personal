@@ -341,6 +341,8 @@ export class SpidyClient {
   /** Live voice (ADR 0056): whether it can start here, and a one-time ticket for its socket. */
   liveStatus = () => this.request<LiveStatus>("GET", "/me/voice/live");
   liveTicket = () => this.request<LiveTicket>("POST", "/me/voice/live/ticket", undefined, { signed: true });
+  /** Stop a running turn before its next step (ADR 0058). 404 until the server has started the run. */
+  cancelRun = (runId: string) => this.request<{ status: string }>("POST", `/agent/runs/${runId}/cancel`, {}, { signed: true });
   /** The socket address for a ticket's path: the API's own host, ws(s) for http(s). */
   socketUrl(path: string): string {
     return this.opts.baseUrl.replace(/^http/i, "ws") + path;
