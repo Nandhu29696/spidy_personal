@@ -78,6 +78,13 @@ class Settings(BaseSettings):
     speech_model: str = "gemini-3.8-flash-lite-tts"
     # Tried once when the first model is refused or fails; empty, or the same as speech_model, for none.
     speech_fallback_model: str = "gemini-3.8-flash-tts"
+
+    # Agent turn limits (ADR 0058). Rounds = model calls that may choose tools; a read-only tool that runs
+    # longer than the timeout is stopped and tried once more; the budget caps one whole turn.
+    agent_max_rounds: int = 6
+    agent_max_tool_calls: int = 12
+    agent_tool_timeout_seconds: float = 20.0
+    agent_turn_budget_seconds: float = 90.0
     speech_voice: str = "Kore"
 
     # Live two-way voice (ADR 0056): the person's microphone audio is relayed through

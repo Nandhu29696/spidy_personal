@@ -34,7 +34,9 @@ export function nodeFor(step: TraceStep): [NodeKey | null, NodeState] {
     if (kind === "approved" || kind === "declined") return ["gate", "active"];
     return ["guardian", "active"];
   }
-  if (agent === "spidy") return kind === "replied" ? ["reply", "active"] : ["brain", kind === "model_error" ? "blocked" : "active"];
+  if (agent === "spidy") return kind === "replied" ? ["reply", "active"]
+    : ["brain", kind === "model_error" || kind === "cancelled" || kind === "stopped" ? "blocked" : "active"];
+  if (kind === "tool_failed" && (agent === "planner" || agent === "reader" || agent === "doer")) return [agent, "blocked"];
   if (agent === "planner" || agent === "reader" || agent === "doer") return [agent, "active"];
   return [null, "idle"];
 }

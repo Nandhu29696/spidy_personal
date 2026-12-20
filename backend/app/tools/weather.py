@@ -125,7 +125,9 @@ async def _handle(args: dict, context: ToolContext, db: AsyncSession) -> ToolRes
         try:
             fetched = await _fetch(city, days)
         except (httpx.HTTPError, ValueError, KeyError):
-            return _unavailable("weather_unavailable")
+            failed = _unavailable("weather_unavailable")
+            failed.data["retryable"] = True  # a network hiccup: the agent may try once more (ADR 0058)
+            return failed
         if fetched == "city_not_found":
             return ToolResult(ok=False, data={"error": "city_not_found", "city": city},
                               spoken_hint=f"I couldn't find a place called {city}.")

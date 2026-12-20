@@ -84,6 +84,7 @@ export function useDesk(client: SpidyClient) {
   const [changes, setChanges] = useState(0);
   const runStart = useRef<Date | null>(null);
   const running = useRef(false);
+  const currentRun = useRef<string | null>(null);
   /** Stored chats (ADR 0034) and the one open: an id, "new" for a fresh one, or null (the latest). */
   const [conversations, setConversations] = useState<ConversationSummary[] | null>(null);
   const [thread, setThreadState] = useState<string | null>(null);
@@ -160,6 +161,7 @@ export function useDesk(client: SpidyClient) {
     startRun();
     const t0 = Date.now();
     const runId = newRunId();
+    currentRun.current = runId;
     setMessages((m) => [...m, { role: "user", text, runId }]);
     // Live steps: Server-Sent Events where the platform can read a stream
     // (web), otherwise the activity poll. The final response always carries
@@ -289,6 +291,19 @@ export function useDesk(client: SpidyClient) {
 
   /** Edit a question already asked: the thread forgets it and everything after
    * it (on the server too, so SPIDY's memory matches), then the new question is asked. */
+  /** Stop button: the server ends the turn before its next step; the reply then says it stopped. */
+  const stopRun = useCallback(async () => {
+    const id = currentRun.current;
+    if (!id || !running.current) return;
+    try {
+      await client.cancelRun(id);
+    } catch (e: any) {
+      if (e?.status !== 404) throw e;
+      await new Promise((r) => setTimeout(r, 600));  // the run had not started on the server yet
+      if (running.current) await client.cancelRun(id);
+    }
+  }, [client]);
+
   const editAndRun = useCallback(async (index: number, text: string) => {
     if (running.current) return;
     const before = messages.slice(0, index);
@@ -351,7 +366,7 @@ export function useDesk(client: SpidyClient) {
 
   return {
     overview, briefing, household, households, can, loaded, pending, expired, done, audit, steps, runState, setRunState, reply, meta, busyAction, metrics,
-    conversations, thread, chatsFailed, threadLoading: opening || (conversations === null && !chatsFailed && thread === null), startChat, openThread, newThread, removeThread, editAndRun, loadConversations,
+    conversations, thread, chatsFailed, threadLoading: opening || (conversations === null && !chatsFailed && thread === null), startChat, openThread, newThread, removeThread, editAndRun, stopRun, loadConversations,
     run, decide, seed, errorFor: (id: string) => (approvalError?.id === id ? approvalError.text : undefined), refreshAll, showRun, setReply, messages, transport, loadActions, changes, bump: () => setChanges((n) => n + 1),
   };
 }

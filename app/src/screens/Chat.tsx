@@ -289,6 +289,7 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
   const { startChat } = desk;
   /** The approval open in the pop-up, kept after it is decided so the pop-up can say how it ended. */
   const [sheet, setSheet] = useState<PendingAction | null>(null);
+  const [stopping, setStopping] = useState(false);
   const [dismissed, setDismissed] = useState<string[]>([]);
   const closeSheet = () => {
     if (sheet) setDismissed((d) => [...d, sheet.id]);
@@ -390,6 +391,11 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
               backgroundColor: t.panel2, borderWidth: 1, borderColor: t.line }}>
               <T size={13} muted>{tr("chat.thinking")}</T>
             </View>
+            <Button small kind="quiet" label={stopping ? tr("chat.stopping") : tr("chat.stop")} disabled={stopping}
+              onPress={() => {
+                setStopping(true);
+                desk.stopRun().catch(() => toast({ text: tr("chat.stopFailed"), failed: true })).finally(() => setStopping(false));
+              }} />
           </View>
         ) : null}
       </View>

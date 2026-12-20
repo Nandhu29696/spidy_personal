@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.conversations import open_conversation
-from app.agent.service import run_agent_turn
+from app.agent.service import CANCEL_KIND, run_agent_turn
 from app.auth.deps import get_current_user
 from app.core.rate_limit import ai_rate_limit
 from app.db.models.compliance import AgentEvent
@@ -75,6 +75,31 @@ async def send_message(
         reply_message_id=result.reply_message_id,
         pending_actions=[PendingActionOut.model_validate(p) for p in result.pending_actions],
     )
+
+
+@router.post("/runs/{run_id}/cancel", status_code=status.HTTP_202_ACCEPTED)
+async def cancel_run(
+    run_id: uuid.UUID,
+    user: User = Depends(get_current_user),
+    signed_device: Device = Depends(verify_device_signature),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Stop button (ADR 0058): the running turn stops before its next model call or tool. A tool already
+    running finishes; approvals already prepared stay for the user to approve or decline."""
+    if signed_device.user_id != user.id:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Device does not belong to the authenticated account")
+    kinds = set((await db.scalars(select(AgentEvent.kind).where(
+        AgentEvent.run_id == run_id, AgentEvent.user_id == user.id))).all())
+    if not kinds:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such run")
+    if kinds & _END_KINDS:
+        raise HTTPException(status.HTTP_409_CONFLICT, "The run has already finished")
+    if CANCEL_KIND not in kinds:
+        # seq 0: recorded in the activity history, but never sent on the step stream (it reads seq > last).
+        db.add(AgentEvent(user_id=user.id, run_id=run_id, seq=0, agent="listener", kind=CANCEL_KIND,
+                          title="Stop pressed"))
+        await db.commit()
+    return {"run_id": str(run_id), "status": "cancelling"}
 
 
 def _sse(event: str, data: dict, event_id: int | None = None) -> str:
