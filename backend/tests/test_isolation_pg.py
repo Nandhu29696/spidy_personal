@@ -366,6 +366,43 @@ async def test_agent_turn_approval_and_stream_work_under_rls(pg) -> None:
     assert [c["title"] for c in (await a.get("/api/v1/me/conversations")).json()] == ["New topic"]
 
 
+async def test_two_approvals_at_the_same_moment_run_the_action_once(pg, monkeypatch) -> None:
+    client, _app, _admin = pg
+    a = await _owner(client, "race")
+    app.dependency_overrides[get_llm_provider] = lambda: ScriptedLLM([
+        LLMResponse(text=None, tool_calls=[ToolCall(call_id="c1", name="task_create",
+                                                    args={"title": "Renew Adam's library card", "member": "Adam"})]),
+        LLMResponse(text="Waiting for your confirm.", tool_calls=[]),
+    ])
+    turn = await a.send("POST", "/api/v1/agent/message", {"text": "Add a task for Adam"})
+    pending = turn.json()["pending_action"]
+    assert pending["level"] == 2
+
+    # Two signed approvals (each its own nonce) race; only one may claim the action.
+    # Hold each approval right after it has read the action as "pending", until both have, so they truly race
+    # to claim it (without this the first can finish before the second starts, and the test proves nothing).
+    from app.actions import service as actions_service
+
+    real_get_pending, both_read = actions_service.get_pending, asyncio.Barrier(2)
+
+    async def read_then_wait(db, **kw):
+        action = await real_get_pending(db, **kw)
+        await asyncio.wait_for(both_read.wait(), timeout=10)
+        return action
+
+    monkeypatch.setattr(actions_service, "get_pending", read_then_wait)
+    first, second = await asyncio.gather(a.approve(pending), a.approve(pending))
+    codes = sorted([first.status_code, second.status_code])
+    assert codes == [200, 409], (first.text, second.text)
+    lost = first if first.status_code == 409 else second
+    assert lost.json()["code"] == "already_executed"
+    titles = [t["title"] for t in (await a.get(a.h("/tasks"))).json()]
+    assert titles.count("Renew Adam's library card") == 1
+    approvals = [s for s in (await a.get("/api/v1/compliance/activity")).json()
+                 if s["kind"] == "approved" and pending["id"] in json.dumps(s.get("detail"))]
+    assert len(approvals) == 1  # the losing approval left no "approved" step
+
+
 async def test_worker_runs_under_rls_and_notifies_once(pg, monkeypatch) -> None:
     """ADR 0012: two workers at once, as the app role; one notification per due
     item; jobs are invisible to the API's scope; nothing crosses households."""

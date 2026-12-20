@@ -56,6 +56,9 @@ function stepTitle(step: TraceStep, tn: (key: string, n: number, vars?: Record<s
   // ADR 0039: the common steps are worded on the device, so an Arabic screen
   // does not show the server's English. Tool ids stay as they are.
   if (step.agent === "guardian" && step.kind === "allowed") return tr("trace.allowed");
+  if (step.agent === "guardian" && step.kind === "verified") return tr("trace.verified");
+  if (step.agent === "guardian" && step.kind === "unverified") return tr("trace.unverified");
+  if (step.agent === "guardian" && step.kind === "not_checked") return tr("trace.notChecked");
   if (step.agent === "guardian" && step.kind === "refused" && typeof d.category === "string") {
     const label = tr(`trace.category.${d.category}`);
     return tr("trace.refused", { category: label.startsWith("trace.") ? d.category : label });

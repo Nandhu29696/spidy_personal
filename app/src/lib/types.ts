@@ -29,6 +29,8 @@ export interface AgentReply {
   run_id?: string | null;
   trace: TraceStep[];
   pending_action?: PendingAction | null;
+  /** Every approval this turn created; pending_action is the first of them. */
+  pending_actions?: PendingAction[];
   conversation_id?: string | null;
   /** SPIDY's stored reply, so it can be read aloud in the personal voice (ADR 0051). */
   reply_message_id?: string | null;

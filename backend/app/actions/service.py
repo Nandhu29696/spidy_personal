@@ -1,7 +1,7 @@
 import uuid
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import passkeys
@@ -11,6 +11,7 @@ from app.core.time import is_past, utcnow
 from app.db.membership import first_household_id
 from app.db.models.device import Device
 from app.db.models.pending_action import PendingAction
+from app.actions.verify import verify
 from app.security.integrity import needs_passkey
 from app.tools import ToolContext, ToolRegistry, ToolResult
 
@@ -71,12 +72,20 @@ async def authorize_action(
     if action.level >= passkeys.STEP_UP_LEVEL or needs_passkey(action.level, trust):
         method = await passkeys.verify_step_up(db, user_id=user_id, action=action, header=step_up)
 
+    # Claim the action atomically: only one approval can move it out of "pending", so two approvals sent at
+    # the same moment (each with its own signature and nonce) can never both run it.
+    now = utcnow()
+    claimed = await db.execute(
+        update(PendingAction).where(PendingAction.id == action.id, PendingAction.status == "pending")
+        .values(status="executing", authorized_at=now).execution_options(synchronize_session=False))
+    if claimed.rowcount != 1:
+        await db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "Action is already being approved")
+    action.status, action.authorized_at = "executing", now
     trace.add("guardian", "approved", f"Owner approved {action.tool_id} on a signed device"
               + (" with a passkey check" if method else ""),
               {"action_id": str(action.id), "device_id": str(device_id), "payload_hash": action.payload_hash,
                **({"step_up": method} if method else {})})
-    action.status = "executing"  # claims the action: a concurrent second approval sees it as not pending
-    action.authorized_at = utcnow()
     await db.commit()
 
     context = ToolContext(user_id=user_id, device_id=device_id, approved=True)
@@ -92,14 +101,26 @@ async def authorize_action(
 
     action.status = "executed" if result.ok else "failed"
     action.executed_at = utcnow()
+    check = None
+    if result.ok:
+        # Read back what was saved; a tool's "ok" alone is never reported as checked.
+        check = await verify(db, user_id=user_id, tool_id=action.tool_id, approved=action.args, result=result.data)
+        if check.status == "unverified":
+            result = ToolResult(ok=True, data=result.data, spoken_hint=(
+                "It ran, but SPIDY couldn't confirm everything was saved as you approved. Please check Plan "
+                "before relying on it."))
     if result.ok and spec is not None and spec.emits:
         # Committed with the status, so the worker only ever sees an executed action (ADR 0054).
         emit(db, tenant_id=await first_household_id(db, user_id), user_id=user_id, aggregate="pending_action",
              aggregate_id=action.id, type=spec.emits, payload={"action_id": str(action.id)})
-    action.result = result.data if action.payload_hash is not None else None
+    action.result = ({**result.data, **({"verification": check.as_dict()} if check else {})}
+                     if action.payload_hash is not None else None)
     trace.add(spec.agent if spec else "doer", "executed" if result.ok else "failed", result.spoken_hint,
               {k: (f"{len(v)} item(s)" if isinstance(v, list) else v) for k, v in result.data.items()
                if k != "calendar_ics" and not isinstance(v, dict)})
+    if check is not None:
+        trace.add("guardian", check.status, check.summary,
+                  {"action_id": str(action.id), **({"problems": check.problems} if check.problems else {})})
     await db.commit()
     await db.refresh(action)
 

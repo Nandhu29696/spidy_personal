@@ -41,7 +41,8 @@ _SYSTEM_PROMPT = (
     "You keep the family's documents on track: passports, residence visas, Emirates IDs, health insurance, "
     "driving licences, car insurance and registration, and the tenancy contract. The user is the family's "
     "visa sponsor; 'me' or 'my' means the family member whose relationship is self. "
-    "Speak warmly and briefly: at most three short sentences, because your replies are spoken aloud. "
+    "Speak warmly and briefly: at most three short sentences, because your replies are spoken aloud; for a "
+    "renewal plan covering several people, one short line per person in priority order is fine. "
     "Use tools for every fact about people, documents, dates and deadlines; never guess them. "
     "Say a document has expired only when its days_left is below zero; the others are still valid, so say in "
     "how many days each expires, and never group them with an expired one. "
@@ -50,8 +51,11 @@ _SYSTEM_PROMPT = (
     "If a tool says a person is not found, say plainly that they are not in the family. "
     "When the user asks you to sort out, handle, take care of, prepare or get ready someone's renewals, they "
     "want it done: call prepare_renewal_pack for that one person (member='me' for the user's own "
-    "renewals), once per person they named; do not just describe the plan. The user must approve the pack on "
-    "their phone, so say it is waiting for approval, never that it is done. "
+    "renewals), once per person they named; do not just describe the plan. When they ask about the whole "
+    "family's renewals, check compliance_overview first and prepare a pack for each person who needs action "
+    "soon. A pack is waiting for approval once prepared; keep going after it, and finish by giving the plan in "
+    "priority order. SPIDY adds the exact list of waiting approvals under your answer, so do not repeat that "
+    "list and never say anything waiting is done. "
     "You cannot pay fees, submit government applications or send messages yourself, and you have no "
     "official connection to any government system; say so plainly if asked. "
     "Rules you quote are SPIDY's planning policy; suggest checking the official portal. Explain order exactly "
@@ -166,6 +170,16 @@ def _check_grounding(trace: Trace, reply: str, history: list[ConversationTurn], 
 
 
 _MAX_TOOL_ROUNDS = 6
+# Approvals one turn may create (e.g. one renewal pack per family member); more are refused to the model.
+_MAX_PROPOSALS = 5
+
+
+def _with_waiting_list(reply: str, summaries: list[str], lang: str) -> str:
+    """The model's answer, then the exact list of what is waiting for approval. Written by code, not the
+    model, so the list is always complete and never claims anything ran."""
+    head = arabic.fixed("waiting_list", lang)
+    lines = "\n".join(f"• {s}" for s in summaries)
+    return f"{reply.strip()}\n\n{head}\n{lines}" if reply.strip() else f"{head}\n{lines}"
 _MEMORY_TURNS = 10
 _PENDING_ACTION_TTL_SECONDS = 60  # default 60 s pending window (SPIDY_BUILD_PLAN.md section 8.1, Level 3)
 
@@ -179,6 +193,8 @@ class AgentTurnResult:
     pending_action: PendingAction | None = None
     conversation_id: uuid.UUID | None = None
     reply_message_id: uuid.UUID | None = None  # the stored reply, so the app can read it aloud (ADR 0051)
+    # Every approval this turn created, in order; `pending_action` is the first, for older clients.
+    pending_actions: list = dataclasses.field(default_factory=list)
 
 
 async def _confirmation_summary(tool_id: str, args: dict, db: AsyncSession) -> str:
@@ -326,26 +342,37 @@ async def run_agent_turn(
     trace = Trace(db, context.user_id, run_id)
     trace.add("listener", "heard", user_text[:300])
 
-    def finish(reply: str, pending: PendingAction | None = None) -> AgentTurnResult:
-        trace.add("spidy", "replied", reply[:300], {"total_ms": trace.elapsed_ms()})
+    # (pending action, its summary) for each approval this turn created. The turn goes on after a
+    # proposal, so the plan and any further proposals still reach the user.
+    proposals: list[tuple[PendingAction, str]] = []
+
+    async def done(reply: str) -> AgentTurnResult:
+        if proposals:
+            reply = _with_waiting_list(reply, [s for _, s in proposals], lang)
+        trace.add("spidy", "replied", reply[:300], {"total_ms": trace.elapsed_ms(),
+                                                    **({"approvals": len(proposals)} if proposals else {})})
         reply_id = _remember(db, conversation, user_text, reply, sources_of(trace.steps))
+        await db.commit()
+        pendings = [p for p, _ in proposals]
+        for pending in pendings:
+            await db.refresh(pending)
+        first = pendings[0] if pendings else None
         return AgentTurnResult(
             reply=reply,
-            pending_action_id=pending.id if pending else None,
+            pending_action_id=first.id if first else None,
             run_id=trace.run_id,
             trace=trace.steps,
-            pending_action=pending,
+            pending_action=first,
             conversation_id=conversation.id,
             reply_message_id=reply_id,
+            pending_actions=pendings,
         )
 
     lang = arabic.language_of(user_text)
     decision = check_request(user_text)
     if decision.blocked:
         trace.add("guardian", "refused", f"Blocked: {decision.category}", {"category": decision.category})
-        result = finish(decision.reply)
-        await db.commit()
-        return result
+        return await done(decision.reply)
     trace.add("guardian", "allowed", "Request is within SPIDY's allowed actions")
     # Steps are committed as they happen so consoles polling /compliance/activity
     # see the run progress live, not only when it ends.
@@ -368,18 +395,15 @@ async def run_agent_turn(
         except Exception as exc:  # noqa: BLE001 — any provider failure degrades the same way
             trace.add("spidy", "model_error", "The reasoning model was unavailable",
                       {"error": type(exc).__name__, "message": str(getattr(exc, "detail", "") or exc)[:200]})
-            result = finish(arabic.fixed("model_error", lang))
-            await db.commit()
-            return result
+            # Approvals already prepared still stand; the user gets the exact list of them.
+            return await done("" if proposals else arabic.fixed("model_error", lang))
         think_ms = int((time.perf_counter() - started) * 1000)
 
         if not response.tool_calls:
             trace.add("spidy", "thought", "Composed the answer", {"usage": response.usage}, duration_ms=think_ms)
             if response.text:
                 _check_grounding(trace, response.text, history, memories)
-            result = finish(response.text or arabic.fixed("no_response", lang))
-            await db.commit()
-            return result
+            return await done(response.text or ("" if proposals else arabic.fixed("no_response", lang)))
 
         trace.add(
             "spidy",
@@ -403,15 +427,25 @@ async def run_agent_turn(
             if level >= 2:
                 # L2 (one-tap confirm) and L3+ (approval) both become a
                 # PendingAction; nothing runs until a device-signed authorize.
+                if len(proposals) >= _MAX_PROPOSALS:
+                    history.append(ConversationTurn(role="tool", tool_name=call.name, tool_response={
+                        "error": "too_many_approvals",
+                        "say": f"At most {_MAX_PROPOSALS} approvals can be prepared at once; ask the user to "
+                               "approve these first."}))
+                    continue
                 pending, summary, error = await create_proposal(spec, call.name, call.args, context, db, trace, level,
                                                                 lang)
                 if error is not None:
                     history.append(ConversationTurn(role="tool", tool_name=call.name, tool_response=error))
                     continue
-                result = finish(summary, pending)
+                if all(p.id != pending.id for p, _ in proposals):  # the same payload twice is one approval
+                    proposals.append((pending, summary))
                 await db.commit()
-                await db.refresh(pending)
-                return result
+                history.append(ConversationTurn(role="tool", tool_name=call.name, tool_response={
+                    "status": "waiting_for_approval", "summary": summary,
+                    "note": "Nothing has happened yet. SPIDY lists this under your answer for the user to approve; "
+                            "do not say it is done."}))
+                continue
 
             started = time.perf_counter()
             tool_result = await tools.invoke(call.name, call.args, context, db)
@@ -425,6 +459,4 @@ async def run_agent_turn(
             history.append(ConversationTurn(role="tool", tool_name=call.name, tool_response=tool_result.data))
             await db.commit()
 
-    result = finish(arabic.fixed("rephrase", lang))
-    await db.commit()
-    return result
+    return await done("" if proposals else arabic.fixed("rephrase", lang))

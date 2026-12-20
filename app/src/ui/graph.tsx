@@ -29,7 +29,7 @@ export function nodeFor(step: TraceStep): [NodeKey | null, NodeState] {
   const { agent, kind } = step;
   if (agent === "listener") return ["listener", "active"];
   if (agent === "guardian") {
-    if (kind === "refused" || kind === "approval_rejected") return ["guardian", "blocked"];
+    if (kind === "refused" || kind === "approval_rejected" || kind === "unverified") return ["guardian", "blocked"];
     if (kind === "approval_requested") return ["gate", "waiting"];
     if (kind === "approved" || kind === "declined") return ["gate", "active"];
     return ["guardian", "active"];

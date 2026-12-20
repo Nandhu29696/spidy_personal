@@ -50,6 +50,8 @@ class AgentMessageResponse(BaseModel):
     pending_action: PendingActionOut | None = None
     conversation_id: uuid.UUID | None = None
     reply_message_id: uuid.UUID | None = None  # SPIDY's stored reply, for POST /me/voice/speak
+    # Every approval this turn created (pending_action is the first of them, kept for older clients).
+    pending_actions: list[PendingActionOut] = []
 
 
 class AuthorizeRequest(BaseModel):
