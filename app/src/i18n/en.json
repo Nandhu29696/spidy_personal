@@ -1021,7 +1021,7 @@
     "openingSub": "No sign-in needed. Names, documents and dates are invented.",
     "failed": "The demo could not start.",
     "retry": "Try again",
-    "banner": "Judge demo: this family is synthetic and resets after 24 hours. Approvals are real: nothing happens without your tap.",
+    "banner": "Demo family, made up. Resets every 24 hours. Nothing happens until you approve it.",
     "startOver": "Start over"
   },
   "tour": {
