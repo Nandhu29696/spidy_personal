@@ -68,7 +68,7 @@ function ChatList({ desk, onOpened }: { desk: Desk; onOpened?: () => void }) {
             <View key={c.id} style={{ gap: 8, borderTopWidth: k ? 1 : 0, borderTopColor: t.line, paddingTop: k ? 8 : 0 }}>
               <View style={[styles.row, { gap: 6 }]}>
                 <Pressable onPress={() => open(c.id)} disabled={running} accessibilityRole="button"
-                  accessibilityLabel={tr("chat.open", { title: c.title })} accessibilityState={{ selected }}
+                  accessibilityLabel={tr("chat.open", { title: c.title })} {...({ "aria-current": selected ? "true" : undefined } as object)}
                   style={({ pressed }) => ({ flex: 1, borderRadius: 12, padding: 8, gap: 2, opacity: pressed ? 0.8 : 1,
                     backgroundColor: selected ? t.accentTint : "transparent" })}>
                   <View style={[styles.row, { gap: 4 }]}>
@@ -143,9 +143,13 @@ function MessageAction({ icon, label, onPress }: { icon: IconName; label: string
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={6}
       {...({ title: label } as any)}
-      style={({ pressed, hovered }: any) => ({ width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center",
-        backgroundColor: hovered ? t.panel2 : "transparent", opacity: pressed ? 0.7 : 1 })}>
-      <Icon name={icon} size={15} color={t.muted} />
+      style={{ minWidth: 40, minHeight: 44, marginVertical: -8, alignItems: "center", justifyContent: "center" }}>
+      {({ pressed, hovered }: any) => (
+        <View style={{ width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center",
+          backgroundColor: hovered ? t.panel2 : "transparent", opacity: pressed ? 0.7 : 1 }}>
+          <Icon name={icon} size={15} color={t.muted} />
+        </View>
+      )}
     </Pressable>
   );
 }

@@ -243,11 +243,17 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
         {home ? <T size={14} muted>{home.name}</T> : null}
       </View>
       {home?.synthetic ? (
-        <View style={[styles.row, { backgroundColor: t.dueTint, borderColor: "#5C4A1A", borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 8 }]}>
-          <Icon name="science" size={17} color={t.due} />
-          <T size={13} style={{ flex: 1 }}>{tr(DEMO ? "demo.banner" : "home.synthetic")}</T>
-          {DEMO ? <Button small kind="quiet" icon="tour" label={tr("tour.open")} onPress={tour.open} /> : null}
-          {DEMO ? <Button small kind="quiet" label={tr("demo.startOver")} onPress={() => void signOut()} /> : null}
+        <View style={[styles.row, { flexWrap: "wrap", backgroundColor: t.dueTint, borderColor: "#5C4A1A", borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 8 }]}>
+          <View style={[styles.row, { flex: 1, minWidth: 220 }]}>
+            <Icon name="science" size={17} color={t.due} />
+            <T size={13} style={{ flex: 1 }}>{tr(DEMO ? "demo.banner" : "home.synthetic")}</T>
+          </View>
+          {DEMO ? (
+            <View style={[styles.row, { gap: 8 }]}>
+              <Button small kind="quiet" icon="tour" label={tr("tour.open")} onPress={tour.open} />
+              <Button small kind="quiet" label={tr("demo.startOver")} onPress={() => void signOut()} />
+            </View>
+          ) : null}
         </View>
       ) : null}
       {rtl ? (

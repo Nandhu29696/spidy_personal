@@ -135,10 +135,13 @@ export function Bell() {
 export function TopBar({ extra }: { extra?: React.ReactNode }) {
   const { t: tr, toggle } = useI18n();
   const { signOut } = useSession();
+  // Below 400 px (small phones) the controls sit closer, and with an extra button the orb stands in for the wordmark (audit U3).
+  const { width } = useWide();
+  const tight = width < 400;
   return (
-    <View style={[styles.row, { gap: 10, minHeight: 44 }]}>
+    <View style={[styles.row, { gap: tight ? 6 : 10, minHeight: 44 }]}>
       <Orb size={26} />
-      <Wordmark />
+      {tight && extra ? null : <Wordmark />}
       <View style={{ flex: 1 }} />
       {extra}
       <Bell />
@@ -185,8 +188,8 @@ export function Pager({ paged }: { paged: { at: number; pages: number; size: num
       <View style={[styles.row, { gap: 6 }]}>
         {Array.from({ length: pages }, (_, k) => (
           <Pressable key={k} onPress={() => setPage(k)} accessibilityRole="button"
-            accessibilityLabel={tr("vault.pageOf", { n: k + 1, of: pages })} accessibilityState={{ selected: k === at }}
-            style={{ minWidth: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center",
+            accessibilityLabel={tr("vault.pageOf", { n: k + 1, of: pages })} {...({ "aria-current": k === at ? "page" : undefined } as object)}
+            style={{ minWidth: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center",
               backgroundColor: k === at ? t.accent : "transparent", borderWidth: 1, borderColor: k === at ? t.accent : t.line }}>
             <T w={800} size={13} color={k === at ? t.onAccent : undefined}>{k + 1}</T>
           </Pressable>
@@ -230,9 +233,9 @@ export function Segments<K extends string>({ value, options, onChange }: {
       {options.map((o) => {
         const on = o.key === value;
         return (
-          <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="tab" accessibilityState={{ selected: on }}
+          <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="tab" aria-selected={on}
             style={({ pressed }) => [styles.row, {
-              gap: 6, borderRadius: 999, paddingHorizontal: 14, minHeight: 40, borderWidth: 1,
+              gap: 6, borderRadius: 999, paddingHorizontal: 14, minHeight: 44, borderWidth: 1,
               borderColor: on ? t.accent : t.line, backgroundColor: on ? t.accentTint : pressed ? t.panel2 : t.panel,
             }]}>
             {o.icon ? <Icon name={o.icon} size={17} color={on ? t.accent : t.muted} /> : null}

@@ -35,7 +35,7 @@ export function CommandBar({ onSubmit, busy, suggestions = [], placeholder, onMi
           editable={!busy && !off}
           returnKeyType="send"
           accessibilityLabel={tr("ask.label")}
-          style={{ flex: 1, minWidth: 0, color: t.text, fontSize: 16, paddingVertical: 10, textAlign: rtl ? "right" : "left", ...font(500), outlineStyle: "none" } as any}
+          style={{ flex: 1, minWidth: 0, minHeight: 44, color: t.text, fontSize: 16, paddingVertical: 10, textAlign: rtl ? "right" : "left", ...font(500), outlineStyle: "none" } as any}
         />
         {onMic && !off ? (
           <Pressable onPress={onMic} accessibilityRole="button" accessibilityLabel={listening ? tr("ask.listening") : tr("ask.mic")}
@@ -44,7 +44,7 @@ export function CommandBar({ onSubmit, busy, suggestions = [], placeholder, onMi
           </Pressable>
         ) : null}
         <Pressable onPress={() => send(text)} disabled={busy || off} accessibilityRole="button" accessibilityLabel={tr("ask.run")}
-          accessibilityState={{ disabled: busy || off }}
+          aria-disabled={busy || off}
           style={{ backgroundColor: t.accent, borderRadius: 999, paddingHorizontal: 18, minHeight: 44, justifyContent: "center", opacity: busy || off ? 0.55 : 1 }}>
           <T w={800} size={14} color={t.onAccent}>{busy ? tr("ask.working") : tr("ask.run")}</T>
         </Pressable>

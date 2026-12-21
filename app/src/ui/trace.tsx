@@ -30,7 +30,7 @@ function Step({ step, last }: { step: TraceStep; last: boolean }) {
   const agentName = tr(`agent.${step.agent}`);
   return (
     <Pressable onPress={() => hasDetail && setOpen(!open)} accessibilityRole={hasDetail ? "button" : undefined}
-      accessibilityState={hasDetail ? { expanded: open } : undefined} style={{ flexDirection: "row", gap: 12 }}>
+      aria-expanded={hasDetail ? open : undefined} style={{ flexDirection: "row", gap: 12 }}>
       <View style={{ alignItems: "center", width: 14 }}>
         <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: bad ? t.expired : c, marginTop: 5 }} />
         {last ? null : <View style={{ flex: 1, width: 2, backgroundColor: t.line, marginTop: 2 }} />}

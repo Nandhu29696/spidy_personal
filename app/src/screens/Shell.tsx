@@ -26,8 +26,9 @@ function NavItem({ tab, icon, on, rail, badge, onPress }: {
 }) {
   const t = useTheme();
   const { t: tr } = useI18n();
+  const { width } = useWide();
   return (
-    <Pressable onPress={onPress} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={tr(`nav.${tab}`)}
+    <Pressable onPress={onPress} accessibilityRole="tab" aria-selected={on} accessibilityLabel={tr(`nav.${tab}`)}
       style={({ pressed }) => ({
         alignItems: "center", justifyContent: "center", gap: 3, borderRadius: 16, opacity: pressed ? 0.8 : 1,
         paddingVertical: rail ? 10 : 6, width: rail ? 76 : undefined, flex: rail ? undefined : 1,
@@ -41,7 +42,8 @@ function NavItem({ tab, icon, on, rail, badge, onPress }: {
           </View>
         ) : null}
       </View>
-      <T w={on ? 800 : 600} size={11} color={on ? t.accent : t.muted} numberOfLines={1}>{tr(`nav.${tab}`)}</T>
+      {/* Six tabs share a phone's width: below 400 px the labels are a point smaller, so "Documents" fits (audit U3). */}
+      <T w={on ? 800 : 600} size={!rail && width < 400 ? 10 : 11} color={on ? t.accent : t.muted} numberOfLines={1}>{tr(`nav.${tab}`)}</T>
     </Pressable>
   );
 }

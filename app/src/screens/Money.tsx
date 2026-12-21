@@ -6,7 +6,7 @@ import { Pressable, View } from "react-native";
 
 import { useI18n } from "../i18n";
 import type { Expense, FinanceSummary, SpidyClient } from "../lib";
-import { Button, Card, Chip, Icon, IconButton, Metric, Skeleton, statusColor, styles, T, Tag, useTheme } from "../ui";
+import { Button, Card, Chip, Icon, IconButton, Metric, Skeleton, statusColor, styles, T, Tag, tap, useTheme } from "../ui";
 import { Empty, ErrorLine, Field, money, Row, Screen, thisMonth, todayIso, useLoad, useUndo, useWide } from "./kit";
 import { Approvals, Desk } from "./Shell";
 
@@ -174,7 +174,7 @@ export function MoneyScreen({ client, desk, deviceNote }: { client: SpidyClient;
             trail={
               <View style={[styles.row, { gap: 8 }]}>
                 <T w={700} size={14}>{money(e.amount)}</T>
-                <Pressable onPress={() => remove(e)} accessibilityRole="button" accessibilityLabel={tr("money.remove")} hitSlop={6}>
+                <Pressable onPress={() => remove(e)} accessibilityRole="button" accessibilityLabel={tr("money.remove")} hitSlop={6} style={tap(19)}>
                   <Icon name="close" size={19} color={t.muted} />
                 </Pressable>
               </View>

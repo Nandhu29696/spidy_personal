@@ -7,12 +7,12 @@
 // built yet.
 import * as Clipboard from "expo-clipboard";
 import React, { useEffect, useState } from "react";
-import { Linking, Platform, Pressable, Switch, View } from "react-native";
+import { Linking, Platform, Pressable, View } from "react-native";
 
 import { useI18n } from "../i18n";
 import { isPasskeyCancel, passkeysAvailable } from "../lib";
 import type { ConsentState, FamilyMember, HouseholdAccessRow, Invitation, InvitationPreview, Memory, PendingAction, SpidyClient } from "../lib";
-import { Avatar, Button, Card, Chip, Icon, Skeleton, styles, T, Tag, useTheme } from "../ui";
+import { Avatar, Button, Card, Chip, Icon, Skeleton, styles, T, Tag, tap, Toggle, useTheme } from "../ui";
 import { ConfirmInline, Empty, ErrorLine, Field, Row, Screen, useLoad, useToast, useUndo, useWide } from "./kit";
 import { AiUsage } from "./AiUsage";
 import { NotificationSettings } from "./NotificationSettings";
@@ -82,7 +82,7 @@ function Members({ client, hid, desk }: { client: SpidyClient; hid: string; desk
               <View style={[styles.row, { gap: 8 }]}>
                 {m.is_emergency_contact ? <Tag label={tr("members.emergency")} color={t.expired} icon="emergency" /> : null}
                 {m.relationship !== "self" ? (
-                  <Pressable onPress={() => remove(m)} accessibilityRole="button" hitSlop={6}
+                  <Pressable onPress={() => remove(m)} accessibilityRole="button" hitSlop={6} style={tap(19)}
                     accessibilityLabel={tr("members.remove", { name: m.full_name })}>
                     <Icon name="person-remove" size={19} color={t.muted} />
                   </Pressable>
@@ -106,7 +106,7 @@ function Members({ client, hid, desk }: { client: SpidyClient; hid: string; desk
         {people.map((m) => <Chip key={m.id} label={m.full_name.split(" ")[0]} selected={sponsor === m.id} onPress={() => setSponsor(m.id)} />)}
       </View>
       <View style={[styles.row, { gap: 10 }]}>
-        <Switch value={emergency} onValueChange={setEmergency} accessibilityLabel={tr("members.emergencyQ")} />
+        <Toggle value={emergency} onValueChange={setEmergency} accessibilityLabel={tr("members.emergencyQ")} />
         <T size={14} style={{ flex: 1 }}>{tr("members.emergencyQ")}</T>
       </View>
       {confirming ? (
@@ -593,7 +593,7 @@ function Privacy({ client, hid, desk }: { client: SpidyClient; hid: string; desk
                 <T size={13} muted>{tr(`privacy.purpose.${p}.body`)}</T>
                 {off ? <T size={12} color={t.due}>{tr("privacy.notBuilt")}</T> : null}
               </View>
-              <Switch value={!!c?.granted} disabled={off} onValueChange={(v) => setConsent(p, v)} accessibilityLabel={tr(`privacy.purpose.${p}.title`)} />
+              <Toggle value={!!c?.granted} disabled={off} onValueChange={(v) => setConsent(p, v)} accessibilityLabel={tr(`privacy.purpose.${p}.title`)} />
             </View>
           );
         })}
@@ -609,7 +609,7 @@ function Privacy({ client, hid, desk }: { client: SpidyClient; hid: string; desk
               sub={`${tr(`privacy.kind.${m.kind}`)} · ${tr(`privacy.source.${m.source}`)} · ${
                 m.last_used_at ? tr("privacy.lastUsed", { date: date(m.last_used_at.slice(0, 10), false) }) : tr("privacy.notUsed")}`}
               trail={
-                <Pressable onPress={() => forget(m)} accessibilityRole="button" accessibilityLabel={tr("privacy.forget")} hitSlop={6}>
+                <Pressable onPress={() => forget(m)} accessibilityRole="button" accessibilityLabel={tr("privacy.forget")} hitSlop={6} style={tap(19)}>
                   <Icon name="close" size={19} color={t.muted} />
                 </Pressable>
               } />
@@ -738,7 +738,7 @@ function Passkeys({ client }: { client: SpidyClient }) {
             sub={[k.created_at ? tr("passkey.addedOn", { date: date(k.created_at.slice(0, 10)) }) : null,
                   k.last_used_at ? tr("passkey.usedOn", { date: date(k.last_used_at.slice(0, 10)) }) : tr("passkey.neverUsed")].filter(Boolean).join(" · ")}
             trail={
-              <Pressable onPress={() => remove(k.id)} accessibilityRole="button" accessibilityLabel={tr("passkey.remove", { name: k.name ?? "" })} hitSlop={6}>
+              <Pressable onPress={() => remove(k.id)} accessibilityRole="button" accessibilityLabel={tr("passkey.remove", { name: k.name ?? "" })} hitSlop={6} style={tap(19)}>
                 <Icon name="close" size={19} color={t.muted} />
               </Pressable>
             } />

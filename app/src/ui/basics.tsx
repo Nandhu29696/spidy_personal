@@ -55,24 +55,54 @@ export function Button({ label, onPress, kind = "primary", busy, disabled, small
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled: !!(disabled || busy), busy: !!busy }}
+      aria-disabled={!!(disabled || busy)} aria-busy={!!busy}
       disabled={disabled || busy}
       onPress={onPress}
-      style={({ pressed }) => ({
-        backgroundColor: look.bg, borderColor: look.border, borderWidth: 1, borderRadius: 999,
-        minHeight: small ? 36 : 48, paddingHorizontal: small ? 14 : 20,
-        opacity: disabled ? 0.45 : pressed ? 0.82 : 1, alignSelf: block ? "stretch" : "flex-start",
-        flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
-      })}
+      // A small button looks 36 px tall but takes taps over 44 px; the margin keeps the layout (audit U3).
+      style={{ alignSelf: block ? "stretch" : "flex-start", minHeight: small ? 44 : 48, marginVertical: small ? -4 : 0, justifyContent: "center" }}
     >
-      {busy ? <ActivityIndicator size="small" color={look.fg} /> : icon && !iconEnd ? <Icon name={icon} size={small ? 17 : 20} color={look.fg} /> : null}
-      <T w={700} size={small ? 13 : 15} color={look.fg}>{label}</T>
-      {!busy && icon && iconEnd ? <Icon name={icon} size={small ? 17 : 20} color={look.fg} /> : null}
+      {({ pressed }) => (
+        <View style={{
+          backgroundColor: look.bg, borderColor: look.border, borderWidth: 1, borderRadius: 999,
+          minHeight: small ? 36 : 48, paddingHorizontal: small ? 14 : 20,
+          opacity: disabled ? 0.45 : pressed ? 0.82 : 1,
+          flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
+        }}>
+          {busy ? <ActivityIndicator size="small" color={look.fg} /> : icon && !iconEnd ? <Icon name={icon} size={small ? 17 : 20} color={look.fg} /> : null}
+          <T w={700} size={small ? 13 : 15} color={look.fg}>{label}</T>
+          {!busy && icon && iconEnd ? <Icon name={icon} size={small ? 17 : 20} color={look.fg} /> : null}
+        </View>
+      )}
     </Pressable>
   );
 }
 
 /** Round icon-only button with an accessible name. */
+/** A 44 px touch area around a small icon or box (`visual` px), without moving the layout: the extra
+ *  room is taken back with a negative margin. hitSlop does the same on Android but is ignored on the web
+ *  (audit U3). */
+export function tap(visual: number) {
+  return { minWidth: 44, minHeight: 44, margin: -Math.round((44 - visual) / 2), alignItems: "center", justifyContent: "center" } as const;
+}
+
+/** An on/off switch with a 48 x 44 touch area (React Native's Switch is 40 x 20 on the web; audit U3).
+ *  Same props as Switch; read out as a switch with its state. */
+export function Toggle({ value, onValueChange, disabled, accessibilityLabel }: {
+  value: boolean; onValueChange: (value: boolean) => void; disabled?: boolean; accessibilityLabel: string;
+}) {
+  const t = useTheme();
+  return (
+    <Pressable onPress={() => onValueChange(!value)} disabled={disabled} accessibilityRole="switch"
+      aria-checked={value} aria-disabled={!!disabled} accessibilityLabel={accessibilityLabel}
+      style={{ minWidth: 48, minHeight: 44, alignItems: "center", justifyContent: "center", opacity: disabled ? 0.45 : 1 }}>
+      <View style={{ width: 42, height: 24, borderRadius: 12, padding: 3, backgroundColor: value ? t.accent : t.panel2,
+        borderWidth: 1, borderColor: value ? t.accent : t.lineStrong, alignItems: value ? "flex-end" : "flex-start" }}>
+        <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: value ? t.bg : t.muted }} />
+      </View>
+    </Pressable>
+  );
+}
+
 export function IconButton({ icon, label, onPress, active, badge }: { icon: IconName; label: string; onPress: () => void; active?: boolean; badge?: number }) {
   const t = useTheme();
   return (
@@ -119,12 +149,17 @@ export function Badge({ label, status, color }: { label: string; status?: string
 export function Chip({ label, onPress, selected }: { label: string; onPress: () => void; selected?: boolean }) {
   const t = useTheme();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!selected }}
-      style={({ pressed }) => ({
-        borderColor: selected ? t.accent : t.line, borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, minHeight: 36, justifyContent: "center",
-        backgroundColor: selected ? t.accentTint : pressed ? t.panel2 : t.panel,
-      })}>
-      <T w={600} size={13} color={selected ? t.accent : t.text}>{label}</T>
+    <Pressable onPress={onPress} accessibilityRole="button" {...({ "aria-pressed": !!selected } as object)}
+      style={{ minHeight: 44, marginVertical: -4, justifyContent: "center" }}>
+      {({ pressed }) => (
+        <View style={{
+          borderColor: selected ? t.accent : t.line, borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, minHeight: 36, minWidth: 44,
+          alignItems: "center", justifyContent: "center",
+          backgroundColor: selected ? t.accentTint : pressed ? t.panel2 : t.panel,
+        }}>
+          <T w={600} size={13} color={selected ? t.accent : t.text}>{label}</T>
+        </View>
+      )}
     </Pressable>
   );
 }
