@@ -1178,5 +1178,32 @@
     "addingTo": "Approved dates go to {account}",
     "disconnect": "Disconnect",
     "disconnected": "Disconnected. SPIDY's access at Google was removed."
+  },
+  "runs": {
+    "title": "What SPIDY did",
+    "subtitle": "Your recent requests and how each one ended. Tap one to see every step.",
+    "none": "No requests yet.",
+    "open": "{asked}: {status}. Show the steps",
+    "steps": {
+      "one": "1 step",
+      "other": "{n} steps"
+    },
+    "approvals": {
+      "one": "1 approval",
+      "other": "{n} approvals"
+    },
+    "status": {
+      "running": "Working",
+      "waiting": "Waiting for your OK",
+      "completed": "Done",
+      "verified": "Done and checked",
+      "unverified": "Done, not confirmed",
+      "failed": "Didn't finish",
+      "declined": "You declined",
+      "expired": "Approval ran out",
+      "cancelled": "Stopped by you",
+      "stopped": "Took too long",
+      "blocked": "Blocked"
+    }
   }
 }

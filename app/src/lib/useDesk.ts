@@ -338,9 +338,12 @@ export function useDesk(client: SpidyClient) {
     await loadConversations();
   }, [client, loadConversations, newThread]);
 
-  /** Trace of a document read (the Reader runs outside the agent loop). */
-  const showRun = useCallback(async (runId: string) => {
-    setSteps(await client.activity(60, runId));
+  /** Steps of one run: a document read (the Reader runs outside the agent loop), or a past request
+   *  with the runs that approved or declined its actions (`linked`; audit U2). */
+  const showRun = useCallback(async (runId: string, linked: string[] = []) => {
+    const parts = await Promise.all([runId, ...linked].map((id) => client.activity(60, id)));
+    setSteps(parts.flat().sort((a, b) => parseTime(a.created_at ?? "").getTime() - parseTime(b.created_at ?? "").getTime()
+      || a.seq - b.seq));
   }, [client]);
 
   const now = new Date();

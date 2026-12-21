@@ -1,7 +1,8 @@
-// Screen 16, Notifications (§19.19; ADR 0015). Two sections: "Needs your OK"
+// Screen 16, Notifications (§19.19; ADR 0015). Three sections: "Needs your OK"
 // (approvals waiting, with the time they run out; approvals that expired in
 // the last day, greyed) and "Activity" (the notification feed, newest first,
-// with filters). Document reminders are worded here from their structured
+// with filters), then "What SPIDY did": recent requests and how each ended
+// (audit U2; lib/runs.ts). Document reminders are worded here from their structured
 // subject, in the UI language, with the days counted from today. New
 // notifications arrive live over the SSE stream where fetch can stream (web;
 // ADR 0018); while the stream is down, and on Android, the feed is polled
@@ -11,7 +12,7 @@ import { Pressable, ScrollView, View } from "react-native";
 
 import { I18n, useI18n } from "../i18n";
 import { parseTime, SpidyError, type AppNotification, type MemberOverview, type PendingAction, type SpidyClient } from "../lib";
-import { actionSubject, ApprovalCard, ApprovalSheet, Button, Icon, IconButton, IconName, Skeleton, styles, T, Tag, useTheme } from "../ui";
+import { actionSubject, ApprovalCard, ApprovalSheet, Button, Icon, IconButton, IconName, RecentRuns, Skeleton, styles, T, Tag, useTheme } from "../ui";
 import { Empty, ErrorLine, Segments, useToast, useWide } from "./kit";
 import type { Desk, Tab } from "./Shell";
 
@@ -366,7 +367,19 @@ export function NotificationsPanel({ desk, inbox, deviceNote, onClose, go }: {
           </View>
           {inbox.hasOlder ? <Button small kind="ghost" icon="expand-more" label={tr("notif.older")} onPress={inbox.loadOlder} /> : null}
         </View>
-        <Button small kind="quiet" icon="account-tree" label={tr("notif.log")} onPress={() => { go("chat"); onClose(); }} />
+        <View style={{ gap: 6 }}>
+          <View style={[styles.row, { gap: 8 }]}>
+            <T w={800} size={12} muted label style={{ flex: 1 }}>{tr("runs.title")}</T>
+            <Button small kind="quiet" icon="account-tree" label={tr("notif.log")} onPress={() => { go("chat"); onClose(); }} />
+          </View>
+          <T size={12} muted>{tr("runs.subtitle")}</T>
+          <RecentRuns events={desk.audit} pending={desk.pending} onOpen={(r) => {
+            desk.showRun(r.runId, r.linkedRuns).catch(() => {});
+            desk.setRunState(r.status === "waiting" ? "waiting" : "done");
+            go("chat");
+            onClose();
+          }} />
+        </View>
         <T size={12} muted>{tr(inbox.live ? "notif.live" : "notif.polling")}</T>
       </ScrollView>
       {sheet ? (
