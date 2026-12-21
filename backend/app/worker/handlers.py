@@ -17,12 +17,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.compliance import service
 from app.db.models.compliance import FamilyGroup, FamilyMember
+from app.db.models.household import MemoryEmbedding, MemoryRecord
 from app.db.models.idempotency import IdempotencyKey
 from app.db.models.jobs import Job, Notification
 from app.db.models.membership import Invitation
 from app.delivery.calendar import send_pack_calendar
 from app.delivery.service import send_pack_emails
 from app.household import removal
+from app.household.service import UNDO_WINDOW
+from app.core.time import as_aware_utc
 from app.household.invites import role_code
 
 logger = logging.getLogger("spidy.worker")
@@ -89,6 +92,23 @@ async def idempotency_sweep(db: AsyncSession, job: Job, now: datetime) -> dict:
     return {"deleted": result.rowcount or 0}
 
 
+async def memory_purge(db: AsyncSession, job: Job, now: datetime) -> dict:
+    """Erase memories deleted more than 24 hours ago (the undo window), with their embeddings (ADR 0060).
+    System job, worker scope: the database lets the worker see and delete only those rows."""
+    cutoff = as_aware_utc(now) - UNDO_WINDOW
+    ids = list((await db.scalars(select(MemoryRecord.id).where(
+        MemoryRecord.deleted_at.is_not(None), MemoryRecord.deleted_at < cutoff))).all())
+    if not ids:
+        return {"purged": 0}
+    if (await db.connection()).dialect.name != "postgresql":
+        # PostgreSQL removes the embeddings by ON DELETE CASCADE (the worker has no grant on them).
+        await db.execute(delete(MemoryEmbedding).where(MemoryEmbedding.memory_id.in_(ids))
+                         .execution_options(synchronize_session=False))
+    result = await db.execute(delete(MemoryRecord).where(MemoryRecord.id.in_(ids))
+                              .execution_options(synchronize_session=False))
+    return {"purged": result.rowcount or 0}
+
+
 async def account_purge(db: AsyncSession, job: Job, now: datetime) -> dict:
     """Erase accounts deleted 30 days ago or more (ADR 0032). System job, worker scope."""
     return {"purged": await removal.purge_due(db, now)}
@@ -139,7 +159,7 @@ async def pack_delivery(db: AsyncSession, job: Job, now: datetime) -> dict:
 
 HANDLERS: dict[str, Handler] = {"expiry_scan": expiry_scan, "idempotency_sweep": idempotency_sweep,
                                 "account_purge": account_purge, "invitation_notice": invitation_notice,
-                                "pack_delivery": pack_delivery}
+                                "pack_delivery": pack_delivery, "memory_purge": memory_purge}
 # Kinds that run in one household's RLS scope (tenant and owner from the job).
 HOUSEHOLD_KINDS = {"expiry_scan", "invitation_notice", "pack_delivery"}
 

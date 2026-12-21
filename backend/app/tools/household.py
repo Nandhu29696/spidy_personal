@@ -39,6 +39,7 @@ from app.household import invites
 from app.household import memberships
 from app.household import removal
 from app.household import service as hs
+from app.household.memory_filter import MESSAGES, refused_kind
 from app.household.alarms import sync_alarms
 from app.tools.base import Proposal, SimpleToolSpec, ToolContext, ToolResult
 
@@ -583,8 +584,10 @@ async def _memory_save(args: dict, context: ToolContext, db: AsyncSession) -> To
     content = " ".join(str(args.get("content") or "").split())[:500]
     if not content:
         return _fail("missing_content", "What should I remember?")
-    if hs.contains_card_number(content):
-        return _fail("card_number_refused", "I never store card numbers.")
+    refused = refused_kind(content)  # checked in code, not left to the model (ADR 0060)
+    if refused:
+        return ToolResult(ok=False, data={"error": "sensitive_refused", "kind": refused, "say": MESSAGES[refused]},
+                          spoken_hint=MESSAGES[refused])
     member, error = await _member(db, context, args.get("about"))
     if error and error["error"] != "member_not_found":
         return ToolResult(ok=False, data=error, spoken_hint="Who is that about?")
