@@ -58,8 +58,9 @@ export function Button({ label, onPress, kind = "primary", busy, disabled, small
       aria-disabled={!!(disabled || busy)} aria-busy={!!busy}
       disabled={disabled || busy}
       onPress={onPress}
+      // Never wider than its container: a long label wraps instead of running off a narrow card.
       // A small button looks 36 px tall but takes taps over 44 px; the margin keeps the layout (audit U3).
-      style={{ alignSelf: block ? "stretch" : "flex-start", minHeight: small ? 44 : 48, marginVertical: small ? -4 : 0, justifyContent: "center" }}
+      style={{ alignSelf: block ? "stretch" : "flex-start", maxWidth: "100%", minHeight: small ? 44 : 48, marginVertical: small ? -4 : 0, justifyContent: "center" }}
     >
       {({ pressed }) => (
         <View style={{
@@ -69,7 +70,7 @@ export function Button({ label, onPress, kind = "primary", busy, disabled, small
           flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
         }}>
           {busy ? <ActivityIndicator size="small" color={look.fg} /> : icon && !iconEnd ? <Icon name={icon} size={small ? 17 : 20} color={look.fg} /> : null}
-          <T w={700} size={small ? 13 : 15} color={look.fg}>{label}</T>
+          <T w={700} size={small ? 13 : 15} color={look.fg} style={{ flexShrink: 1, textAlign: "center" }}>{label}</T>
           {!busy && icon && iconEnd ? <Icon name={icon} size={small ? 17 : 20} color={look.fg} /> : null}
         </View>
       )}
