@@ -1,7 +1,7 @@
 // The ApprovalSheet (blueprint §19.3, §19.19; FIGMA_SPEC C10; ADR 0035): an
 // L3 or L4 approval opened from Notifications. Full screen on phones, a
-// centred 560 dialog on wide screens. It holds the same content as the
-// ApprovalCard, plus who the action affects and a live countdown. Steps:
+// centred 560 dialog on wide screens. It holds the ApprovalCard (who it
+// affects, what approving does, the level) plus a live countdown. Steps:
 // Review, StepUp (L4: the passkey prompt is up), Done, Failed, Expired.
 // Focus moves to the title when it opens; Escape closes it on the web.
 import React, { useEffect, useRef, useState } from "react";
@@ -9,24 +9,13 @@ import { Modal, Platform, ScrollView, View } from "react-native";
 
 import { useI18n } from "../i18n";
 import { parseTime, type Outcome, type PendingAction } from "../lib";
-import { ApprovalCard, actionSubject } from "./actions";
+import { ApprovalCard } from "./actions";
 import { Button, IconButton, styles } from "./basics";
 import { Icon, IconName } from "./icon";
 import { T } from "./text";
 import { useTheme } from "./theme";
 
 type Phase = "review" | "busy" | "stepUp" | "done" | "declined" | "failed";
-
-/** Who an action affects, in words, or null when the payload does not say. */
-function whoOf(action: PendingAction, tr: (k: string, v?: Record<string, string | number>) => string): string | null {
-  const a = action.args ?? {};
-  if (["data_export", "account_delete", "voice_profile_delete"].includes(action.tool_id)) return tr("sheet.whoYou");
-  if (action.tool_id === "memory_forget_all") return tr("sheet.whoHousehold");
-  if (action.tool_id === "household_invite") return tr("sheet.whoInvited");
-  if (typeof a.who === "string" && a.who) return a.who;
-  if (Array.isArray(a.members) && a.members.length) return a.members.join(", ");
-  return actionSubject(action) ?? (typeof a.member === "string" ? a.member : null);
-}
 
 function useSecondsLeft(expiresAt: string): number {
   const [now, setNow] = useState(() => Date.now());
@@ -72,7 +61,6 @@ export function ApprovalSheet({ action, wide, decide, error, deviceNote, onClose
   const left = useSecondsLeft(action.expires_at);
   const expired = left <= 0 && (phase === "review" || phase === "failed");
   const title = useRef<View>(null);
-  const who = whoOf(action, tr);
 
   useEffect(() => {
     // Focus moves to the title when the sheet opens (C10).
@@ -119,12 +107,6 @@ export function ApprovalSheet({ action, wide, decide, error, deviceNote, onClose
         </View>
         <IconButton icon="close" label={tr("sheet.close")} onPress={working ? () => {} : onClose} />
       </View>
-      {who ? (
-        <View style={[styles.row, { gap: 8 }]}>
-          <Icon name="group" size={18} color={t.accent} />
-          <T size={14} style={{ flex: 1 }}>{tr("sheet.who", { who })}</T>
-        </View>
-      ) : null}
       {!finished && !expired ? (
         <View style={[styles.row, { gap: 8 }]} accessibilityLabel={tr("sheet.timeLeft", { time: clock(left) })}>
           <Icon name="timer" size={18} color={left < 60 ? t.expired : t.muted} />
