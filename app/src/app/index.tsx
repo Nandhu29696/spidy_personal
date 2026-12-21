@@ -1,4 +1,7 @@
-import { Briefing, CalendarItem, MemberOverview, SpidyClient, tripDates, useDesk, useOnline, useSession, withTrip } from "../lib";
+import {
+  Briefing, CalendarItem, cityKey, MemberOverview, skyOf, SpidyClient, TodayWeather, tripDates, useDesk, useOnline, useSession,
+  withTrip,
+} from "../lib";
 import { I18n, useI18n } from "../i18n";
 import {
   ApprovalCard, Avatar, Button, Card, CommandBar, Icon, IconButton, Orb, readiness, ReadinessRing, ResultCard, ScanPanel,
@@ -159,6 +162,12 @@ function greeting(i: I18n): string {
   return i.t(h < 12 ? "home.morning" : h < 18 ? "home.afternoon" : "home.evening");
 }
 
+/** An icon for each kind of sky in the brief's weather line. */
+const SKY_ICON: Record<string, React.ComponentProps<typeof Icon>["name"]> = {
+  clear: "wb-sunny", partly: "wb-cloudy", cloudy: "cloud", fog: "cloud", drizzle: "grain", rain: "umbrella",
+  showers: "umbrella", snow: "ac-unit", thunder: "thunderstorm", unknown: "wb-cloudy",
+};
+
 /** The brief in the UI language. English uses the server's sentence word for
  * word; Arabic is composed from the same alerts and counts. */
 function briefSentence(i: I18n, briefing: Briefing | null, members: MemberOverview[], hasHousehold: boolean): string | null {
@@ -230,6 +239,23 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
   const today = desk.overview?.today ?? desk.briefing?.today;
   const trip = tripDates(today);
   const tripIdea = tr("ask.trip", { from: i18n.date(trip.from, false), to: i18n.date(trip.to, false) });
+  // Today's weather in the brief (Weather agent). Its own request: the brief never waits for it, and
+  // when Open-Meteo can't be reached the line is simply left out.
+  const wx = useLoad<TodayWeather | null>(() => (home ? client.get<TodayWeather>("/compliance/briefing/weather")
+    : Promise.resolve(null)), [client, home?.id]);
+  const sky = wx.data?.available && typeof wx.data.high_c === "number" && typeof wx.data.low_c === "number" ? wx.data : null;
+  const skyWords = sky ? (() => {
+    const named = tr(`weather.city.${cityKey(sky.city)}`);
+    const vars = {
+      city: named.startsWith("weather.") ? sky.city ?? "" : named, sky: tr(`weather.sky.${skyOf(sky.weather_code)}`),
+      high: Math.round(sky.high_c as number), low: Math.round(sky.low_c as number), n: Math.round(sky.rain_chance_pct ?? 0),
+    };
+    return {
+      icon: SKY_ICON[skyOf(sky.weather_code)] ?? "wb-cloudy",
+      line: [tr("weather.today", vars), tr("weather.range", vars), vars.sky, tr("weather.rain", vars)].join(" · "),
+      spoken: tr("weather.spoken", vars),
+    };
+  })() : null;
   /** Phone widths: the demo note stacks its buttons under the text. */
   const phone = width < 480;
 
@@ -288,8 +314,20 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
         <Orb size={34} />
       </View>
       <T w={700} size={21} accessibilityLiveRegion="polite">{sentence ?? tr("brief.checking")}</T>
+      {skyWords ? (
+        <View testID="brief-weather" style={{ gap: 2 }}>
+          <View style={[styles.row, { gap: 8 }]}>
+            <Icon name={skyWords.icon} size={18} color={t.heroMuted} />
+            <T size={14} color={t.heroMuted} style={{ flexShrink: 1 }}>{skyWords.line}</T>
+          </View>
+          {/* Open-Meteo's data is CC BY 4.0: the credit stays next to it. */}
+          <T size={11} color={t.heroMuted} accessibilityRole="link"
+            onPress={() => void Linking.openURL(sky?.source_url ?? "https://open-meteo.com")}>{tr("weather.credit")}</T>
+        </View>
+      ) : null}
       <View style={styles.wrap}>
-        {sentence ? <Button small icon="play-arrow" label={tr("brief.read")} onPress={() => speak(sentence)} /> : null}
+        {sentence ? <Button small icon="play-arrow" label={tr("brief.read")}
+          onPress={() => speak(skyWords ? `${sentence} ${skyWords.spoken}` : sentence)} /> : null}
         {firstAlert ? (
           <Button small kind="hero" label={tr("brief.why")}
             onPress={() => desk.run(`What should ${firstAlert.member.split(" ")[0]} renew first, and why?`)} />

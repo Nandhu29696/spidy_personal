@@ -23,6 +23,9 @@ _TIMEOUT_SECONDS = 8.0
 _CACHE_SECONDS = 600
 _MAX_DAYS = 14
 ATTRIBUTION = "Weather data by Open-Meteo.com (CC BY 4.0)"
+SOURCE_URL = "https://open-meteo.com"
+# The emirates, as the household records them; anything else falls back to Dubai.
+EMIRATES = ("Dubai", "Abu Dhabi", "Sharjah", "Ajman", "Umm Al Quwain", "Ras Al Khaimah", "Fujairah")
 
 _transport: httpx.AsyncBaseTransport | None = None
 _cache: dict[tuple[str, int], tuple[float, dict]] = {}
@@ -100,13 +103,53 @@ async def _fetch(city: str, days: int) -> dict | str:
             "humidity_pct": current.get("relative_humidity_2m"),
             "wind_kmh": current.get("wind_speed_10m"),
             "conditions": _describe(current.get("weather_code")),
+            "weather_code": current.get("weather_code"),
         },
         "daily": [
             {"date": day, "high_c": highs[i], "low_c": lows[i], "rain_chance_pct": rain[i],
-             "conditions": _describe(codes[i])}
+             "conditions": _describe(codes[i]), "weather_code": codes[i]}
             for i, day in enumerate(dates)
         ],
         "source": ATTRIBUTION,
+        # Shown under SPIDY's reply like web sources: the credit CC BY 4.0 asks for.
+        "sources": [{"title": ATTRIBUTION, "url": SOURCE_URL}],
+    }
+
+
+async def forecast(city: str, days: int) -> dict | str:
+    """The forecast for a city (cached for ten minutes), or an error code:
+    city_not_found, weather_unavailable, or network_error for a hiccup."""
+    key = (city.lower(), days)
+    cached = _cache.get(key)
+    if cached is not None and time.monotonic() - cached[0] < _CACHE_SECONDS:
+        return cached[1]
+    try:
+        fetched = await _fetch(city, days)
+    except (httpx.HTTPError, ValueError, KeyError):
+        return "network_error"
+    if isinstance(fetched, dict):
+        _cache[key] = (time.monotonic(), fetched)
+    return fetched
+
+
+def home_city(emirate: str | None) -> str:
+    """The city for a household's "today" weather: its emirate, or Dubai."""
+    wanted = " ".join(str(emirate or "").split()).lower()
+    return next((e for e in EMIRATES if e.lower() == wanted), "Dubai")
+
+
+async def today_in(city: str) -> dict | None:
+    """Today's weather for the brief, or None when it can't be had. Only the
+    city name leaves the server."""
+    data = await forecast(city, 1)
+    if not isinstance(data, dict) or not data.get("daily"):
+        return None
+    day, now = data["daily"][0], data["current"]
+    return {
+        "city": data["city"], "date": day["date"], "now_c": now["temperature_c"],
+        "high_c": day["high_c"], "low_c": day["low_c"], "rain_chance_pct": day["rain_chance_pct"],
+        "conditions": day["conditions"], "weather_code": day["weather_code"],
+        "source": ATTRIBUTION, "source_url": SOURCE_URL,
     }
 
 
@@ -117,24 +160,16 @@ async def _handle(args: dict, context: ToolContext, db: AsyncSession) -> ToolRes
     except (TypeError, ValueError):
         days = 3
 
-    key = (city.lower(), days)
-    cached = _cache.get(key)
-    if cached is not None and time.monotonic() - cached[0] < _CACHE_SECONDS:
-        data = cached[1]
-    else:
-        try:
-            fetched = await _fetch(city, days)
-        except (httpx.HTTPError, ValueError, KeyError):
-            failed = _unavailable("weather_unavailable")
-            failed.data["retryable"] = True  # a network hiccup: the agent may try once more (ADR 0058)
-            return failed
-        if fetched == "city_not_found":
-            return ToolResult(ok=False, data={"error": "city_not_found", "city": city},
-                              spoken_hint=f"I couldn't find a place called {city}.")
-        if isinstance(fetched, str):
-            return _unavailable(fetched)
-        data = fetched
-        _cache[key] = (time.monotonic(), data)
+    data = await forecast(city, days)
+    if data == "network_error":
+        failed = _unavailable("weather_unavailable")
+        failed.data["retryable"] = True  # a network hiccup: the agent may try once more (ADR 0058)
+        return failed
+    if data == "city_not_found":
+        return ToolResult(ok=False, data={"error": "city_not_found", "city": city},
+                          spoken_hint=f"I couldn't find a place called {city}.")
+    if isinstance(data, str):
+        return _unavailable(data)
 
     now = data["current"]
     hint = f"In {data['city']} it's {now['temperature_c']}°C and {now['conditions']}."
@@ -157,5 +192,5 @@ WEATHER_FORECAST_TOOL = SimpleToolSpec(
     },
     risk_level=0,
     handler=_handle,
-    agent="scout",
+    agent="weather",
 )
