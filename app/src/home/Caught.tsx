@@ -89,8 +89,12 @@ export function Caught({ people, onPrepare, onWhy }: {
                     style={{ backgroundColor: t.panel2, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, gap: 4 }}>
                     <View style={[styles.row, { gap: 10 }]}>
                       <Avatar name={n.member.name} index={index[n.member.id] ?? 0} size={26} />
-                      <T w={700} size={14} style={{ flex: 1 }}>{docOf(n)}</T>
-                      <Status status={n.status} label={when(n.days_left, true)} />
+                      {/* On the narrowest phones the status drops under the name instead of running off the edge. */}
+                      <View style={{ flex: 1, flexDirection: "row", flexWrap: "wrap", alignItems: "center",
+                        justifyContent: "space-between", columnGap: 10, rowGap: 2 }}>
+                        <T w={700} size={14} style={{ flexShrink: 1 }}>{docOf(n)}</T>
+                        <Status status={n.status} label={when(n.days_left, true)} />
+                      </View>
                     </View>
                     {n.waits.length ? (
                       <T size={12} muted style={{ marginStart: 36 }}>
