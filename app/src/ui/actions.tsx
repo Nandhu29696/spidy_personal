@@ -1,7 +1,7 @@
 import { parseTime, PendingAction } from "../lib";
 import { useOnline } from "../lib/network";
 import { useI18n } from "../i18n";
-import React from "react";
+import React, { useCallback, useRef } from "react";
 import { View } from "react-native";
 
 import { Button, styles, Tag } from "./basics";
@@ -13,6 +13,66 @@ import { VisualHash } from "./visual";
 /** Who a pack is for. Current payloads use `member`; older ones used other keys. */
 export function actionSubject(action: PendingAction): string | undefined {
   return action.args.member ?? action.args.person ?? action.args.employee;
+}
+
+/** Who an action affects, in words, or null when the payload does not say. */
+export function whoOf(action: PendingAction, tr: (k: string, v?: Record<string, string | number>) => string): string | null {
+  const a = action.args ?? {};
+  // Forget-all erases only your own memories (owner-only rows, ADR 0060).
+  if (["data_export", "account_delete", "voice_profile_delete", "memory_forget_all", "reminder_delete"].includes(action.tool_id)) {
+    return tr("sheet.whoYou");
+  }
+  if (action.tool_id === "household_invite") return tr("sheet.whoInvited");
+  if (typeof a.who === "string" && a.who) return a.who;
+  if (Array.isArray(a.members) && a.members.length) return a.members.join(", ");
+  return actionSubject(action) ?? (typeof a.member === "string" ? a.member : null);
+}
+
+/** Tools with a written "if you approve" line (approval.after.*). */
+const AFTER = new Set(["task_create", "shopping_add", "calendar_add", "prepare_renewal_pack", "document_delete", "reminder_delete",
+  "memory_forget_all", "voice_profile_delete", "data_export", "household_invite", "member_remove", "household_access",
+  "account_delete"]);
+
+/** Who it affects, what the level means, and what approving does, in one place (audit U1). */
+function Facts({ action, expires }: { action: PendingAction; expires?: string }) {
+  const t = useTheme();
+  const { t: tr, date } = useI18n();
+  const who = whoOf(action, tr);
+  const level = Math.min(4, Math.max(2, action.level));
+  const rows: { icon: IconName; text: string; strong?: boolean }[] = [];
+  if (who) rows.push({ icon: "group", text: tr("sheet.who", { who }) });
+  if (AFTER.has(action.tool_id)) {
+    const eraseOn = action.args.erase_on ? date(String(action.args.erase_on).slice(0, 10), false) : "";
+    rows.push({ icon: "arrow-forward", text: tr(`approval.after.${action.tool_id}`, { date: eraseOn }), strong: true });
+  }
+  rows.push({ icon: level >= 4 ? "fingerprint" : level === 3 ? "vpn-key" : "touch-app", text: tr(`approval.level.${level}`) });
+  if (expires) rows.push({ icon: "timer", text: tr("approval.expires", { time: expires }) });
+  return (
+    <View style={{ backgroundColor: t.panel2, borderRadius: t.radiusInner, padding: 12, gap: 8 }}>
+      <T w={700} size={12} muted>{tr("approval.factsTitle")}</T>
+      {rows.map((r, i) => (
+        <View key={i} style={[styles.row, { alignItems: "flex-start" }]}>
+          <Icon name={r.icon} size={17} color={t.accent} />
+          <T size={14} w={r.strong ? 700 : undefined} style={{ flex: 1 }}>{r.text}</T>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** One decision per card: a second tap (approve or decline) is ignored until the first has finished. */
+function useOneDecision(onApprove: () => unknown, onDecline: () => unknown) {
+  const held = useRef(false);
+  const once = useCallback((fn: () => unknown) => () => {
+    if (held.current) return;
+    held.current = true;
+    Promise.resolve().then(fn).catch(() => {}).finally(() => { held.current = false; });
+  }, []);
+  return { approve: once(onApprove), decline: once(onDecline) };
+}
+
+function expiryTime(action: PendingAction): string {
+  return parseTime(action.expires_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
 }
 
 function PackSummary({ args }: { args: Record<string, any> }) {
@@ -30,6 +90,18 @@ function PackSummary({ args }: { args: Record<string, any> }) {
         <View style={styles.row}>
           <Icon name="event" size={17} color={t.accent} />
           <T size={14} style={{ flex: 1 }}>{tr("approval.calendar", { n: args.calendar_events.length })}</T>
+        </View>
+      ) : null}
+      {args.email_to?.masked ? (
+        <View style={[styles.row, { alignItems: "flex-start" }]}>
+          <Icon name="mail-outline" size={17} color={t.accent} />
+          <T size={14} style={{ flex: 1 }}>{tr("approval.emailTo", { to: args.email_to.masked })}</T>
+        </View>
+      ) : null}
+      {args.calendar_to?.account ? (
+        <View style={[styles.row, { alignItems: "flex-start" }]}>
+          <Icon name="event-available" size={17} color={t.accent} />
+          <T size={14} style={{ flex: 1 }}>{tr("approval.googleTo", { account: args.calendar_to.account })}</T>
         </View>
       ) : null}
       {args.draft_message ? (
@@ -75,8 +147,16 @@ function PayloadLines({ action }: { action: PendingAction }) {
     lines.push({ icon: "record-voice-over", text: tn("approval.voiceTakes", a.recordings ?? 0, { name: a.name }) });
   } else if (action.tool_id === "data_export") {
     lines.push({ icon: "download", text: tr("approval.exportWhat") });
+  } else if (action.tool_id === "household_invite") {
+    lines.push({ icon: "person-add", text: tr("approval.inviteAs", { role: tr(`access.role.${a.role}`) }) });
+  } else if (action.tool_id === "member_remove") {
+    lines.push({ icon: "person-remove", text: tn("approval.removeWhat", a.documents ?? 0, { name: a.member }) });
+  } else if (action.tool_id === "household_access") {
+    lines.push({ icon: "manage-accounts", text: tr("approval.accessChange", {
+      who: a.who, from: tr(`access.role.${a.from}`), to: tr(`access.role.${a.role}`) }) });
   } else {
-    return <T mono size={12} muted>{JSON.stringify(a)}</T>;
+    // Anything else is told in the summary above; never raw JSON.
+    return null;
   }
   return (
     <View style={{ gap: 6 }}>
@@ -92,11 +172,12 @@ function PayloadLines({ action }: { action: PendingAction }) {
 
 /** L2: a reversible change that touches other family members. One tap in this signed-in app. */
 function OneTapCard({ action, onApprove, onDecline, busy }: {
-  action: PendingAction; onApprove: () => void; onDecline: () => void; busy?: boolean;
+  action: PendingAction; onApprove: () => unknown; onDecline: () => unknown; busy?: boolean;
 }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const online = useOnline();
+  const press = useOneDecision(onApprove, onDecline);
   return (
     <View style={{ backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.violet, padding: 16, gap: 10 }}>
       <View style={[styles.row, { justifyContent: "space-between", flexWrap: "wrap" }]}>
@@ -106,11 +187,12 @@ function OneTapCard({ action, onApprove, onDecline, busy }: {
       <T w={800} size={17}>{tr(`approval.tool.${action.tool_id}`)}</T>
       <T size={14} muted>{action.spoken_summary}</T>
       <PayloadLines action={action} />
+      <Facts action={action} expires={expiryTime(action)} />
       <View style={[styles.row, { flexWrap: "wrap" }]}>
         <View style={{ flexGrow: 1 }}>
-          <Button label={tr("approval.confirm")} icon="check" onPress={onApprove} busy={busy} disabled={!online} block />
+          <Button label={tr("approval.confirm")} icon="check" onPress={press.approve} busy={busy} disabled={!online} block />
         </View>
-        <Button label={tr("approval.notNow")} kind="ghost" onPress={onDecline} disabled={busy || !online} />
+        <Button label={tr("approval.notNow")} kind="ghost" onPress={press.decline} disabled={busy || !online} />
       </View>
       {!online ? <T size={13} muted>{tr("approval.needsConnection")}</T> : null}
     </View>
@@ -119,18 +201,19 @@ function OneTapCard({ action, onApprove, onDecline, busy }: {
 
 /** An action SPIDY prepared and is holding until this device signs the approval. */
 export function ApprovalCard({ action, onApprove, onDecline, busy, deviceNote, error, bare }: {
-  action: PendingAction; onApprove: () => void; onDecline: () => void; busy?: boolean; deviceNote?: string; error?: string;
+  action: PendingAction; onApprove: () => unknown; onDecline: () => unknown; busy?: boolean; deviceNote?: string; error?: string;
   /** Inside the ApprovalSheet: no border of its own. */
   bare?: boolean;
 }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const online = useOnline();
+  const press = useOneDecision(onApprove, onDecline);
   if (action.level <= 2) return <OneTapCard action={action} onApprove={onApprove} onDecline={onDecline} busy={busy} />;
   const subject = action.tool_id === "prepare_renewal_pack" ? actionSubject(action) : undefined;
   // L4 (§10.5): approving also needs a passkey check bound to this action (ADR 0016, 0017).
   const stepUp = action.level >= 4;
-  const expires = parseTime(action.expires_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+  const expires = expiryTime(action);
   return (
     <View style={bare ? { gap: 12 } : { backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.accent, padding: 18, gap: 12 }}>
       <View style={[styles.row, { justifyContent: "space-between", flexWrap: "wrap" }]}>
@@ -143,6 +226,7 @@ export function ApprovalCard({ action, onApprove, onDecline, busy, deviceNote, e
       <T w={800} size={19}>{subject ? tr("approval.packFor", { name: subject }) : tr(`approval.tool.${action.tool_id}`)}</T>
       <T size={14} muted>{action.spoken_summary}</T>
       {action.args.reminders ? <PackSummary args={action.args} /> : <PayloadLines action={action} />}
+      <Facts action={action} />
       {action.payload_hash ? (
         <View style={{ gap: 8 }}>
           <VisualHash hash={action.payload_hash} />
@@ -162,10 +246,10 @@ export function ApprovalCard({ action, onApprove, onDecline, busy, deviceNote, e
       {deviceNote ? <T size={12} muted>{deviceNote}</T> : null}
       <View style={[styles.row, { flexWrap: "wrap" }]}>
         <View style={{ flexGrow: 1 }}>
-          <Button label={stepUp ? tr("approval.approvePasskey") : tr("approval.approve")} icon="fingerprint" onPress={onApprove} busy={busy}
+          <Button label={stepUp ? tr("approval.approvePasskey") : tr("approval.approve")} icon="fingerprint" onPress={press.approve} busy={busy}
             disabled={!online} block />
         </View>
-        <Button label={tr("approval.decline")} kind="ghost" onPress={onDecline} disabled={busy || !online} />
+        <Button label={tr("approval.decline")} kind="ghost" onPress={press.decline} disabled={busy || !online} />
       </View>
       {!online ? <T size={13} muted>{tr("approval.needsConnection")}</T> : null}
       {error ? <T size={13} color={t.expired} accessibilityLiveRegion="polite">{error}</T> : null}

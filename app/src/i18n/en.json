@@ -126,11 +126,44 @@
       "voice_profile_delete": "Delete a personal voice",
       "data_export": "Export your data",
       "reminder_delete": "Delete a reminder",
-      "prepare_renewal_pack": "Renewal pack"
+      "prepare_renewal_pack": "Renewal pack",
+      "household_invite": "Invite someone to the household",
+      "member_remove": "Remove a family member",
+      "household_access": "Change someone's access",
+      "account_delete": "Delete your account"
     },
     "approvePasskey": "Approve with a passkey",
     "passkeyCheck": "Passkey check on this device",
-    "needsConnection": "Approving needs a connection."
+    "needsConnection": "Approving needs a connection.",
+    "factsTitle": "Before you approve",
+    "level": {
+      "2": "Level 2: one tap, because it changes what other family members see",
+      "3": "Level 3: approved with this device's key",
+      "4": "Level 4: approved with this device's key and your passkey"
+    },
+    "after": {
+      "task_create": "It goes on the shared list. You can change or delete it later.",
+      "shopping_add": "Everyone in the family sees these on the shared list. You can remove them later.",
+      "calendar_add": "It goes on the family calendar. You can change or delete it later.",
+      "prepare_renewal_pack": "SPIDY adds the reminders and makes the calendar file. Nothing is paid or submitted, and the draft message is not sent.",
+      "document_delete": "The record leaves SPIDY. The real document is not affected.",
+      "reminder_delete": "The reminder is deleted and its alarm stops.",
+      "memory_forget_all": "Everything SPIDY remembers for you is erased now. This can't be undone.",
+      "voice_profile_delete": "The voice and its recordings are erased. This can't be undone.",
+      "data_export": "Nothing changes. You get a download link that works for 15 minutes.",
+      "household_invite": "You get an invitation link. It works once, for 7 days.",
+      "member_remove": "They and their document records leave the household. This can't be undone.",
+      "household_access": "Their access changes now. You can change it again later.",
+      "account_delete": "Your account closes now. Everything is erased for good on {date}."
+    },
+    "emailTo": "Checklist emailed to you at {to}",
+    "googleTo": "Dates added to your Google Calendar ({account})",
+    "inviteAs": "Joins as: {role}",
+    "removeWhat": {
+      "one": "{name} · 1 document record",
+      "other": "{name} · {n} document records"
+    },
+    "accessChange": "{who}: {from} → {to}"
   },
   "readiness": {
     "title": "Family documents",
