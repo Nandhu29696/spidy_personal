@@ -73,6 +73,8 @@ LATER = ("('conversations', 'memory_embeddings', "  # tables created after 0018
          "'voice_consent_records', 'voice_profiles', 'voice_settings', 'voice_keys', "
          "'voice_recordings', 'voice_quality_reports', 'item_embeddings', 'consumed_events', 'insights', "
          "'voice_speakers', 'voice_speaker_takes', 'delivery_addresses', 'deliveries', 'calendar_connections')")
+# Policies added after 0018 to a table made before it (0035, ADR 0060); a downgrade to 0017 drops them.
+LATER_POLICIES = "('p_memory_records__shared', 'p_memory_records__purge_read', 'p_memory_records__purge')"
 IDENTITY = {"alembic_version", "roles", "permissions", "role_permissions"}  # outside RLS: global, fixed rows (ADR 0022, 0023)
 # Every household table keys the household as tenant_id since ADR 0019 (documents included).
 HOUSEHOLD_COLUMN = {t: "tenant_id" for t in ("family_members", "documents", "tasks", "calendar_events", "shopping_lists",
@@ -217,7 +219,7 @@ async def test_schema_move_down_and_up_keeps_rows_policies_and_grants(pg) -> Non
             # Tables made after 0018 (conversations: 0021, memory_embeddings: 0022) go with a
             # downgrade to 0017; not counted.
             policies = (await conn.execute(text(
-                f"SELECT count(*) FROM pg_policies WHERE tablename NOT IN {LATER}"))).scalar()
+                f"SELECT count(*) FROM pg_policies WHERE tablename NOT IN {LATER} AND policyname NOT IN {LATER_POLICIES}"))).scalar()
             forced = (await conn.execute(text(
                 f"SELECT count(*) FROM pg_class WHERE relforcerowsecurity AND relname NOT IN {LATER}"))).scalar()
         return docs, policies, forced
@@ -237,6 +239,9 @@ async def test_schema_move_down_and_up_keeps_rows_policies_and_grants(pg) -> Non
     assert await state() == before
     alembic("upgrade", "head")
     assert await state() == before
+    async with admin.connect() as conn:  # and 0035's memory policies are back
+        assert (await conn.execute(text(
+            f"SELECT count(*) FROM pg_policies WHERE policyname IN {LATER_POLICIES}"))).scalar() == 3
     alembic("check")
     await _grant_app_role()  # 0021 and 0022 made their tables again
     # The app role still reads its own household, and only that, under RLS.
@@ -710,7 +715,10 @@ async def test_separate_worker_role(pg) -> None:
         # What the worker role itself cannot do, even with the flag and a household scope.
         a_user = await _user_id(a)
         for denied in ("SELECT email FROM users", "SELECT count(*) FROM devices", "SELECT count(*) FROM refresh_tokens",
-                       "SELECT count(*) FROM tasks", "SELECT count(*) FROM expenses", "SELECT count(*) FROM memory_records",
+                       "SELECT count(*) FROM tasks", "SELECT count(*) FROM expenses",
+                       # memories: the purge may read id and deleted_at only (0035, ADR 0060), as with users
+                       "SELECT content FROM memory_records", "SELECT owner_user_id FROM memory_records",
+                       "UPDATE memory_records SET content = content",
                        "SELECT count(*) FROM conversation_messages", "SELECT count(*) FROM conversations",
                        "SELECT count(*) FROM memory_embeddings", "SELECT count(*) FROM insights",
                        "SELECT response_body FROM idempotency_keys",
@@ -1237,12 +1245,15 @@ async def test_memory_embeddings_under_rls(pg) -> None:
             {"id": str(uuid.uuid4()), "h": a.hid, "u": c_user})
     async with _scoped(app_engine, c_user, a.hid) as conn:
         assert (await conn.execute(text("SELECT count(*) FROM memory_embeddings"))).scalar() == 0
+    async with admin.connect() as conn:  # since 0035 C can't even see A's memories, so take the id as admin
+        a_memory = (await conn.execute(text("SELECT id FROM memory_records WHERE owner_user_id = :u LIMIT 1"),
+                                       {"u": a_user})).scalar()
     with pytest.raises(Exception) as refused:
         async with _scoped(app_engine, c_user, a.hid) as conn:
             await conn.execute(text(
                 "INSERT INTO memory_embeddings (id, memory_id, tenant_id, owner_user_id, model, dims, content_hash, vector) "
-                "SELECT :id, m.id, m.tenant_id, :owner, 'x', 1, 'h', '[1]' FROM memory_records m LIMIT 1"),
-                {"id": str(uuid.uuid4()), "owner": a_user})
+                "VALUES (:id, :m, :h, :owner, 'x', 1, 'h', '[1]')"),
+                {"id": str(uuid.uuid4()), "m": a_memory, "h": a.hid, "owner": a_user})
     assert "row-level security" in str(refused.value).lower()
 
     # Forget-all (L3) takes the vectors with the memories.
