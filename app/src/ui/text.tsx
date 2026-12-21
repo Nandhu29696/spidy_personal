@@ -13,7 +13,7 @@ import { IBMPlexSansArabic_600SemiBold } from "@expo-google-fonts/ibm-plex-sans-
 import { IBMPlexSansArabic_700Bold } from "@expo-google-fonts/ibm-plex-sans-arabic/700Bold";
 import { JetBrainsMono_400Regular } from "@expo-google-fonts/jetbrains-mono/400Regular";
 import React from "react";
-import { Platform, Text, TextProps, TextStyle } from "react-native";
+import { Platform, Text, TextProps, TextStyle, useWindowDimensions } from "react-native";
 
 import { useI18n } from "../i18n";
 import { useTheme } from "./theme";
@@ -45,6 +45,12 @@ export function useFont() {
   };
 }
 
+/** On phones (under 480 px) headings come down toward body size: 28 -> 23, 24 -> 21, 21 -> 19.
+ *  Text under 18 px stays as it is, so reading size never drops. */
+export function phoneSize(size: number, width: number): number {
+  return width < 480 && size > 17 ? Math.round(17 + (size - 17) * 0.55) : size;
+}
+
 /** Text in the brand type scale. `w` weight, `size` px, `color` (defaults to text),
  * `muted` for secondary text, `mono` for hashes and ids, `label` for small caps labels
  * (letter-spaced in Latin only: Arabic letters must stay joined). */
@@ -54,10 +60,12 @@ export function T({ w = 400, size = 15, color, muted, mono, label, style, childr
   const t = useTheme();
   const font = useFont();
   const { rtl } = useI18n();
+  const { width } = useWindowDimensions();
+  const px = phoneSize(size, width);
   const base: TextStyle = {
     color: color ?? (muted ? t.muted : t.text),
-    fontSize: size,
-    lineHeight: Math.round(size * (rtl ? 1.6 : 1.45)),
+    fontSize: px,
+    lineHeight: Math.round(px * (rtl ? 1.6 : 1.45)),
     // Latin text (names, server replies) inside an Arabic layout still lines up on the right.
     ...(rtl ? { textAlign: "right" } : null),
     ...(mono ? { fontFamily: MONO } : font(w)),
