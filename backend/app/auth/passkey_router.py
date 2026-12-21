@@ -24,6 +24,7 @@ from app.auth.deps import get_auth_db, get_current_user
 from app.auth.device_key import DeviceKey, device_key
 from app.auth.router import _tokens_for_login
 from app.compliance.service import Trace
+from app.core.rate_limit import signin_address_limit
 from app.db.models.passkey import Passkey
 from app.db.models.user import User
 from app.db.session import get_db
@@ -81,7 +82,7 @@ async def passkey_login_options(db: AsyncSession = Depends(get_auth_db)) -> dict
     return await passkeys.login_options(db)
 
 
-@router.post("/passkey/login/verify", response_model=TokenPair)
+@router.post("/passkey/login/verify", response_model=TokenPair, dependencies=[Depends(signin_address_limit)])
 async def passkey_login_verify(payload: LoginVerifyIn, db: AsyncSession = Depends(get_auth_db)) -> TokenPair:
     user = await passkeys.login(db, challenge_id=payload.challenge_id, credential=payload.credential)
     # The user has just passed the passkey check: a device this account no

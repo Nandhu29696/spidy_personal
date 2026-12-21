@@ -83,9 +83,24 @@ async def login_or_signup_with_google(db: AsyncSession, *, userinfo: GoogleUserI
     return user
 
 
+_DUMMY_HASH: str | None = None
+
+
+def _dummy_hash() -> str:
+    """A real Argon2 hash of a random value, so a login for an unknown email takes as long as a wrong
+    password and the response time doesn't reveal whether the account exists (ADR 0059)."""
+    global _DUMMY_HASH
+    if _DUMMY_HASH is None:
+        _DUMMY_HASH = hash_password(uuid.uuid4().hex)
+    return _DUMMY_HASH
+
+
 async def authenticate(db: AsyncSession, *, email: str, password: str) -> User:
     user = await db.scalar(select(User).where(User.email == email))
-    if user is None or user.password_hash is None or not verify_password(password, user.password_hash):
+    if user is None or user.password_hash is None:
+        verify_password(password, _dummy_hash())  # same work as a wrong password; the result is ignored
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid email or password")
+    if not verify_password(password, user.password_hash):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid email or password")
     if user.status != "active":
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Account not active")
