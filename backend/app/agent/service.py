@@ -76,14 +76,17 @@ _SYSTEM_PROMPT = (
     "is off, say they can turn it on in Memory and privacy. Never save card numbers, passwords or health details. "
     "For weather call weather_forecast (Dubai unless the user names a city) and give the temperature in °C and "
     "the chance of rain. For public information outside SPIDY's records, such as another country's entry or visa "
-    "rules, official procedures, holidays or news, call web_research with a general question that leaves out "
+    "rules, official procedures or holidays, call web_research with a general question that leaves out "
     "names, document numbers and other personal details; say the answer comes from the web, name its main "
     "source, and suggest checking the official site. Never use web_research for facts about this family. "
     "You are also a general assistant: answer any harmless general question (facts, explanations, how-to, maths, "
     "word meanings, translation, ideas, short writing help) briefly from your own knowledge, without tools, and "
     "never refuse one just because it is not about the family. If the answer depends on something that changes, "
-    "such as news, prices, opening hours, schedules or rules, call web_research instead of guessing. "
+    "such as prices, opening hours, schedules or rules, call web_research instead of guessing (news_brief for news). "
     "Never say you cannot get the weather: call weather_forecast. "
+    "For news ('what's the news', 'any news about ...'), call news_brief with a general topic, UAE unless the "
+    "user names a place; give each item with its date and outlet, say the news may have moved on, and never add "
+    "items the tool did not return. "
     "When the user plans or asks about a trip abroad, call trip_check with the destination and the dates "
     "(ask for the dates if they did not give them; leave travellers empty for the whole family). Say who is "
     "blocked and why first, then the cautions. If forecast_available is true, also call weather_forecast for "
@@ -184,8 +187,8 @@ logger = logging.getLogger("spidy.agent")
 
 # Failures worth one more try for a read-only tool: the network or a slow service, not a bug.
 _TRANSIENT = (TimeoutError, httpx.TransportError, ConnectionError)
-# Read-only tools that are still not tried twice: each web_research call is a paid Google Search.
-_NO_RETRY = {"web_research"}
+# Read-only tools that are still not tried twice: each web_research or news_brief call is a paid Google Search.
+_NO_RETRY = {"web_research", "news_brief"}
 CANCEL_KIND = "cancel_requested"
 # Approvals one turn may create (e.g. one renewal pack per family member); more are refused to the model.
 _MAX_PROPOSALS = 5

@@ -67,19 +67,30 @@ def clean_question(text: str) -> str:
     return text[:_MAX_QUESTION].strip()
 
 
-async def _handle(args: dict, context: ToolContext, db: AsyncSession) -> ToolResult:
-    question = clean_question(args.get("question", ""))
-    if not question:
-        return ToolResult(ok=False, data={"error": "empty_question"}, spoken_hint="What should I look up?")
+async def ask(question: str, instruction: str, context: ToolContext) -> tuple[str, list[dict]] | ToolResult:
+    """One grounded search through the turn's metered model: (answer, sources),
+    or the ToolResult to return when search is off, paused or refused. Shared
+    by web_research and the News agent's news_brief, so both pause together."""
     global _paused_until
     llm = context.llm
     if llm is None or not getattr(llm, "can_research", False) or time.monotonic() < _paused_until:
         return _unavailable()
     try:
-        answer, sources, _usage = await llm.research(question=question, instruction=RESEARCH_INSTRUCTION)
+        answer, sources, _usage = await llm.research(question=question, instruction=instruction)
     except (HTTPException, httpx.HTTPError):
         _paused_until = time.monotonic() + _PAUSE_SECONDS
         return _unavailable()
+    return answer, sources
+
+
+async def _handle(args: dict, context: ToolContext, db: AsyncSession) -> ToolResult:
+    question = clean_question(args.get("question", ""))
+    if not question:
+        return ToolResult(ok=False, data={"error": "empty_question"}, spoken_hint="What should I look up?")
+    found = await ask(question, RESEARCH_INSTRUCTION, context)
+    if isinstance(found, ToolResult):
+        return found
+    answer, sources = found
     if not answer:
         return ToolResult(ok=False, data={"error": "no_answer", "question": question},
                           spoken_hint="I couldn't find an answer to that.")
