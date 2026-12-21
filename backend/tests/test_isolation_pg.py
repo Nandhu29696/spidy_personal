@@ -73,6 +73,8 @@ LATER = ("('conversations', 'memory_embeddings', "  # tables created after 0018
          "'voice_consent_records', 'voice_profiles', 'voice_settings', 'voice_keys', "
          "'voice_recordings', 'voice_quality_reports', 'item_embeddings', 'consumed_events', 'insights', "
          "'voice_speakers', 'voice_speaker_takes', 'delivery_addresses', 'deliveries', 'calendar_connections')")
+# Policies added after 0018 to a table made before it (0035, ADR 0060); a downgrade to 0017 drops them.
+LATER_POLICIES = "('p_memory_records__shared', 'p_memory_records__purge_read', 'p_memory_records__purge')"
 IDENTITY = {"alembic_version", "roles", "permissions", "role_permissions"}  # outside RLS: global, fixed rows (ADR 0022, 0023)
 # Every household table keys the household as tenant_id since ADR 0019 (documents included).
 HOUSEHOLD_COLUMN = {t: "tenant_id" for t in ("family_members", "documents", "tasks", "calendar_events", "shopping_lists",
@@ -217,7 +219,7 @@ async def test_schema_move_down_and_up_keeps_rows_policies_and_grants(pg) -> Non
             # Tables made after 0018 (conversations: 0021, memory_embeddings: 0022) go with a
             # downgrade to 0017; not counted.
             policies = (await conn.execute(text(
-                f"SELECT count(*) FROM pg_policies WHERE tablename NOT IN {LATER}"))).scalar()
+                f"SELECT count(*) FROM pg_policies WHERE tablename NOT IN {LATER} AND policyname NOT IN {LATER_POLICIES}"))).scalar()
             forced = (await conn.execute(text(
                 f"SELECT count(*) FROM pg_class WHERE relforcerowsecurity AND relname NOT IN {LATER}"))).scalar()
         return docs, policies, forced
@@ -237,6 +239,9 @@ async def test_schema_move_down_and_up_keeps_rows_policies_and_grants(pg) -> Non
     assert await state() == before
     alembic("upgrade", "head")
     assert await state() == before
+    async with admin.connect() as conn:  # and 0035's memory policies are back
+        assert (await conn.execute(text(
+            f"SELECT count(*) FROM pg_policies WHERE policyname IN {LATER_POLICIES}"))).scalar() == 3
     alembic("check")
     await _grant_app_role()  # 0021 and 0022 made their tables again
     # The app role still reads its own household, and only that, under RLS.
@@ -710,7 +715,10 @@ async def test_separate_worker_role(pg) -> None:
         # What the worker role itself cannot do, even with the flag and a household scope.
         a_user = await _user_id(a)
         for denied in ("SELECT email FROM users", "SELECT count(*) FROM devices", "SELECT count(*) FROM refresh_tokens",
-                       "SELECT count(*) FROM tasks", "SELECT count(*) FROM expenses", "SELECT count(*) FROM memory_records",
+                       "SELECT count(*) FROM tasks", "SELECT count(*) FROM expenses",
+                       # memories: the purge may read id and deleted_at only (0035, ADR 0060), as with users
+                       "SELECT content FROM memory_records", "SELECT owner_user_id FROM memory_records",
+                       "UPDATE memory_records SET content = content",
                        "SELECT count(*) FROM conversation_messages", "SELECT count(*) FROM conversations",
                        "SELECT count(*) FROM memory_embeddings", "SELECT count(*) FROM insights",
                        "SELECT response_body FROM idempotency_keys",
@@ -1237,12 +1245,15 @@ async def test_memory_embeddings_under_rls(pg) -> None:
             {"id": str(uuid.uuid4()), "h": a.hid, "u": c_user})
     async with _scoped(app_engine, c_user, a.hid) as conn:
         assert (await conn.execute(text("SELECT count(*) FROM memory_embeddings"))).scalar() == 0
+    async with admin.connect() as conn:  # since 0035 C can't even see A's memories, so take the id as admin
+        a_memory = (await conn.execute(text("SELECT id FROM memory_records WHERE owner_user_id = :u LIMIT 1"),
+                                       {"u": a_user})).scalar()
     with pytest.raises(Exception) as refused:
         async with _scoped(app_engine, c_user, a.hid) as conn:
             await conn.execute(text(
                 "INSERT INTO memory_embeddings (id, memory_id, tenant_id, owner_user_id, model, dims, content_hash, vector) "
-                "SELECT :id, m.id, m.tenant_id, :owner, 'x', 1, 'h', '[1]' FROM memory_records m LIMIT 1"),
-                {"id": str(uuid.uuid4()), "owner": a_user})
+                "VALUES (:id, :m, :h, :owner, 'x', 1, 'h', '[1]')"),
+                {"id": str(uuid.uuid4()), "m": a_memory, "h": a.hid, "owner": a_user})
     assert "row-level security" in str(refused.value).lower()
 
     # Forget-all (L3) takes the vectors with the memories.
@@ -1414,3 +1425,77 @@ async def test_the_startup_check_knows_which_role_bypasses_rls(pg) -> None:
     _client, app_engine, admin = pg
     assert await bypassing_roles([async_sessionmaker(bind=app_engine)]) == []
     assert await bypassing_roles([async_sessionmaker(bind=admin)]) == [make_url(ADMIN_URL).username]
+
+
+async def test_memories_are_owner_only_and_purged_after_the_undo_window(pg) -> None:
+    """ADR 0060. Another adult in the same household cannot read, change or delete the owner's private
+    memories (S3), but can read one shared with the household. The worker sees only memories deleted more
+    than 24 hours ago, and the daily purge erases those with their embeddings (S5)."""
+    from app.core.time import utcnow
+    from app.db.tenancy import set_context
+    from app.worker.runner import Worker, enqueue
+
+    client, app_engine, admin = pg
+    a, c = await _owner(client, "mem-a"), await _owner(client, "mem-c")
+    a_user, c_user = await _user_id(a), await _user_id(c)
+    assert (await a.send("PUT", "/api/v1/me/consents/memory_long_term", {"granted": True})).status_code == 200
+    ids = {}
+    for name, body in (("private", {"content": "Adam likes football on Saturdays"}),
+                       ("shared", {"content": "Family dinner is on Fridays", "visibility": "household"}),
+                       ("old", {"content": "Lina prefers the Marina branch"}),
+                       ("recent", {"content": "Omar walks the dog at 7"})):
+        made = await a.send("POST", a.h("/memories"), body)
+        assert made.status_code == 201, made.text
+        ids[name] = made.json()["id"]
+    for name in ("old", "recent"):
+        assert (await a.send("DELETE", a.h(f"/memories/{ids[name]}"))).status_code == 200
+    async with admin.begin() as conn:
+        await conn.execute(text("UPDATE memory_records SET deleted_at = now() - interval '25 hours' WHERE id = :i"),
+                           {"i": ids["old"]})
+        await conn.execute(text(
+            "INSERT INTO memory_embeddings (id, memory_id, tenant_id, owner_user_id, model, dims, content_hash, vector) "
+            "VALUES (:id, :m, :h, :u, 'test', 3, 'x', '[0.1, 0.2, 0.3]')"),
+            {"id": str(uuid.uuid4()), "m": ids["old"], "h": a.hid, "u": a_user})
+        # C joins A's household as an adult.
+        await conn.execute(text(
+            "INSERT INTO memberships (id, tenant_id, user_id, role_id, member_id, status) "
+            "SELECT :id, :h, :u, r.id, m.id, 'active' FROM roles r, family_members m "
+            "WHERE r.code = 'adult' AND m.tenant_id = :h AND m.full_name = 'Lina Haddad'"),
+            {"id": str(uuid.uuid4()), "h": a.hid, "u": c_user})
+
+    async with _scoped(app_engine, a_user, a.hid) as conn:  # the owner sees all four rows
+        assert (await conn.execute(text("SELECT count(*) FROM memory_records"))).scalar() == 4
+    async with _scoped(app_engine, c_user, a.hid) as conn:  # another adult: only the shared one
+        seen = {str(i) for i in (await conn.execute(text("SELECT id FROM memory_records"))).scalars()}
+        assert seen == {ids["shared"]}
+        assert (await conn.execute(text("UPDATE memory_records SET content = 'x' WHERE id = :i"),
+                                   {"i": ids["shared"]})).rowcount == 0
+        assert (await conn.execute(text("DELETE FROM memory_records WHERE id = :i"), {"i": ids["private"]})).rowcount == 0
+    with pytest.raises(Exception) as refused:
+        async with _scoped(app_engine, c_user, a.hid) as conn:
+            await conn.execute(text(
+                "INSERT INTO memory_records (id, tenant_id, owner_user_id, kind, content, source, visibility, consent_id) "
+                "SELECT :id, :h, :owner, 'fact', 'planted', 'user_stated', 'private', consent_id "
+                "FROM memory_records LIMIT 1"),
+                {"id": str(uuid.uuid4()), "h": a.hid, "owner": a_user})
+    assert "row-level security" in str(refused.value).lower() or "permission" in str(refused.value).lower()
+
+    async with _as_worker(app_engine) as conn:  # the worker: only the memory past its undo window
+        seen = {str(i) for i in (await conn.execute(text("SELECT id FROM memory_records"))).scalars()}
+        assert seen == {ids["old"]}
+        assert (await conn.execute(text("DELETE FROM memory_records WHERE id = :i"), {"i": ids["recent"]})).rowcount == 0
+
+    maker = async_sessionmaker(bind=app_engine, expire_on_commit=False, class_=AsyncSession)
+    async with maker() as db:
+        await set_context(db, None, worker=True)
+        await enqueue(db, kind="memory_purge", tenant_id=None, payload={}, now=utcnow())
+        await db.commit()
+    result = await Worker(maker, worker_id="memory-purge").run_once()
+    assert result["failed"] == 0 and result["retried"] == 0, result
+    async with admin.connect() as conn:
+        left = {str(i) for i in (await conn.execute(text("SELECT id FROM memory_records WHERE tenant_id = :h"),
+                                                    {"h": a.hid})).scalars()}
+        assert left == {ids["private"], ids["shared"], ids["recent"]}  # the recent delete can still be undone
+        assert (await conn.execute(text("SELECT count(*) FROM memory_embeddings WHERE memory_id = :i"),
+                                   {"i": ids["old"]})).scalar() == 0
+        assert (await conn.execute(text("SELECT count(*) FROM schedules WHERE kind = 'memory_purge'"))).scalar() == 1

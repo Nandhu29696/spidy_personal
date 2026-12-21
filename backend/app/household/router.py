@@ -50,6 +50,7 @@ from app.db.models.reminder import Reminder
 from app.db.models.user import User
 from app.db.session import get_db
 from app.household import service as hs
+from app.household.memory_filter import MESSAGES, refused_kind
 from app.household.ai_consent import PURPOSE as AI_PURPOSE
 from app.household.ai_consent import ai_allowed
 from app.household.alarms import follow_alarm, sync_alarms
@@ -811,7 +812,7 @@ async def add_memory(
     consent = await hs.memory_consent(db, user.id)
     if consent is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Turn on long-term memory first")
-    hs.reject_card_numbers(payload.content)
+    _refuse_sensitive(payload.content)
     await hs.member_in(db, household.id, payload.subject_member_id)
     record = MemoryRecord(tenant_id=household.id, owner_user_id=user.id, kind=payload.kind,
                           content=" ".join(payload.content.split()), subject_member_id=payload.subject_member_id,
@@ -822,6 +823,13 @@ async def add_memory(
            {"memory_id": str(record.id), "undo_collection": "memories", "undo_id": str(record.id)})
     await db.commit()
     return _memory_out(record)
+
+
+def _refuse_sensitive(content: str | None) -> None:
+    """Card, bank, ID and passport numbers, passwords and health details never go into memory (ADR 0060)."""
+    refused = refused_kind(content)
+    if refused:
+        raise ProblemException(422, MESSAGES[refused], code="sensitive_refused")
 
 
 async def _own_memory(db: AsyncSession, household: FamilyGroup, user: User, memory_id: uuid.UUID) -> MemoryRecord:
@@ -840,7 +848,7 @@ async def edit_memory(
     _same_owner(device, user)
     record = await _own_memory(db, household, user, memory_id)
     changes = payload.model_dump(exclude_unset=True)
-    hs.reject_card_numbers(changes.get("content"))
+    _refuse_sensitive(changes.get("content"))
     for key, value in changes.items():
         setattr(record, key, " ".join(value.split()) if key == "content" else value)
     record.updated_at = utcnow()
