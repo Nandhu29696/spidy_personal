@@ -8,6 +8,7 @@ from app.tools.datetime_tool import DATETIME_NOW_TOOL
 from app.tools.household import AGENT_TOOLS, APP_ONLY_TOOLS
 from app.tools.reminders import REMINDER_CREATE_TOOL, REMINDER_DELETE_TOOL
 from app.tools.research import WEB_RESEARCH_TOOL
+from app.tools.travel import TRIP_CHECK_TOOL
 from app.tools.weather import WEATHER_FORECAST_TOOL
 from app.voice.tools import VOICE_PROFILE_DELETE_TOOL
 
@@ -27,6 +28,8 @@ def build_default_registry() -> ToolRegistry:
         VOICE_PROFILE_DELETE_TOOL,
         # The outside world, read-only (Dubai demo plan): weather and web research.
         WEATHER_FORECAST_TOOL, WEB_RESEARCH_TOOL,
+        # Travel agent (docs/programme/AGENTS_PLAN.md): the family's documents against a trip.
+        TRIP_CHECK_TOOL,
     ):
         registry.register(tool)
     return registry

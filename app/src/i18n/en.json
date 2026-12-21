@@ -188,6 +188,7 @@
     "how": "How SPIDY worked it out",
     "showAgents": "Show agents",
     "hideAgents": "Hide agents",
+    "trip": "We're going to London from {from} to {to}. Are our documents ready?",
     "suggestions": [
       "What does my family need to renew?",
       "Sort out my renewals",
@@ -263,7 +264,8 @@
     "watcher": "Watcher",
     "scout": "Scout",
     "gate": "Approval gate",
-    "memory": "Memory"
+    "memory": "Memory",
+    "travel": "Travel"
   },
   "grounding": {
     "all": {

@@ -9,7 +9,7 @@ import { Linking, Pressable, ScrollView, TextInput, View } from "react-native";
 
 import { useI18n } from "../i18n";
 import { agentColor, ApprovalSheet, Button, CommandBar, Icon, IconButton, IconName, Orb, Skeleton, styles, T, Tag, TraceTimeline, useTheme, WorkflowGraph } from "../ui";
-import { useOnline, useSession, type PendingAction, type Source } from "../lib";
+import { tripDates, useOnline, useSession, withTrip, type PendingAction, type Source } from "../lib";
 import { canListen, listenOnce, speak, speakReply, stopSpeaking } from "../home/voice";
 import { ConfirmInline, Empty, ErrorLine, TitleRow, TopBar, useToast, useWide } from "./kit";
 import { Desk } from "./Shell";
@@ -349,7 +349,9 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
     : undefined;
 
   const current = desk.conversations?.find((c) => c.id === desk.thread);
-  const ideas = i18n.list("chat.suggestions").slice(0, 4);
+  const trip = tripDates(desk.overview?.today ?? desk.briefing?.today);
+  const suggestions = withTrip(i18n.list("chat.suggestions"), i18n.t("ask.trip", { from: i18n.date(trip.from, false), to: i18n.date(trip.to, false) }));
+  const ideas = suggestions.slice(0, 4);
   const conversation = (
     <View style={{ backgroundColor: t.panel, borderColor: t.line, borderWidth: 1, borderRadius: 20, overflow: "hidden",
       minHeight: wide ? 520 : undefined }}>
@@ -430,7 +432,7 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
   );
 
   const composer = (
-    <CommandBar onSubmit={desk.run} busy={running} suggestions={desk.messages.length ? i18n.list("chat.suggestions") : []} onMic={mic} listening={listening}
+    <CommandBar onSubmit={desk.run} busy={running} suggestions={desk.messages.length ? suggestions : []} onMic={mic} listening={listening}
       placeholder={tr("chat.placeholder")} disabledNote={online ? undefined : tr("chat.needsConnection")} />
   );
 
