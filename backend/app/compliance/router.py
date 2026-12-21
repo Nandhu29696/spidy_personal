@@ -30,6 +30,7 @@ from app.providers.gateway import Metered, check_allowance
 from app.providers.gemini import GeminiProvider, get_llm_provider
 from app.schemas.agent import PendingActionOut, TraceStepOut
 from app.security.signing import verify_device_signature
+from app.tools import weather
 
 router = APIRouter(prefix="/compliance", tags=["compliance"])
 
@@ -120,6 +121,17 @@ async def briefing_body(db: AsyncSession, user: User, company, plans, today: dat
         trace.add("watcher", "checked", sentence, {"alerts": len(alerts)})
         await db.commit()
     return {"today": today.isoformat(), "alerts": alerts, "sentence": sentence}
+
+
+@router.get("/briefing/weather")
+async def briefing_weather(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)) -> dict:
+    """Today's weather for the brief, in the household's emirate (Dubai by
+    default). Its own request, so a slow weather service never holds up the
+    brief; {"available": false} when the weather can't be had. Only the city
+    name leaves the server (weather_forecast's rules)."""
+    company = await service.get_company(db, user.id)
+    today = await weather.today_in(weather.home_city(company.emirate if company else None))
+    return {"available": True, **today} if today else {"available": False}
 
 
 @router.get("/activity", response_model=list[TraceStepOut])

@@ -286,7 +286,8 @@
     "scout": "المستكشف",
     "gate": "بوابة الموافقة",
     "memory": "الذاكرة",
-    "travel": "السفر"
+    "travel": "السفر",
+    "weather": "الطقس"
   },
   "grounding": {
     "all": {
@@ -1261,6 +1262,34 @@
       "cancelled": "أوقفته أنت",
       "stopped": "استغرق وقتًا طويلًا",
       "blocked": "محظور"
+    }
+  },
+  "weather": {
+    "today": "{city} اليوم",
+    "range": "{high}° / {low}°",
+    "rain": "احتمال المطر {n}%",
+    "spoken": "{city} اليوم: {sky}، العظمى {high} والصغرى {low} درجة، واحتمال المطر {n}%.",
+    "credit": "بيانات الطقس: Open-Meteo.com",
+    "sky": {
+      "clear": "صافٍ",
+      "partly": "غائم جزئيًا",
+      "cloudy": "غائم",
+      "fog": "ضباب",
+      "drizzle": "رذاذ",
+      "rain": "مطر",
+      "showers": "زخات مطر",
+      "snow": "ثلج",
+      "thunder": "عواصف رعدية",
+      "unknown": "متقلّب"
+    },
+    "city": {
+      "dubai": "دبي",
+      "abu_dhabi": "أبوظبي",
+      "sharjah": "الشارقة",
+      "ajman": "عجمان",
+      "umm_al_quwain": "أم القيوين",
+      "ras_al_khaimah": "رأس الخيمة",
+      "fujairah": "الفجيرة"
     }
   }
 }

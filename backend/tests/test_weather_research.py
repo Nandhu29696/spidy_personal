@@ -55,7 +55,7 @@ async def test_weather_for_a_named_city(db_session) -> None:
     assert result.data["city"] == "London" and result.data["current"]["temperature_c"] == 7.4
     assert result.data["current"]["conditions"] == "light rain"
     assert result.data["daily"][0] == {"date": "2026-12-17", "high_c": 8.1, "low_c": 3.2, "rain_chance_pct": 70,
-                                       "conditions": "light rain"}
+                                       "conditions": "light rain", "weather_code": 61}
     assert "Open-Meteo" in result.data["source"]
     # Only the city name, then its coordinates, leave the server.
     assert seen[0].url.params["name"] == "London"
@@ -171,9 +171,9 @@ def test_both_tools_are_read_only_and_kept_from_mcp() -> None:
     from app.mcp.server import _EXPOSED
 
     registry = build_default_registry()
-    for tool_id in ("weather_forecast", "web_research"):
+    for tool_id, agent in (("weather_forecast", "weather"), ("web_research", "scout")):
         spec = registry.get(tool_id)
-        assert spec.risk_level == 0 and spec.exposed_to_model and spec.agent == "scout"
+        assert spec.risk_level == 0 and spec.exposed_to_model and spec.agent == agent
         assert tool_id not in _EXPOSED
 
 
