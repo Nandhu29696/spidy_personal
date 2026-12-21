@@ -51,6 +51,7 @@
     "other": "Family member"
   },
   "signin": {
+    "tooMany": "Too many sign-in attempts. For your safety, please wait about {minutes} min and try again.",
     "subtitle": "Your family's documents, handled. SPIDY watches every expiry date, plans renewals in the right order and gets them ready. You approve; it never pays or submits for you.",
     "footnote": "This device gets its own signing key on first sign-in. Demo data is synthetic.",
     "email": "Email",

@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth import service
 from app.auth.deps import get_auth_db, get_current_user
 from app.auth.oauth_google import GoogleOAuthClient, get_google_oauth_client
+from app.core.rate_limit import login_account_limit, refresh_address_limit, signin_address_limit
 from app.core.security import create_access_token
 from app.auth.device_key import device_key
 from app.db.models.user import User
@@ -31,18 +32,20 @@ async def _tokens_for_login(db: AsyncSession, *, user: User, device_id: uuid.UUI
     return TokenPair(access_token=access_token, expires_in=expires_in, refresh_token=refresh_token)
 
 
-@router.post("/signup", response_model=UserOut, status_code=status.HTTP_201_CREATED)
+@router.post("/signup", response_model=UserOut, status_code=status.HTTP_201_CREATED,
+             dependencies=[Depends(signin_address_limit)])
 async def signup(payload: SignupRequest, db: AsyncSession = Depends(get_auth_db)) -> User:
     return await service.signup(db, email=payload.email, password=payload.password)
 
 
-@router.post("/login", response_model=TokenPair)
-async def login(payload: LoginRequest, db: AsyncSession = Depends(get_auth_db)) -> TokenPair:
+@router.post("/login", response_model=TokenPair, dependencies=[Depends(signin_address_limit)])
+async def login(payload: LoginRequest, request: Request, db: AsyncSession = Depends(get_auth_db)) -> TokenPair:
+    await login_account_limit(request, payload.email)
     user = await service.authenticate(db, email=payload.email, password=payload.password)
     return await _tokens_for_login(db, user=user, device_id=payload.device_id)
 
 
-@router.post("/oauth/google", response_model=TokenPair)
+@router.post("/oauth/google", response_model=TokenPair, dependencies=[Depends(signin_address_limit)])
 async def login_with_google(
     payload: GoogleOAuthRequest,
     db: AsyncSession = Depends(get_auth_db),
@@ -53,7 +56,7 @@ async def login_with_google(
     return await _tokens_for_login(db, user=user, device_id=payload.device_id)
 
 
-@router.post("/refresh", response_model=TokenPair)
+@router.post("/refresh", response_model=TokenPair, dependencies=[Depends(refresh_address_limit)])
 async def refresh(payload: RefreshRequest, db: AsyncSession = Depends(get_auth_db)) -> TokenPair:
     access_token, expires_in, refresh_token = await service.rotate_refresh_token(
         db, raw_refresh_token=payload.refresh_token

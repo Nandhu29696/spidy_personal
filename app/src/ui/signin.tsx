@@ -23,13 +23,17 @@ export function SignInCard({ title, subtitle, onSignIn, onPasskey, footnote, not
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState<"in" | "up" | "key" | null>(null);
   const [error, setError] = useState("");
+  // Too many attempts (ADR 0059): say how long to wait, in the user's language.
+  const message = (e: any) => e?.status === 429
+    ? tr("signin.tooMany", { minutes: Math.max(1, Math.ceil((e?.retryAfter ?? 900) / 60)) })
+    : e?.message ?? tr("signin.failed");
   const go = async (create: boolean) => {
     setBusy(create ? "up" : "in");
     setError("");
     try {
       await onSignIn(email.trim(), password, create);
     } catch (e: any) {
-      setError(e?.message ?? tr("signin.failed"));
+      setError(message(e));
     } finally {
       setBusy(null);
     }
@@ -41,7 +45,7 @@ export function SignInCard({ title, subtitle, onSignIn, onPasskey, footnote, not
     try {
       await onPasskey();
     } catch (e: any) {
-      setError(isPasskeyCancel(e) ? tr("passkey.cancelled") : e?.message ?? tr("signin.failed"));
+      setError(isPasskeyCancel(e) ? tr("passkey.cancelled") : message(e));
     } finally {
       setBusy(null);
     }

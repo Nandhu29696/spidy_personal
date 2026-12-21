@@ -69,6 +69,11 @@ class Settings(BaseSettings):
     demo_mode: bool = False
     demo_hours: int = 24
     demo_starts_per_hour: int = 5
+    # Sign-in protection (ADR 0059), each per 15 minutes: password, Google and passkey sign-ins and sign-ups
+    # from one address; token refreshes from one address; password logins for one account.
+    signin_attempts_per_address: int = 30
+    refreshes_per_address: int = 120
+    login_attempts_per_account: int = 10
     demo_max_running: int = 200
 
     # SPIDY's natural speaking voice (ADR 0055): replies read by a Gemini TTS model

@@ -25,4 +25,8 @@ COPY --from=web /web ./web
 RUN useradd --create-home spidy
 USER spidy
 # One process on purpose: the replay-nonce cache and the AI rate cap are in memory.
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]
+# Forwarded client addresses are believed only from proxies on loopback or private networks (nginx on the
+# host reaches the container from Docker's bridge; Caddy and Render's proxy are private too), so a visitor
+# can't choose their own address with X-Forwarded-For (ADR 0059). Set FORWARDED_ALLOW_IPS to change it.
+ENV FORWARDED_ALLOW_IPS="127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7"
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers"]

@@ -103,6 +103,7 @@ export class SpidyClient {
     this.forgetHousehold();
     if (createAccount) {
       const r = await this.post("/auth/signup", { email, password });
+      if (r.status === 429) throw await limited(r);
       if (!r.ok && r.status !== 409) throw new SpidyError(await detail(r, "Sign-up failed"), r.status);
     }
     this.deviceId = await this.opts.store.get(K_DEVICE);
@@ -114,7 +115,16 @@ export class SpidyClient {
       await this.setTokens(t.access_token, t.refresh_token);
       return;
     }
+    if (r && r.status === 429) throw await limited(r);
+    // Only a device the server no longer knows is worth a second, plain login. A wrong password is not:
+    // every attempt counts toward the account's sign-in limit (ADR 0059).
+    if (r) {
+      const why = await detail(r, "");
+      if (why === "Account not active") throw new SpidyError("This account is closed.", r.status);
+      if (why !== "Unknown or revoked device") throw new SpidyError("Email or password is wrong", r.status);
+    }
     r = await this.post("/auth/login", { email, password });
+    if (r.status === 429) throw await limited(r);
     if (!r.ok) {
       // The server checks the password before it says an account is closed (ADR 0032).
       const closed = r.status === 401 && (await detail(r, "")) === "Account not active";
@@ -521,6 +531,8 @@ export class SpidyClient {
   private async refreshTokens(): Promise<boolean> {
     if (!this.refresh) return false;
     const r = await this.post("/auth/refresh", { refresh_token: this.refresh });
+    // Too many refreshes from this network: keep the session and say so, rather than signing out (ADR 0059).
+    if (r.status === 429) throw await limited(r);
     if (!r.ok) return false;
     const t = await r.json();
     await this.setTokens(t.access_token, t.refresh_token ?? this.refresh);
@@ -552,6 +564,13 @@ async function reach(request: Promise<Response>): Promise<Response> {
     if (e?.name !== "AbortError") setOnline(false);
     throw e;
   }
+}
+
+/** A 429 from a sign-in route, with the server's message and its Retry-After. */
+async function limited(r: Response): Promise<SpidyError> {
+  const after = Number(r.headers.get("Retry-After"));
+  return new SpidyError(await detail(r, "Too many attempts. Please wait a few minutes."), 429, "rate_limited",
+    undefined, Number.isFinite(after) && after > 0 ? after : undefined);
 }
 
 async function detail(r: Response, fallback: string): Promise<string> {

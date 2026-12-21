@@ -8,6 +8,9 @@ a guard against abuse, not a security check.
 |---|---|---|
 | AI requests (agent turns, document reads) | user | 60 an hour (`SPIDY_AI_REQUESTS_PER_HOUR`) |
 | Signed writes | device | 120 a minute (`SPIDY_SIGNED_WRITES_PER_MINUTE`; Target) |
+| Sign-ins and sign-ups (ADR 0059) | client address | 30 per 15 minutes (`SPIDY_SIGNIN_ATTEMPTS_PER_ADDRESS`) |
+| Token refreshes | client address | 120 per 15 minutes (`SPIDY_REFRESHES_PER_ADDRESS`) |
+| Password logins | account (email) | 10 per 15 minutes (`SPIDY_LOGIN_ATTEMPTS_PER_ACCOUNT`) |
 
 Both are sliding windows. A limited response carries `RateLimit-Limit`,
 `RateLimit-Remaining` and `RateLimit-Reset` (seconds until a request leaves
@@ -114,6 +117,19 @@ _demo = SlidingWindow(3600)
 _ai_shared = RedisSlidingWindow("ai", 3600)
 _writes_shared = RedisSlidingWindow("writes", 60)
 _demo_shared = RedisSlidingWindow("demo", 3600)
+_SIGNIN_SECONDS = 900
+_signin = SlidingWindow(_SIGNIN_SECONDS)
+_refresh = SlidingWindow(_SIGNIN_SECONDS)
+_account = SlidingWindow(_SIGNIN_SECONDS)
+_signin_shared = RedisSlidingWindow("signin", _SIGNIN_SECONDS)
+_refresh_shared = RedisSlidingWindow("refresh", _SIGNIN_SECONDS)
+_account_shared = RedisSlidingWindow("login_account", _SIGNIN_SECONDS)
+
+
+def client_address(request: Request) -> str:
+    """The visitor's address. Behind a proxy it is the forwarded one, which uvicorn takes only from proxies
+    on private networks (ADR 0059), so a visitor can't choose it by sending their own X-Forwarded-For."""
+    return request.client.host if request.client else "unknown"
 
 
 def _note(request: Request, window: Window) -> None:
@@ -158,16 +174,35 @@ async def demo_start_limit(request: Request) -> None:
     """New judge demos per client address an hour (ADR 0048). Behind Render's
     proxy the address is the forwarded one (uvicorn --proxy-headers)."""
     limit = get_settings().demo_starts_per_hour
-    address = request.client.host if request.client else "unknown"
+    address = client_address(request)
     await _check(request, _demo, _demo_shared, address, limit,
            f"Limit of {limit} new demos an hour from one address reached. Please try again later.")
 
 
+async def signin_address_limit(request: Request) -> None:
+    """Sign-ins and sign-ups from one address (ADR 0059): slows password guessing across many accounts."""
+    limit = get_settings().signin_attempts_per_address
+    await _check(request, _signin, _signin_shared, client_address(request), limit,
+                 "Too many sign-in attempts from this network. Please wait a few minutes and try again.")
+
+
+async def refresh_address_limit(request: Request) -> None:
+    limit = get_settings().refreshes_per_address
+    await _check(request, _refresh, _refresh_shared, client_address(request), limit,
+                 "Too many session refreshes from this network. Please wait a few minutes.")
+
+
+async def login_account_limit(request: Request, email: str) -> None:
+    """Password logins for one account, from any address (ADR 0059): slows guessing one person's password."""
+    limit = get_settings().login_attempts_per_account
+    await _check(request, _account, _account_shared, email.strip().lower(), limit,
+                 "Too many sign-in attempts for this account. Please wait a few minutes and try again.")
+
+
 def reset_rate_limits() -> None:
     """Clears the in-memory counters (tests). Redis counters expire on their own."""
-    _ai.clear()
-    _writes.clear()
-    _demo.clear()
+    for window in (_ai, _writes, _demo, _signin, _refresh, _account):
+        window.clear()
 
 
 class RateLimitHeaders:
