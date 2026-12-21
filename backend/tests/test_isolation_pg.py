@@ -434,7 +434,11 @@ async def test_worker_runs_under_rls_and_notifies_once(pg, monkeypatch) -> None:
 
     for owner in (a, b):
         feed = (await owner.get(owner.h("/notifications"))).json()
-        assert len(feed["items"]) == await due(owner) > 0
+        # One notice per due item, plus exactly one "Today's summary" (ADR 0064),
+        # written by the same scan under the same RLS scope.
+        kinds = [n["kind"] for n in feed["items"]]
+        assert kinds.count("daily_summary") == 1
+        assert len(kinds) - 1 == await due(owner) > 0
 
     # ADR 0015: one scan writes its rows in one transaction, so they share
     # now(); paging must break the tie on id and still see every row once.

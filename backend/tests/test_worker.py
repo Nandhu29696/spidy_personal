@@ -74,8 +74,10 @@ async def test_expiry_scan_notifies_exactly_once_per_due_item(client: AsyncClien
     stats = await Worker(maker).run_once()
     assert stats["scheduled"] == 1 and stats["done"] == 1
     feed = (await me.get(me.h("/notifications"))).json()
-    assert len(feed["items"]) == expected and feed["unread"] == expected
-    assert {n["kind"] for n in feed["items"]} <= {"renewal_due", "document_expired"}
+    # One per due item, plus today's summary (ADR 0064), once a day.
+    assert len(feed["items"]) == expected + 1 and feed["unread"] == expected + 1
+    assert {n["kind"] for n in feed["items"]} <= {"renewal_due", "document_expired", "daily_summary"}
+    assert sum(n["kind"] == "daily_summary" for n in feed["items"]) == 1
     assert not any("DEMO-" in n["body"] for n in feed["items"])  # never a document number (DC2)
 
     # Run again (schedule due again, and a document change through the outbox): nothing new.
@@ -84,7 +86,7 @@ async def test_expiry_scan_notifies_exactly_once_per_due_item(client: AsyncClien
     assert (await send(me, "PATCH", me.h(f"/documents/{doc['id']}"), {"number": "SYN-0001"})).status_code == 200
     stats = await Worker(maker).run_once()
     assert stats["done"] >= 1 and stats["failed"] == 0
-    assert len((await me.get(me.h("/notifications"))).json()["items"]) == expected
+    assert len((await me.get(me.h("/notifications"))).json()["items"]) == expected + 1
 
     # The scan is in the activity log as a Watcher step.
     steps = (await me.get("/api/v1/compliance/activity")).json()

@@ -26,8 +26,8 @@ Every action that touches other people, money or the outside world still goes th
 |---|---|---|---|---|
 | **Travel** | Nothing dedicated. Web research answers entry rules | `trip_check`: passports, residence visas and Emirates IDs against the trip dates, by fixed rules (ADR 0061). Weather and entry rules from the existing tools | Medium | **Built** (PR #25) |
 | **Weather** | `weather_forecast` (Open-Meteo, no key), shown as "Scout" | Its own name. A "Dubai today" line in Today's brief. The Open-Meteo credit shown in the app (ADR 0062) | Small | **Built** (PR #26) |
-| **News** | Web research can answer news questions | `news_brief`: UAE news on a topic, with dates and sources, through the same Google Search research and privacy filter | Small | **Built** (ADR 0063, branch `feat/news-agent`). Needs Gemini search quota |
-| **Notification** | In-app feed, live updates, quiet hours, expiry reminders | `notify_member`: an in-app message to a family member, after a one-tap approval. A morning summary (due items and weather) that respects quiet hours | Medium | Planned |
+| **News** | Web research can answer news questions | `news_brief`: UAE news on a topic, with dates and sources, through the same Google Search research and privacy filter | Small | **Built** (ADR 0063, PR #27). Needs Gemini search quota |
+| **Notification** | In-app feed, live updates, quiet hours, expiry reminders | Today's summary in the feed each day (the brief and the weather), and `notifications_list` to read your own alerts (ADR 0064). A message to another member is held back: it needs a database permission decision | Medium | **Built** in part (branch `feat/notification-agent`) |
 | **Email** | Renewal pack emailed to your own verified address after approval | `email_draft`: an email drafted as a card (school, landlord, PRO). You send it from your own mail app, or SPIDY sends it to your own address after approval | Medium | Planned |
 
 ## Left out on purpose
