@@ -1,4 +1,4 @@
-import { Briefing, CalendarItem, MemberOverview, SpidyClient, useDesk, useOnline, useSession } from "../lib";
+import { Briefing, CalendarItem, MemberOverview, SpidyClient, tripDates, useDesk, useOnline, useSession, withTrip } from "../lib";
 import { I18n, useI18n } from "../i18n";
 import {
   ApprovalCard, Avatar, Button, Card, CommandBar, Icon, IconButton, Orb, readiness, ReadinessRing, ResultCard, ScanPanel,
@@ -228,6 +228,8 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
   };
 
   const today = desk.overview?.today ?? desk.briefing?.today;
+  const trip = tripDates(today);
+  const tripIdea = tr("ask.trip", { from: i18n.date(trip.from, false), to: i18n.date(trip.to, false) });
   /** Phone widths: the demo note stacks its buttons under the text. */
   const phone = width < 480;
 
@@ -340,7 +342,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
         <T w={800} size={17} style={{ flex: 1 }} accessibilityRole="header">{tr("ask.title")}</T>
       </View>
       <AiNote client={client} />
-      <CommandBar onSubmit={desk.run} busy={desk.runState === "running"} suggestions={i18n.list("ask.suggestions")} onMic={mic} listening={listening}
+      <CommandBar onSubmit={desk.run} busy={desk.runState === "running"} suggestions={withTrip(i18n.list("ask.suggestions"), tripIdea)} onMic={mic} listening={listening}
         disabledNote={online ? undefined : tr("chat.needsConnection")} />
       {desk.reply ? (
         <View style={{ backgroundColor: t.panel2, borderRadius: 18, borderTopStartRadius: 6, padding: 14, gap: 6, borderWidth: 1, borderColor: t.line }}>

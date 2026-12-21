@@ -84,6 +84,12 @@ _SYSTEM_PROMPT = (
     "never refuse one just because it is not about the family. If the answer depends on something that changes, "
     "such as news, prices, opening hours, schedules or rules, call web_research instead of guessing. "
     "Never say you cannot get the weather: call weather_forecast. "
+    "When the user plans or asks about a trip abroad, call trip_check with the destination and the dates "
+    "(ask for the dates if they did not give them; leave travellers empty for the whole family). Say who is "
+    "blocked and why first, then the cautions. If forecast_available is true, also call weather_forecast for "
+    "the destination; for entry rules call web_research with a general question about the destination's entry "
+    "rules for UAE residents, without names or numbers. trip_check books nothing and its rules are SPIDY's "
+    "planning policy: say so, and offer reminders to renew anything blocked. "
     "Reply in the language the user writes in, Arabic or English; keep names and document numbers as the tools "
     "give them. Today's date in the UAE is {today}."
 )
