@@ -276,7 +276,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
         </View>
         <Orb size={34} />
       </View>
-      <T w={700} size={21} style={{ lineHeight: rtl ? 34 : 30 }} accessibilityLiveRegion="polite">{sentence ?? tr("brief.checking")}</T>
+      <T w={700} size={21} accessibilityLiveRegion="polite">{sentence ?? tr("brief.checking")}</T>
       <View style={styles.wrap}>
         {sentence ? <Button small icon="play-arrow" label={tr("brief.read")} onPress={() => speak(sentence)} /> : null}
         {firstAlert ? (
