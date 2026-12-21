@@ -228,6 +228,8 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
   };
 
   const today = desk.overview?.today ?? desk.briefing?.today;
+  /** Phone widths: the demo note stacks its buttons under the text. */
+  const phone = width < 480;
 
   const header = (
     <View style={{ gap: 14 }}>
@@ -243,15 +245,22 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
         {home ? <T size={14} muted>{home.name}</T> : null}
       </View>
       {home?.synthetic ? (
-        <View style={[styles.row, { flexWrap: "wrap", backgroundColor: t.dueTint, borderColor: "#5C4A1A", borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 8 }]}>
-          <View style={[styles.row, { flex: 1, minWidth: 220 }]}>
+        // On phones the note runs full width (three lines) with Tour and Start over side by side under it;
+        // wider, the buttons sit beside the note when there is room.
+        <View style={[phone ? { gap: 10 } : [styles.row, { flexWrap: "wrap" }], { backgroundColor: t.dueTint, borderColor: "#5C4A1A",
+          borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, paddingVertical: phone ? 12 : 8 }]}>
+          <View style={[styles.row, { flex: phone ? undefined : 1, minWidth: phone ? undefined : 220, alignItems: "flex-start" }]}>
             <Icon name="science" size={17} color={t.due} />
-            <T size={13} style={{ flex: 1 }}>{tr(DEMO ? "demo.banner" : "home.synthetic")}</T>
+            <T size={width < 360 ? 12 : 13} style={{ flex: 1 }}>{tr(DEMO ? "demo.banner" : "home.synthetic")}</T>
           </View>
           {DEMO ? (
             <View style={[styles.row, { gap: 8 }]}>
-              <Button small kind="quiet" icon="tour" label={tr("tour.open")} onPress={tour.open} />
-              <Button small kind="quiet" label={tr("demo.startOver")} onPress={() => void signOut()} />
+              <View style={phone ? { flex: 1 } : undefined}>
+                <Button small block={phone} kind="quiet" icon="tour" label={tr("tour.open")} onPress={tour.open} />
+              </View>
+              <View style={phone ? { flex: 1 } : undefined}>
+                <Button small block={phone} kind="quiet" label={tr("demo.startOver")} onPress={() => void signOut()} />
+              </View>
             </View>
           ) : null}
         </View>
