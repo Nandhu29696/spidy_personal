@@ -6,6 +6,7 @@ from app.tools.compliance import (
 )
 from app.tools.datetime_tool import DATETIME_NOW_TOOL
 from app.tools.household import AGENT_TOOLS, APP_ONLY_TOOLS
+from app.tools.news import NEWS_BRIEF_TOOL
 from app.tools.reminders import REMINDER_CREATE_TOOL, REMINDER_DELETE_TOOL
 from app.tools.research import WEB_RESEARCH_TOOL
 from app.tools.travel import TRIP_CHECK_TOOL
@@ -30,6 +31,8 @@ def build_default_registry() -> ToolRegistry:
         WEATHER_FORECAST_TOOL, WEB_RESEARCH_TOOL,
         # Travel agent (docs/programme/AGENTS_PLAN.md): the family's documents against a trip.
         TRIP_CHECK_TOOL,
+        # News agent: recent news with dates and sources, through the same grounded search.
+        NEWS_BRIEF_TOOL,
     ):
         registry.register(tool)
     return registry

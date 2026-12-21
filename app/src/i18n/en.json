@@ -191,6 +191,7 @@
     "trip": "We're going to London from {from} to {to}. Are our documents ready?",
     "suggestions": [
       "What does my family need to renew?",
+      "What's the news in Dubai this week?",
       "Sort out my renewals",
       "Why does Adam's visa have to wait?",
       "Pay my car fine"
@@ -266,7 +267,8 @@
     "gate": "Approval gate",
     "memory": "Memory",
     "travel": "Travel",
-    "weather": "Weather"
+    "weather": "Weather",
+    "news": "News"
   },
   "grounding": {
     "all": {
@@ -357,6 +359,7 @@
     "placeholder": "e.g. Add milk and eggs to the shopping list",
     "suggestions": [
       "What's coming up this week?",
+      "What's the news in Dubai this week?",
       "Add milk and eggs to the shopping list",
       "How much did we spend on groceries this month?",
       "Remind me to call the bank on Friday",
