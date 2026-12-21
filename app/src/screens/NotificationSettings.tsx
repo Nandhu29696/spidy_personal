@@ -3,11 +3,11 @@
 // summary are kept as choices now and take effect when push exists (W51); the
 // card says so instead of pretending.
 import React, { useEffect, useState } from "react";
-import { Switch, View } from "react-native";
+import { View } from "react-native";
 
 import { useI18n } from "../i18n";
 import type { NotificationPreferences, SpidyClient } from "../lib";
-import { Button, Card, Icon, IconName, styles, T, Tag, useTheme } from "../ui";
+import { Button, Card, Icon, IconName, styles, T, Tag, Toggle, useTheme } from "../ui";
 import { ErrorLine, Field, useLoad, useToast } from "./kit";
 
 const PATH = "/me/notification-preferences";
@@ -71,10 +71,10 @@ export function NotificationSettings({ client }: { client: SpidyClient }) {
           <Line icon="inbox" title={tr("notifPrefs.inApp")} sub={tr("notifPrefs.inAppSub")}
             trail={<Tag label={tr("privacy.on")} color={t.ok} />} />
           <Line icon="phone-android" title={tr("notifPrefs.push")} sub={later(p.push.available)}
-            trail={<Switch value={p.push.enabled} disabled={busy} accessibilityLabel={tr("notifPrefs.push")}
+            trail={<Toggle value={p.push.enabled} disabled={busy} accessibilityLabel={tr("notifPrefs.push")}
               onValueChange={(v) => save({ push: { enabled: v } })} />} />
           <Line icon="bedtime" title={tr("notifPrefs.quiet")} sub={tr("notifPrefs.quietSub")}
-            trail={<Switch value={!!quiet} disabled={busy} accessibilityLabel={tr("notifPrefs.quiet")}
+            trail={<Toggle value={!!quiet} disabled={busy} accessibilityLabel={tr("notifPrefs.quiet")}
               onValueChange={(v) => save({ push: { quiet_hours: v ? { from: valid ? from : "22:00", to: valid ? to : "07:00" } : null } })} />} />
           {quiet ? (
             <View style={{ gap: 8, paddingStart: 31 }}>
@@ -96,7 +96,7 @@ export function NotificationSettings({ client }: { client: SpidyClient }) {
           ) : null}
           <Line icon="summarize" title={tr("notifPrefs.digest")}
             sub={[tr("notifPrefs.digestSub"), later(p.digest.available)].filter(Boolean).join(" ")}
-            trail={<Switch value={p.digest.enabled} disabled={busy} accessibilityLabel={tr("notifPrefs.digest")}
+            trail={<Toggle value={p.digest.enabled} disabled={busy} accessibilityLabel={tr("notifPrefs.digest")}
               onValueChange={(v) => save({ digest: { enabled: v } })} />} />
           <ErrorLine text={error} />
         </View>

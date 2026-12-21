@@ -326,7 +326,7 @@ export function NotificationsPanel({ desk, inbox, deviceNote, onClose, go }: {
           onApprove={() => desk.decide(a, true)} onDecline={() => desk.decide(a, false)} />
       )))}
       {desk.expired.map((a) => (
-        <View key={a.id} accessibilityState={{ disabled: true }}
+        <View key={a.id} aria-disabled
           style={{ borderRadius: 16, borderWidth: 1, borderColor: t.line, backgroundColor: t.panel2, padding: 14, gap: 4, opacity: 0.6 }}>
           <T w={700} size={14}>{tr(`approval.tool.${a.tool_id}`)}</T>
           <T size={13} muted numberOfLines={2}>{a.spoken_summary}</T>
@@ -368,8 +368,8 @@ export function NotificationsPanel({ desk, inbox, deviceNote, onClose, go }: {
           {inbox.hasOlder ? <Button small kind="ghost" icon="expand-more" label={tr("notif.older")} onPress={inbox.loadOlder} /> : null}
         </View>
         <View style={{ gap: 6 }}>
-          <View style={[styles.row, { gap: 8 }]}>
-            <T w={800} size={12} muted label style={{ flex: 1 }}>{tr("runs.title")}</T>
+          <View style={[styles.row, { gap: 8, flexWrap: "wrap" }]}>
+            <T w={800} size={12} muted label style={{ flex: 1, minWidth: 140 }}>{tr("runs.title")}</T>
             <Button small kind="quiet" icon="account-tree" label={tr("notif.log")} onPress={() => { go("chat"); onClose(); }} />
           </View>
           <T size={12} muted>{tr("runs.subtitle")}</T>

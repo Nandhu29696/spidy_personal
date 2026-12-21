@@ -7,13 +7,14 @@ import { Pressable, View } from "react-native";
 
 import { useI18n } from "../i18n";
 import type { CalendarItem, FamilyMember, HouseholdTask, ShoppingListT, SpidyClient } from "../lib";
-import { Button, Card, Chip, Icon, IconName, Skeleton, styles, T, Tag, useTheme } from "../ui";
+import { Button, Card, Chip, Icon, IconName, Skeleton, styles, T, Tag, tap, useTheme } from "../ui";
 import { ConfirmInline, Empty, ErrorLine, Field, money, Pager, Row, Screen, Segments, todayIso, useLoad, usePaged, useUndo, useWide } from "./kit";
 import { Approvals, Desk } from "./Shell";
 
 /** Rows per page, so a list and its form fit on one screen. */
 const PAGE = 6;
 /** The list and its form side by side on a wide screen, one above the other on a phone. */
+// Side by side on wide screens only; stacked, a flex split leaves empty space under the shorter card (audit U3).
 const side = (wide: boolean) => (wide ? { flexDirection: "row" as const, gap: 16, alignItems: "flex-start" as const } : { gap: 16 });
 
 type Seg = "tasks" | "bills" | "shopping" | "calendar";
@@ -30,9 +31,11 @@ function useMembers(client: SpidyClient, hid: string | undefined) {
 function Check({ done, onPress, label }: { done: boolean; onPress: () => void; label: string }) {
   const t = useTheme();
   return (
-    <Pressable onPress={onPress} accessibilityRole="checkbox" accessibilityState={{ checked: done }} accessibilityLabel={label} hitSlop={6}
-      style={{ width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: done ? t.ok : t.lineStrong, backgroundColor: done ? t.ok : "transparent", alignItems: "center", justifyContent: "center" }}>
-      {done ? <Icon name="check" size={17} color={t.bg} /> : null}
+    <Pressable onPress={onPress} accessibilityRole="checkbox" aria-checked={done} accessibilityLabel={label} hitSlop={6}
+      style={tap(26)}>
+      <View style={{ width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: done ? t.ok : t.lineStrong, backgroundColor: done ? t.ok : "transparent", alignItems: "center", justifyContent: "center" }}>
+        {done ? <Icon name="check" size={17} color={t.bg} /> : null}
+      </View>
     </Pressable>
   );
 }
@@ -104,7 +107,7 @@ function TaskList({ client, hid, kinds, members, changes, bills, can }: {
   const paged = usePaged(rows, PAGE, [kinds.join()]);
   return (
     <View style={side(wide)}>
-      <View style={{ flex: 1.3 }}>
+      <View style={wide ? { flex: 1.3 } : undefined}>
       <Card title={bills ? tr("plan.billsTitle") : tr("plan.tasksTitle")} icon={bills ? "receipt-long" : "checklist"}
         right={bills && rows.length ? <T w={700} size={13} muted>{money(total)}</T> : undefined}>
         {bills ? <T size={13} muted>{tr("plan.billsNote")}</T> : null}
@@ -124,7 +127,7 @@ function TaskList({ client, hid, kinds, members, changes, bills, can }: {
                   {x.amount ? <T w={700} size={14}>{money(x.amount)}</T> : null}
                   {x.visibility === "household" ? <Icon name="group" size={17} color={t.violet} /> : null}
                   {can("tasks.write") ? (
-                    <Pressable onPress={() => remove(x)} accessibilityRole="button" accessibilityLabel={tr("plan.remove", { title: x.title })} hitSlop={6}>
+                    <Pressable onPress={() => remove(x)} accessibilityRole="button" accessibilityLabel={tr("plan.remove", { title: x.title })} hitSlop={6} style={tap(19)}>
                       <Icon name="close" size={19} color={t.muted} />
                     </Pressable>
                   ) : null}
@@ -135,7 +138,7 @@ function TaskList({ client, hid, kinds, members, changes, bills, can }: {
         <Pager paged={paged} />
       </Card>
       </View>
-      {!can("tasks.write") ? null : <View style={{ flex: 1 }}><Card title={bills ? tr("plan.addBill") : tr("plan.addTask")} icon="add-task">
+      {!can("tasks.write") ? null : <View style={wide ? { flex: 1 } : undefined}><Card title={bills ? tr("plan.addBill") : tr("plan.addTask")} icon="add-task">
         <Field label={tr("plan.what")} value={title} onChange={setTitle} placeholder={bills ? tr("plan.billHint") : tr("plan.taskHint")} />
         <View style={styles.wrap}>
           {kinds.map((k) => <Chip key={k} label={tr(`kind.${k}`)} selected={kind === k} onPress={() => setKind(k)} />)}
@@ -221,7 +224,7 @@ function Shopping({ client, hid, changes, can }: { client: SpidyClient; hid: str
           <Row key={i.id} first={k === 0} lead={<Check done={i.done} onPress={() => toggle(i.id, i.done)} label={tr("plan.markDone", { title: i.title })} />}
             title={i.title} sub={i.quantity ?? undefined}
             trail={can("shopping.write") ? (
-              <Pressable onPress={() => remove(i.id, i.title)} accessibilityRole="button" accessibilityLabel={tr("plan.remove", { title: i.title })} hitSlop={6}>
+              <Pressable onPress={() => remove(i.id, i.title)} accessibilityRole="button" accessibilityLabel={tr("plan.remove", { title: i.title })} hitSlop={6} style={tap(19)}>
                 <Icon name="close" size={19} color={t.muted} />
               </Pressable>
             ) : undefined} />
@@ -283,7 +286,7 @@ function Calendar({ client, hid, members, changes, can }: { client: SpidyClient;
 
   return (
     <View style={side(wide)}>
-      <View style={{ flex: 1.3 }}>
+      <View style={wide ? { flex: 1.3 } : undefined}>
       <Card title={tr("plan.calendarTitle")} icon="calendar-month">
         <T size={13} muted>{tr("plan.calendarNote")}</T>
         <ErrorLine text={cal.error} />
@@ -305,7 +308,7 @@ function Calendar({ client, hid, members, changes, can }: { client: SpidyClient;
         <Pager paged={paged} />
       </Card>
       </View>
-      {!can("calendar.write") ? null : <View style={{ flex: 1 }}><Card title={tr("plan.addEvent")} icon="event">
+      {!can("calendar.write") ? null : <View style={wide ? { flex: 1 } : undefined}><Card title={tr("plan.addEvent")} icon="event">
         <Field label={tr("plan.what")} value={title} onChange={setTitle} placeholder={tr("plan.eventHint")} />
         <View style={styles.wrap}>
           <Field label={tr("plan.day")} value={day} onChange={setDay} ltr placeholder="YYYY-MM-DD" />
