@@ -4,7 +4,7 @@ import {
 } from "../lib";
 import { I18n, useI18n } from "../i18n";
 import {
-  ApprovalCard, Avatar, Button, Card, CommandBar, Icon, IconButton, Orb, readiness, ReadinessRing, ResultCard, ScanPanel,
+  ApprovalCard, Avatar, Button, Card, CommandBar, Icon, Orb, readiness, ReadinessRing, ResultCard, ScanPanel,
   SignInCard, Skeleton, StarPattern, Status, styles, T, Timeline90, TraceTimeline, useTheme, Wordmark, WorkflowGraph,
 } from "../ui";
 import * as Clipboard from "expo-clipboard";
@@ -14,6 +14,7 @@ import { ActivityIndicator, Linking, Platform, ScrollView, useWindowDimensions, 
 import { AgentsSheet } from "../home/Agents";
 import { Caught } from "../home/Caught";
 import { FamilyWallet, sortMembers } from "../home/Family";
+import { ReadAloudButton } from "../home/ReadAloud";
 import { Tour, useTour } from "../home/Tour";
 import { canListen, listenOnce, speak, speakReply } from "../home/voice";
 import { ChatScreen } from "../screens/Chat";
@@ -271,8 +272,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
   const header = (
     <View style={{ gap: 14 }}>
       <TopBar extra={
-        <IconButton icon={readAloud ? "volume-up" : "volume-off"} label={readAloud ? tr("home.readAloudOn") : tr("home.readAloudOff")}
-          active={readAloud} onPress={() => setReadAloud(!readAloud)} />
+        <ReadAloudButton on={readAloud} onChange={setReadAloud} />
       } />
       <View style={{ gap: 2 }}>
         {today ? <T w={700} size={12} color={t.gold} label>{i18n.date(today)}</T> : null}
@@ -547,7 +547,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
       )}
     </ScrollView>
     <Tour step={tour.step} setStep={tour.setStep} close={tour.close} pending={desk.pending.length} made={desk.done.length}
-      onAsk={(q) => desk.run(q)} />
+      onAsk={(q) => desk.run(q)} muted={!readAloud} />
     {agentsOpen ? <AgentsSheet wide={width >= 700} today={today} onTry={tryAgent} onClose={() => setAgentsOpen(false)} /> : null}
     </View>
   );
