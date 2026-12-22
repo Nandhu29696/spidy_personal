@@ -108,6 +108,7 @@
     "decline": "Decline",
     "oneTapTag": "One tap · L2",
     "oneTapWhy": "Touches other family members",
+    "oneTapWhyDraft": "A draft for you to send",
     "confirm": "Confirm",
     "notNow": "Not now",
     "forMember": "For {name}",
@@ -130,7 +131,8 @@
       "household_invite": "Invite someone to the household",
       "member_remove": "Remove a family member",
       "household_access": "Change someone's access",
-      "account_delete": "Delete your account"
+      "account_delete": "Delete your account",
+      "email_draft": "Email draft"
     },
     "approvePasskey": "Approve with a passkey",
     "passkeyCheck": "Passkey check on this device",
@@ -138,6 +140,7 @@
     "factsTitle": "Before you approve",
     "level": {
       "2": "Level 2: one tap, because it changes what other family members see",
+      "draft": "Level 2: one tap, because it is written to someone outside SPIDY. Only you send it",
       "3": "Level 3: approved with this device's key",
       "4": "Level 4: approved with this device's key and your passkey"
     },
@@ -157,6 +160,10 @@
       "account_delete": "Your account closes now. Everything is erased for good on {date}."
     },
     "emailTo": "Checklist emailed to you at {to}",
+    "draftFor": "To {to}",
+    "draftSubject": "Subject: {subject}",
+    "draftEmailTo": "Emailed to you at {to}, so you can forward it",
+    "draftNotSent": "SPIDY doesn't send it to them: you do",
     "googleTo": "Dates added to your Google Calendar ({account})",
     "inviteAs": "Joins as: {role}",
     "removeWhat": {
@@ -229,7 +236,11 @@
     "ics": "Calendar (.ics)",
     "whatsapp": "Open in WhatsApp",
     "copy": "Copy draft",
-    "copied": "Calendar file copied."
+    "copied": "Calendar file copied.",
+    "emailDraft": "Email draft · {to}",
+    "emailedYou": "Also emailed to you at {to}",
+    "mailApp": "Open in mail app",
+    "copyEmail": "Copy email"
   },
   "scan": {
     "title": "Add a document",
@@ -269,7 +280,8 @@
     "travel": "Travel",
     "weather": "Weather",
     "news": "News",
-    "notifier": "Notifications"
+    "notifier": "Notifications",
+    "email": "Email"
   },
   "grounding": {
     "all": {
@@ -362,6 +374,7 @@
       "What's coming up this week?",
       "What's the news in Dubai this week?",
       "What are my notifications?",
+      "Draft an email to the school that Adam is off on Thursday",
       "Add milk and eggs to the shopping list",
       "How much did we spend on groceries this month?",
       "Remind me to call the bank on Friday",

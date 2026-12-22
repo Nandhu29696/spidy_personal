@@ -352,7 +352,8 @@ export function useDesk(client: SpidyClient) {
   const dayAgo = new Date(now.getTime() - 86400000);
   const expired = actions.filter((a) => (a.status === "pending" || a.status === "expired")
     && parseTime(a.expires_at) <= now && parseTime(a.expires_at) > dayAgo).slice(0, 3);
-  const done = actions.filter((a) => a.status === "executed" && a.result && a.tool_id === "prepare_renewal_pack").slice(0, 5);
+  const done = actions.filter((a) => a.status === "executed" && a.result
+    && (a.tool_id === "prepare_renewal_pack" || a.tool_id === "email_draft")).slice(0, 5);
 
   const runs = new Set(audit.filter((e) => e.agent === "listener").map((e) => e.run_id)).size;
   const totals = audit.filter((e) => e.kind === "replied" && (e.detail as any)?.total_ms != null).map((e) => (e.detail as any).total_ms as number);
