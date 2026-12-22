@@ -27,6 +27,7 @@ from app.household import removal
 from app.household.service import UNDO_WINDOW
 from app.core.time import as_aware_utc
 from app.household.invites import role_code
+from app.tools import weather
 
 logger = logging.getLogger("spidy.worker")
 
@@ -76,6 +77,9 @@ async def expiry_scan(db: AsyncSession, job: Job, now: datetime) -> dict:
             Notification.tenant_id == household.id, Notification.dedupe_key.in_(list(wanted))))).all())
     new = [n for key, n in wanted.items() if key not in have]
     db.add_all(new)  # the unique key (tenant_id, dedupe_key) stops a duplicate even in a race
+    summary = await _daily_summary(db, household, plans, today, job)
+    if summary is not None:
+        new.append(summary)
 
     trace = service.Trace(db, household.owner_user_id)
     trace.add("watcher", "scanned",
@@ -83,6 +87,30 @@ async def expiry_scan(db: AsyncSession, job: Job, now: datetime) -> dict:
               f"{len(new)} new notification{'s' if len(new) != 1 else ''}",
               {"trigger": job.payload.get("trigger", "schedule"), "due_items": len(wanted), "new_notifications": len(new)})
     return {"due_items": len(wanted), "new_notifications": len(new)}
+
+
+async def _daily_summary(db: AsyncSession, household: FamilyGroup, plans, today, job: Job) -> Notification | None:
+    """Today's summary for the owner (Notification agent, ADR 0064): the brief's
+    sentence and today's weather, once a day, from the first scan of the day.
+    In the in-app feed only, which is never held for quiet hours: the person
+    opened the app. The weather is left out when Open-Meteo can't be reached;
+    only the emirate's name is sent."""
+    key = f"summary:{today.isoformat()}"
+    if await db.scalar(select(Notification.id).where(Notification.tenant_id == household.id,
+                                                     Notification.dedupe_key == key)) is not None:
+        return None
+    sentence, alerts = service.brief_sentence(household, plans)
+    today_weather = await weather.today_in(weather.home_city(household.emirate))
+    body = sentence
+    if today_weather is not None and today_weather["high_c"] is not None and today_weather["low_c"] is not None:
+        body += (f" {today_weather['city']} today: {today_weather['conditions']}, "
+                 f"{round(today_weather['high_c'])}° / {round(today_weather['low_c'])}°.")
+    note = Notification(
+        tenant_id=household.id, user_id=household.owner_user_id, kind="daily_summary",
+        severity="high" if alerts else "info", title="Today's summary", body=body[:500], link="/",
+        dedupe_key=key, source_job_id=job.id)
+    db.add(note)
+    return note
 
 
 async def idempotency_sweep(db: AsyncSession, job: Job, now: datetime) -> dict:

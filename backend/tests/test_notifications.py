@@ -74,7 +74,11 @@ async def test_document_reminders_carry_a_structured_subject(client: AsyncClient
     me = await _scanned(client, maker, "nf4@example.com")
     overview = (await me.get("/api/v1/compliance/overview")).json()
     docs = {(m["id"], d["doc_type"]): d for m in overview["members"] for d in m["documents"]}
-    items = (await me.get(me.h("/notifications"))).json()["items"]
+    feed = (await me.get(me.h("/notifications"))).json()["items"]
+    # Today's summary (ADR 0064) has no document subject; every other item is a document reminder.
+    [summary] = [n for n in feed if n["kind"] == "daily_summary"]
+    assert summary["category"] == "system" and summary["subject"] is None
+    items = [n for n in feed if n["kind"] != "daily_summary"]
     assert items
     for n in items:
         assert n["category"] == "documents"

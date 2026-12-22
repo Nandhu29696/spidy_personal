@@ -193,6 +193,8 @@ function localToday(): string {
  * reminder for a member since removed, uses the server's English. */
 export function wording(n: AppNotification, i: I18n, members: MemberOverview[], today: string): { title: string; body: string; server: boolean } {
   const s = n.subject;
+  // Today's summary (ADR 0064): the title in the UI language; the brief and weather as the server wrote them.
+  if (n.kind === "daily_summary") return { title: i.t("notif.summary"), body: n.body, server: true };
   if (s && "invitation_id" in s) {  // W71 (ADR 0033)
     const person = s.member_id ? members.find((m) => m.id === s.member_id) : undefined;
     const role = i.t(`household.roleAs.${s.role === "viewer" ? "viewer" : "adult"}`);
@@ -235,7 +237,7 @@ function NotificationRow({ n, first, onOpen }: { n: AppNotification; first: bool
         gap: 12, paddingVertical: 12, paddingHorizontal: 4, alignItems: "flex-start", opacity: pressed ? 0.8 : 1,
         borderTopWidth: first ? 0 : 1, borderTopColor: t.line,
       }]}>
-      <Icon name={SEVERITY_ICON[n.severity] ?? "notifications"} size={20} color={color} />
+      <Icon name={n.kind === "daily_summary" ? "today" : SEVERITY_ICON[n.severity] ?? "notifications"} size={20} color={color} />
       <View style={{ flex: 1, gap: 2 }}>
         <View style={[styles.row, { gap: 8 }]}>
           <T w={n.read ? 600 : 800} size={15} style={{ flex: 1 }}>{w.title}</T>

@@ -173,6 +173,36 @@ async def find_employee(db: AsyncSession, user_id: uuid.UUID, name_or_id: str) -
 
 # --------------------------------------------------------------------------- demo seed
 
+def brief_sentence(company, plans) -> tuple[str, list[dict]]:
+    """Today's brief as one sentence, and the alerts behind it, most urgent first.
+    Shared by the Home brief (GET /compliance/briefing) and the daily summary
+    notification (worker expiry_scan), so both say the same thing."""
+    alerts = []
+    for employee, plan in plans:
+        for doc in plan.documents:
+            if doc.status in ("expired", "urgent"):
+                alerts.append({"member": plan.name, "member_id": str(employee.id), "document": doc.label,
+                               "doc_type": doc.doc_type, "days_left": doc.days_left, "status": doc.status})
+    alerts.sort(key=lambda a: a["days_left"])
+    upcoming = sum(1 for _, plan in plans for doc in plan.documents if doc.status == "due")
+    if company is None:
+        sentence = "No household is set up yet, so there is nothing to check."
+    elif not alerts:
+        sentence = (
+            f"Nothing is urgent today. {upcoming} renewal{'s are' if upcoming != 1 else ' is'} coming up; SPIDY is watching."
+            if upcoming else "Everything is on track. Nothing needs your attention today."
+        )
+    else:
+        first = alerts[0]
+        when = (f"expired {-first['days_left']} days ago" if first["days_left"] < 0
+                else f"expires in {first['days_left']} days")
+        sentence = (f"{len(alerts)} item{'s' if len(alerts) != 1 else ''} need{'s' if len(alerts) == 1 else ''} "
+                    f"attention. Most urgent: {first['member']}'s {first['document']} {when}.")
+        if upcoming:
+            sentence += f" {upcoming} more {'are' if upcoming != 1 else 'is'} coming up."
+    return sentence, alerts
+
+
 SYNTHETIC_HOUSEHOLD = "The Haddad family (synthetic demo)"
 
 # A calm family with one story worth catching (arranged for judges, 13 Dec

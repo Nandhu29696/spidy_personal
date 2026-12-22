@@ -268,7 +268,8 @@
     "memory": "Memory",
     "travel": "Travel",
     "weather": "Weather",
-    "news": "News"
+    "news": "News",
+    "notifier": "Notifications"
   },
   "grounding": {
     "all": {
@@ -360,6 +361,7 @@
     "suggestions": [
       "What's coming up this week?",
       "What's the news in Dubai this week?",
+      "What are my notifications?",
       "Add milk and eggs to the shopping list",
       "How much did we spend on groceries this month?",
       "Remind me to call the bank on Friday",
@@ -801,7 +803,8 @@
       "title": "Invitation accepted",
       "body": "The account you invited joined as {role}.",
       "bodyAs": "{name} joined the household as {role}."
-    }
+    },
+    "summary": "Today's summary"
   },
   "usage": {
     "title": "AI use this month",
