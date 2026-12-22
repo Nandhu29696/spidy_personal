@@ -48,3 +48,9 @@ docs/         decisions (ADRs), gap reports, programme state, runbooks, voice de
 webcheck/     browser checks of the web app (headless Chrome, MOCK model)
 ENGINE_CHANGES.md  how this repo's engine differs from the shared SPIDY engine it was copied from
 ```
+
+## Ownership
+
+Copyright © 2026 Sugasini M and Nandhakumar M. All rights reserved.
+
+SPIDY Personal is owned jointly by its creators, Sugasini M and Nandhakumar M. "Suga S AI Tech" is our brand name, not a registered company, and holds no rights in SPIDY. The code is public for the competition judges to read; no licence to copy or reuse it is granted. Open-source libraries keep their own licences.
