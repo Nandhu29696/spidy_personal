@@ -11,6 +11,7 @@ import * as Clipboard from "expo-clipboard";
 import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Linking, Platform, ScrollView, useWindowDimensions, View } from "react-native";
 
+import { AgentsSheet } from "../home/Agents";
 import { Caught } from "../home/Caught";
 import { FamilyWallet, sortMembers } from "../home/Family";
 import { Tour, useTour } from "../home/Tour";
@@ -122,7 +123,7 @@ function SignedIn() {
               {shown === "docs" ? <VaultScreen {...props} /> : null}
               {shown === "plan" ? <PlanScreen {...props} /> : null}
               {shown === "money" ? <MoneyScreen {...props} /> : null}
-              {shown === "more" ? <MoreScreen {...props} onSignOut={signOut} /> : null}
+              {shown === "more" ? <MoreScreen {...props} onSignOut={signOut} onTryAgent={(q) => { setTab("home"); desk.run(q); }} /> : null}
             </View>
             {!wide ? panel : null}
           </Shell>
@@ -196,6 +197,14 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
   const [listening, setListening] = useState(false);
   const [showGraph, setShowGraph] = useState(false);
   const [heroSize, setHeroSize] = useState({ w: 0, h: 0 });
+  // SPIDY's agents (home/Agents.tsx). "Try it" asks the question here and scrolls to Ask SPIDY;
+  // opened from More, Home starts with the question already running and scrolls once it is drawn.
+  const [agentsOpen, setAgentsOpen] = useState(false);
+  const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const askRef = useRef<React.ComponentRef<typeof View>>(null);
+  const askY = useRef(0);
+  const columnY = useRef(0);
+  const scrollOnMount = useRef(desk.runState === "running");
 
   useEffect(() => {
     if (!readAloud || !desk.reply) return;
@@ -372,12 +381,32 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
     </View>
   ) : null;
 
+  // On the web a View is a DOM node, and its position is read when scrolling: onLayout there only
+  // fires when a card's size changes, not when cards above it grow. Native apps use onLayout.
+  const scrollToAsk = () => setTimeout(() => {
+    const node = askRef.current as any;
+    if (Platform.OS === "web" && typeof node?.scrollIntoView === "function") node.scrollIntoView({ behavior: "smooth", block: "start" });
+    else scroller.current?.scrollTo({ y: Math.max(0, (wide ? columnY.current : 0) + askY.current - 12), animated: true });
+  }, 300);
+  useEffect(() => {
+    if (scrollOnMount.current) {
+      scrollOnMount.current = false;
+      scrollToAsk();
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const tryAgent = (question: string) => {
+    setAgentsOpen(false);
+    desk.run(question);
+    scrollToAsk();
+  };
+
   const ask = (
-    <View testID="ask">
+    <View testID="ask" ref={askRef} onLayout={(e) => { askY.current = e.nativeEvent.layout.y; }}>
     <Card>
-      <View style={[styles.row, { gap: 10 }]}>
+      <View style={[styles.row, { gap: 10, flexWrap: "wrap" }]}>
         <Orb size={24} />
         <T w={800} size={17} style={{ flex: 1 }} accessibilityRole="header">{tr("ask.title")}</T>
+        <Button small kind="quiet" icon="groups" label={tr("agents.open")} onPress={() => setAgentsOpen(true)} />
       </View>
       <AiNote client={client} />
       <CommandBar onSubmit={desk.run} busy={desk.runState === "running"} suggestions={withTrip(i18n.list("ask.suggestions"), tripIdea)} onMic={mic} listening={listening}
@@ -472,7 +501,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
 
   return (
     <View style={{ flex: 1 }}>
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }}
+    <ScrollView ref={scroller} style={{ flex: 1, backgroundColor: t.bg }}
       contentContainerStyle={{ padding: wide ? 32 : 16, paddingTop: wide ? 28 : 20, paddingBottom: tour.step !== null ? 280 : wide ? 32 : 16,
         gap: 16, maxWidth: 1240, width: "100%", alignSelf: "center" }}>
       {header}
@@ -484,7 +513,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
           {trust}
         </View>
       ) : wide ? (
-        <View style={{ flexDirection: "row", gap: 20, alignItems: "flex-start" }}>
+        <View onLayout={(e) => { columnY.current = e.nativeEvent.layout.y; }} style={{ flexDirection: "row", gap: 20, alignItems: "flex-start" }}>
           <View style={{ flex: 1.1, gap: 16 }}>
             {brief}
             {caught}
@@ -519,6 +548,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
     </ScrollView>
     <Tour step={tour.step} setStep={tour.setStep} close={tour.close} pending={desk.pending.length} made={desk.done.length}
       onAsk={(q) => desk.run(q)} />
+    {agentsOpen ? <AgentsSheet wide={width >= 700} today={today} onTry={tryAgent} onClose={() => setAgentsOpen(false)} /> : null}
     </View>
   );
 }

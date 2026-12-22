@@ -9,6 +9,7 @@ import * as Clipboard from "expo-clipboard";
 import React, { useEffect, useState } from "react";
 import { Linking, Platform, Pressable, View } from "react-native";
 
+import { AgentsCard, AgentsSheet } from "../home/Agents";
 import { useI18n } from "../i18n";
 import { isPasskeyCancel, passkeysAvailable } from "../lib";
 import type { ConsentState, FamilyMember, HouseholdAccessRow, Invitation, InvitationPreview, Memory, PendingAction, SpidyClient } from "../lib";
@@ -760,8 +761,10 @@ function Passkeys({ client }: { client: SpidyClient }) {
   );
 }
 
-export function MoreScreen({ client, desk, deviceNote, onSignOut }: {
+export function MoreScreen({ client, desk, deviceNote, onSignOut, onTryAgent }: {
   client: SpidyClient; desk: Desk; deviceNote?: string; onSignOut: () => void;
+  /** Asks an agent's example question on Home (SPIDY's agents, "Try it"). */
+  onTryAgent?: (question: string) => void;
 }) {
   const t = useTheme();
   const i18n = useI18n();
@@ -769,6 +772,8 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut }: {
   const { wide } = useWide();
   const hid = desk.overview?.household?.id;
   const [signOutError, setSignOutError] = useState<string | null>(null);
+  const [agentsOpen, setAgentsOpen] = useState(false);
+  const agents = <AgentsCard onOpen={() => setAgentsOpen(true)} />;
   // The owner's cards (§10.7): members.read, household.invite, roles.manage.
   const members = hid && desk.can("members.read") ? <Members client={client} hid={hid} desk={desk} /> : null;
   const access = hid ? (
@@ -804,11 +809,16 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut }: {
   return (
     <Screen title={tr("more.title")} subtitle={tr("more.subtitle")}>
       <Approvals desk={desk} deviceNote={deviceNote} />
+      {agentsOpen ? (
+        <AgentsSheet wide={wide} today={desk.overview?.today} onClose={() => setAgentsOpen(false)}
+          onTry={(q) => { setAgentsOpen(false); onTryAgent?.(q); }} />
+      ) : null}
       {/* Wait for the household before choosing a layout: switching layouts would
           remount the cards, and an invitation being joined would be lost. */}
       {!desk.loaded ? <Skeleton shape="cards" count={3} /> : !hid ? (
         <>
           <Empty icon="family-restroom" text={tr("family.empty")} />
+          {agents}
           <JoinHousehold client={client} />
           <NotificationSettings client={client} />
           <PersonalVoice client={client} desk={desk} />
@@ -819,6 +829,7 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut }: {
       ) : wide ? (
         <View style={{ flexDirection: "row", gap: 20, alignItems: "flex-start" }}>
           <View style={{ flex: 1, gap: 16 }}>
+            {agents}
             <YourHouseholds client={client} desk={desk} />
             {members}
             <NotificationSettings client={client} />
@@ -836,6 +847,7 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut }: {
         </View>
       ) : (
         <>
+          {agents}
           <YourHouseholds client={client} desk={desk} />
           {members}
           {access}
