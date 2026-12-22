@@ -11,6 +11,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.problems import ProblemException
 from app.core.time import as_aware_utc
 from app.db.models.delivery import Delivery, DeliveryAddress
@@ -78,6 +79,9 @@ def state(row: DeliveryAddress | None) -> dict:
         "masked": mask(row.address) if row else None,
         "verified": bool(row and row.verified_at),
         "code_pending": bool(row and row.verified_at is None and row.code_sha256),
+        # Email alerts (ADR 0067): on only for a verified address.
+        "alerts": bool(row and row.verified_at and row.alerts_since),
+        "alerts_per_day": get_settings().email_alerts_per_day,
     }
 
 
@@ -92,7 +96,7 @@ async def start(db: AsyncSession, user_id: uuid.UUID, address: str, now: datetim
                               code_attempts=0, codes_sent=0)
         db.add(row)
     elif row.address != address:
-        row.address, row.verified_at = address, None
+        row.address, row.verified_at, row.alerts_since = address, None, None
     window = as_aware_utc(row.codes_window_start) if row.codes_window_start else None
     if window is None or now - window >= timedelta(hours=1):
         row.codes_window_start, row.codes_sent = now, 0

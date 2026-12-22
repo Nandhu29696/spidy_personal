@@ -14,6 +14,8 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         env_prefix="SPIDY_",
         extra="ignore",
+        # A field with an alias (below) can still be set by its own name in code and tests.
+        populate_by_name=True,
     )
 
     # "dev" (local) or "production" (hosted). Production refuses to start with
@@ -104,14 +106,26 @@ class Settings(BaseSettings):
     # "off": nothing can be added or sent. "mock": nothing leaves the server; the
     # app labels it as a mock. "smtp": a real mailbox. A judge demo allows only
     # "mock" unless SPIDY_EMAIL_IN_DEMO is set.
+    # The common EMAIL_* names (as Django uses) work as well as ours; the provider is
+    # still chosen only by SPIDY_EMAIL_PROVIDER.
     email_provider: Literal["off", "mock", "smtp"] = "off"
-    email_from: str | None = None
-    smtp_host: str | None = None
-    smtp_port: int = 587
-    smtp_username: str | None = None
-    smtp_password: str | None = None
-    smtp_ssl: bool = False  # True: SSL from the start (port 465); False: STARTTLS
+    email_from: str | None = Field(
+        default=None, validation_alias=AliasChoices("SPIDY_EMAIL_FROM", "DEFAULT_FROM_EMAIL"))
+    smtp_host: str | None = Field(default=None, validation_alias=AliasChoices("SPIDY_SMTP_HOST", "EMAIL_HOST"))
+    smtp_port: int = Field(default=587, validation_alias=AliasChoices("SPIDY_SMTP_PORT", "EMAIL_PORT"))
+    smtp_username: str | None = Field(
+        default=None, validation_alias=AliasChoices("SPIDY_SMTP_USERNAME", "EMAIL_HOST_USER"))
+    smtp_password: str | None = Field(
+        default=None, validation_alias=AliasChoices("SPIDY_SMTP_PASSWORD", "EMAIL_HOST_PASSWORD"))
+    # True: SSL from the start (port 465); False: STARTTLS
+    smtp_ssl: bool = Field(default=False, validation_alias=AliasChoices("SPIDY_SMTP_SSL", "EMAIL_USE_SSL"))
     email_in_demo: bool = False
+    # Email alerts (ADR 0067): opt-in, to the person's own verified address. Per person a day,
+    # and for the whole server an hour, so a public demo can't be used to send lots of mail.
+    email_alerts_per_day: int = Field(default=10, ge=0, le=100)
+    email_alerts_per_hour_server: int = Field(default=60, ge=0, le=1000)
+    # Where the emails tell people to open SPIDY, e.g. https://spidy-personal.sugas-aitech.in
+    app_url: str | None = None
 
     # Embeddings for memory recall (§7.6; ADR 0036). "off": keyword recall
     # only. "azure": Azure OpenAI text-embedding-3-small (UAE North in the

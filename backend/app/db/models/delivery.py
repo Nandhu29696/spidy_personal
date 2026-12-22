@@ -33,8 +33,33 @@ class DeliveryAddress(Base):
     # Codes sent in the current hour, for the limit.
     codes_window_start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     codes_sent: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # Email alerts (ADR 0067): on since this time; None is off. Cleared when the address changes.
+    alerts_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class AlertEmail(Base):
+    """One row per email alert (ADR 0067): the sample when alerts are switched on, a digest of
+    new notifications, or one approval waiting. Counts toward the daily limit; `dedupe_key`
+    (`approval:<action id>`) stops an approval being emailed twice."""
+    __tablename__ = "alert_emails"
+    __table_args__ = (
+        UniqueConstraint("dedupe_key", name="uq_alert_emails__dedupe_key"),
+        CheckConstraint("kind IN ('sample', 'digest', 'approval')", name="ck_alert_emails__kind"),
+        CheckConstraint("status IN ('sent', 'mock', 'failed')", name="ck_alert_emails__status"),
+        Index("ix_alert_emails__user_id_created_at", "user_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    masked_to: Mapped[str] = mapped_column(String(320), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    items: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    detail: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    dedupe_key: Mapped[str] = mapped_column(String(120), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
 class CalendarConnection(Base):

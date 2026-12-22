@@ -47,6 +47,7 @@ from app.core.time import as_aware_utc, utcnow
 from app.db.models.jobs import DomainEvent, Job, Schedule
 from app.db.tenancy import set_context
 from app.worker.cron import next_run
+from app.delivery import alerts
 from app.worker.handlers import HANDLERS, job_scope
 
 logger = logging.getLogger("spidy.worker")
@@ -92,13 +93,21 @@ async def _on_renewal_pack_executed(db: AsyncSession, event: DomainEvent, now: d
                    payload={"user_id": str(event.user_id), "trigger": event.type}))
 
 
+async def _on_action_proposed(db: AsyncSession, event: DomainEvent, now: datetime) -> None:
+    # ADR 0067: the job emails "waiting for your approval" if the person turned alerts on.
+    action_id = (event.payload or {}).get("action_id")
+    if event.tenant_id is not None and event.user_id is not None and action_id:
+        await alerts.queue_alert_job(db, event.tenant_id, event.user_id, now, action_id=action_id)
+
+
 # event type -> subscriber. Events with no subscriber are marked dispatched.
 # A subscriber reads only `type`, `tenant_id` and `user_id`, so it takes a
 # DomainEvent here or a bus Message in the notifications service.
 SUBSCRIBERS = {"document.saved": _on_document_saved, "invitation.accepted": _on_invitation_accepted,
                "renewal_pack.executed": _on_renewal_pack_executed,
                # ADR 0065: an approved email draft goes to the person's own address by the same job.
-               "email_draft.executed": _on_renewal_pack_executed}
+               "email_draft.executed": _on_renewal_pack_executed,
+               "action.proposed": _on_action_proposed}
 
 
 class NoHandler(LookupError):
@@ -218,6 +227,9 @@ class Worker:
                 user_id, tenant_id = job_scope(job)
                 await set_context(db, user_id, tenant_id, worker=True)
                 result = await handler(db, job, now)
+                if user_id is not None and kind != "alert_email" and result.get("new_notifications") \
+                        and await alerts.alerts_on(db, user_id):
+                    await alerts.queue_alert_job(db, job.tenant_id, user_id, now)  # email them too (ADR 0067)
                 job.status, job.finished_at, job.last_error = "done", now, None
                 job.locked_by = job.locked_at = None
                 job.payload = {**job.payload, "result": result}

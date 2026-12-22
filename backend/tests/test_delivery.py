@@ -64,7 +64,8 @@ async def _count(maker, model, *where) -> int:
 async def test_with_email_off_nothing_can_be_added_or_offered(client: AsyncClient) -> None:
     me = await _owner(client, "mail0@example.com")
     assert (await me.get(ME)).json() == {"available": False, "mock": False, "address": None, "masked": None,
-                                         "verified": False, "code_pending": False}
+                                         "verified": False, "code_pending": False, "alerts": False,
+                                         "alerts_per_day": 10}
     assert_problem(await me.send("PUT", ME, {"address": "omar@example.com"}), 409, "email_off")
     action = await _pack(me)
     assert "email_to" not in action["args"] and "Nothing is sent or paid." in action["spoken_summary"]
