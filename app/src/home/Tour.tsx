@@ -66,14 +66,20 @@ export function useTour(client: SpidyClient, enabled: boolean) {
   return { step, setStep, open: () => setStep(0), close };
 }
 
-export function Tour({ step, setStep, close, pending, made, onAsk }: {
+export function Tour({ step, setStep, close, pending, made, onAsk, muted = false }: {
   step: number | null; setStep: (n: number) => void; close: () => void;
   /** Approvals waiting, and renewal packs made: the approval stop follows them. */
   pending: number; made: number; onAsk: (question: string) => void;
+  /** Home's Read aloud is off: the tour is silent too, until its own speaker is turned on. */
+  muted?: boolean;
 }) {
   const t = useTheme();
   const { t: tr, lang } = useI18n();
-  const [voice, setVoice] = useState(true);
+  const [voice, setVoice] = useState(!muted);
+  useEffect(() => {
+    if (muted) stopSpeaking();
+    setVoice(!muted);
+  }, [muted]);
   const [madeAtStart, setMadeAtStart] = useState(made);
   const stop = step === null ? null : STOPS[step];
   const approving = stop?.key === "approve";
