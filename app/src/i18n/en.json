@@ -283,6 +283,88 @@
     "notifier": "Notifications",
     "email": "Email"
   },
+  "agents": {
+    "open": "Meet the agents",
+    "title": "SPIDY's agents",
+    "intro": "SPIDY is a team of small agents. Four check every request, and ten specialists each do one kind of job. Nothing that affects your family happens until you approve it.",
+    "cardBody": "{core} core agents check every request, and {specialists} specialists each do one job. See what each one does and how a request works, and try a question with each.",
+    "close": "Close",
+    "howTitle": "How a request works",
+    "how": [
+      "You ask by typing, tapping an idea or speaking, in English or Arabic.",
+      "Listener reads it, Guardian checks it's allowed, and Memory finds only your family's records.",
+      "Brain, on Google's Gemini, picks the specialist for the job.",
+      "The specialist reads, or prepares the work. Anything that changes things waits for your approval on your device.",
+      "It runs once. Every step is shown under What SPIDY did, in the bell."
+    ],
+    "coreTitle": "The core team, on every request",
+    "specialistsTitle": "The specialists",
+    "tryIt": "Try it",
+    "footnote": "SPIDY never pays, submits or sends on its own. Try it runs the question in Ask SPIDY on Home.",
+    "list": {
+      "listener": {
+        "what": "Reads what you ask, typed or spoken, in English or Arabic."
+      },
+      "guardian": {
+        "what": "Checks that every request is allowed. Refuses to pay, submit or send anything on its own."
+      },
+      "memory": {
+        "what": "Finds only your family's records, and remembers things only when you ask it to."
+      },
+      "spidy": {
+        "what": "Google's Gemini. Picks the right specialist and writes the answer. Facts in the answer are checked against your records before you see them."
+      },
+      "planner": {
+        "what": "Answers questions from your family's records, and works out which renewal waits for which.",
+        "approval": "Only reads.",
+        "try": "Why does Adam's visa have to wait?"
+      },
+      "doer": {
+        "what": "Adds tasks, lists and reminders, and prepares renewal packs.",
+        "approval": "Your own items are saved at once, with 24 hours to undo. A renewal pack waits for your approval.",
+        "try": "Add milk and eggs to the shopping list"
+      },
+      "email": {
+        "what": "Drafts an email for you to send. SPIDY never sends it to the recipient.",
+        "approval": "Waits for one tap from you.",
+        "try": "Draft an email to the school that Adam is off on Thursday"
+      },
+      "travel": {
+        "what": "Checks everyone's passport, visa and Emirates ID against a trip's dates. Books nothing.",
+        "approval": "Only reads."
+      },
+      "weather": {
+        "what": "The forecast for your emirate, in Today's brief and in chat.",
+        "approval": "Only reads.",
+        "try": "What's the weather in Dubai tomorrow?"
+      },
+      "news": {
+        "what": "A short Dubai news brief, with its sources.",
+        "approval": "Only reads.",
+        "try": "What's the news in Dubai this week?"
+      },
+      "notifier": {
+        "what": "Writes Today's summary each morning, and lists your notifications when you ask.",
+        "approval": "Only reads.",
+        "try": "What are my notifications?"
+      },
+      "scout": {
+        "what": "Looks things up on the web and gives its sources.",
+        "approval": "Only reads.",
+        "try": "What documents do I need to sponsor my parents in Dubai?"
+      },
+      "watcher": {
+        "what": "Checks every expiry date each day, and writes Today's brief and the reminders.",
+        "approval": "Only reads.",
+        "hint": "See it in Today's brief on Home."
+      },
+      "reader": {
+        "what": "Reads the dates from a photo of a document. You check them before anything is saved, and the photo isn't kept.",
+        "approval": "Saved only after you check it.",
+        "hint": "Try it with Add a document on Home."
+      }
+    }
+  },
   "grounding": {
     "all": {
       "one": "Checked 1 fact in the answer: found in SPIDY's records",
