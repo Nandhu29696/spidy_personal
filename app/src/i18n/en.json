@@ -1019,7 +1019,7 @@
   },
   "voice": {
     "title": "Personal voice",
-    "off": "Personal voice is off on this server. Until real user data is allowed, it is turned on only for tests with synthetic voices.",
+    "off": "Personal voice is off. Recording someone's real voice needs consent, encrypted storage and access checks, which come before the family beta.",
     "syntheticOnly": "Synthetic voices only for now: do not record a real person's voice, your own included, until the data gate is cleared.",
     "mockProvider": "Voice provider: a test stand-in (mock). It builds no real voice and sends nothing anywhere.",
     "consented": "Consent given",
