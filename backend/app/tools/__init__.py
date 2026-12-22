@@ -6,6 +6,7 @@ from app.tools.compliance import (
 )
 from app.tools.datetime_tool import DATETIME_NOW_TOOL
 from app.tools.household import AGENT_TOOLS, APP_ONLY_TOOLS
+from app.tools.email import EMAIL_DRAFT_TOOL
 from app.tools.news import NEWS_BRIEF_TOOL
 from app.tools.notices import NOTIFICATIONS_LIST_TOOL
 from app.tools.reminders import REMINDER_CREATE_TOOL, REMINDER_DELETE_TOOL
@@ -36,6 +37,7 @@ def build_default_registry() -> ToolRegistry:
         NEWS_BRIEF_TOOL,
         # Notification agent: the person's own feed, read-only (ADR 0064).
         NOTIFICATIONS_LIST_TOOL,
+        EMAIL_DRAFT_TOOL,
     ):
         registry.register(tool)
     return registry

@@ -430,7 +430,8 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
     <Card title={tr("result.section")} icon="task-alt">
       {desk.done.map((a) => (
         <ResultCard key={a.id} action={a} onCalendar={() => openCalendar(a.id)} onCopy={(text) => Clipboard.setStringAsync(text)}
-          onWhatsApp={(text) => Linking.openURL(`https://wa.me/?text=${encodeURIComponent(text)}`)} />
+          onWhatsApp={(text) => Linking.openURL(`https://wa.me/?text=${encodeURIComponent(text)}`)}
+          onMail={(url) => Linking.openURL(url)} />
       ))}
     </Card>
   ) : null;

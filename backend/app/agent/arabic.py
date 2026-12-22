@@ -84,6 +84,12 @@ async def proposal_summary(tool_id: str, args: dict, db: AsyncSession) -> str | 
         who = f" لـ{'، '.join(_first(n) for n in names)}" if names else ""
         starts = args["starts_at"]
         return f"هل أضيف {_quote(args['title'])}{who} يوم {starts[:10]} الساعة {starts[11:16]} إلى تقويم العائلة؟"
+    if tool_id == "email_draft":
+        if args.get("email_to"):
+            return (f"مسودة بريد إلى {args['to']}: {_quote(args['subject'])}. إذا وافقت، يرسلها SPIDY إليك "
+                    f"على {args['email_to']['masked']} لتعيد توجيهها. لا يُرسَل شيء إلى {args['to']}.")
+        return (f"مسودة بريد إلى {args['to']}: {_quote(args['subject'])}. إذا وافقت، تُحفَظ لتنسخها أو "
+                "تفتحها في تطبيق البريد. لا يرسلها SPIDY.")
     if tool_id == "prepare_renewal_pack":
         n = len(args.get("reminders") or [])
         items = _count(n, "تذكير واحد", "تذكيران", "تذكيرات", "تذكيرًا")

@@ -22,6 +22,7 @@ CODE_MINUTES = 15
 CODE_TRIES = 5
 CODES_PER_HOUR = 3
 PACK_TOOL = "prepare_renewal_pack"
+DRAFT_TOOL = "email_draft"  # ADR 0065: an approved draft emailed to the person themselves
 LOOK_BACK = timedelta(days=2)  # executed packs older than this are not emailed late
 
 _EMAIL = re.compile(r"^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,24}$")
@@ -156,14 +157,26 @@ def pack_email(to: str, pack: dict, calendar_ics: str | None) -> Email:
     return Email(to=to, subject=f"SPIDY renewal checklist: {member}", text="\n".join(lines), attachments=attachments)
 
 
+def draft_email(to: str, draft: dict) -> Email:
+    """The approved draft, to the person's own address, for them to forward. Never to the recipient."""
+    recipient = draft.get("to", "the recipient")
+    if draft.get("to_address"):
+        recipient += f" ({draft['to_address']})"
+    lines = [f"Here is the email you approved in SPIDY, for you to send to {recipient}.",
+             "SPIDY has not sent it to them.", "", "-----", f"Subject: {draft.get('subject', '')}", "",
+             str(draft.get("body", "")), "-----", "", "— SPIDY. Sent to you because you approved it on your phone."]
+    return Email(to=to, subject=f"SPIDY draft: {draft.get('subject', '')}"[:200], text="\n".join(lines))
+
+
 async def send_pack_emails(db: AsyncSession, user_id: uuid.UUID, tenant_id: uuid.UUID, now: datetime,
                            job_id: uuid.UUID | None = None) -> dict:
-    """Email every approved pack of this person that asked for it and has not been
-    emailed. The `deliveries` row is claimed before sending, so a second job or
+    """Email every approved pack or draft (ADR 0065) of this person that asked for
+    it and has not been emailed. The `deliveries` row is claimed before sending, so a second job or
     event never sends the same pack twice."""
     actions = (await db.scalars(select(PendingAction).where(
-        PendingAction.user_id == user_id, PendingAction.tool_id == PACK_TOOL, PendingAction.status == "executed",
-        PendingAction.executed_at >= now - LOOK_BACK).order_by(PendingAction.executed_at))).all()
+        PendingAction.user_id == user_id, PendingAction.tool_id.in_((PACK_TOOL, DRAFT_TOOL)),
+        PendingAction.status == "executed", PendingAction.executed_at >= now - LOOK_BACK)
+        .order_by(PendingAction.executed_at))).all()
     wanted = {f"email:{a.id}": a for a in actions if (a.args or {}).get("email_to")}
     if not wanted:
         return {"emailed": 0}
@@ -186,22 +199,34 @@ async def send_pack_emails(db: AsyncSession, user_id: uuid.UUID, tenant_id: uuid
             delivery.detail = "the address was changed or removed after approval"
         else:
             try:
-                await sender.send(pack_email(row.address, action.args, (action.result or {}).get("calendar_ics")))
+                await sender.send(draft_email(row.address, action.args) if action.tool_id == DRAFT_TOOL else
+                                  pack_email(row.address, action.args, (action.result or {}).get("calendar_ics")))
                 delivery.status = sender.status
             except SendFailed as exc:
                 delivery.status, delivery.detail = "failed", str(exc)[:300]
         stats["emailed" if delivery.status == "sent" else delivery.status] += 1
-        member = action.args.get("member", "")
-        title, body, severity = {
-            "sent": ("Checklist emailed", f"The renewal checklist for {member} was emailed to {delivery.masked_to}.",
-                     "info"),
-            "mock": ("Mock: checklist not really sent", f"This server uses mock email, so the checklist for "
-                     f"{member} was not sent to {delivery.masked_to}.", "info"),
-            "failed": ("Checklist not emailed", f"The checklist for {member} could not be emailed: "
-                       f"{delivery.detail}. It is still in SPIDY.", "high"),
-            "skipped": ("Checklist not emailed", f"The checklist for {member} was not emailed: {delivery.detail}.",
-                        "high"),
-        }[delivery.status]
-        db.add(Notification(tenant_id=tenant_id, user_id=user_id, kind="pack_emailed", title=title, body=body[:500],
-                            link="/plan", severity=severity, dedupe_key=key, source_job_id=job_id))
+        if action.tool_id == DRAFT_TOOL:
+            kind, link, what = "draft_emailed", "/", f"The draft to {action.args.get('to', 'them')}"
+            title, body, severity = {
+                "sent": ("Draft emailed", f"{what} was emailed to you at {delivery.masked_to}.", "info"),
+                "mock": ("Mock: draft not really sent", f"This server uses mock email, so the draft to "
+                         f"{action.args.get('to', 'them')} was not sent to {delivery.masked_to}.", "info"),
+                "failed": ("Draft not emailed", f"{what} could not be emailed: {delivery.detail}. It is still in "
+                           "SPIDY.", "high"),
+                "skipped": ("Draft not emailed", f"{what} was not emailed: {delivery.detail}.", "high"),
+            }[delivery.status]
+        else:
+            kind, link, member = "pack_emailed", "/plan", action.args.get("member", "")
+            title, body, severity = {
+                "sent": ("Checklist emailed", f"The renewal checklist for {member} was emailed to "
+                         f"{delivery.masked_to}.", "info"),
+                "mock": ("Mock: checklist not really sent", f"This server uses mock email, so the checklist for "
+                         f"{member} was not sent to {delivery.masked_to}.", "info"),
+                "failed": ("Checklist not emailed", f"The checklist for {member} could not be emailed: "
+                           f"{delivery.detail}. It is still in SPIDY.", "high"),
+                "skipped": ("Checklist not emailed", f"The checklist for {member} was not emailed: "
+                            f"{delivery.detail}.", "high"),
+            }[delivery.status]
+        db.add(Notification(tenant_id=tenant_id, user_id=user_id, kind=kind, title=title, body=body[:500],
+                            link=link, severity=severity, dedupe_key=key, source_job_id=job_id))
     return stats

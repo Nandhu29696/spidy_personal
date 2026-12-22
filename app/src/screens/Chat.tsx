@@ -351,7 +351,7 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
   const current = desk.conversations?.find((c) => c.id === desk.thread);
   const trip = tripDates(desk.overview?.today ?? desk.briefing?.today);
   const suggestions = withTrip(i18n.list("chat.suggestions"), i18n.t("ask.trip", { from: i18n.date(trip.from, false), to: i18n.date(trip.to, false) }));
-  const ideas = suggestions.slice(0, 4);
+  const ideas = suggestions.slice(0, 5);
   const conversation = (
     <View style={{ backgroundColor: t.panel, borderColor: t.line, borderWidth: 1, borderRadius: 20, overflow: "hidden",
       minHeight: wide ? 520 : undefined }}>

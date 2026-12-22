@@ -23,6 +23,8 @@ export function whoOf(action: PendingAction, tr: (k: string, v?: Record<string, 
     return tr("sheet.whoYou");
   }
   if (action.tool_id === "household_invite") return tr("sheet.whoInvited");
+  // A draft affects only you: SPIDY never contacts its recipient (ADR 0065).
+  if (action.tool_id === "email_draft") return null;
   if (typeof a.who === "string" && a.who) return a.who;
   if (Array.isArray(a.members) && a.members.length) return a.members.join(", ");
   return actionSubject(action) ?? (typeof a.member === "string" ? a.member : null);
@@ -45,7 +47,8 @@ function Facts({ action, expires }: { action: PendingAction; expires?: string })
     const eraseOn = action.args.erase_on ? date(String(action.args.erase_on).slice(0, 10), false) : "";
     rows.push({ icon: "arrow-forward", text: tr(`approval.after.${action.tool_id}`, { date: eraseOn }), strong: true });
   }
-  rows.push({ icon: level >= 4 ? "fingerprint" : level === 3 ? "vpn-key" : "touch-app", text: tr(`approval.level.${level}`) });
+  const levelKey = action.tool_id === "email_draft" ? "draft" : String(level);
+  rows.push({ icon: level >= 4 ? "fingerprint" : level === 3 ? "vpn-key" : "touch-app", text: tr(`approval.level.${levelKey}`) });
   if (expires) rows.push({ icon: "timer", text: tr("approval.expires", { time: expires }) });
   return (
     <View style={{ backgroundColor: t.panel2, borderRadius: t.radiusInner, padding: 12, gap: 8 }}>
@@ -151,6 +154,8 @@ function PayloadLines({ action }: { action: PendingAction }) {
     lines.push({ icon: "person-add", text: tr("approval.inviteAs", { role: tr(`access.role.${a.role}`) }) });
   } else if (action.tool_id === "member_remove") {
     lines.push({ icon: "person-remove", text: tn("approval.removeWhat", a.documents ?? 0, { name: a.member }) });
+  } else if (action.tool_id === "email_draft") {
+    return <DraftLines args={a} />;
   } else if (action.tool_id === "household_access") {
     lines.push({ icon: "manage-accounts", text: tr("approval.accessChange", {
       who: a.who, from: tr(`access.role.${a.from}`), to: tr(`access.role.${a.role}`) }) });
@@ -170,6 +175,37 @@ function PayloadLines({ action }: { action: PendingAction }) {
   );
 }
 
+/** An email draft (ADR 0065): who it is for, the text, and where it goes if approved. */
+function DraftLines({ args }: { args: Record<string, any> }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  return (
+    <View style={{ gap: 6 }}>
+      <View style={{ backgroundColor: t.panel2, borderRadius: t.radiusInner, padding: 12, gap: 4 }}>
+        <T w={700} size={12} muted>{tr("approval.draftFor", { to: args.to_address ? `${args.to} · ${args.to_address}` : args.to })}</T>
+        <T w={700} size={14}>{tr("approval.draftSubject", { subject: args.subject })}</T>
+        <T size={14} selectable>{args.body}</T>
+      </View>
+      {args.email_to?.masked ? (
+        <View style={[styles.row, { alignItems: "flex-start" }]}>
+          <Icon name="mail-outline" size={17} color={t.accent} />
+          <T size={14} style={{ flex: 1 }}>{tr("approval.draftEmailTo", { to: args.email_to.masked })}</T>
+        </View>
+      ) : null}
+      <View style={[styles.row, { alignItems: "flex-start" }]}>
+        <Icon name="block" size={17} color={t.accent} />
+        <T size={14} style={{ flex: 1 }}>{tr("approval.draftNotSent")}</T>
+      </View>
+    </View>
+  );
+}
+
+/** The mail app link: the person sends it from their own account. */
+export function mailtoOf(draft: { to_address?: string; subject?: string; body?: string }): string {
+  const q = `subject=${encodeURIComponent(draft.subject ?? "")}&body=${encodeURIComponent(draft.body ?? "")}`;
+  return `mailto:${draft.to_address ? encodeURIComponent(draft.to_address) : ""}?${q}`;
+}
+
 /** L2: a reversible change that touches other family members. One tap in this signed-in app. */
 function OneTapCard({ action, onApprove, onDecline, busy }: {
   action: PendingAction; onApprove: () => unknown; onDecline: () => unknown; busy?: boolean;
@@ -182,7 +218,7 @@ function OneTapCard({ action, onApprove, onDecline, busy }: {
     <View style={{ backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.violet, padding: 16, gap: 10 }}>
       <View style={[styles.row, { justifyContent: "space-between", flexWrap: "wrap" }]}>
         <Tag label={tr("approval.oneTapTag")} color={t.violet} tint={t.violetTint} icon="touch-app" />
-        <T size={12} muted>{tr("approval.oneTapWhy")}</T>
+        <T size={12} muted>{tr(action.tool_id === "email_draft" ? "approval.oneTapWhyDraft" : "approval.oneTapWhy")}</T>
       </View>
       <T w={800} size={17}>{tr(`approval.tool.${action.tool_id}`)}</T>
       <T size={14} muted>{action.spoken_summary}</T>
@@ -257,12 +293,40 @@ export function ApprovalCard({ action, onApprove, onDecline, busy, deviceNote, e
   );
 }
 
-export function ResultCard({ action, onCalendar, onCopy, onWhatsApp }: {
+export function ResultCard({ action, onCalendar, onCopy, onWhatsApp, onMail }: {
   action: PendingAction; onCalendar?: () => void; onCopy?: (text: string) => void; onWhatsApp?: (text: string) => void;
+  onMail?: (url: string) => void;
 }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const r = action.result ?? {};
+  if (action.tool_id === "email_draft" && r.draft) {
+    const d = r.draft;
+    const masked = action.args.email_to?.masked;
+    return (
+      <View style={{ backgroundColor: t.panel, borderRadius: t.radiusInner, borderWidth: 1, borderColor: t.ok, padding: 16, gap: 8 }}>
+        <View style={styles.row}>
+          <Icon name="mail-outline" size={20} color={t.ok} />
+          <T w={800} size={16} style={{ flex: 1 }}>{tr("result.emailDraft", { to: d.to })}</T>
+        </View>
+        <View style={{ backgroundColor: t.panel2, padding: 10, borderRadius: 12, gap: 4 }}>
+          <T w={700} size={14}>{d.subject}</T>
+          <T size={14} selectable>{d.body}</T>
+        </View>
+        {masked ? (
+          <View style={styles.row}>
+            <Icon name="check" size={17} color={t.ok} />
+            <T size={14} style={{ flex: 1 }}>{tr("result.emailedYou", { to: masked })}</T>
+          </View>
+        ) : null}
+        <View style={styles.wrap}>
+          {onMail ? <Button small kind="ghost" icon="mail-outline" label={tr("result.mailApp")} onPress={() => onMail(mailtoOf(d))} /> : null}
+          {onCopy ? <Button small kind="ghost" icon="content-copy" label={tr("result.copyEmail")}
+            onPress={() => onCopy(`${d.subject}\n\n${d.body}`)} /> : null}
+        </View>
+      </View>
+    );
+  }
   const draft = r.draft_message;
   const line = (icon: IconName, text: string) => (
     <View style={styles.row}>

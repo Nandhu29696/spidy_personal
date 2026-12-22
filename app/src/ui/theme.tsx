@@ -102,7 +102,7 @@ export function statusTint(t: Theme, status: string): string {
 export function agentColor(t: Theme, agent: string): string {
   const map: Record<string, string> = {
     listener: t.muted, guardian: t.expired, spidy: t.accent, brain: t.accent, planner: t.gold,
-    reader: t.focus, doer: t.ok, watcher: t.due, gate: t.urgent, memory: t.violet, scout: t.focus, travel: t.accent2, weather: t.focus, news: t.gold, notifier: t.due,
+    reader: t.focus, doer: t.ok, watcher: t.due, gate: t.urgent, memory: t.violet, scout: t.focus, travel: t.accent2, weather: t.focus, news: t.gold, notifier: t.due, email: t.violet,
   };
   return map[agent] ?? t.muted;
 }
