@@ -321,6 +321,20 @@ async def test_one_call_at_a_time_and_a_time_limit(client: AsyncClient, live_on,
     assert (await me.get(STATUS)).json()["available"] is True
 
 
+async def test_without_configured_origins_only_the_same_site_can_open_a_call(client: AsyncClient, live_on, gemini,
+                                                                              monkeypatch) -> None:
+    me = await _owner(client, "lv9@example.com")
+    await _voice_consent(me)
+    monkeypatch.setattr(get_settings(), "cors_origins", "")  # the web app is served from the API's own origin
+    elsewhere = Socket(["spidy.live", await _ticket(me)], origin="https://evil.example")
+    assert (await elsewhere.open())["type"] == "websocket.close"
+    ours = Socket(["spidy.live", await _ticket(me)], origin="http://test")  # the socket's own host
+    assert (await ours.open())["type"] == "websocket.accept"
+    await ours.text({"type": "end"})
+    await ours.until("ended")
+    await ours.finish()
+
+
 async def test_other_sites_cannot_open_a_call(client: AsyncClient, live_on, gemini, monkeypatch) -> None:
     me = await _owner(client, "lv8@example.com")
     await _voice_consent(me)

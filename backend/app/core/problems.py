@@ -29,6 +29,8 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.routing import Mount
+from starlette.staticfiles import StaticFiles
 
 logger = logging.getLogger("spidy.problems")
 
@@ -125,10 +127,17 @@ def _field(loc: tuple | list) -> str:
     return ".".join(str(p) for p in loc if p not in ("body", "query", "path", "header")) or "request"
 
 
+def _matched_api_route(request: Request) -> bool:
+    """Did a real API route handle this request? The web app is mounted at "/" (StaticFiles) and so
+    matches every path; its 404 for an unknown address is "not_found", not "tenant_forbidden"."""
+    endpoint = request.scope.get("endpoint")
+    return endpoint is not None and not isinstance(endpoint, StaticFiles) and not isinstance(request.scope.get("route"), Mount)
+
+
 async def _http_exception(request: Request, exc: StarletteHTTPException) -> JSONResponse:
     detail = exc.detail if isinstance(exc.detail, str) else str(exc.detail)
     code = getattr(exc, "code", None) or code_for(
-        exc.status_code, detail, matched_route="endpoint" in request.scope
+        exc.status_code, detail, matched_route=_matched_api_route(request)
     )
     trace_id = trace_id_for(request)
     logger.info("problem %s %s %s %s trace=%s", exc.status_code, code, request.url.path, detail, trace_id)

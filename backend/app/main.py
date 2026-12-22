@@ -16,6 +16,7 @@ from app.core.config import check_data_key, check_deployment, check_production_s
 from app.core.idempotency import IdempotencyMiddleware
 from app.core.rate_limit import RateLimitHeaders
 from app.core.safe_errors import install_safe_logging
+from app.core.security_headers import SecurityHeaders
 from app.db.role_check import check_database_roles
 from app.db.session import get_db
 from app.mcp.server import router as mcp_router
@@ -62,6 +63,7 @@ app = FastAPI(title="SPIDY Backend", version="0.1.0", lifespan=lifespan)
 problems.install(app)  # RFC 9457 Problem Details for every error (ADR 0011)
 app.add_middleware(IdempotencyMiddleware)  # Idempotency-Key on side-effecting requests (ADR 0011)
 app.add_middleware(RateLimitHeaders)  # RateLimit-* headers on counted requests (§14.7, ADR 0028)
+app.add_middleware(SecurityHeaders)  # CSP, frame and referrer headers on every response (ADR 0068)
 _origins = get_settings().cors_origin_list
 if _origins:
     app.add_middleware(
