@@ -1,6 +1,7 @@
 import React from "react";
 import { ActivityIndicator, Pressable, StyleSheet, TextStyle, View, ViewStyle } from "react-native";
 
+import { hoverTitle } from "./hover";
 import { Icon, IconName } from "./icon";
 import { T } from "./text";
 import { statusColor, statusTint, useTheme } from "./theme";
@@ -107,7 +108,7 @@ export function Toggle({ value, onValueChange, disabled, accessibilityLabel }: {
 export function IconButton({ icon, label, onPress, active, badge }: { icon: IconName; label: string; onPress: () => void; active?: boolean; badge?: number }) {
   const t = useTheme();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={4}
+    <Pressable ref={hoverTitle(label)} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={4}
       style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, backgroundColor: active ? t.accentTint : t.panel2, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.8 : 1 })}>
       <Icon name={icon} size={21} color={active ? t.accent : t.text} />
       {badge ? (

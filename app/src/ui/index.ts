@@ -12,3 +12,4 @@ export * from "./icon";
 export * from "./text";
 export * from "./states";
 export * from "./visual";
+export * from "./hover";

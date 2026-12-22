@@ -7,7 +7,7 @@ import { Pressable, View } from "react-native";
 
 import { useI18n } from "../i18n";
 import type { CalendarItem, FamilyMember, HouseholdTask, ShoppingListT, SpidyClient } from "../lib";
-import { Button, Card, Chip, Icon, IconName, Skeleton, styles, T, Tag, tap, useTheme } from "../ui";
+import { Button, Card, Chip, hoverTitle, Icon, IconName, Skeleton, styles, T, Tag, tap, useTheme } from "../ui";
 import { ConfirmInline, Empty, ErrorLine, Field, money, Pager, Row, Screen, Segments, todayIso, useLoad, usePaged, useUndo, useWide } from "./kit";
 import { Approvals, Desk } from "./Shell";
 
@@ -127,7 +127,7 @@ function TaskList({ client, hid, kinds, members, changes, bills, can }: {
                   {x.amount ? <T w={700} size={14}>{money(x.amount)}</T> : null}
                   {x.visibility === "household" ? <Icon name="group" size={17} color={t.violet} /> : null}
                   {can("tasks.write") ? (
-                    <Pressable onPress={() => remove(x)} accessibilityRole="button" accessibilityLabel={tr("plan.remove", { title: x.title })} hitSlop={6} style={tap(19)}>
+                    <Pressable ref={hoverTitle(tr("plan.remove", { title: x.title }))} onPress={() => remove(x)} accessibilityRole="button" accessibilityLabel={tr("plan.remove", { title: x.title })} hitSlop={6} style={tap(19)}>
                       <Icon name="close" size={19} color={t.muted} />
                     </Pressable>
                   ) : null}
@@ -224,7 +224,7 @@ function Shopping({ client, hid, changes, can }: { client: SpidyClient; hid: str
           <Row key={i.id} first={k === 0} lead={<Check done={i.done} onPress={() => toggle(i.id, i.done)} label={tr("plan.markDone", { title: i.title })} />}
             title={i.title} sub={i.quantity ?? undefined}
             trail={can("shopping.write") ? (
-              <Pressable onPress={() => remove(i.id, i.title)} accessibilityRole="button" accessibilityLabel={tr("plan.remove", { title: i.title })} hitSlop={6} style={tap(19)}>
+              <Pressable ref={hoverTitle(tr("plan.remove", { title: i.title }))} onPress={() => remove(i.id, i.title)} accessibilityRole="button" accessibilityLabel={tr("plan.remove", { title: i.title })} hitSlop={6} style={tap(19)}>
                 <Icon name="close" size={19} color={t.muted} />
               </Pressable>
             ) : undefined} />

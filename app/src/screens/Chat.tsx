@@ -8,7 +8,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Linking, Pressable, ScrollView, TextInput, View } from "react-native";
 
 import { useI18n } from "../i18n";
-import { agentColor, ApprovalSheet, Button, CommandBar, Icon, IconButton, IconName, Orb, Skeleton, styles, T, Tag, TraceTimeline, useTheme, WorkflowGraph } from "../ui";
+import { agentColor, ApprovalSheet, Button, CommandBar, hoverTitle, Icon, IconButton, IconName, Orb, Skeleton, styles, T, Tag, TraceTimeline, useTheme, WorkflowGraph } from "../ui";
 import { tripDates, useOnline, useSession, withTrip, type PendingAction, type Source } from "../lib";
 import { canListen, listenOnce, speak, speakReply, stopSpeaking } from "../home/voice";
 import { ConfirmInline, Empty, ErrorLine, TitleRow, TopBar, useToast, useWide } from "./kit";
@@ -141,8 +141,7 @@ function AgentTeam() {
 function MessageAction({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   const t = useTheme();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={6}
-      {...({ title: label } as any)}
+    <Pressable ref={hoverTitle(label)} onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={6}
       style={{ minWidth: 40, minHeight: 44, marginVertical: -8, alignItems: "center", justifyContent: "center" }}>
       {({ pressed, hovered }: any) => (
         <View style={{ width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center",
@@ -265,7 +264,7 @@ function Sources({ sources }: { sources: Source[] }) {
       </View>
       {sources.map((s, k) => (
         <Pressable key={s.url} onPress={() => void Linking.openURL(s.url)} accessibilityRole="link"
-          accessibilityLabel={tr("chat.openSource", { site: s.title })} {...({ title: s.url } as any)}
+          accessibilityLabel={tr("chat.openSource", { site: s.title })} ref={hoverTitle(s.url)}
           style={({ hovered }: any) => ({ alignSelf: "flex-start", opacity: hovered ? 0.75 : 1 })}>
           <T size={13} color={t.accent} style={{ textDecorationLine: "underline" }}>{`${k + 1}. ${s.title}`}</T>
         </Pressable>

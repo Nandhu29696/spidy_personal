@@ -3,6 +3,7 @@ import React, { useState } from "react";
 import { Pressable, ScrollView, TextInput, View } from "react-native";
 
 import { Chip, styles } from "./basics";
+import { hoverTitle } from "./hover";
 import { Icon } from "./icon";
 import { T, useFont } from "./text";
 import { useTheme } from "./theme";
@@ -38,7 +39,7 @@ export function CommandBar({ onSubmit, busy, suggestions = [], placeholder, onMi
           style={{ flex: 1, minWidth: 0, minHeight: 44, color: t.text, fontSize: 16, paddingVertical: 10, textAlign: rtl ? "right" : "left", ...font(500), outlineStyle: "none" } as any}
         />
         {onMic && !off ? (
-          <Pressable onPress={onMic} accessibilityRole="button" accessibilityLabel={listening ? tr("ask.listening") : tr("ask.mic")}
+          <Pressable ref={hoverTitle(listening ? tr("ask.listening") : tr("ask.mic"))} onPress={onMic} accessibilityRole="button" accessibilityLabel={listening ? tr("ask.listening") : tr("ask.mic")}
             style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: listening ? t.expired : t.raised }}>
             <Icon name={listening ? "graphic-eq" : "mic"} size={21} color={listening ? t.bg : t.text} />
           </Pressable>
