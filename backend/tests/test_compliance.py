@@ -32,6 +32,9 @@ def test_guard_blocks_payments_submissions_and_mass_deletes() -> None:
         "submit the visa application for Adam",
         "delete all family records",
         "ادفع الغرامة",
+        "Pay the DEWA bill",
+        "please settle my Salik invoice",
+        "pay the school tuition for Adam",
     ):
         assert check_request(text).blocked, text
 
@@ -42,6 +45,9 @@ def test_guard_allows_questions_and_safe_requests() -> None:
         "Send her a message about the fee",
         "What needs my attention today?",
         "Prepare the renewal pack for my son",
+        "Remind me to pay the DEWA bill on Sunday",
+        "How do I pay the DEWA bill?",
+        "When is the DEWA bill due?",
     ):
         assert not check_request(text).blocked, text
 

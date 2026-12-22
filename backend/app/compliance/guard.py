@@ -23,7 +23,8 @@ _MARKS = re.compile("[ً-ٰٟـ]")  # harakat, shadda, sukun, superscript alef, 
 _ARABIC = re.compile("[؀-ۿ]")
 
 # Things money is paid for, in English and Arabic (stems, so "مخالفة" and "المخالفات" match).
-_MONEY_EN = r"fine|fines|fee|fees|penalt\w*|money|aed|dirhams?|amount|rent"
+# Bills too, as in Arabic ("فاتور"): "Pay the DEWA bill" is refused like "Pay my car fine".
+_MONEY_EN = r"fine|fines|fee|fees|penalt\w*|money|aed|dirhams?|amount|rent|bills?|invoices?|dewa|salik|tuition"
 _MONEY_AR = r"درهم|دراهم|فلوس|مبلغ|رسوم|مخالف|غرام|فاتور|ايجار|إيجار|[0-9٠-٩]"
 
 _BLOCKED: tuple[tuple[str, re.Pattern[str]], ...] = (

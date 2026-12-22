@@ -14,6 +14,7 @@ Outside an agent turn (MCP clients) there is no metered model, so the tool
 says research is unavailable; it is not offered to MCP at all.
 """
 
+import logging
 import re
 import time
 
@@ -23,6 +24,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.household.service import mask_card_numbers
 from app.tools.base import SimpleToolSpec, ToolContext, ToolResult
+
+logger = logging.getLogger("spidy.research")
 
 _MAX_QUESTION = 300
 _MAX_ANSWER = 1500
@@ -77,7 +80,10 @@ async def ask(question: str, instruction: str, context: ToolContext) -> tuple[st
         return _unavailable()
     try:
         answer, sources, _usage = await llm.research(question=question, instruction=instruction)
-    except (HTTPException, httpx.HTTPError):
+    except (HTTPException, httpx.HTTPError) as exc:
+        # Google's status only (429 quota, 403 not enabled or billing, 503 overload); never the question or the key.
+        logger.warning("web search refused: %s %s; pausing %ss", type(exc).__name__,
+                       getattr(exc, "upstream_status", getattr(exc, "status_code", "")), _PAUSE_SECONDS)
         _paused_until = time.monotonic() + _PAUSE_SECONDS
         return _unavailable()
     return answer, sources
