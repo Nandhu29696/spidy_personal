@@ -1269,7 +1269,13 @@
     "verified": "Verified",
     "sendingTo": "Approved checklists go to {address}",
     "remove": "Remove",
-    "removed": "Removed. Nothing more will be emailed."
+    "removed": "Removed. Nothing more will be emailed.",
+    "alertsTitle": "Email alerts",
+    "alertsNote": "Also email me when new reminders arrive or something waits for my approval. At most {n} a day, and they can't approve anything.",
+    "alertsTurnedOn": "Email alerts on. A sample is on its way.",
+    "alertsTurnedOnMock": "Mock email: alerts are on, but nothing is really sent.",
+    "alertsLimited": "Email alerts on. The sample wasn't sent: this server reached its email limit. Alerts continue later.",
+    "alertsTurnedOff": "Email alerts off."
   },
   "calendar": {
     "title": "Add approved dates to Google Calendar",

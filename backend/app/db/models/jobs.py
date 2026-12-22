@@ -113,6 +113,8 @@ class Notification(Base):
     dedupe_key: Mapped[str] = mapped_column(String(200), nullable=False)
     source_job_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Email alerts (ADR 0067): set once it was in an alert email, or when alerts were switched on.
+    emailed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

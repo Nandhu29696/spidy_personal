@@ -21,7 +21,7 @@ from app.core.time import utcnow
 from app.db.models.device import Device
 from app.db.models.user import User
 from app.db.session import get_db
-from app.delivery import calendar, service
+from app.delivery import alerts, calendar, service
 from app.security.signing import verify_device_signature
 
 router = APIRouter(tags=["delivery"])
@@ -79,6 +79,23 @@ async def verify_email(payload: CodeIn, user: User = Depends(get_current_user),
                            {"channel": "email"})
     await db.commit()
     return service.state(row)
+
+
+class AlertsIn(BaseModel):
+    on: bool
+
+
+@router.put("/me/delivery/email/alerts")
+async def set_alerts(payload: AlertsIn, user: User = Depends(get_current_user),
+                     device: Device = Depends(verify_device_signature), db: AsyncSession = Depends(get_db)) -> dict:
+    """Email alerts on or off (ADR 0067). Switching on emails a sample at once."""
+    _same_owner(device, user)
+    row, outcome = await alerts.switch(db, user.id, payload.on, utcnow())
+    what = (f"Turned on email alerts to {service.mask(row.address)}" if payload.on
+            else "Turned off email alerts")
+    Trace(db, user.id).add("guardian", "delivery", what, {"channel": "email", **outcome})
+    await db.commit()
+    return {**service.state(row), **outcome}
 
 
 @router.delete("/me/delivery/email")

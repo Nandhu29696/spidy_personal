@@ -387,6 +387,9 @@ interface EmailDelivery {
   masked: string | null;
   verified: boolean;
   code_pending: boolean;
+  /** Email alerts (ADR 0067): new reminders and approvals waiting, to this verified address. */
+  alerts: boolean;
+  alerts_per_day: number;
 }
 
 /** The person's own address for approved checklists: add it, verify it with a
@@ -424,10 +427,32 @@ function EmailDeliveryCard({ client }: { client: SpidyClient }) {
       <T size={13} muted>{tr("delivery.note")}</T>
       {s.mock ? <T size={12} color={t.due}>{tr("delivery.mockNote")}</T> : null}
       {s.verified ? (
-        <View style={[styles.row, { gap: 12, alignItems: "center" }]}>
-          <T size={14} style={{ flex: 1 }}>{tr("delivery.sendingTo", { address: s.address ?? "" })}</T>
+        <View style={[styles.row, { gap: 12, alignItems: "center", flexWrap: "wrap" }]}>
+          <T size={14} style={{ flexGrow: 1, flexShrink: 1, flexBasis: 180 }}>{tr("delivery.sendingTo", { address: s.address ?? "" })}</T>
           <Button small kind="ghost" icon="delete-outline" label={tr("delivery.remove")} busy={busy}
             onPress={() => void act(() => client.send("DELETE", "/me/delivery/email"), tr("delivery.removed"))} />
+        </View>
+      ) : null}
+      {s.verified ? (
+        <View style={[styles.row, { gap: 10, alignItems: "center" }]}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <T size={14} w={600}>{tr("delivery.alertsTitle")}</T>
+            <T size={13} muted>{tr("delivery.alertsNote", { n: String(s.alerts_per_day) })}</T>
+          </View>
+          <Toggle value={s.alerts} disabled={busy} accessibilityLabel={tr("delivery.alertsTitle")}
+            onValueChange={(on) => {
+              setBusy(true);
+              setError(null);
+              client.send<EmailDelivery & { sample?: string }>("PUT", "/me/delivery/email/alerts", { on })
+                .then((out) => {
+                  state.reload();
+                  toast({ text: !on ? tr("delivery.alertsTurnedOff")
+                    : out.sample === "limited" ? tr("delivery.alertsLimited")
+                    : s.mock ? tr("delivery.alertsTurnedOnMock") : tr("delivery.alertsTurnedOn") });
+                })
+                .catch((e: any) => setError(e?.message ?? tr("plan.failed")))
+                .finally(() => setBusy(false));
+            }} />
         </View>
       ) : (
         <>

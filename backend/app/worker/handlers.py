@@ -21,6 +21,7 @@ from app.db.models.household import MemoryEmbedding, MemoryRecord
 from app.db.models.idempotency import IdempotencyKey
 from app.db.models.jobs import Job, Notification
 from app.db.models.membership import Invitation
+from app.delivery import alerts
 from app.delivery.calendar import send_pack_calendar
 from app.delivery.service import send_pack_emails
 from app.household import removal
@@ -185,11 +186,19 @@ async def pack_delivery(db: AsyncSession, job: Job, now: datetime) -> dict:
             **await send_pack_calendar(db, user_id, job.tenant_id, now, job.id)}
 
 
+async def alert_email(db: AsyncSession, job: Job, now: datetime) -> dict:
+    """Email alerts to the person's own verified address, when they turned them on (ADR 0067):
+    the approval note for `action_id`, then a digest of what is new."""
+    user_id = uuid.UUID(job.payload["user_id"])
+    return await alerts.send_alerts(db, user_id, now, job.payload.get("action_id"))
+
+
 HANDLERS: dict[str, Handler] = {"expiry_scan": expiry_scan, "idempotency_sweep": idempotency_sweep,
                                 "account_purge": account_purge, "invitation_notice": invitation_notice,
-                                "pack_delivery": pack_delivery, "memory_purge": memory_purge}
+                                "pack_delivery": pack_delivery, "memory_purge": memory_purge,
+                                "alert_email": alert_email}
 # Kinds that run in one household's RLS scope (tenant and owner from the job).
-HOUSEHOLD_KINDS = {"expiry_scan", "invitation_notice", "pack_delivery"}
+HOUSEHOLD_KINDS = {"expiry_scan", "invitation_notice", "pack_delivery", "alert_email"}
 
 
 def job_scope(job: Job) -> tuple[uuid.UUID | None, uuid.UUID | None]:

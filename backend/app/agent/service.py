@@ -30,10 +30,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.compliance.guard import check_request
 from app.compliance.service import Trace, payload_hash, uae_today
 from app.core.config import get_settings
+from app.core.outbox import emit
 from app.core.time import is_past, utcnow
 from app.agent import arabic, conversations
 from app.agent.grounding import check as check_grounding
 from app.agent.recall import recall
+from app.db.membership import first_household_id
 from app.db.models.compliance import AgentEvent, Conversation, ConversationMessage
 from app.db.models.pending_action import PendingAction
 from app.db.models.reminder import Reminder
@@ -342,6 +344,10 @@ async def create_proposal(
         )
         db.add(pending)
         await db.flush()
+        # ADR 0067: the worker may email "waiting for your approval" to the person's own address.
+        emit(db, tenant_id=await first_household_id(db, context.user_id), user_id=context.user_id,
+             aggregate="pending_action", aggregate_id=pending.id, type="action.proposed",
+             payload={"action_id": str(pending.id)})
     trace.add(
         "guardian",
         "approval_requested",

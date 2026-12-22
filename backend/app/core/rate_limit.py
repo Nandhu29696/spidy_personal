@@ -199,9 +199,30 @@ async def login_account_limit(request: Request, email: str) -> None:
                  "Too many sign-in attempts for this account. Please wait a few minutes and try again.")
 
 
+_alert_mail = SlidingWindow(3600)
+_alert_mail_shared = RedisSlidingWindow("alert_mail", 3600)
+
+
+async def server_alert_mail_allowed() -> bool:
+    """Email alerts from the whole server an hour (ADR 0067). Counts one email if it fits.
+    Unlike the request limits this fails closed: if Redis can't be reached, nothing is sent
+    now, and a digest waits for the next run."""
+    limit = get_settings().email_alerts_per_hour_server
+    if limit <= 0:
+        return False
+    if shared_state.backend() == "redis":
+        try:
+            allowed, _ = await _alert_mail_shared.hit("server", limit)
+        except RedisError as exc:
+            logger.warning("alert email not sent, Redis unavailable: %s", type(exc).__name__)
+            return False
+        return allowed
+    return _alert_mail.hit("server", limit)[0]
+
+
 def reset_rate_limits() -> None:
     """Clears the in-memory counters (tests). Redis counters expire on their own."""
-    for window in (_ai, _writes, _demo, _signin, _refresh, _account):
+    for window in (_ai, _writes, _demo, _signin, _refresh, _account, _alert_mail):
         window.clear()
 
 

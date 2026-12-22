@@ -68,11 +68,13 @@ PROTECTED = {"family_groups", "family_members", "documents", "tasks", "calendar_
              "consumed_events",  # ADR 0047
              "insights",  # ADR 0049
              "voice_speakers", "voice_speaker_takes",  # ADR 0052
-             "delivery_addresses", "deliveries", "calendar_connections"}  # ADR 0054
+             "delivery_addresses", "deliveries", "calendar_connections",  # ADR 0054
+             "alert_emails"}  # ADR 0067
 LATER = ("('conversations', 'memory_embeddings', "  # tables created after 0018
          "'voice_consent_records', 'voice_profiles', 'voice_settings', 'voice_keys', "
          "'voice_recordings', 'voice_quality_reports', 'item_embeddings', 'consumed_events', 'insights', "
-         "'voice_speakers', 'voice_speaker_takes', 'delivery_addresses', 'deliveries', 'calendar_connections')")
+         "'voice_speakers', 'voice_speaker_takes', 'delivery_addresses', 'deliveries', 'calendar_connections', "
+         "'alert_emails')")
 # Policies added after 0018 to a table made before it (0035, ADR 0060); a downgrade to 0017 drops them.
 LATER_POLICIES = "('p_memory_records__shared', 'p_memory_records__purge_read', 'p_memory_records__purge')"
 IDENTITY = {"alembic_version", "roles", "permissions", "role_permissions"}  # outside RLS: global, fixed rows (ADR 0022, 0023)
@@ -89,7 +91,8 @@ USER_COLUMN = {"reminders": "user_id", "pending_actions": "user_id", "agent_even
                **{t: "user_id" for t in ("voice_consent_records", "voice_profiles", "voice_settings", "voice_keys",
                                          "voice_recordings", "voice_quality_reports",
                                          "voice_speakers", "voice_speaker_takes",
-                                         "delivery_addresses", "deliveries", "calendar_connections")}}
+                                         "delivery_addresses", "deliveries", "calendar_connections",
+                                         "alert_emails")}}
 
 
 async def _grant_app_role() -> None:
@@ -727,7 +730,10 @@ async def test_separate_worker_role(pg) -> None:
                        "SELECT count(*) FROM memory_embeddings", "SELECT count(*) FROM insights",
                        "SELECT response_body FROM idempotency_keys",
                        "UPDATE documents SET expiry_date = expiry_date", "UPDATE family_groups SET name = name",
-                       "DELETE FROM jobs", "DELETE FROM notifications"):
+                       "DELETE FROM jobs", "DELETE FROM notifications",
+                       # email alerts (0036, ADR 0067): never the code hash or an action's arguments
+                       "SELECT code_sha256 FROM delivery_addresses", "SELECT args FROM pending_actions",
+                       "UPDATE notifications SET title = title", "UPDATE delivery_addresses SET address = address"):
             with pytest.raises(Exception) as err:
                 async with _as_worker(worker_engine, user_id=a_user, tenant_id=a.hid) as conn:
                     await conn.execute(text(denied))
@@ -735,6 +741,14 @@ async def test_separate_worker_role(pg) -> None:
         async with worker_engine.connect() as conn:  # no flag, no scope: nothing visible
             for table in ("jobs", "schedules", "family_groups", "documents"):
                 assert (await conn.execute(text(f"SELECT count(*) FROM {table}"))).scalar() == 0, table
+        async with _as_worker(worker_engine, user_id=a_user, tenant_id=a.hid) as conn:
+            # What the alert_email job reads and writes (ADR 0067).
+            await conn.execute(text("SELECT id, address, verified_at, alerts_since FROM delivery_addresses "
+                                    "WHERE channel = 'email'"))
+            await conn.execute(text("SELECT tool_id, status, expires_at FROM pending_actions"))
+            await conn.execute(text("SELECT count(*) FROM alert_emails"))
+            await conn.execute(text("SELECT id FROM notifications WHERE emailed_at IS NULL FOR UPDATE SKIP LOCKED"))
+            await conn.execute(text("UPDATE notifications SET emailed_at = emailed_at"))
         async with _as_worker(worker_engine, user_id=a_user, tenant_id=a.hid) as conn:
             # In a job's household scope it sees that household only.
             assert (await conn.execute(text("SELECT count(DISTINCT tenant_id) FROM documents"))).scalar() == 1
