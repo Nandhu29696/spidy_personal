@@ -9,7 +9,7 @@ import { Pressable, View } from "react-native";
 
 import { useI18n } from "../i18n";
 import type { SpidyClient } from "../lib";
-import { Icon, styles, T, Tag, tap, useTheme } from "../ui";
+import { hoverTitle, Icon, styles, T, Tag, tap, useTheme } from "../ui";
 
 export function AiTag({ small, color }: { small?: boolean; color?: string }) {
   const t = useTheme();
@@ -38,7 +38,7 @@ export function AiNote({ client }: { client: SpidyClient }) {
     <View testID="ai-note" style={[styles.row, { alignItems: "flex-start", gap: 10, backgroundColor: t.violetTint, borderRadius: 14, padding: 12 }]}>
       <Icon name="smart-toy" size={18} color={t.violet} />
       <T size={13} style={{ flex: 1, lineHeight: 20 }}>{tr("trust.firstRun")}</T>
-      <Pressable onPress={close} accessibilityRole="button" accessibilityLabel={tr("trust.gotIt")} hitSlop={8} style={tap(18)}>
+      <Pressable ref={hoverTitle(tr("trust.gotIt"))} onPress={close} accessibilityRole="button" accessibilityLabel={tr("trust.gotIt")} hitSlop={8} style={tap(18)}>
         <Icon name="close" size={18} color={t.muted} />
       </Pressable>
     </View>

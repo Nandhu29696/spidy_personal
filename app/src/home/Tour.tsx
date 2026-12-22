@@ -11,7 +11,7 @@ import { Platform, Pressable, View } from "react-native";
 
 import { useI18n } from "../i18n";
 import type { SpidyClient } from "../lib";
-import { Button, Icon, IconName, styles, T, tap, useTheme } from "../ui";
+import { Button, hoverTitle, Icon, IconName, styles, T, tap, useTheme } from "../ui";
 import { speak, stopSpeaking } from "./voice";
 
 /** One stop of the tour: the part of Home it points at (a testID) and its icon. */
@@ -125,11 +125,11 @@ export function Tour({ step, setStep, close, pending, made, onAsk, muted = false
           <T w={700} size={12} color={t.accent} label style={{ flex: 1 }}>
             {step === 0 ? tr("tour.label") : tr("tour.step", { n: step, of: LAST })}
           </T>
-          <Pressable onPress={toggleVoice} accessibilityRole="switch" aria-checked={voice}
+          <Pressable ref={hoverTitle(voice ? tr("tour.voiceOff") : tr("tour.voiceOn"))} onPress={toggleVoice} accessibilityRole="switch" aria-checked={voice}
             accessibilityLabel={voice ? tr("tour.voiceOff") : tr("tour.voiceOn")} hitSlop={8} style={tap(19)}>
             <Icon name={voice ? "volume-up" : "volume-off"} size={19} color={voice ? t.accent : t.muted} />
           </Pressable>
-          <Pressable onPress={close} accessibilityRole="button" accessibilityLabel={tr("tour.skip")} hitSlop={8} style={tap(18)}>
+          <Pressable ref={hoverTitle(tr("tour.skip"))} onPress={close} accessibilityRole="button" accessibilityLabel={tr("tour.skip")} hitSlop={8} style={tap(18)}>
             <Icon name="close" size={18} color={t.muted} />
           </Pressable>
         </View>

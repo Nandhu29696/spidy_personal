@@ -10,7 +10,7 @@ import { SvgXml } from "react-native-svg";
 
 import { useI18n } from "../i18n";
 import type { VaultDocument } from "../lib";
-import { Button, Icon, IconButton, styles, T, useTheme } from "../ui";
+import { Button, hoverTitle, Icon, IconButton, styles, T, useTheme } from "../ui";
 import { useToast } from "./kit";
 
 const W = 720;
@@ -81,7 +81,7 @@ export function SampleFile({ doc, number }: { doc: VaultDocument; number?: strin
     <View style={{ gap: 8 }}>
       <T w={700} size={12} muted label>{tr("vault.file.title")}</T>
       <View testID="sample-file" style={[styles.row, { gap: 12, backgroundColor: t.panel2, borderRadius: 14, padding: 12, flexWrap: "wrap" }]}>
-        <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={tr("vault.file.preview")}
+        <Pressable ref={hoverTitle(tr("vault.file.preview"))} onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={tr("vault.file.preview")}
           style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: t.accentTint, alignItems: "center", justifyContent: "center" }}>
           <Icon name="insert-drive-file" size={20} color={t.accent} />
         </Pressable>
