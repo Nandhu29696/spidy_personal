@@ -25,6 +25,7 @@ import time
 import uuid
 from collections.abc import Awaitable, Callable
 from typing import Any, Protocol
+from urllib.parse import urlsplit
 
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, status
@@ -220,6 +221,17 @@ async def _refuse(ws: WebSocket, code: str, detail: str) -> None:
     await ws.close(code=1008)
 
 
+def _origin_allowed(origin: str, host: str | None, allowed: list[str]) -> bool:
+    """A browser page may open the call only from SPIDY's own site: one of the configured origins, or,
+    when none are configured (the web app on the same origin as the API), the same host the socket is on.
+    No Origin at all means a native app, not a web page; the one-time ticket still applies."""
+    if not origin:
+        return True
+    if allowed:
+        return origin in allowed
+    return bool(host) and urlsplit(origin).netloc.lower() == host.lower()
+
+
 @router.websocket("/live/socket")
 async def live_socket(ws: WebSocket, session_factory=Depends(get_session_factory),
                       nonce_cache: NonceCache = Depends(get_nonce_cache), tools: ToolRegistry = Depends(get_tool_registry),
@@ -228,7 +240,7 @@ async def live_socket(ws: WebSocket, session_factory=Depends(get_session_factory
     offered = [p.strip() for p in ws.scope.get("subprotocols") or []]
     tickets = [p for p in offered if p != PROTOCOL]
     origin = (ws.headers.get("origin") or "").rstrip("/")
-    if PROTOCOL not in offered or len(tickets) != 1 or (s.cors_origin_list and origin not in s.cors_origin_list):
+    if PROTOCOL not in offered or len(tickets) != 1 or not _origin_allowed(origin, ws.headers.get("host"), s.cors_origin_list):
         await ws.close(code=1008)  # before accepting: the browser sees a refused handshake
         return
     try:
