@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.compliance.ics import build_calendar
-from app.compliance.planner import SEVERITY_RANK, DocInput, MemberPlan, SponsorInfo, plan_for_person
+from app.compliance.planner import SEVERITY_RANK, DocInput, MemberPlan, PlanStep, SponsorInfo, plan_for_person
 from app.compliance.rules import DOC_LABELS
 from app.db.models.compliance import AgentEvent, FamilyGroup, FamilyMember, Document
 from app.household.alarms import create_reminder_task
@@ -122,6 +122,27 @@ def household_plans(rows: list[tuple[FamilyMember, list[Document]]], today: date
         info = SponsorInfo(name=sponsor[0].full_name.split()[0], visa=visa)
         result.append((e, plan_for_person(e.full_name, _latest_inputs(docs), today, sponsor=info, is_sponsor=e.id in sponsor_ids)))
     return result
+
+
+def renewal_order(plans: list[tuple[FamilyMember, MemberPlan]]) -> list[list[tuple[MemberPlan, PlanStep]]]:
+    """The whole family's renewals in the order they can be done, as Home shows
+    them ("SPIDY caught this", app/src/home/chain.ts): the first group can start
+    now, and each later group waits for something in an earlier one."""
+    steps = {(m.id, s.doc_type): (m, plan, s) for m, plan in plans for s in plan.steps}
+    stages: dict[tuple, int] = {}
+
+    def stage(key: tuple) -> int:
+        if key not in stages:
+            stages[key] = 0  # the planner makes no cycles; this stops one anyway
+            member, _, step = steps[key]
+            waits = [(member.sponsor_id, "residence_visa") if w.startswith("sponsor:") else (member.id, w) for w in step.after]
+            stages[key] = max((stage(w) + 1 for w in waits if w in steps and w != key), default=0)
+        return stages[key]
+
+    groups: dict[int, list[tuple[MemberPlan, PlanStep]]] = {}
+    for key, (_, plan, step) in steps.items():
+        groups.setdefault(stage(key), []).append((plan, step))
+    return [groups[n] for n in sorted(groups)]
 
 
 async def company_plans(db: AsyncSession, user_id: uuid.UUID, today: date) -> tuple[FamilyGroup | None, list[tuple[FamilyMember, MemberPlan]]]:

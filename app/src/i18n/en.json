@@ -198,7 +198,7 @@
     "trip": "We're going to London from {from} to {to}. Are our documents ready?",
     "suggestions": [
       "What does my family need to renew?",
-      "What's the news in Dubai this week?",
+      "What's the weather in Dubai tomorrow?",
       "Sort out my renewals",
       "Why does Adam's visa have to wait?",
       "Pay my car fine"
@@ -456,7 +456,7 @@
     "placeholder": "e.g. Add milk and eggs to the shopping list",
     "suggestions": [
       "What's coming up this week?",
-      "What's the news in Dubai this week?",
+      "What does my family need to renew?",
       "What are my notifications?",
       "Draft an email to the school that Adam is off on Thursday",
       "Add milk and eggs to the shopping list",

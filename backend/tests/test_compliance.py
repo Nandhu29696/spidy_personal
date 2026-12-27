@@ -4,6 +4,7 @@ including the failure paths judges asked about: invalid input, model failure,
 unauthorized and duplicate approvals, rejection and expiry."""
 
 import base64
+import json
 from datetime import date
 
 from httpx import AsyncClient
@@ -393,6 +394,16 @@ async def test_mcp_lists_tools_reads_and_only_proposes(client: AsyncClient, db_s
     overview = (await _mcp(client, mcp_token, "tools/call", {"name": "compliance_overview", "arguments": {}})).json()
     assert overview["result"]["isError"] is False
     assert "Adam Haddad" in overview["result"]["content"][0]["text"]
+
+    # The whole family's order, the same as Home's "SPIDY caught this": step 1 names both people.
+    order = json.loads(overview["result"]["content"][0]["text"])["renewal_order"]
+    assert [[(r["name"].split()[0], r["type"]) for r in step["renewals"]] for step in order] == [
+        [("Adam", "passport"), ("Omar", "health insurance")],
+        [("Omar", "residence visa")],
+        [("Adam", "residence visa"), ("Omar", "Emirates ID")],
+        [("Adam", "Emirates ID")],
+    ]
+    assert [step["can_start"] for step in order] == ["now", "after step 1", "after step 2", "after step 3"]
 
     proposed = (await _mcp(client, mcp_token, "tools/call",
                            {"name": "prepare_renewal_pack", "arguments": {"member": "me"}})).json()

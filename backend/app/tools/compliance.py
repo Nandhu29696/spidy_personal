@@ -8,6 +8,7 @@ sends a message on its own."""
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.compliance import service
+from app.compliance.rules import DOC_LABELS
 from app.delivery import calendar as delivery_calendar
 from app.delivery import service as delivery
 from app.tools.base import Proposal, SimpleToolSpec, ToolContext, ToolResult
@@ -43,6 +44,18 @@ async def _overview_handler(args: dict, context: ToolContext, db: AsyncSession) 
         for _, plan in plans
     ]
     attention = [e for e in members if e["severity"] != "ok"]
+    order = [
+        {
+            "step": n,
+            "can_start": "now" if n == 1 else f"after step {n - 1}",
+            "renewals": [
+                {"name": plan.name, "type": DOC_LABELS[s.doc_type], "waits_for": s.after,
+                 "when": next(_when(d.days_left) for d in plan.documents if d.doc_type == s.doc_type)}
+                for plan, s in group
+            ],
+        }
+        for n, group in enumerate(service.renewal_order(plans), start=1)
+    ]
     return ToolResult(
         ok=True,
         data={
@@ -52,6 +65,7 @@ async def _overview_handler(args: dict, context: ToolContext, db: AsyncSession) 
             "members_total": len(members),
             "needing_attention": len(attention),
             "members": members,
+            "renewal_order": order,
         },
         spoken_hint=f"{len(attention)} of {len(members)} family members need attention.",
     )
@@ -121,7 +135,8 @@ COMPLIANCE_OVERVIEW_TOOL = SimpleToolSpec(
     description=(
         "List the household's family members with each document's days left and status (ok, due, "
         "urgent, expired): passports, residence visas, Emirates IDs, health insurance, driving licence, "
-        "car insurance and registration, tenancy contract. Use for 'what needs attention' questions."
+        "car insurance and registration, tenancy contract. Also gives renewal_order, the order for the whole "
+        "family. Use for 'what needs attention' and 'which renewal comes first' questions."
     ),
     input_schema={"type": "object", "properties": {}},
     risk_level=0,
