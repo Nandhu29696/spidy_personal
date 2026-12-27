@@ -62,6 +62,9 @@ class Settings(BaseSettings):
     # a limit off.
     ai_monthly_actions: int = 600
     ai_monthly_budget_usd: float = 5.0
+    # Model cost for the whole server in one Dubai day (ADR 0069), so a public
+    # demo has a total cap however many demos are open. 0 = no daily cap.
+    ai_daily_budget_usd: float = 0.0
 
     # The judge demo (ADR 0048): `POST /demo/start` makes a short-lived account
     # with the synthetic family and no sign-in. Off unless SPIDY_DEMO_MODE is set,

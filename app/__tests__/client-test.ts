@@ -181,5 +181,9 @@ describe("limitMessage", () => {
     expect(limitMessage({ code: "ai_consent_off" }, tr, () => "")).toBe("ask.aiOff");
     expect(limitMessage({ status: 429, retryAfter: 61 }, tr, () => "")).toBe('ask.rateLimited{"minutes":2}');
     expect(limitMessage({ status: 500 }, tr, () => "")).toBeNull();
+    // The whole server's day (ADR 0069) is its own message, not "try again in 600 minutes".
+    expect(limitMessage({ code: "daily_budget_reached", status: 429, retryAfter: 36000 }, tr, () => "")).toBe("ask.dailyReached");
+    // In the judge demo a used-up family is replaced with Start over, not next month.
+    expect(limitMessage({ code: "quota_exceeded", status: 429 }, tr, () => "", true)).toBe("ask.quotaReachedDemo");
   });
 });

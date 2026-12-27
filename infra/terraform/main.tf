@@ -84,9 +84,10 @@ locals {
       SPIDY_DEMO_HOURS            = { value = "24" }
       SPIDY_DEMO_STARTS_PER_HOUR  = { value = "5" }
       SPIDY_DEMO_MAX_RUNNING      = { value = "200" }
-      SPIDY_AI_REQUESTS_PER_HOUR  = { value = "20" }
-      SPIDY_AI_MONTHLY_ACTIONS    = { value = "25" }
-      SPIDY_AI_MONTHLY_BUDGET_USD = { value = "0.25" }
+      SPIDY_AI_REQUESTS_PER_HOUR  = { value = "40" }
+      SPIDY_AI_MONTHLY_ACTIONS    = { value = "50" }
+      SPIDY_AI_MONTHLY_BUDGET_USD = { value = "0.30" }
+      SPIDY_AI_DAILY_BUDGET_USD   = { value = "5" } # ADR 0069: the whole demo, per Dubai day
       SPIDY_WEBAUTHN_RP_ID        = { value = var.webauthn_rp_id }
       SPIDY_WEBAUTHN_ORIGINS      = { value = var.webauthn_origins }
       # Personal voice stays off (ADR 0025, D-V2): SPIDY_VOICE_ENABLED is not set.

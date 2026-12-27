@@ -207,6 +207,8 @@
     "failed": "Something went wrong",
     "rateLimited": "You have reached the limit of AI requests for now. Try again in about {minutes} min.",
     "quotaReached": "This household has used this month's AI allowance. It renews on {date}.",
+    "quotaReachedDemo": "This demo family has used its AI actions. Press Start over at the top of Home for a new demo family with a full allowance.",
+    "dailyReached": "SPIDY has used today's AI budget for everyone. Chat and document reading are back at midnight, UAE time. Everything else still works.",
     "aiOff": "AI processing outside the UAE is off, so chat and photo reading are paused. You can turn it on in Privacy. Everything else still works.",
     "declined": "Declined. Nothing was done.",
     "approvalFailed": "The approval failed",
@@ -418,7 +420,7 @@
     "approval": "That is waiting for your approval in the app.",
     "ended": {
       "time_limit": "The live call reached its time limit.",
-      "quota_exceeded": "This month's AI allowance is used up, so the live call ended."
+      "quota_exceeded": "The AI allowance is used up, so the live call ended."
     },
     "error": {
       "connect_failed": "The live call couldn't start. Try again.",
@@ -426,7 +428,7 @@
       "voice_consent_off": "Live voice is off. Turn it on in Privacy.",
       "busy": "A live call is already open for this account. End it first.",
       "model_unavailable": "Live voice isn't available right now. Try again soon.",
-      "quota_exceeded": "This month's AI allowance is used up.",
+      "quota_exceeded": "The AI allowance is used up.",
       "signed_out": "Sign in again to talk live.",
       "mic": "SPIDY needs your microphone. Allow it in the browser, then try again.",
       "live_voice_off": "Live voice is not turned on for this server."
@@ -909,8 +911,10 @@
     "cost": "Model cost so far: US$ {cost} of US$ {budget}",
     "costNoLimit": "Model cost so far: US$ {cost}",
     "renews": "Renews on {date}",
+    "renewsDemo": "Start over gives you a new demo family with a full allowance.",
+    "reachedDemo": "This demo family's allowance is used up. Press Start over at the top of Home to keep trying SPIDY; everything else keeps working.",
     "reached": "This month's allowance is used up. Chat and document reading pause until it renews; everything else keeps working.",
-    "note": "One AI action is one chat request or one document read. Costs are estimates at the models' list prices."
+    "note": "One AI action is one chat request or one document read; having a reply read aloud adds only its cost. Costs are estimates at the models' list prices."
   },
   "notifPrefs": {
     "title": "Notifications",

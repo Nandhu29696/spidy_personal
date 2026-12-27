@@ -58,6 +58,7 @@
 | [0048](docs/decisions/0048-judge-demo-without-sign-in.md) | A judge demo that opens with no sign-in: `SPIDY_DEMO_MODE` (off by default), `POST /demo/start` makes a 24-hour account with no password; the app registers its own key and seeds the synthetic family; ended demos refused at once and erased by the daily purge (migration 0028); per-address and running caps; low AI caps on the demo service | Accepted | W81 |
 | [0049](docs/decisions/0049-spidy-learns.md) | SPIDY learns: three fixed rules in code (repeating bills, late payments, renewal lead times) find patterns in a person's own records, only with the new `learning` consent (off by default); suggestions in `ai.insights` (migration 0029, private to the person under RLS); Accept saves the task through the approval levels (L1 with undo, L2 for the household), Not now is remembered and raises the bar; no model call | Accepted | W82 |
 | [0050](docs/decisions/0050-caught-this-and-the-judge-tour.md) | "SPIDY caught this": the family's renewals that wait for each other, in numbered steps on Home, from the planner alone (each step now lists every blocker in `after`); "Prepare" goes through the L3 approval; a one-minute tour in the judge-demo build, once per device | Accepted | Mentor follow-up |
+| [0069](docs/decisions/0069-demo-ai-limits-and-daily-cap.md) | Judge demo: higher AI limits per demo, reading aloud is not an action, and a daily cost cap for the whole server |
 
 ## Where the code differs from the blueprint
 
