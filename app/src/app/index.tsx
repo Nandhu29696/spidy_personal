@@ -201,6 +201,10 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
   // SPIDY's agents (home/Agents.tsx). "Try it" asks the question here and scrolls to Ask SPIDY;
   // opened from More, Home starts with the question already running and scrolls once it is drawn.
   const [agentsOpen, setAgentsOpen] = useState(false);
+  // Approvals show under the card the request came from: Ask SPIDY, or else "SPIDY caught this".
+  const [fromAsk, setFromAsk] = useState(desk.runState === "running");
+  const askSpidy = (text: string) => { setFromAsk(true); desk.run(text); };
+  const prepare = (name: string) => { setFromAsk(false); desk.run(`Sort out ${name.split(" ")[0]}'s renewals for me`); };
   const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const askRef = useRef<React.ComponentRef<typeof View>>(null);
   const askY = useRef(0);
@@ -230,7 +234,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
   const mic = canListen()
     ? () => {
         setListening(true);
-        listenOnce((text) => desk.run(text), () => setListening(false), i18n.lang);
+        listenOnce(askSpidy, () => setListening(false), i18n.lang);
       }
     : undefined;
 
@@ -396,7 +400,13 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const tryAgent = (question: string) => {
     setAgentsOpen(false);
-    desk.run(question);
+    askSpidy(question);
+    scrollToAsk();
+  };
+
+  // The answer appears in Ask SPIDY, which is above the cards that offer this question.
+  const why = (name: string) => {
+    desk.run(`What should ${name.split(" ")[0]} renew first, and why?`);
     scrollToAsk();
   };
 
@@ -409,7 +419,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
         <Button small kind="quiet" icon="groups" label={tr("agents.open")} onPress={() => setAgentsOpen(true)} />
       </View>
       <AiNote client={client} />
-      <CommandBar onSubmit={desk.run} busy={desk.runState === "running"} suggestions={withTrip(i18n.list("ask.suggestions"), tripIdea)} onMic={mic} listening={listening}
+      <CommandBar onSubmit={askSpidy} busy={desk.runState === "running"} suggestions={withTrip(i18n.list("ask.suggestions"), tripIdea)} onMic={mic} listening={listening}
         disabledNote={online ? undefined : tr("chat.needsConnection")} />
       {desk.reply ? (
         <View style={{ backgroundColor: t.panel2, borderRadius: 18, borderTopStartRadius: 6, padding: 14, gap: 6, borderWidth: 1, borderColor: t.line }}>
@@ -441,8 +451,8 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
       {!desk.loaded ? <Skeleton shape="tiles" count={3} /> : (
         <FamilyWallet
           people={people}
-          onPlan={(name) => desk.run(`What should ${name.split(" ")[0]} renew first, and why?`)}
-          onPrepare={(name) => desk.run(`Sort out ${name.split(" ")[0]}'s renewals for me`)}
+          onPlan={why}
+          onPrepare={prepare}
         />
       )}
     </Card>
@@ -450,9 +460,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
 
   // SPIDY caught this: renewals across the family that wait for each other.
   const caught = desk.loaded && people.length ? (
-    <Caught people={people}
-      onPrepare={(name) => desk.run(`Sort out ${name.split(" ")[0]}'s renewals for me`)}
-      onWhy={(name) => desk.run(`What should ${name.split(" ")[0]} renew first, and why?`)} />
+    <Caught people={people} onPrepare={prepare} onWhy={why} />
   ) : null;
 
   const done = desk.done.length ? (
@@ -516,10 +524,11 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
         <View onLayout={(e) => { columnY.current = e.nativeEvent.layout.y; }} style={{ flexDirection: "row", gap: 20, alignItems: "flex-start" }}>
           <View style={{ flex: 1.1, gap: 16 }}>
             {brief}
-            {caught}
-            {approvals}
-            {noticed}
             {ask}
+            {fromAsk ? approvals : null}
+            {caught}
+            {fromAsk ? null : approvals}
+            {noticed}
             {done}
           </View>
           <View style={{ flex: 1, gap: 16 }}>
@@ -533,12 +542,13 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
       ) : (
         <>
           {brief}
+          {ask}
+          {fromAsk ? approvals : null}
           {caught}
-          {approvals}
+          {fromAsk ? null : approvals}
           {noticed}
           {readinessCard}
           {upNext}
-          {ask}
           {family}
           {done}
           {add}
