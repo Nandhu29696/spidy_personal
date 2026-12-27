@@ -17,3 +17,4 @@ backend/tests
 backend/eval_results
 backend/eval_fixtures
 backend/scripts
+local-db
