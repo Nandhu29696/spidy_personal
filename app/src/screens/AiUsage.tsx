@@ -6,6 +6,7 @@ import { View } from "react-native";
 
 import { useI18n } from "../i18n";
 import type { AiUsage as Usage, SpidyClient } from "../lib";
+import { DEMO } from "../lib/limits";
 import { Card, T, useTheme } from "../ui";
 import { ErrorLine, useLoad } from "./kit";
 
@@ -44,8 +45,8 @@ export function AiUsage({ client, changes }: { client: SpidyClient; changes: num
             {u.limits.cost_usd ? tr("usage.cost", { cost: usd(u.cost_usd), budget: usd(u.limits.cost_usd) })
               : tr("usage.costNoLimit", { cost: usd(u.cost_usd) })}
           </T>
-          <T size={14} muted>{tr("usage.renews", { date: date(u.period.renews_on, false) })}</T>
-          {u.exhausted ? <T size={14} color={t.expired}>{tr("usage.reached")}</T> : null}
+          <T size={14} muted>{DEMO ? tr("usage.renewsDemo") : tr("usage.renews", { date: date(u.period.renews_on, false) })}</T>
+          {u.exhausted ? <T size={14} color={t.expired}>{tr(DEMO ? "usage.reachedDemo" : "usage.reached")}</T> : null}
           <T size={12} muted>{tr("usage.note")}</T>
         </View>
       ) : null}

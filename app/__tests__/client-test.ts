@@ -49,7 +49,7 @@ function setup(replies: Record<string, Reply[]>, saved: Record<string, string> =
   });
   const signedOut = jest.fn();
   const client = new SpidyClient({ baseUrl: "https://spidy.test", key, store, deviceName: "test", onSignedOut: signedOut });
-  return { client, calls, signed, kv, signedOut };
+  return { client, calls, signed, kv, signedOut, key };
 }
 
 const REFRESH = "/api/v1/auth/refresh";
@@ -168,6 +168,52 @@ describe("SpidyClient", () => {
     expect(isOnline()).toBe(true);
   });
 
+  const DEMO = () => ({
+    "/api/v1/demo/start": [{ status: 201, body: { access_token: "a1" } }],
+    "/api/v1/devices": [{ status: 201, body: { device: { id: "dev9" }, access_token: "a2", refresh_token: "r9" } }],
+    "/api/v1/compliance/demo/seed": [{ body: {} }],
+    "/api/v1/auth/logout": [{ body: {} }],
+  });
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+
+  it("opens the demo before the browser has saved its key, and keeps the session only after", async () => {
+    const { client, calls, key, kv } = setup(DEMO(), {});
+    let saved = () => {};
+    key.fresh = jest.fn(() => new Promise<void>((r) => { saved = r; }));
+    await client.startDemo();
+    expect(key.fresh).toHaveBeenCalledTimes(1);
+    expect(calls.map((c) => c.url.replace("https://spidy.test/api/v1", ""))).toEqual(["/demo/start", "/devices", "/compliance/demo/seed"]);
+    expect(calls[2].headers["X-Spidy-Device"]).toBe("dev9");
+    await tick();
+    expect(kv.has("spidy.refresh")).toBe(false);
+    saved();
+    await tick();
+    expect(kv.get("spidy.refresh")).toBe("r9");
+  });
+
+  it("does not bring back a demo that was signed out while its key was being saved, or whose key was not saved", async () => {
+    const out = setup(DEMO(), {});
+    let saved = () => {};
+    out.key.fresh = () => new Promise<void>((r) => { saved = r; });
+    await out.client.startDemo();
+    await out.client.logout();
+    saved();
+    await tick();
+    expect(out.kv.has("spidy.refresh")).toBe(false);
+
+    const failed = setup(DEMO(), {});
+    failed.key.fresh = () => Promise.reject(new Error("storage full"));
+    await failed.client.startDemo();
+    await tick();
+    expect(failed.kv.has("spidy.refresh")).toBe(false);
+  });
+
+  it("keeps the session at once where the key is saved first (phones)", async () => {
+    const { client, kv } = setup(DEMO(), {});
+    await client.startDemo();
+    expect(kv.get("spidy.refresh")).toBe("r9");
+  });
+
   it("makes version 4 ids", () => {
     const ids = new Set(Array.from({ length: 50 }, uuid4));
     expect(ids.size).toBe(50);
@@ -181,5 +227,9 @@ describe("limitMessage", () => {
     expect(limitMessage({ code: "ai_consent_off" }, tr, () => "")).toBe("ask.aiOff");
     expect(limitMessage({ status: 429, retryAfter: 61 }, tr, () => "")).toBe('ask.rateLimited{"minutes":2}');
     expect(limitMessage({ status: 500 }, tr, () => "")).toBeNull();
+    // The whole server's day (ADR 0069) is its own message, not "try again in 600 minutes".
+    expect(limitMessage({ code: "daily_budget_reached", status: 429, retryAfter: 36000 }, tr, () => "")).toBe("ask.dailyReached");
+    // In the judge demo a used-up family is replaced with Start over, not next month.
+    expect(limitMessage({ code: "quota_exceeded", status: 429 }, tr, () => "", true)).toBe("ask.quotaReachedDemo");
   });
 });

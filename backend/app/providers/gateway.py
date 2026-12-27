@@ -14,6 +14,10 @@ account before it has a household. Past either, the answer is Problem Details
 429 `quota_exceeded` with `renews_on` and `Retry-After`. Viewing and deleting
 the user's own data are never limited (§21.3 entitlement rule).
 
+Reading a reply aloud (kind `speech`) adds its cost but is not another action.
+`SPIDY_AI_DAILY_BUDGET_USD`, when set, also caps the whole server's model cost
+per Dubai day: 429 `daily_budget_reached` until midnight there (ADR 0069).
+
 The check runs before the action, not between model calls: an action that
 starts within the allowance finishes, so the cost can pass the cap by at most
 one action's worth.
@@ -27,14 +31,14 @@ from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-from sqlalchemy import and_, distinct, func, select
+from sqlalchemy import and_, case, distinct, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.compliance.service import UAE_TZ
 from app.core.config import get_settings
 from app.core.problems import ProblemException
 from app.core.time import utcnow
-from app.db.models.usage import UsageRecord
+from app.db.models.usage import AiSpend, UsageRecord
 from app.providers.llm import ConversationTurn, LLMResponse, ToolDeclaration
 
 logger = logging.getLogger("spidy.gateway")
@@ -122,6 +126,9 @@ class Metered:
             model_id=model[:64], tokens_in=tokens_in, tokens_out=tokens_out, cost_usd=cost, price_known=known,
             latency_ms=int((time.perf_counter() - started) * 1000), occurred_at=now,
         ))
+        if get_settings().ai_daily_budget_usd > 0:
+            # A row each, not one running total: parallel turns must not wait on each other's lock.
+            self._db.add(AiSpend(day=now.astimezone(UAE_TZ).date(), cost_usd=cost))
 
     def record(self, usage: dict | None, started: float) -> None:
         """Meter usage reported outside a provider call, e.g. by a Gemini Live
@@ -244,7 +251,8 @@ async def allowance(db: AsyncSession, user_id: uuid.UUID, tenant_id: uuid.UUID |
     this_month = and_(whose, UsageRecord.occurred_at >= start)
 
     total = (await db.execute(select(
-        func.count(distinct(UsageRecord.execution_id)),
+        # Reading a reply aloud costs money but is part of the question it answers (ADR 0069).
+        func.count(distinct(case((UsageRecord.kind != "speech", UsageRecord.execution_id)))),
         func.coalesce(func.sum(UsageRecord.tokens_in), 0), func.coalesce(func.sum(UsageRecord.tokens_out), 0),
         func.coalesce(func.sum(UsageRecord.cost_usd), 0),
     ).where(this_month))).one()
@@ -261,12 +269,31 @@ async def allowance(db: AsyncSession, user_id: uuid.UUID, tenant_id: uuid.UUID |
     )
 
 
+async def _check_daily_budget(db: AsyncSession, now: datetime) -> None:
+    """The whole server's model cost today (ADR 0069). Raises 429 `daily_budget_reached`."""
+    budget = get_settings().ai_daily_budget_usd
+    if budget <= 0:
+        return
+    local = now.astimezone(UAE_TZ)
+    spent = await db.scalar(select(func.coalesce(func.sum(AiSpend.cost_usd), 0)).where(AiSpend.day == local.date()))
+    if Decimal(str(spent)) < Decimal(str(budget)):
+        return
+    midnight = datetime(local.year, local.month, local.day, tzinfo=UAE_TZ) + timedelta(days=1)
+    logger.warning("daily AI budget reached: no AI actions until midnight in Dubai")
+    raise ProblemException(
+        429, "SPIDY has used today's AI budget for everyone. It is back at midnight, UAE time. "
+             "Everything else still works.",
+        code="daily_budget_reached", headers={"Retry-After": str(max(1, int((midnight - now).total_seconds())))})
+
+
 async def check_allowance(db: AsyncSession, user_id: uuid.UUID) -> Allowance:
-    """The entitlement check before an AI action (§21.3). Raises 429 `quota_exceeded`."""
+    """The entitlement check before an AI action (§21.3). Raises 429 `quota_exceeded`, or
+    `daily_budget_reached` when the whole server's day is used up."""
     now = utcnow()
     tenant_id = _tenant(db)
     left = await allowance(db, user_id, tenant_id, now)
     if left.exhausted is None:
+        await _check_daily_budget(db, now)
         return left
     whose = "This household has" if tenant_id is not None else "This account has"
     what = (f"{left.action_limit} AI actions" if left.exhausted == "actions"

@@ -30,9 +30,12 @@ logger = logging.getLogger("spidy.research")
 _MAX_QUESTION = 300
 _MAX_ANSWER = 1500
 _MAX_SOURCES = 6
-# After Google refuses (quota, outage), research pauses instead of trying
-# again on every call: each refused call costs seconds of the reply.
+# After Google refuses, research pauses instead of trying again on every call:
+# each refused call costs time in the reply. A refusal that needs a person (quota,
+# billing, key) pauses for longer than a passing fault (overload, timeout).
 _PAUSE_SECONDS = 300
+_SHORT_PAUSE_SECONDS = 30
+_NEEDS_A_PERSON = frozenset({400, 401, 403, 404, 429})
 _paused_until = 0.0
 
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
@@ -81,10 +84,13 @@ async def ask(question: str, instruction: str, context: ToolContext) -> tuple[st
     try:
         answer, sources, _usage = await llm.research(question=question, instruction=instruction)
     except (HTTPException, httpx.HTTPError) as exc:
-        # Google's status only (429 quota, 403 not enabled or billing, 503 overload); never the question or the key.
-        logger.warning("web search refused: %s %s; pausing %ss", type(exc).__name__,
-                       getattr(exc, "upstream_status", getattr(exc, "status_code", "")), _PAUSE_SECONDS)
-        _paused_until = time.monotonic() + _PAUSE_SECONDS
+        # Google's status and error code only (429 RESOURCE_EXHAUSTED: quota or billing; 403: not allowed;
+        # 503: overload); never its message, the question or the key.
+        refused = getattr(exc, "upstream_status", getattr(exc, "status_code", ""))
+        pause = _PAUSE_SECONDS if refused in _NEEDS_A_PERSON else _SHORT_PAUSE_SECONDS
+        logger.warning("web search refused: %s %s %s; pausing %ss", type(exc).__name__, refused,
+                       getattr(exc, "reason", ""), pause)
+        _paused_until = time.monotonic() + pause
         return _unavailable()
     return answer, sources
 

@@ -40,3 +40,6 @@ Thumbs.db
 *.tfvars
 !*.tfvars.example
 crash.log
+
+# The local database (local-db/START-SPIDY-DB.cmd): data stays on this PC
+/local-db/

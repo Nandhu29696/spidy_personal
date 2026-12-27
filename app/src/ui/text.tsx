@@ -18,11 +18,15 @@ import { Platform, Text, TextProps, TextStyle, useWindowDimensions } from "react
 import { useI18n } from "../i18n";
 import { useTheme } from "./theme";
 
-export const FONT_ASSETS = {
+export const LATIN_FONTS = {
   PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold,
-  PlusJakartaSans_800ExtraBold, IBMPlexSansArabic_400Regular, IBMPlexSansArabic_500Medium,
-  IBMPlexSansArabic_600SemiBold, IBMPlexSansArabic_700Bold, JetBrainsMono_400Regular,
+  PlusJakartaSans_800ExtraBold, JetBrainsMono_400Regular,
 };
+/** About 900 KB, so the web app downloads them only when Arabic is chosen. */
+export const ARABIC_FONTS = {
+  IBMPlexSansArabic_400Regular, IBMPlexSansArabic_500Medium, IBMPlexSansArabic_600SemiBold, IBMPlexSansArabic_700Bold,
+};
+export const FONT_ASSETS = { ...LATIN_FONTS, ...ARABIC_FONTS };
 
 export type Weight = 400 | 500 | 600 | 700 | 800;
 const LATIN: Record<Weight, string> = {

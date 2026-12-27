@@ -6,6 +6,9 @@ export interface DeviceKey {
   /** True when the private key is hardware/OS-protected and not readable by app code. */
   hardwareBacked: boolean;
   publicKeyPem(): Promise<string>;
+  /** Web: a new key, in use at once; resolves when it is saved. A browser can take
+   * seconds to open its storage the first time, and a new demo need not wait for that. */
+  fresh?(): Promise<void>;
   /** ECDSA P-256 / SHA-256 signature (raw r||s or DER; the backend accepts both). */
   sign(data: Uint8Array): Promise<Uint8Array>;
 }

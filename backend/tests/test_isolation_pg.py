@@ -77,7 +77,8 @@ LATER = ("('conversations', 'memory_embeddings', "  # tables created after 0018
          "'alert_emails')")
 # Policies added after 0018 to a table made before it (0035, ADR 0060); a downgrade to 0017 drops them.
 LATER_POLICIES = "('p_memory_records__shared', 'p_memory_records__purge_read', 'p_memory_records__purge')"
-IDENTITY = {"alembic_version", "roles", "permissions", "role_permissions"}  # outside RLS: global, fixed rows (ADR 0022, 0023)
+IDENTITY = {"alembic_version", "roles", "permissions", "role_permissions",  # outside RLS: global, fixed rows (ADR 0022, 0023)
+            "ai_spend"}  # the server's cost per day; names no person or household (ADR 0069)
 # Every household table keys the household as tenant_id since ADR 0019 (documents included).
 HOUSEHOLD_COLUMN = {t: "tenant_id" for t in ("family_members", "documents", "tasks", "calendar_events", "shopping_lists",
                                              "shopping_list_items", "expenses", "budgets", "memory_records",

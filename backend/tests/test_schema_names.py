@@ -54,7 +54,7 @@ def test_every_table_has_a_schema_and_migration_0018_moves_it() -> None:
                      "insights": "0029_insights.py",
                      **{t: "0030_voice_speakers.py" for t in ("voice_speakers", "voice_speaker_takes")},
                      **{t: "0031_delivery.py" for t in ("delivery_addresses", "deliveries", "calendar_connections")},
-                     "alert_emails": "0036_email_alerts.py"}
+                     "alert_emails": "0036_email_alerts.py", "ai_spend": "0037_ai_spend.py"}
     assert moved == {t: s for t, s in SCHEMA_OF.items() if t not in created_later}
     for table, migration in created_later.items():
         source = (path.parent / migration).read_text(encoding="utf-8")

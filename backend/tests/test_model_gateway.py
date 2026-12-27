@@ -11,7 +11,7 @@ from httpx import AsyncClient
 from sqlalchemy import select
 
 from app.core.config import Settings
-from app.db.models.usage import UsageRecord
+from app.db.models.usage import AiSpend, UsageRecord
 from app.main import app
 from app.providers import gateway
 from app.providers.gemini import get_llm_provider
@@ -169,3 +169,43 @@ async def test_the_meter_marks_unpriced_models(client: AsyncClient, db_session, 
     assert (await me.send("POST", me.h("/agent/messages"), {"text": "hi"})).status_code == 200
     [row] = (await db_session.scalars(select(UsageRecord))).all()
     assert row.price_known is (model == LITE)
+
+
+async def test_reading_a_reply_aloud_costs_money_but_is_not_another_action(client: AsyncClient, db_session) -> None:
+    from tests.test_memberships import _user_id
+
+    me = await _owner(client, "gw10@example.com")
+    user_id, now = await _user_id(db_session, me), datetime.now(timezone.utc)
+    for kind in ("agent_turn", "speech"):
+        db_session.add(UsageRecord(tenant_id=uuid.UUID(me.hid), user_id=user_id, execution_id=uuid.uuid4(), kind=kind,
+                                   model_id=LITE, tokens_in=1, tokens_out=1, cost_usd=Decimal("0.004"),
+                                   price_known=True, latency_ms=1, occurred_at=now))
+    await db_session.commit()
+    used = (await me.get(me.h("/usage"))).json()
+    assert used["ai_actions"] == 1 and used["cost_usd"] == "0.008000"
+
+
+async def test_the_daily_budget_caps_everyone_together(client: AsyncClient, db_session, monkeypatch) -> None:
+    _allow(monkeypatch, ai_daily_budget_usd=0.01)
+    first, second = await _owner(client, "gw11@example.com"), await _owner(client, "gw12@example.com")
+    _override_llm([LLMResponse(text="Costly.", tool_calls=[], usage=_used(tokens_in=10_000, tokens_out=5_000)),
+                   LLMResponse(text="A new day.", tool_calls=[], usage=_used())])
+    assert (await first.send("POST", first.h("/agent/messages"), {"text": "plan my week"})).status_code == 200
+    refused = await second.send("POST", second.h("/agent/messages"), {"text": "hello"})
+    body = assert_problem(refused, 429, "daily_budget_reached")
+    assert "midnight" in body["detail"] and 0 < int(refused.headers["Retry-After"]) <= 86_400
+    assert (await second.get(second.h("/overview"))).status_code == 200  # the rest of the app still works
+
+    # Yesterday's cost does not count today.
+    [spent] = (await db_session.scalars(select(AiSpend))).all()
+    assert spent.cost_usd == Decimal("0.015500")
+    spent.day -= timedelta(days=1)
+    await db_session.commit()
+    assert (await second.send("POST", second.h("/agent/messages"), {"text": "hello"})).status_code == 200
+
+
+async def test_without_a_daily_budget_nothing_extra_is_kept(client: AsyncClient, db_session) -> None:
+    me = await _owner(client, "gw13@example.com")
+    _override_llm([LLMResponse(text="Hi.", tool_calls=[], usage=_used())])
+    assert (await me.send("POST", me.h("/agent/messages"), {"text": "hi"})).status_code == 200
+    assert (await db_session.scalars(select(AiSpend))).all() == []

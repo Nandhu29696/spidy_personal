@@ -57,11 +57,14 @@ services:
       # hour, and per demo household a month (ADR 0030). Also set a spending
       # limit on the Gemini key itself (a key used only by this demo).
       - key: SPIDY_AI_REQUESTS_PER_HOUR
-        value: "20"
+        value: "40"
       - key: SPIDY_AI_MONTHLY_ACTIONS
-        value: "25"
+        value: "50"
       - key: SPIDY_AI_MONTHLY_BUDGET_USD
-        value: "0.25"
+        value: "0.30"
+      # The whole demo's model cost per Dubai day (ADR 0069).
+      - key: SPIDY_AI_DAILY_BUDGET_USD
+        value: "5"
       # ADR 0012: the background worker (expiry scans, outbox) runs inside this
       # web service, because a separate Render background worker is not free.
       # A free web service sleeps when idle; due jobs run when it wakes.

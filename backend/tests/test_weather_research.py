@@ -2,6 +2,7 @@
 tools. No test reaches the network: Open-Meteo and Gemini are faked."""
 
 import uuid
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -11,9 +12,9 @@ from sqlalchemy import select
 
 from app.db.models.usage import UsageRecord
 from app.providers.gateway import Metered
-from app.providers.gemini import GeminiProvider
+from app.providers.gemini import GeminiProvider, ProviderUnavailable
 from app.providers.llm import LLMResponse, ToolCall
-from app.tools import ToolContext, build_default_registry, weather
+from app.tools import ToolContext, build_default_registry, research, weather
 from app.tools.research import clean_question
 from tests.test_agent import _override_llm
 from tests.test_household import _owner
@@ -167,6 +168,54 @@ async def test_research_pauses_after_google_refuses(db_session) -> None:
     assert refusing.questions == ["UK holidays"]
 
 
+@pytest.mark.parametrize(("failure", "pause", "logged"), [
+    (ProviderUnavailable(429, "RESOURCE_EXHAUSTED"), 300, "429 RESOURCE_EXHAUSTED"),
+    (ProviderUnavailable(503, "UNAVAILABLE"), 30, "503 UNAVAILABLE"),
+    (httpx.ReadTimeout("secret question"), 30, "ReadTimeout"),
+])
+async def test_research_recovers_by_itself_after_the_pause(db_session, monkeypatch, caplog, failure, pause,
+                                                           logged) -> None:
+    clock = [1000.0]
+    monkeypatch.setattr(research, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    registry = build_default_registry()
+
+    async def refuse(**_kwargs):
+        raise failure
+
+    broken = _Researcher()
+    broken.research = refuse
+    with caplog.at_level("WARNING", logger="spidy.research"):
+        await registry.invoke("web_research", {"question": "UK holidays"}, _ctx(broken), db_session)
+    assert logged in caplog.text and f"pausing {pause}s" in caplog.text
+    assert "UK holidays" not in caplog.text and "secret question" not in caplog.text
+
+    working = _Researcher()
+    clock[0] += pause - 1
+    early = await registry.invoke("web_research", {"question": "UK holidays"}, _ctx(working), db_session)
+    assert early.data["error"] == "research_unavailable" and working.questions == []
+    clock[0] += 1
+    later = await registry.invoke("web_research", {"question": "UK holidays"}, _ctx(working), db_session)
+    assert later.ok and working.questions == ["UK holidays"]
+
+
+async def test_a_refused_search_tries_each_model_once_and_keeps_only_googles_code(monkeypatch) -> None:
+    calls: list[str] = []
+
+    def refuse(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.path)
+        return httpx.Response(429, json={"error": {"status": "RESOURCE_EXHAUSTED", "message": "project 123456789"}})
+
+    real_client = httpx.AsyncClient
+    monkeypatch.setattr("app.providers.gemini.httpx.AsyncClient",
+                        lambda **kw: real_client(transport=httpx.MockTransport(refuse), **kw))
+    provider = GeminiProvider(api_key="test-key-not-real", model="m1", fallback_model="m2")
+    with pytest.raises(ProviderUnavailable) as caught:
+        await provider.research(question="UK holidays", instruction="Be brief.")
+    assert [c.rsplit("/", 1)[1] for c in calls] == ["m1:generateContent", "m2:generateContent"]
+    assert (caught.value.upstream_status, caught.value.reason) == (429, "RESOURCE_EXHAUSTED")
+    assert "123456789" not in str(caught.value.detail)
+
+
 def test_both_tools_are_read_only_and_kept_from_mcp() -> None:
     from app.mcp.server import _EXPOSED
 
@@ -199,7 +248,7 @@ async def test_gemini_research_sends_google_search_and_reads_the_sources(monkeyp
                                   "candidatesTokenCount": 30, "thoughtsTokenCount": 5, "totalTokenCount": 375},
             }
 
-    async def fake_post(url, body):
+    async def fake_post(url, body, *, retry=True):
         sent.append((url, body))
         return _Reply()
 

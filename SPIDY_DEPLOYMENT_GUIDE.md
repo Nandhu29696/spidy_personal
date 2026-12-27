@@ -44,6 +44,7 @@ Secrets are never written in `render.yaml` or the repository. Render asks for th
 | `SPIDY_AI_REQUESTS_PER_HOUR` | 60 | AI requests per user per hour |
 | `SPIDY_AI_MONTHLY_ACTIONS` | 600 | AI actions per household per month (0 switches the limit off) |
 | `SPIDY_AI_MONTHLY_BUDGET_USD` | 5.0 | Model cost per household per month, at list prices (an Assumption) |
+| `SPIDY_AI_DAILY_BUDGET_USD` | 0 (off) | Model cost for the whole server per Dubai day (ADR 0069). The judge demo uses 5, with 40 requests an hour, 50 actions and 0.30 a demo |
 | `SPIDY_SIGNED_WRITES_PER_MINUTE` | 120 | Signed writes per device per minute (code default; not in `render.yaml`) |
 | `SPIDY_DEPLOYMENT` | `judge_demo` | What the server is for (ADR 0053). `judge_demo` holds synthetic data only and needs `SPIDY_DEMO_MODE=true`; new accounts are refused. `family`, the default, is for real people's data: it refuses demo mode, the `dev` verifier, in-memory state and personal voice, so it cannot start until device checks are built |
 | `SPIDY_INTEGRITY_VERIFIER` | `dev` | Only with `judge_demo`. `play_integrity` is not built |

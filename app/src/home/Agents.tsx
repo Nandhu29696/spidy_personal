@@ -30,9 +30,10 @@ const SPECIALISTS: Agent[] = [
   { key: "email", icon: "mail", tryIt: true },
   { key: "travel", icon: "flight", tryIt: true },
   { key: "weather", icon: "wb-sunny", tryIt: true },
-  { key: "news", icon: "article", tryIt: true },
+  // News and Scout: no "Try it" until web search has a key that works (docs/programme/TAVILY_SEARCH_PLAN.md).
+  { key: "news", icon: "article" },
   { key: "notifier", icon: "notifications", tryIt: true },
-  { key: "scout", icon: "travel-explore", tryIt: true },
+  { key: "scout", icon: "travel-explore" },
   { key: "watcher", icon: "visibility" },
   { key: "reader", icon: "document-scanner" },
 ];

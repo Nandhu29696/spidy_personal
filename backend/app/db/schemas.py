@@ -37,6 +37,7 @@ SCHEMA_OF: dict[str, str] = {
     "invitations": CORE,
     "consents": CORE,
     "usage_records": CORE,
+    "ai_spend": CORE,  # created in core by migration 0037 (ADR 0069)
     "notifications": CORE,
     "notification_preferences": CORE,
     "reminders": CORE,
