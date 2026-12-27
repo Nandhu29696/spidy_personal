@@ -49,7 +49,7 @@ function setup(replies: Record<string, Reply[]>, saved: Record<string, string> =
   });
   const signedOut = jest.fn();
   const client = new SpidyClient({ baseUrl: "https://spidy.test", key, store, deviceName: "test", onSignedOut: signedOut });
-  return { client, calls, signed, kv, signedOut };
+  return { client, calls, signed, kv, signedOut, key };
 }
 
 const REFRESH = "/api/v1/auth/refresh";
@@ -166,6 +166,21 @@ describe("SpidyClient", () => {
     expect(isOnline()).toBe(false);
     await expect(client.restore()).resolves.toBe(false);
     expect(isOnline()).toBe(true);
+  });
+
+  it("opens the demo with one device, making its key while the server answers", async () => {
+    const { client, calls, key } = setup({
+      "/api/v1/demo/start": [{ status: 201, body: { access_token: "a1" } }],
+      "/api/v1/devices": [{ status: 201, body: { device: { id: "dev9" }, access_token: "a2", refresh_token: "r9" } }],
+      "/api/v1/compliance/demo/seed": [{ body: {} }],
+    }, {});
+    const pem = jest.spyOn(key, "publicKeyPem").mockRejectedValueOnce(new Error("storage busy")); // tried again below
+    const started = client.startDemo();
+    expect(pem).toHaveBeenCalledTimes(1);
+    await started;
+    expect(calls.map((c) => c.url.replace("https://spidy.test/api/v1", ""))).toEqual(["/demo/start", "/devices", "/compliance/demo/seed"]);
+    expect(JSON.parse(calls[1].body!).identity_pubkey).toBe("PEM");
+    expect(calls[2].headers["X-Spidy-Device"]).toBe("dev9");
   });
 
   it("makes version 4 ids", () => {

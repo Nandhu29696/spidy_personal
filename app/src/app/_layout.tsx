@@ -1,10 +1,10 @@
-import { useFonts } from "expo-font";
+import { loadAsync, useFonts } from "expo-font";
 import { SessionProvider } from "../lib";
 import { I18nProvider, useI18n } from "../i18n";
-import { FONT_ASSETS, personalTheme, ThemeProvider } from "../ui";
+import { ARABIC_FONTS, FONT_ASSETS, LATIN_FONTS, personalTheme, ThemeProvider } from "../ui";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import React from "react";
+import React, { useEffect } from "react";
 import { ActivityIndicator, Platform, View } from "react-native";
 
 // "same-origin": the web build is served by the backend itself (hosted).
@@ -12,15 +12,22 @@ import { ActivityIndicator, Platform, View } from "react-native";
 const CONFIGURED = process.env.EXPO_PUBLIC_SPIDY_API_URL;
 const API_BASE = CONFIGURED === "same-origin" ? "" : (CONFIGURED ?? "http://127.0.0.1:8001");
 
+const WEB = Platform.OS === "web";
+
 /** Mirrors the whole layout for Arabic: rows, start/end paddings and text. */
 function Directional({ children }: { children: React.ReactNode }) {
   const { rtl } = useI18n();
+  useEffect(() => {
+    if (WEB && rtl) loadAsync(ARABIC_FONTS).catch(() => {}); // until then, and if it fails, the system's Arabic font shows
+  }, [rtl]);
   return <View style={{ flex: 1, direction: rtl ? "rtl" : "ltr", backgroundColor: personalTheme.bg }}>{children}</View>;
 }
 
 export default function RootLayout() {
-  const [fontsLoaded, fontError] = useFonts(FONT_ASSETS);
-  if (!fontsLoaded && !fontError) {
+  const [fontsLoaded, fontError] = useFonts(WEB ? LATIN_FONTS : FONT_ASSETS);
+  // The web app starts while its fonts download, so nobody waits for them;
+  // phones have the fonts inside the app and load them at once.
+  if (!WEB && !fontsLoaded && !fontError) {
     return (
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: personalTheme.bg }}>
         <ActivityIndicator color={personalTheme.accent} />

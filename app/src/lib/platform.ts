@@ -36,16 +36,17 @@ async function idbPut(k: string, v: unknown): Promise<void> {
 }
 
 function webKey(namespace: string): DeviceKey {
-  let pair: CryptoKeyPair | undefined;
-  const load = async () => {
-    if (pair) return pair;
-    pair = await idbGet<CryptoKeyPair>(`${namespace}.identity`);
+  const open = async () => {
+    let pair = await idbGet<CryptoKeyPair>(`${namespace}.identity`);
     if (!pair) {
       pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"]);
       await idbPut(`${namespace}.identity`, pair);
     }
     return pair;
   };
+  // One lookup shared by every caller, so two at once never make two keys; a failed one is tried again.
+  let pair: Promise<CryptoKeyPair> | undefined;
+  const load = () => (pair ??= open().catch((e) => { pair = undefined; throw e; }));
   return {
     platform: "web",
     hardwareBacked: true, // non-extractable: not readable by app code

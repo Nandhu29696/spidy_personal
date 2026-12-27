@@ -306,6 +306,7 @@ export class SpidyClient {
    */
   async startDemo(): Promise<void> {
     this.forgetHousehold();
+    this.opts.key.publicKeyPem().catch(() => {}); // made while the server answers; registerThisDevice reports any failure
     const r = await this.post("/demo/start", {});
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new SpidyError(typeof data.detail === "string" ? data.detail : "The demo could not start", r.status, data.code);

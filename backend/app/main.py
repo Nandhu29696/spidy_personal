@@ -8,7 +8,6 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
 
 from app.api.v1 import api_router
 from app.core import problems, shared_state
@@ -17,6 +16,7 @@ from app.core.idempotency import IdempotencyMiddleware
 from app.core.rate_limit import RateLimitHeaders
 from app.core.safe_errors import install_safe_logging
 from app.core.security_headers import SecurityHeaders
+from app.core.web_files import WebFiles
 from app.db.role_check import check_database_roles
 from app.db.session import get_db
 from app.mcp.server import router as mcp_router
@@ -111,7 +111,7 @@ async def readyz(db: AsyncSession = Depends(get_db)) -> JSONResponse:
 # route above wins. Without it (local development), "/" says where the app runs.
 _web_dist = get_settings().web_dist
 if _web_dist and (Path(_web_dist) / "index.html").is_file():
-    app.mount("/", StaticFiles(directory=_web_dist, html=True), name="web")
+    app.mount("/", WebFiles(directory=_web_dist, html=True), name="web")
 else:
 
     @app.get("/", include_in_schema=False)
