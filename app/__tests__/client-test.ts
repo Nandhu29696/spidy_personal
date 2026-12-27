@@ -168,19 +168,50 @@ describe("SpidyClient", () => {
     expect(isOnline()).toBe(true);
   });
 
-  it("opens the demo with one device, making its key while the server answers", async () => {
-    const { client, calls, key } = setup({
-      "/api/v1/demo/start": [{ status: 201, body: { access_token: "a1" } }],
-      "/api/v1/devices": [{ status: 201, body: { device: { id: "dev9" }, access_token: "a2", refresh_token: "r9" } }],
-      "/api/v1/compliance/demo/seed": [{ body: {} }],
-    }, {});
-    const pem = jest.spyOn(key, "publicKeyPem").mockRejectedValueOnce(new Error("storage busy")); // tried again below
-    const started = client.startDemo();
-    expect(pem).toHaveBeenCalledTimes(1);
-    await started;
+  const DEMO = () => ({
+    "/api/v1/demo/start": [{ status: 201, body: { access_token: "a1" } }],
+    "/api/v1/devices": [{ status: 201, body: { device: { id: "dev9" }, access_token: "a2", refresh_token: "r9" } }],
+    "/api/v1/compliance/demo/seed": [{ body: {} }],
+    "/api/v1/auth/logout": [{ body: {} }],
+  });
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+
+  it("opens the demo before the browser has saved its key, and keeps the session only after", async () => {
+    const { client, calls, key, kv } = setup(DEMO(), {});
+    let saved = () => {};
+    key.fresh = jest.fn(() => new Promise<void>((r) => { saved = r; }));
+    await client.startDemo();
+    expect(key.fresh).toHaveBeenCalledTimes(1);
     expect(calls.map((c) => c.url.replace("https://spidy.test/api/v1", ""))).toEqual(["/demo/start", "/devices", "/compliance/demo/seed"]);
-    expect(JSON.parse(calls[1].body!).identity_pubkey).toBe("PEM");
     expect(calls[2].headers["X-Spidy-Device"]).toBe("dev9");
+    await tick();
+    expect(kv.has("spidy.refresh")).toBe(false);
+    saved();
+    await tick();
+    expect(kv.get("spidy.refresh")).toBe("r9");
+  });
+
+  it("does not bring back a demo that was signed out while its key was being saved, or whose key was not saved", async () => {
+    const out = setup(DEMO(), {});
+    let saved = () => {};
+    out.key.fresh = () => new Promise<void>((r) => { saved = r; });
+    await out.client.startDemo();
+    await out.client.logout();
+    saved();
+    await tick();
+    expect(out.kv.has("spidy.refresh")).toBe(false);
+
+    const failed = setup(DEMO(), {});
+    failed.key.fresh = () => Promise.reject(new Error("storage full"));
+    await failed.client.startDemo();
+    await tick();
+    expect(failed.kv.has("spidy.refresh")).toBe(false);
+  });
+
+  it("keeps the session at once where the key is saved first (phones)", async () => {
+    const { client, kv } = setup(DEMO(), {});
+    await client.startDemo();
+    expect(kv.get("spidy.refresh")).toBe("r9");
   });
 
   it("makes version 4 ids", () => {

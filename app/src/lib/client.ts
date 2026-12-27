@@ -306,7 +306,9 @@ export class SpidyClient {
    */
   async startDemo(): Promise<void> {
     this.forgetHousehold();
-    this.opts.key.publicKeyPem().catch(() => {}); // made while the server answers; registerThisDevice reports any failure
+    // A demo is always a new device, so the web app uses a new key without waiting for it to be saved (see setTokens).
+    this.keySaved = this.opts.key.fresh?.() ?? null;
+    this.keySaved?.catch(() => {}); // unsaved: the demo works until the page is reloaded, then a new one starts
     const r = await this.post("/demo/start", {});
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new SpidyError(typeof data.detail === "string" ? data.detail : "The demo could not start", r.status, data.code);
@@ -540,10 +542,20 @@ export class SpidyClient {
     return true;
   }
 
+  /** The new demo's device key, while the browser is still saving it. */
+  private keySaved: Promise<void> | null = null;
+
   private async setTokens(access: string, refresh: string | null): Promise<void> {
     this.access = access;
     this.refresh = refresh;
-    if (refresh) await this.opts.store.set(K_REFRESH, refresh);
+    if (!refresh) return;
+    const saving = this.keySaved;
+    if (!saving) return this.opts.store.set(K_REFRESH, refresh);
+    // The session is kept only once its device key is: a reload never finds one without the other.
+    saving.then(async () => {
+      if (this.keySaved === saving) this.keySaved = null;
+      if (this.refresh === refresh) await this.opts.store.set(K_REFRESH, refresh); // not if signed out or renewed meanwhile
+    }).catch(() => {});
   }
 
   private post(path: string, body: unknown): Promise<Response> {

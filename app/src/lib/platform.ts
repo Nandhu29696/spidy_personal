@@ -28,18 +28,21 @@ async function idbGet<T>(k: string): Promise<T | undefined> {
 }
 async function idbPut(k: string, v: unknown): Promise<void> {
   const db = await idb();
-  return new Promise((r) => {
+  return new Promise((r, reject) => {
     const t = db.transaction("keys", "readwrite");
     t.objectStore("keys").put(v, k);
     t.oncomplete = () => r();
+    t.onabort = () => reject(t.error);
   });
 }
 
 function webKey(namespace: string): DeviceKey {
+  const make = (): Promise<CryptoKeyPair> =>
+    crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"]);
   const open = async () => {
     let pair = await idbGet<CryptoKeyPair>(`${namespace}.identity`);
     if (!pair) {
-      pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"]);
+      pair = await make();
       await idbPut(`${namespace}.identity`, pair);
     }
     return pair;
@@ -50,6 +53,11 @@ function webKey(namespace: string): DeviceKey {
   return {
     platform: "web",
     hardwareBacked: true, // non-extractable: not readable by app code
+    async fresh() {
+      const made = make();
+      pair = made;
+      await idbPut(`${namespace}.identity`, await made);
+    },
     async publicKeyPem() {
       const spki = await crypto.subtle.exportKey("spki", (await load()).publicKey);
       return toPem(new Uint8Array(spki));
