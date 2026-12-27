@@ -53,12 +53,23 @@ _MAX_RETRY_WAIT_SECONDS = 8.0
 
 class ProviderUnavailable(HTTPException):
     """Google answered with an error: a 503 to the caller, with Google's own status kept,
-    so a caller can tell a refusal (429 quota, 503 overload) from other failures."""
+    so a caller can tell a refusal (429 quota, 503 overload) from other failures.
+    `reason` is Google's own code for it (such as RESOURCE_EXHAUSTED), never its message."""
 
-    def __init__(self, upstream_status: int) -> None:
+    def __init__(self, upstream_status: int, reason: str = "") -> None:
         super().__init__(status.HTTP_503_SERVICE_UNAVAILABLE,
                          f"The AI provider is unavailable right now ({upstream_status}). Nothing was changed.")
         self.upstream_status = upstream_status
+        self.reason = reason
+
+
+def _error_reason(response: httpx.Response) -> str:
+    """Google's error code from the body, safe to log: a fixed upper-case word, or nothing."""
+    try:
+        reason = response.json()["error"]["status"]
+    except (ValueError, KeyError, TypeError):
+        return ""
+    return reason if isinstance(reason, str) and re.fullmatch(r"[A-Z_]{3,40}", reason) else ""
 
 
 def _retry_delay_seconds(response: httpx.Response) -> float:
@@ -194,7 +205,7 @@ class GeminiProvider:
                 await asyncio.sleep(_retry_delay_seconds(response))
                 response = await client.post(url, headers={"x-goog-api-key": self._api_key}, json=body)
         if response.status_code != 200:
-            raise ProviderUnavailable(response.status_code)
+            raise ProviderUnavailable(response.status_code, _error_reason(response))
         return response
 
     async def research(self, *, question: str, instruction: str) -> tuple[str | None, list[dict], dict]:
@@ -216,7 +227,8 @@ class GeminiProvider:
             "contents": [{"role": "user", "parts": [{"text": question}]}],
             "tools": [{"google_search": {}}],
         }
-        payload = (await self._post(url, body)).json()
+        # No wait-and-retry here: the fallback model is the second try, so a refusal costs about a second, not five.
+        payload = (await self._post(url, body, retry=False)).json()
         meta = payload.get("usageMetadata") or {}
         usage = {
             "model": model,
