@@ -202,6 +202,10 @@ async def test_a_spoken_turn_runs_tools_and_is_kept_as_text(client: AsyncClient,
     assert setup["inputAudioTranscription"] == {} and setup["outputAudioTranscription"] == {}
     names = {d["name"] for d in setup["tools"][0]["functionDeclarations"]}
     assert {"compliance_overview", "prepare_renewal_pack", "weather_forecast"} <= names
+    # A call is also for general talk; the family's records and the approvals keep their rules.
+    rules = setup["systemInstruction"]["parts"][0]["text"]
+    assert "may talk about anything" in rules and "own records still come only from tools" in rules
+    assert "waiting_for_approval" in rules and "refused" in rules
 
     await sock.audio(b"\x01\x00" * 160)
     await sock.audio(b"\x01")  # odd length: not 16-bit audio, dropped
