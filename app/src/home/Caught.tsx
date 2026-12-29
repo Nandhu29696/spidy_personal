@@ -87,7 +87,7 @@ export function Caught({ people, onPrepare, onWhy, stateOf, busy }: {
                 </T>
                 {stage.map((n) => (
                   <View key={n.key} testID={`caught-step-${first(n.member.name).toLowerCase()}-${n.step.doc_type}`}
-                    style={{ backgroundColor: t.panel2, borderRadius: t.radiusInner, paddingHorizontal: 12, paddingVertical: 10, gap: 4 }}>
+                    style={{ ...t.inner, backgroundColor: t.panel2, borderRadius: t.radiusInner, paddingHorizontal: 12, paddingVertical: 10, gap: 4 }}>
                     <View style={[styles.row, { gap: 10 }]}>
                       <Avatar name={n.member.name} size={26} />
                       {/* On the narrowest phones the status drops under the name instead of running off the edge. */}

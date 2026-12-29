@@ -36,7 +36,7 @@ function clock(seconds: number): string {
 
 function Banner({ icon, color, tint, title, body }: { icon: IconName; color: string; tint: string; title: string; body?: string }) {
   return (
-    <View accessibilityLiveRegion="polite" style={{ backgroundColor: tint, borderColor: color, borderWidth: 1, borderRadius: 16, padding: 14, gap: 6 }}>
+    <View accessibilityLiveRegion="polite" style={{ backgroundColor: tint, borderColor: color, borderWidth: 1, borderRadius: t.radiusInner, padding: 14, gap: 6 }}>
       <View style={[styles.row, { gap: 10 }]}>
         <Icon name={icon} size={22} color={color} />
         <T w={800} size={16} style={{ flex: 1 }}>{title}</T>
@@ -137,7 +137,7 @@ export function ApprovalSheet({ action, wide, decide, error, deviceNote, onClose
       {wide ? (
         <View style={{ flex: 1, backgroundColor: t.scrim, alignItems: "center", justifyContent: "center", padding: 24 }}>
           <View accessibilityViewIsModal {...({ role: "dialog", "aria-modal": true } as any)}
-            style={{ width: 560, maxWidth: "100%", maxHeight: "92%", ...t.pop, backgroundColor: t.bg, borderRadius: t.radius, borderWidth: 1, borderColor: t.lineStrong }}>
+            style={{ width: 560, maxWidth: "100%", maxHeight: "92%", ...t.card, backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.lineStrong }}>
             <ScrollView contentContainerStyle={{ padding: 22 }}>{content}</ScrollView>
           </View>
         </View>

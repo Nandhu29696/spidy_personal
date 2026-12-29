@@ -119,7 +119,7 @@ function Suggestion({ item, first, busy, onAccept, onDismiss }: {
       <T w={700} size={15} style={{ lineHeight: 22 }}>{words.headline}</T>
       <T size={14} muted style={{ lineHeight: 21 }}>{words.offer}</T>
       {why ? (
-        <View style={{ backgroundColor: t.panel2, borderRadius: t.radiusInner, padding: 10, gap: 4 }}>
+        <View style={{ ...t.inner, backgroundColor: t.panel2, borderRadius: t.radiusInner, padding: 10, gap: 4 }}>
           {words.evidence.map((line) => <T key={line} size={13}>{line}</T>)}
           {item.params.strict ? <T size={12} color={t.muted}>{tr("learn.strict", { n: item.params.dismissed_before })}</T> : null}
         </View>

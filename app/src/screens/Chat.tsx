@@ -56,7 +56,7 @@ function ChatList({ desk, onOpened }: { desk: Desk; onOpened?: () => void }) {
     <View style={{ gap: 6 }}>
       <Pressable disabled={running} accessibilityRole="button" accessibilityLabel={tr("chat.newChat")} aria-disabled={running}
         onPress={() => { desk.newThread(); onOpened?.(); }}
-        style={({ pressed }) => [styles.row, { gap: 8, minHeight: 44, borderRadius: 14, justifyContent: "center", backgroundColor: t.accentTint,
+        style={({ pressed }) => [styles.row, { gap: 8, minHeight: 44, borderRadius: 999, justifyContent: "center", backgroundColor: t.accentTint,
           opacity: running ? 0.45 : pressed ? 0.8 : 1 }]}>
         <Icon name="add" size={20} color={t.accent} />
         <T w={700} size={15} color={t.accent}>{tr("chat.newChat")}</T>
@@ -69,7 +69,7 @@ function ChatList({ desk, onOpened }: { desk: Desk; onOpened?: () => void }) {
           const selected = desk.thread === c.id;
           return (
             <View key={c.id} style={{ gap: 8 }}>
-              <View style={[styles.row, { gap: 0, borderRadius: 12, backgroundColor: selected ? t.panel2 : "transparent" }]}>
+              <View style={[styles.row, { gap: 0, borderRadius: t.radiusInner, backgroundColor: selected ? t.panel2 : "transparent" }]}>
                 <Pressable onPress={() => open(c.id)} disabled={running} accessibilityRole="button"
                   accessibilityLabel={tr("chat.open", { title: c.title })} {...({ "aria-current": selected ? "true" : undefined } as object)}
                   style={({ pressed }) => ({ flex: 1, minWidth: 0, paddingVertical: 8, paddingStart: 12, gap: 2, opacity: pressed ? 0.8 : 1 })}>
@@ -207,7 +207,7 @@ function Bubble({ m, waiting, onReview, onSend, reading, onRead }: {
   if (editing) {
     return (
       <View style={{ alignSelf: "stretch", marginStart: "12%", gap: 10, backgroundColor: t.panel2, borderColor: t.accent, borderWidth: 1,
-        borderRadius: 18, padding: 12 }}>
+        borderRadius: t.radiusInner, padding: 12 }}>
         <TextInput value={value} onChangeText={setValue} multiline autoFocus accessibilityLabel={tr("chat.editLabel")}
           editable={!busy}
           style={{ color: t.text, fontSize: 15, lineHeight: 22, minHeight: 66, textAlign: rtl ? "right" : "left", outlineStyle: "none" } as any} />
@@ -226,7 +226,7 @@ function Bubble({ m, waiting, onReview, onSend, reading, onRead }: {
         justifyContent: mine ? "flex-end" : "flex-start" }]}>
         {!mine ? <Logo size={40} /> : null}
         <View style={{
-          maxWidth: "80%", flexShrink: 1, borderRadius: 18, paddingVertical: 12, paddingHorizontal: 16, gap: 6,
+          maxWidth: "80%", flexShrink: 1, borderRadius: t.radiusInner, paddingVertical: 12, paddingHorizontal: 16, gap: 6,
           backgroundColor: mine ? t.hero : m.failed ? t.expiredTint : t.panel2,
           borderWidth: mine ? 0 : 1, borderColor: m.failed ? t.expired : t.line,
           borderBottomEndRadius: mine ? 6 : 18, borderTopStartRadius: mine ? 18 : 6,
@@ -272,7 +272,7 @@ function Drawn({ picture }: { picture: Picture }) {
   return (
     <View style={{ gap: 8, paddingTop: 4 }}>
       <Image source={{ uri }} accessibilityLabel={tr("chat.picture.alt")} resizeMode="contain"
-        style={{ width: 360, maxWidth: "100%", aspectRatio: 1, borderRadius: 12, backgroundColor: t.panel }} />
+        style={{ width: 360, maxWidth: "100%", aspectRatio: 1, borderRadius: t.radiusInner, backgroundColor: t.panel }} />
       <T size={12} muted>{tr("chat.picture.note")}</T>
       {Platform.OS === "web" ? <Button small kind="quiet" icon="download" label={tr("chat.picture.save")} onPress={save} /> : null}
     </View>
@@ -463,7 +463,7 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
               {(live.panel ? [] : ideas).map((idea) => (
                 <Pressable key={idea} onPress={() => ask(idea)} disabled={running || !online} accessibilityRole="button"
-                  style={({ pressed, hovered }: any) => ({ flexGrow: 1, flexBasis: wide ? "45%" : "100%", borderRadius: 14,
+                  style={({ pressed, hovered }: any) => ({ flexGrow: 1, flexBasis: wide ? "45%" : "100%", ...t.inner, borderRadius: t.radiusInner,
                     borderWidth: 1, borderColor: hovered ? t.accent : t.line, backgroundColor: t.panel2, padding: 12,
                     opacity: pressed ? 0.8 : 1, flexDirection: "row", alignItems: "center", gap: 10 })}>
                   <Icon name="north-east" size={16} color={t.muted} />
@@ -485,7 +485,7 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
         {running ? (
           <View style={[styles.row, { gap: 10 }]}>
             <Logo size={40} />
-            <View style={{ borderRadius: 18, borderTopStartRadius: 6, paddingVertical: 10, paddingHorizontal: 14, flexShrink: 1,
+            <View style={{ borderRadius: t.radiusInner, borderTopStartRadius: 6, paddingVertical: 10, paddingHorizontal: 14, flexShrink: 1,
               backgroundColor: t.panel2, borderWidth: 1, borderColor: t.line }}>
               <T size={13} muted>{tr("chat.thinking")}</T>
             </View>
@@ -553,7 +553,7 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
         contentContainerStyle={{ flexGrow: 1, justifyContent: desk.messages.length || desk.threadLoading ? "flex-start" : "center",
           padding: wide ? 24 : 14, gap: 16, maxWidth: 860 + (wide ? 48 : 28), width: "100%", alignSelf: "center" }}>
         {waitingCount && !sheet ? (
-          <View style={[styles.row, { gap: 12, backgroundColor: t.panel2, borderColor: t.lineStrong, borderWidth: 1, borderRadius: 16,
+          <View style={[styles.row, { gap: 12, backgroundColor: t.panel2, borderColor: t.lineStrong, borderWidth: 1, borderRadius: t.radiusInner,
             paddingVertical: 10, paddingHorizontal: 14 }]}>
             <Icon name="touch-app" size={20} color={t.muted} />
             <T w={700} size={14} style={{ flex: 1 }}>{i18n.tn("chat.waitingBar", waitingCount)}</T>
@@ -580,7 +580,7 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
         <View style={{ maxWidth: 860, width: "100%", alignSelf: "center", gap: 8 }}>
           {live.panel}
           {showAttach ? (
-            <View testID="attach-menu" style={{ gap: 10, padding: 12, borderRadius: t.radiusInner, borderWidth: 1, borderColor: t.line, backgroundColor: t.panel, ...t.pop }}>
+            <View testID="attach-menu" style={{ gap: 10, padding: 12, borderRadius: t.radiusInner, borderWidth: 1, borderColor: t.line, backgroundColor: t.panel, ...t.card }}>
               <View style={[styles.row, { gap: 8, flexWrap: "wrap" }]}>
                 <Button small kind="ghost" icon="photo" label={tr("chat.attach.photo")} onPress={() => void attach("photo")} />
                 {canAttachDocuments ? <Button small kind="ghost" icon="description" label={tr("chat.attach.document")} onPress={() => void attach("document")} /> : null}
@@ -593,7 +593,7 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
           {files.length ? (
             <View style={[styles.row, { gap: 8, flexWrap: "wrap" }]}>
               {files.map((f, k) => (
-                <View key={k} style={[styles.row, { gap: 8, maxWidth: 260, paddingStart: 8, borderRadius: 12, borderWidth: 1, borderColor: t.line, backgroundColor: t.panel2 }]}>
+                <View key={k} style={[styles.row, { gap: 8, maxWidth: 260, paddingStart: 8, borderRadius: 999, borderWidth: 1, borderColor: t.line, backgroundColor: t.panel2 }]}>
                   {f.uri ? <Image source={{ uri: f.uri }} style={{ width: 28, height: 28, borderRadius: 6 }} /> : <Icon name="description" size={20} color={t.muted} />}
                   <T size={13} numberOfLines={1} style={{ flexShrink: 1 }}>{f.name}</T>
                   <Pressable onPress={() => setFiles(files.filter((_, i) => i !== k))} accessibilityRole="button"

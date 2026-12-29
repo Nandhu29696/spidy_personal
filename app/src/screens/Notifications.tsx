@@ -264,7 +264,7 @@ function ApprovalRow({ action, onOpen }: { action: PendingAction; onOpen: () => 
   const expires = uaeClock(parseTime(action.expires_at)).slice(11);
   return (
     <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={tr("sheet.open", { title })}
-      style={({ pressed }) => ({ borderRadius: 16, borderWidth: 1, borderColor: t.lineStrong, backgroundColor: t.panel, padding: 14, gap: 6,
+      style={({ pressed }) => ({ borderRadius: t.radiusInner, borderWidth: 1, borderColor: t.lineStrong, backgroundColor: t.panel, padding: 14, gap: 6,
         opacity: pressed ? 0.85 : 1 })}>
       <View style={[styles.row, { gap: 8, flexWrap: "wrap" }]}>
         <Tag label={tr("approval.tag")} color={t.text} tint={t.raised} icon="verified-user" />
@@ -328,7 +328,7 @@ export function NotificationsPanel({ desk, inbox, deviceNote, onClose, go }: {
       )))}
       {desk.expired.map((a) => (
         <View key={a.id} aria-disabled
-          style={{ borderRadius: 16, borderWidth: 1, borderColor: t.line, backgroundColor: t.panel2, padding: 14, gap: 4, opacity: 0.6 }}>
+          style={{ borderRadius: t.radiusInner, borderWidth: 1, borderColor: t.line, backgroundColor: t.panel2, padding: 14, gap: 4, opacity: 0.6 }}>
           <T w={700} size={14}>{tr(`approval.tool.${a.tool_id}`)}</T>
           <T size={13} muted numberOfLines={2}>{a.spoken_summary}</T>
           <View style={[styles.row, { gap: 6 }]}>

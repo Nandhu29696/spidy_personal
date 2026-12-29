@@ -115,7 +115,7 @@ export function AgentsSheet({ wide, today, onTry, onClose }: {
         <IconButton icon="close" label={tr("agents.close")} onPress={onClose} />
       </View>
 
-      <View testID="agents-how" style={{ backgroundColor: t.panel, borderRadius: t.radiusInner, borderWidth: 1, borderColor: t.line, padding: 14, gap: 10 }}>
+      <View testID="agents-how" style={{ ...t.inner, backgroundColor: t.panel2, borderRadius: t.radiusInner, borderWidth: 1, borderColor: t.line, padding: 14, gap: 10 }}>
         <T w={800} size={12} muted label>{tr("agents.howTitle")}</T>
         {steps.map((s, k) => (
           <View key={k} style={[styles.row, { alignItems: "flex-start", gap: 10 }]}>
@@ -144,7 +144,7 @@ export function AgentsSheet({ wide, today, onTry, onClose }: {
       {wide ? (
         <View style={{ flex: 1, backgroundColor: t.scrim, alignItems: "center", justifyContent: "center", padding: 24 }}>
           <View testID="agents-sheet" accessibilityViewIsModal {...({ role: "dialog", "aria-modal": true } as any)}
-            style={{ width: 640, maxWidth: "100%", maxHeight: "92%", ...t.pop, backgroundColor: t.bg, borderRadius: t.radius, borderWidth: 1, borderColor: t.lineStrong }}>
+            style={{ width: 640, maxWidth: "100%", maxHeight: "92%", ...t.card, backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.lineStrong }}>
             <ScrollView contentContainerStyle={{ padding: 22 }}>{content}</ScrollView>
           </View>
         </View>

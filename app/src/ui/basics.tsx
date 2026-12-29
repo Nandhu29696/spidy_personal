@@ -169,7 +169,7 @@ export function Chip({ label, onPress, selected }: { label: string; onPress: () 
 export function Metric({ value, label }: { value: string | number; label: string }) {
   const t = useTheme();
   return (
-    <View style={{ flexGrow: 1, flexBasis: 120, backgroundColor: t.panel2, borderRadius: t.radiusInner, padding: 12 }}>
+    <View style={{ flexGrow: 1, flexBasis: 120, ...t.inner, backgroundColor: t.panel2, borderRadius: t.radiusInner, padding: 12 }}>
       <T w={800} size={22}>{value}</T>
       <T size={12} muted>{label}</T>
     </View>

@@ -342,7 +342,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
         </View>
       ) : null}
       {rtl ? (
-        <View style={[styles.row, { backgroundColor: t.panel2, borderRadius: t.radiusInner, paddingHorizontal: 14, paddingVertical: 8 }]}>
+        <View style={[styles.row, { ...t.inner, backgroundColor: t.panel2, borderRadius: t.radiusInner, paddingHorizontal: 14, paddingVertical: 8 }]}>
           <Icon name="translate" size={17} color={t.muted} />
           <T size={13} style={{ flex: 1 }}>{tr("lang.arabicNote")}</T>
         </View>
@@ -463,7 +463,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
       <CommandBar onSubmit={askSpidy} busy={desk.runState === "running"} suggestions={withTrip(i18n.list("ask.suggestions"), tripIdea)} onMic={mic} listening={listening}
         disabledNote={online ? undefined : tr("chat.needsConnection")} />
       {desk.reply ? (
-        <View testID="answer" style={{ backgroundColor: t.panel2, borderRadius: 18, borderTopStartRadius: 6, padding: 14, gap: 6, borderWidth: 1, borderColor: t.line }}>
+        <View testID="answer" style={{ ...t.inner, backgroundColor: t.panel2, borderRadius: t.radiusInner, borderTopStartRadius: 6, padding: 14, gap: 6, borderWidth: 1, borderColor: t.line }}>
           <View style={[styles.row, { gap: 6 }]}>
             <Logo size={24} />
             <T w={800} size={12} muted label>SPIDY</T>

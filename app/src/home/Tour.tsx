@@ -11,7 +11,7 @@ import { Platform, Pressable, useWindowDimensions, View } from "react-native";
 
 import { useI18n } from "../i18n";
 import type { SpidyClient } from "../lib";
-import { Button, hoverTitle, Icon, IconName, styles, T, tap, useTheme } from "../ui";
+import { Button, hoverTitle, Icon, IconName, styles, T, tap, personalTheme, useTheme } from "../ui";
 import { speak, stopSpeaking } from "./voice";
 
 /** One stop of the tour: the part of Home it points at (a testID) and its icon. */
@@ -44,19 +44,19 @@ export function showPart(testId: string): void {
   el.scrollIntoView({ behavior: "smooth", block: testId === "nav" ? "nearest" : fits ? "center" : "start" });
 }
 
-/** Scrolls a part into view and rings it until the next stop. */
+/** Scrolls a part into view and draws a clean 2px line round it until the next stop. */
 function pointAt(testId: string | null, ring: string): () => void {
   const el = testId ? element(testId) : null;
   if (!el) return () => {};
   showPart(testId!);
-  const before = { shadow: el.style.boxShadow, radius: el.style.borderRadius, transition: el.style.transition };
-  el.style.transition = "box-shadow 0.3s ease";
-  el.style.boxShadow = `0 0 0 3px ${ring}, 0 0 24px ${ring}66`;
-  if (!before.radius) el.style.borderRadius = "24px";
+  const before = { outline: el.style.outline, offset: el.style.outlineOffset, radius: el.style.borderRadius };
+  el.style.outline = `2px solid ${ring}`;
+  el.style.outlineOffset = "2px";
+  if (!before.radius) el.style.borderRadius = `${personalTheme.radius}px`;
   return () => {
-    el.style.boxShadow = before.shadow;
+    el.style.outline = before.outline;
+    el.style.outlineOffset = before.offset;
     el.style.borderRadius = before.radius;
-    el.style.transition = before.transition;
   };
 }
 
@@ -144,7 +144,7 @@ export function Tour({ step, setStep, close, pending, made, onAsk, muted = false
   // Part of the page's column, not an overlay: Home gets shorter, so nothing on it is ever behind the panel.
   return (
     <View testID="tour" style={{ backgroundColor: t.bg, alignItems: "center", paddingHorizontal: small ? 8 : 12, paddingTop: 8, paddingBottom: small ? 8 : 12 }}>
-      <View style={{ width: "100%", maxWidth: wide ? 1080 : 600, ...t.pop, backgroundColor: t.raised, borderRadius: t.radius, borderWidth: 1,
+      <View style={{ width: "100%", maxWidth: wide ? 1080 : 600, ...t.card, backgroundColor: t.raised, borderRadius: t.radius, borderWidth: 1,
         borderColor: t.accent, padding: small ? 12 : 16, gap: small ? 8 : 10 }}>
         <View style={[styles.row, { gap: 8 }]}>
           <Icon name={stop.icon} size={18} color={t.muted} />

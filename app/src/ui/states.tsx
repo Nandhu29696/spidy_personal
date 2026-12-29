@@ -85,13 +85,13 @@ export function Skeleton({ shape = "rows", count = 3, delay = 300 }: { shape?: S
   } else if (shape === "bubbles") {
     body = items.map((i) => (
       <View key={i} style={{ alignItems: i % 2 ? "flex-start" : "flex-end" }}>
-        {block({ height: i % 2 ? 58 : 40, width: i % 2 ? "70%" : "45%", borderRadius: 18 })}
+        {block({ height: i % 2 ? 58 : 40, width: i % 2 ? "70%" : "45%", borderRadius: t.radiusInner })}
       </View>
     ));
   } else if (shape === "tiles") {
     body = (
       <View style={[styles.wrap, { gap: 12 }]}>
-        {items.map((i) => block({ height: 92, flexBasis: "30%", flexGrow: 1, borderRadius: 16 }, i))}
+        {items.map((i) => block({ height: 92, flexBasis: "30%", flexGrow: 1, borderRadius: t.radiusInner }, i))}
       </View>
     );
   } else {

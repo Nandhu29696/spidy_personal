@@ -37,7 +37,7 @@ export function FamilyWallet({ people, onPlan, onPrepare, stateOf, busy }: {
         // English shows the server's role words; Arabic maps the relationship.
         const role = lang === "en" && p.role ? p.role : tr(`role.${p.relationship ?? "other"}`);
         return (
-          <View key={p.id} style={{ backgroundColor: t.panel2, borderRadius: t.radiusInner, padding: 16, gap: 12 }}>
+          <View key={p.id} style={{ ...t.inner, backgroundColor: t.panel2, borderRadius: t.radiusInner, padding: 16, gap: 12 }}>
             <View style={[styles.row, { gap: 12 }]}>
               <Avatar name={p.name} status={p.severity} />
               <View style={{ flex: 1 }}>

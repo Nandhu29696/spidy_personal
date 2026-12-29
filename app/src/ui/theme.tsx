@@ -37,15 +37,15 @@ export interface Theme {
   radius: number;
   radiusInner: number;
   radiusControl: number;
-  /** Depth: a soft shadow under it and a faint light along its top edge. `card` for cards, `pop` for what floats above them. */
+  /** Depth: a soft shadow under it and a faint light along its top edge. `card` for cards and pop-ups; `inner` for boxes inside them (the light only). */
   card: { boxShadow: string };
-  pop: { boxShadow: string };
+  inner: { boxShadow: string };
   dark: boolean;
 }
 
 const DEPTH = {
-  card: { boxShadow: "0px 8px 24px rgba(0,0,0,0.28), inset 0px 1px 0px rgba(255,255,255,0.05)" },
-  pop: { boxShadow: "0px 24px 64px rgba(0,0,0,0.55), inset 0px 1px 0px rgba(255,255,255,0.08)" },
+  card: { boxShadow: "0px 8px 24px rgba(0,0,0,0.35), inset 0px 1px 0px rgba(255,255,255,0.05)" },
+  inner: { boxShadow: "inset 0px 1px 0px rgba(255,255,255,0.05)" },
 };
 
 // Business: the night-shift mission console (unchanged).
@@ -70,7 +70,7 @@ export const personalTheme: Theme = {
   ok: "#4FC3A1", due: "#DDB266", urgent: "#DDB266", expired: "#E5808A",
   okTint: "#1A3831", dueTint: "#332D1F", urgentTint: "#332D1F", expiredTint: "#352628", accentTint: "#1A3831", violetTint: "#1B2B28",
   avatars: ["#2B4C46", "#3C4058", "#4C4537", "#2F4558"], scrim: "rgba(0,0,0,0.55)",
-  radius: 24, radiusInner: 16, radiusControl: 14, dark: true, ...DEPTH,
+  radius: 22, radiusInner: 14, radiusControl: 14, dark: true, ...DEPTH,
 };
 
 const ThemeContext = createContext<Theme>(personalTheme);

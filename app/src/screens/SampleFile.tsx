@@ -80,7 +80,7 @@ export function SampleFile({ doc, number }: { doc: VaultDocument; number?: strin
   return (
     <View style={{ gap: 8 }}>
       <T w={700} size={12} muted label>{tr("vault.file.title")}</T>
-      <View testID="sample-file" style={[styles.row, { gap: 12, backgroundColor: t.panel2, borderRadius: t.radiusInner, padding: 12, flexWrap: "wrap" }]}>
+      <View testID="sample-file" style={[styles.row, { gap: 12, ...t.inner, backgroundColor: t.panel2, borderRadius: t.radiusInner, padding: 12, flexWrap: "wrap" }]}>
         <Pressable ref={hoverTitle(tr("vault.file.preview"))} onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={tr("vault.file.preview")}
           style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: t.accentTint, alignItems: "center", justifyContent: "center" }}>
           <Icon name="insert-drive-file" size={20} color={t.muted} />
@@ -97,7 +97,7 @@ export function SampleFile({ doc, number }: { doc: VaultDocument; number?: strin
         <Modal visible transparent animationType="fade" onRequestClose={() => setOpen(false)}>
           <View style={{ flex: 1, backgroundColor: t.scrim, alignItems: "center", justifyContent: "center", padding: 16 }}>
             <View accessibilityViewIsModal {...({ role: "dialog", "aria-modal": true } as any)}
-              style={{ width: shown + 40, maxWidth: "100%", maxHeight: "94%", ...t.pop, backgroundColor: t.bg, borderRadius: t.radius, borderWidth: 1, borderColor: t.lineStrong }}>
+              style={{ width: shown + 40, maxWidth: "100%", maxHeight: "94%", ...t.card, backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.lineStrong }}>
               <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>
                 <View style={[styles.row, { gap: 10 }]}>
                   <View style={{ flex: 1 }}>

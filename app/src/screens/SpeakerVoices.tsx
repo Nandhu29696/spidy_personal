@@ -389,7 +389,7 @@ function Takes({ client, o, sp, onChange }: { client: SpidyClient; o: Options; s
   };
 
   return (
-    <View style={{ gap: 10, borderColor: t.line, borderWidth: 1, borderRadius: 16, padding: 12 }}>
+    <View style={{ gap: 10, borderColor: t.line, borderWidth: 1, borderRadius: t.radiusInner, padding: 12 }}>
       {line ? (
         <>
           <T w={700} size={12} muted label>{s("lineOf", { n: at + 1, total: lines.length })}</T>

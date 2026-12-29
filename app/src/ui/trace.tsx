@@ -47,7 +47,7 @@ function Step({ step, last }: { step: TraceStep; last: boolean }) {
           : <T size={14}>{stepTitle(step, tn, tr)}</T>}
         {meta ? <T mono size={11} muted>{meta}</T> : null}
         {open ? (
-          <T mono selectable size={11} muted style={{ backgroundColor: t.panel2, padding: 8, borderRadius: 10, writingDirection: "ltr", textAlign: "left" }}>
+          <T mono selectable size={11} muted style={{ backgroundColor: t.panel2, padding: 8, borderRadius: t.radiusInner, writingDirection: "ltr", textAlign: "left" }}>
             {JSON.stringify(step.detail, null, 2)}
           </T>
         ) : null}

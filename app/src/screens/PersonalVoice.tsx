@@ -355,7 +355,7 @@ function Takes({ client, profile, onChange }: { client: SpidyClient; profile: Pr
   };
 
   return (
-    <View style={{ gap: 10, borderColor: t.line, borderWidth: 1, borderRadius: 16, padding: 12 }}>
+    <View style={{ gap: 10, borderColor: t.line, borderWidth: 1, borderRadius: t.radiusInner, padding: 12 }}>
       {profile.state === "ready_to_train" ? <T size={13} color={t.ok}>{tr("voice.readyNote")}</T> : null}
       {line ? (
         <View style={{ gap: 6 }}>

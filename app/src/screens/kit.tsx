@@ -72,7 +72,7 @@ export function ToastHost({ children }: { children: React.ReactNode }) {
       {toast ? (
         <View pointerEvents="box-none" style={{ position: "absolute", start: 0, end: 0, bottom: 86, alignItems: "center", paddingHorizontal: 16 }}>
           <View accessibilityLiveRegion="polite" style={[styles.row, {
-            ...t.pop, backgroundColor: t.raised, borderColor: t.lineStrong, borderWidth: 1, borderRadius: t.radiusInner, paddingVertical: 10,
+            ...t.card, backgroundColor: t.raised, borderColor: t.lineStrong, borderWidth: 1, borderRadius: t.radiusInner, paddingVertical: 10,
             paddingHorizontal: 14, maxWidth: 560, width: "100%", gap: 12,
           }]}>
             <Icon name={toast.failed ? "error-outline" : "check-circle"} size={19} color={toast.failed ? t.expired : t.ok} />
@@ -260,7 +260,7 @@ export function Field({ label, value, onChange, placeholder, keyboard, multiline
       <TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={t.muted}
         keyboardType={keyboard ?? "default"} multiline={multiline} accessibilityLabel={label} onSubmitEditing={onSubmit}
         style={{
-          backgroundColor: t.panel2, borderColor: t.lineStrong, borderWidth: 1, borderRadius: 14, color: t.text, fontSize: 15,
+          backgroundColor: t.panel2, borderColor: t.lineStrong, borderWidth: 1, borderRadius: t.radiusControl, color: t.text, fontSize: 15,
           paddingHorizontal: 14, paddingVertical: 10, minHeight: multiline ? 72 : 44, ...font(500), outlineStyle: "none",
           textAlign: ltr ? "left" : rtl ? "right" : "left", writingDirection: ltr ? "ltr" : undefined,
         } as any} />
@@ -273,7 +273,7 @@ export function ConfirmInline({ text, onConfirm, onCancel, busy }: { text: strin
   const t = useTheme();
   const { t: tr } = useI18n();
   return (
-    <View style={{ borderColor: t.muted, borderWidth: 1, backgroundColor: t.panel2, borderRadius: 16, padding: 12, gap: 10 }}>
+    <View style={{ borderColor: t.muted, borderWidth: 1, backgroundColor: t.panel2, borderRadius: t.radiusInner, padding: 12, gap: 10 }}>
       <View style={[styles.row, { alignItems: "flex-start" }]}>
         <Icon name="touch-app" size={18} color={t.muted} />
         <T size={14} style={{ flex: 1 }}>{text}</T>
