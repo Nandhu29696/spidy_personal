@@ -62,6 +62,7 @@
     "passkey": "Use a passkey"
   },
   "home": {
+    "demoFamily": "The Haddad family (synthetic demo)",
     "morning": "Good morning",
     "afternoon": "Good afternoon",
     "evening": "Good evening",

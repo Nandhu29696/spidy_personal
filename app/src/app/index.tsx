@@ -37,6 +37,9 @@ const PERSONAL_DOC_TYPES = [
   "vehicle_insurance", "vehicle_registration", "tenancy_contract",
 ];
 
+/** The sample household the server creates; its name is worded on the device. */
+const DEMO_FAMILY = "The Haddad family (synthetic demo)";
+
 export default function Home() {
   const session = useSession();
   const t = useTheme();
@@ -314,7 +317,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
         <T w={800} size={wide ? 32 : 28} accessibilityRole="header">
           {me ? tr("home.greetName", { greeting: greeting(i18n), name: me.name.split(" ")[0] }) : greeting(i18n)}
         </T>
-        {home ? <T size={14} muted>{home.name}</T> : null}
+        {home ? <T size={14} muted>{home.name === DEMO_FAMILY ? tr("home.demoFamily") : home.name}</T> : null}
       </View>
       {home?.synthetic ? (
         // On phones the note runs full width (three lines) with Tour and Start over side by side under it;
