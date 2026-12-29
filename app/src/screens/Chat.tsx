@@ -2,7 +2,7 @@
 // Each run's steps stream in live (Server-Sent Events on web, polling on
 // native), and anything that needs a confirm appears right here. Chats are
 // stored (ADR 0034): the list sits beside the thread when wide, behind the
-// menu button when compact. The steps open by themselves while SPIDY works.
+// menu button when compact. The steps open by themselves while SPIDY works, and stay.
 import * as Clipboard from "expo-clipboard";
 import React, { useEffect, useRef, useState } from "react";
 import { Image, Linking, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
@@ -376,16 +376,27 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
     startChat().catch(() => {});
   }, [startChat]);
 
-  useEffect(() => {
-    scroller.current?.scrollToEnd({ animated: true });
-  }, [desk.messages.length, desk.steps.length, showSteps]);
-
-  // The steps open by themselves while SPIDY works. Under the messages they close
-  // again when it is done, so the answer is what shows.
+  // The steps open by themselves while SPIDY works, and stay after the answer: they show how it was worked out.
+  // Under the messages (no room beside them) the chat then scrolls back to the question and its answer.
+  const latest = useRef<React.ComponentRef<typeof View>>(null);
+  const latestY = useRef(0);
+  const last = desk.messages.length - 1;
+  const latestAt = last > 0 && desk.messages[last].role !== "user" && desk.messages[last - 1].role === "user" ? last - 1 : last;
   useEffect(() => {
     if (running) setShowSteps(true);
-    else if (!beside) setShowSteps(false);
-  }, [running, beside]);
+  }, [running]);
+  useEffect(() => {
+    if (running || beside || !showSteps || !desk.steps.length || last < 0) {
+      scroller.current?.scrollToEnd({ animated: true });
+      return undefined;
+    }
+    const timer = setTimeout(() => {
+      const node = latest.current as any;
+      if (Platform.OS === "web" && typeof node?.scrollIntoView === "function") node.scrollIntoView({ behavior: "smooth", block: "start" });
+      else scroller.current?.scrollTo({ y: latestY.current, animated: true });
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [desk.messages.length, desk.steps.length, showSteps, running]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const mic = canListen()
     ? () => {
@@ -424,6 +435,7 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
   /** Another chat: the files belonged to the old one. */
   const opened = () => {
     setShowList(false);
+    if (!beside) setShowSteps(false);
     setFiles([]);
     sent.current.clear();
     chatNo.current += 1;
@@ -462,10 +474,13 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
           </View>
         ) : null}
         {desk.messages.map((m, k) => (
-          <Bubble key={k} m={m} waiting={desk.pending.some((p) => (m.actionIds ?? [m.actionId]).includes(p.id))}
+          <View key={k} ref={k === latestAt ? latest : undefined}
+            onLayout={k === latestAt ? (e) => { latestY.current = e.nativeEvent.layout.y; } : undefined}>
+          <Bubble m={m} waiting={desk.pending.some((p) => (m.actionIds ?? [m.actionId]).includes(p.id))}
             onReview={() => review(desk.pending.find((p) => (m.actionIds ?? [m.actionId]).includes(p.id))?.id)}
             onSend={running || !online ? undefined : (text) => resend(k, m.text, text)}
             reading={reading === k} onRead={m.role === "user" || m.failed ? undefined : () => void readAloud(k, m)} />
+          </View>
         ))}
         {running ? (
           <View style={[styles.row, { gap: 10 }]}>

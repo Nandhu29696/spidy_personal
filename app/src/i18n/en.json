@@ -1015,6 +1015,39 @@
     "expired": "Expired. Ask SPIDY again to prepare a new one.",
     "tryAgain": "Try again"
   },
+  "toolName": {
+    "account_delete": "Account deletion",
+    "calendar_add": "Family calendar",
+    "calendar_list": "Family calendar",
+    "compliance_overview": "Family documents check",
+    "data_export": "Data export",
+    "datetime_now": "Date and time",
+    "document_delete": "Document deletion",
+    "email_draft": "Email draft",
+    "expense_add": "Expenses",
+    "finance_summary": "Spending summary",
+    "household_access": "Household access",
+    "household_invite": "Household invitation",
+    "member_remove": "Family member removal",
+    "memory_forget_all": "Forgetting saved memories",
+    "memory_save": "Memory",
+    "news_brief": "News search",
+    "notifications_list": "Notifications",
+    "picture_create": "Picture",
+    "prepare_renewal_pack": "Renewal pack",
+    "reminder_create": "Reminder",
+    "reminder_delete": "Reminder deletion",
+    "renewal_plan": "Renewal plan",
+    "shopping_add": "Shopping list",
+    "shopping_list": "Shopping list",
+    "task_complete": "Task done",
+    "task_create": "Task",
+    "task_list": "Task list",
+    "trip_check": "Trip check",
+    "voice_profile_delete": "Personal voice deletion",
+    "weather_forecast": "Weather forecast",
+    "web_research": "Web search"
+  },
   "trace": {
     "attached": "Files attached: {n}",
     "allowed": "Request is within SPIDY's allowed actions",
@@ -1028,18 +1061,18 @@
     "unverified": "Not confirmed: what was saved doesn't fully match your approval",
     "notChecked": "Not checked: SPIDY has no read-back for this action yet",
     "refused": "Blocked: {category}",
-    "approval": "Approval needed: {tool}",
-    "chose": "Chose {tools}",
+    "approval": "Asked for your approval: {label}",
+    "chose": "Decided to use: {tools}",
     "composed": "Composed the answer",
-    "toolOk": "{tool}: ok",
+    "toolOk": "{tool}: done",
     "retrieved": {
       "one": "Found 1 household record matching this message",
       "other": "Found {n} household records matching this message"
     },
     "category": {
       "payment": "payment",
-      "government_submission": "government_submission",
-      "destructive": "destructive"
+      "government_submission": "submitting to a government service",
+      "destructive": "deleting many things at once"
     }
   },
   "voice": {
