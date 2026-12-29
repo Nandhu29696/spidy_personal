@@ -25,7 +25,7 @@ describe("SPIDY's agents", () => {
     const onTry = jest.fn();
     await render(<AgentsSheet wide={false} today="2026-12-22" onTry={onTry} onClose={jest.fn()} />);
     const tries = screen.getAllByRole("button", { name: tr("agents.tryIt") });
-    expect(tries).toHaveLength(6); // not news or scout: web search has no working key yet
+    expect(tries).toHaveLength(8); // every specialist but watcher and reader
     await fireEvent.press(tries[3]); // planner, doer, email, travel
     expect(onTry).toHaveBeenCalledWith(tr("ask.trip", { from: "11 Jan", to: "21 Jan" }));
   });

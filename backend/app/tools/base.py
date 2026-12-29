@@ -29,6 +29,8 @@ class ToolContext:
     # that needs a model call of its own (web_research). None outside an
     # agent turn, e.g. for MCP clients: such a tool then says it is unavailable.
     llm: Any = None
+    # Where picture_create puts what it drew, for the reply. None where no picture can be shown.
+    pictures: list[dict] | None = None
 
 
 @dataclasses.dataclass
@@ -86,6 +88,8 @@ class SimpleToolSpec:
     # Event emitted through the outbox when an approved action of this tool has
     # run (e.g. "renewal_pack.executed": the worker emails it, ADR 0054).
     emits: str | None = None
+    # True for a tool whose result only the typed chat can show (a picture): live voice never gets it.
+    chat_only: bool = False
 
     def effective_level(self, args: dict) -> int:
         return self.level_for(args) if self.level_for is not None else self.risk_level
@@ -106,9 +110,9 @@ class ToolRegistry:
     def list_tools(self) -> list[SimpleToolSpec]:
         return list(self._tools.values())
 
-    def model_tools(self) -> list[SimpleToolSpec]:
-        """What the model may see and call: app-only tools are left out."""
-        return [spec for spec in self._tools.values() if spec.exposed_to_model]
+    def model_tools(self, *, chat: bool = False) -> list[SimpleToolSpec]:
+        """What the model may see and call: app-only tools are left out, and chat-only ones unless `chat`."""
+        return [spec for spec in self._tools.values() if spec.exposed_to_model and (chat or not spec.chat_only)]
 
     async def invoke(self, tool_id: str, args: dict, context: ToolContext, db: AsyncSession) -> ToolResult:
         spec = self.get(tool_id)

@@ -4,6 +4,18 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 
 
+class AttachmentIn(BaseModel):
+    """A file sent with one question (ADR 0070). It is read once and never stored."""
+
+    name: str = Field(min_length=1, max_length=255)
+    base64: str = Field(min_length=1, max_length=7_000_000)  # 5 MB of file
+
+
+class PictureOut(BaseModel):
+    mime_type: str
+    base64: str
+
+
 class AgentMessageRequest(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
     # Optional, chosen by the client so it can open the step stream
@@ -13,6 +25,7 @@ class AgentMessageRequest(BaseModel):
     # new one with `new_conversation`. Naming neither continues the latest.
     conversation_id: uuid.UUID | None = None
     new_conversation: bool = False
+    attachments: list[AttachmentIn] = Field(default_factory=list, max_length=3)
 
 
 class TraceStepOut(BaseModel):
@@ -52,6 +65,8 @@ class AgentMessageResponse(BaseModel):
     reply_message_id: uuid.UUID | None = None  # SPIDY's stored reply, for POST /me/voice/speak
     # Every approval this turn created (pending_action is the first of them, kept for older clients).
     pending_actions: list[PendingActionOut] = []
+    # Pictures SPIDY drew for this reply (ADR 0070): sent once, never stored.
+    pictures: list[PictureOut] = []
 
 
 class AuthorizeRequest(BaseModel):

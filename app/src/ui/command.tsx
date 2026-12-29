@@ -1,5 +1,5 @@
 import { useI18n } from "../i18n";
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, TextInput, View } from "react-native";
 
 import { Chip, styles } from "./basics";
@@ -8,26 +8,47 @@ import { Icon } from "./icon";
 import { T, useFont } from "./text";
 import { useTheme } from "./theme";
 
-export function CommandBar({ onSubmit, busy, suggestions = [], placeholder, onMic, listening, disabledNote }: {
+export function CommandBar({ onSubmit, busy, suggestions = [], placeholder, onMic, listening, disabledNote, talk, send: sendLook, leading, emptyText, draft }: {
   onSubmit: (text: string) => void; busy?: boolean; suggestions?: string[]; placeholder?: string;
   onMic?: () => void; listening?: boolean;
   /** When set, the bar cannot send and says why (offline: "Chat needs a connection."). */
   disabledNote?: string;
+  /** Chat's "Talk live" button, inside the box. */
+  talk?: { label: string; onPress: () => void };
+  /** Chat's Send button in place of "Run"; `compact` (phones) shows icons only. */
+  send?: { label: string; compact?: boolean };
+  /** Before the text, e.g. Chat's + button. */
+  leading?: React.ReactNode;
+  /** Sent when the box is empty, e.g. a question about the attached files. */
+  emptyText?: string;
+  /** Puts these words in the box and the cursor after them; a new object does it again. */
+  draft?: { text: string } | null;
 }) {
   const t = useTheme();
   const font = useFont();
   const { t: tr, rtl } = useI18n();
   const [text, setText] = useState("");
   const off = !!disabledNote;
-  const send = (value: string) => {
-    if (!value.trim() || busy || off) return;
-    onSubmit(value.trim());
+  const input = useRef<any>(null);
+  useEffect(() => {
+    if (!draft) return;
+    setText(draft.text);
+    input.current?.focus();
+  }, [draft]);
+  const send = (typed: string) => {
+    const value = typed.trim() || emptyText || "";
+    if (!value || busy || off) return;
+    onSubmit(value);
     setText("");
   };
   return (
     <View style={{ gap: 12 }}>
-      <View style={[styles.row, { backgroundColor: t.panel2, borderColor: t.lineStrong, borderWidth: 1, borderRadius: 18, paddingStart: 16, paddingEnd: 6, paddingVertical: 6 }]}>
+      <View style={[styles.row, { backgroundColor: t.panel2, borderColor: t.lineStrong, borderWidth: 1, borderRadius: 18, paddingStart: leading ? 6 : 16, paddingEnd: 6, paddingVertical: 6 }]}>
+        {leading}
         <TextInput
+          ref={input}
+          // An empty box follows the app's language, so a hint with "SPIDY" in it reads in the right order.
+          {...({ dir: text ? "auto" : rtl ? "rtl" : "ltr" } as object)}
           value={text}
           onChangeText={setText}
           onSubmitEditing={() => send(text)}
@@ -44,11 +65,30 @@ export function CommandBar({ onSubmit, busy, suggestions = [], placeholder, onMi
             <Icon name={listening ? "graphic-eq" : "mic"} size={21} color={listening ? t.bg : t.text} />
           </Pressable>
         ) : null}
-        <Pressable onPress={() => send(text)} disabled={busy || off} accessibilityRole="button" accessibilityLabel={tr("ask.run")}
-          aria-disabled={busy || off}
-          style={{ backgroundColor: t.accent, borderRadius: 999, paddingHorizontal: 18, minHeight: 44, justifyContent: "center", opacity: busy || off ? 0.55 : 1 }}>
-          <T w={800} size={14} color={t.onAccent}>{busy ? tr("ask.working") : tr("ask.run")}</T>
-        </Pressable>
+        {talk && !off ? (
+          <Pressable ref={hoverTitle(talk.label)} onPress={talk.onPress} disabled={busy} accessibilityRole="button" accessibilityLabel={talk.label}
+            aria-disabled={busy}
+            style={[styles.row, { gap: 8, minWidth: 44, minHeight: 44, borderRadius: 14, justifyContent: "center", backgroundColor: t.accentTint,
+              paddingHorizontal: sendLook?.compact ? 0 : 14, opacity: busy ? 0.55 : 1 }]}>
+            <Icon name="graphic-eq" size={19} color={t.accent} />
+            {sendLook?.compact ? null : <T w={700} size={14} color={t.accent}>{talk.label}</T>}
+          </Pressable>
+        ) : null}
+        {sendLook ? (
+          <Pressable ref={hoverTitle(sendLook.label)} onPress={() => send(text)} disabled={busy || off} accessibilityRole="button"
+            accessibilityLabel={sendLook.label} aria-disabled={busy || off}
+            style={[styles.row, { gap: 8, minWidth: 44, minHeight: 44, borderRadius: 14, justifyContent: "center", backgroundColor: t.accent,
+              paddingHorizontal: sendLook.compact ? 0 : 16, opacity: busy || off ? 0.55 : 1 }]}>
+            {sendLook.compact ? null : <T w={800} size={14} color={t.onAccent}>{busy ? tr("ask.working") : sendLook.label}</T>}
+            <View style={{ transform: [{ scaleX: rtl ? -1 : 1 }] }}><Icon name="send" size={18} color={t.onAccent} /></View>
+          </Pressable>
+        ) : (
+          <Pressable onPress={() => send(text)} disabled={busy || off} accessibilityRole="button" accessibilityLabel={tr("ask.run")}
+            aria-disabled={busy || off}
+            style={{ backgroundColor: t.accent, borderRadius: 999, paddingHorizontal: 18, minHeight: 44, justifyContent: "center", opacity: busy || off ? 0.55 : 1 }}>
+            <T w={800} size={14} color={t.onAccent}>{busy ? tr("ask.working") : tr("ask.run")}</T>
+          </Pressable>
+        )}
       </View>
       {off ? <T size={13} muted accessibilityLiveRegion="polite">{disabledNote}</T> : null}
       {suggestions.length && !off ? (

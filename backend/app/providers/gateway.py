@@ -78,13 +78,20 @@ PRICES: tuple[Price, ...] = (
     # recorded here, an Assumption to check on the day; tokens are estimated.
     _p("gemini-embedding-001", "0.15", "0"),
 )
+# Models that draw (ADR 0070), as Google listed them on 29 Dec 2026: a picture is 1,120 output tokens. Kept apart so
+# their high price is not the one used for an unknown text model.
+PICTURE_PRICES: tuple[Price, ...] = (
+    _p("gemini-3.1-flash-lite-image", "0.25", "30.00"),
+    _p("gemini-2.5-flash-image", "0.30", "30.00"),
+    _p("gemini-3.1-flash-image", "0.50", "60.00"),
+)
 # A model missing from the table is charged at the highest listed prices, so a
 # new or renamed model can only make the meter cautious, never blind.
 _HIGHEST = (max(p.usd_in for p in PRICES), max(p.usd_out for p in PRICES))
 
 
 def price_for(model: str, on: date) -> tuple[Decimal, Decimal, bool]:
-    for p in PRICES:
+    for p in (*PRICES, *PICTURE_PRICES):
         if p.model == model and (p.since is None or on >= p.since) and (p.until is None or on <= p.until):
             return p.usd_in, p.usd_out, True
     return _HIGHEST[0], _HIGHEST[1], False
@@ -112,13 +119,15 @@ class Metered:
         self._kind = kind
         self.execution_id = execution_id
 
-    def _record(self, usage: dict | None, started: float) -> None:
+    def _record(self, usage: dict | None, started: float, *, free: bool = False) -> None:
         usage = usage or {}
         model = str(usage.get("model") or "unknown")
         tokens_in = int(usage.get("prompt_tokens") or 0)
         tokens_out = int(usage.get("output_tokens") or 0)
         now = utcnow()
         cost, known = cost_usd(model, tokens_in, tokens_out, now.astimezone(UAE_TZ).date())
+        if free:
+            cost, known = Decimal(0), True
         if not known:
             logger.warning("no list price for model %r: metered at the highest listed price", model)
         self._db.add(UsageRecord(
@@ -130,10 +139,11 @@ class Metered:
             # A row each, not one running total: parallel turns must not wait on each other's lock.
             self._db.add(AiSpend(day=now.astimezone(UAE_TZ).date(), cost_usd=cost))
 
-    def record(self, usage: dict | None, started: float) -> None:
+    def record(self, usage: dict | None, started: float, *, free: bool = False) -> None:
         """Meter usage reported outside a provider call, e.g. by a Gemini Live
-        session (ADR 0056), under this action."""
-        self._record(usage, started)
+        session (ADR 0056), under this action. `free`: Google charges nothing
+        for it (ADR 0071), so its tokens are kept and its cost is 0."""
+        self._record(usage, started, free=free)
 
     async def complete(self, *, system_prompt: str, history: list[ConversationTurn],
                        tools: list[ToolDeclaration]) -> LLMResponse:
@@ -159,6 +169,17 @@ class Metered:
         audio, mime, usage = await self._inner.speech(text=text, voice=voice, model=model)
         self._record(usage, started)
         return audio, mime, usage
+
+    async def count_file_tokens(self, files: list) -> int | None:
+        count = getattr(self._inner, "count_file_tokens", None)  # free, so not metered
+        return await count(files) if count is not None else None
+
+    async def picture(self, *, prompt: str, model: str) -> tuple[bytes | None, str]:
+        """A drawn picture (ADR 0070), metered under the same action."""
+        started = time.perf_counter()
+        data, mime, usage = await self._inner.picture(prompt=prompt, model=model)
+        self._record(usage, started)
+        return data, mime
 
     @property
     def can_research(self) -> bool:

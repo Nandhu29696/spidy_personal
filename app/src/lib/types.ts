@@ -34,7 +34,11 @@ export interface AgentReply {
   conversation_id?: string | null;
   /** SPIDY's stored reply, so it can be read aloud in the personal voice (ADR 0051). */
   reply_message_id?: string | null;
+  /** Pictures SPIDY drew for this reply; the server keeps no copy (ADR 0070). */
+  pictures?: Picture[];
 }
+
+export interface Picture { mime_type: string; base64: string }
 
 /** One stored chat thread (ADR 0034). */
 export interface ConversationSummary {

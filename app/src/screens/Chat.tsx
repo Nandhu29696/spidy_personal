@@ -1,20 +1,21 @@
 // P1 Command Center: a conversation with SPIDY across all Phase 2 agents.
 // Each run's steps stream in live (Server-Sent Events on web, polling on
 // native), and anything that needs a confirm appears right here. Chats are
-// stored (ADR 0034): the list sits beside the thread when wide, behind a
-// "Chats" button when compact.
+// stored (ADR 0034): the list sits beside the thread when wide, behind the
+// menu button when compact. The steps open by themselves while SPIDY works.
 import * as Clipboard from "expo-clipboard";
 import React, { useEffect, useRef, useState } from "react";
-import { Linking, Pressable, ScrollView, TextInput, View } from "react-native";
+import { Image, Linking, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
 
 import { useI18n } from "../i18n";
-import { agentColor, ApprovalSheet, Button, CommandBar, hoverTitle, Icon, IconButton, IconName, Orb, Skeleton, styles, T, Tag, TraceTimeline, useTheme, WorkflowGraph } from "../ui";
-import { tripDates, useOnline, useSession, withTrip, type PendingAction, type Source } from "../lib";
+import { agentColor, ApprovalSheet, Button, CommandBar, hoverTitle, Icon, IconButton, IconName, Logo, Skeleton, styles, T, Tag, TraceTimeline, useTheme, WorkflowGraph } from "../ui";
+import { AttachError, canAttachDocuments, pick, splitFiles, tripDates, useOnline, useSession, withTrip, type Attachment, type PendingAction, type Picture,
+  type Source } from "../lib";
 import { canListen, listenOnce, speak, speakReply, stopSpeaking } from "../home/voice";
-import { ConfirmInline, Empty, ErrorLine, TitleRow, TopBar, useToast, useWide } from "./kit";
+import { Bell, ConfirmInline, ErrorLine, useToast, useWide } from "./kit";
 import { Desk } from "./Shell";
-import { AiNote, AiTag } from "./Trust";
-import { LiveVoice } from "./LiveVoice";
+import { AiTag } from "./Trust";
+import { useLiveVoice } from "./LiveVoice";
 
 /** The stored chats: open one, start a new one, delete one (inline confirm, no undo). */
 function ChatList({ desk, onOpened }: { desk: Desk; onOpened?: () => void }) {
@@ -51,37 +52,37 @@ function ChatList({ desk, onOpened }: { desk: Desk; onOpened?: () => void }) {
   };
 
   return (
-    <View style={{ backgroundColor: t.panel, borderColor: t.line, borderWidth: 1, borderRadius: 20, padding: 16, gap: 10 }}>
-      <View style={[styles.row, { gap: 8 }]}>
-        <Icon name="forum" size={19} color={t.accent} />
-        <T w={800} size={15} style={{ flex: 1 }} accessibilityRole="header">{tr("chat.chats")}</T>
-      </View>
-      <T size={12} muted>{tr("chat.chatsNote")}</T>
-      <Button small kind="quiet" icon="add-comment" label={tr("chat.newChat")} disabled={running} block
-        onPress={() => { desk.newThread(); onOpened?.(); }} />
+    <View style={{ gap: 6 }}>
+      <Pressable disabled={running} accessibilityRole="button" accessibilityLabel={tr("chat.newChat")} aria-disabled={running}
+        onPress={() => { desk.newThread(); onOpened?.(); }}
+        style={({ pressed }) => [styles.row, { gap: 8, minHeight: 44, borderRadius: 14, justifyContent: "center", backgroundColor: t.accentTint,
+          opacity: running ? 0.45 : pressed ? 0.8 : 1 }]}>
+        <Icon name="add" size={20} color={t.accent} />
+        <T w={700} size={15} color={t.accent}>{tr("chat.newChat")}</T>
+      </Pressable>
+      <T w={700} size={12} muted label style={{ paddingHorizontal: 12, paddingTop: 12, paddingBottom: 2 }} accessibilityRole="header">{tr("chat.chats")}</T>
       <ErrorLine text={error ?? (desk.chatsFailed ? tr("chat.listFailed") : null)} />
       {list === null ? <Skeleton shape="rows" count={3} />
-        : !list.length ? <Empty icon="chat-bubble-outline" text={tr("chat.noChats")} />
-        : list.map((c, k) => {
+        : !list.length ? <T size={13} muted style={{ paddingHorizontal: 12, paddingTop: 4 }}>{tr("chat.noChats")}</T>
+        : list.map((c) => {
           const selected = desk.thread === c.id;
           return (
-            <View key={c.id} style={{ gap: 8, borderTopWidth: k ? 1 : 0, borderTopColor: t.line, paddingTop: k ? 8 : 0 }}>
-              <View style={[styles.row, { gap: 6 }]}>
+            <View key={c.id} style={{ gap: 8 }}>
+              <View style={[styles.row, { gap: 0, borderRadius: 12, backgroundColor: selected ? t.panel2 : "transparent" }]}>
                 <Pressable onPress={() => open(c.id)} disabled={running} accessibilityRole="button"
                   accessibilityLabel={tr("chat.open", { title: c.title })} {...({ "aria-current": selected ? "true" : undefined } as object)}
-                  style={({ pressed }) => ({ flex: 1, borderRadius: 12, padding: 8, gap: 2, opacity: pressed ? 0.8 : 1,
-                    backgroundColor: selected ? t.accentTint : "transparent" })}>
+                  style={({ pressed }) => ({ flex: 1, minWidth: 0, paddingVertical: 8, paddingStart: 12, gap: 2, opacity: pressed ? 0.8 : 1 })}>
                   <View style={[styles.row, { gap: 4 }]}>
                     {c.channel === "voice" ? <Icon name="mic" size={15} color={t.accent} /> : null}
                     <T w={selected ? 800 : 600} size={14} numberOfLines={1} style={{ flex: 1 }}>{c.title}</T>
                   </View>
-                  <T size={12} muted>{[
+                  <T size={12} muted numberOfLines={1}>{[
                     c.channel === "voice" ? tr("chat.liveCall") : null,
                     c.channel === "voice" && c.call_seconds ? callLength(c.call_seconds, tr) : null,
                     tn("chat.messages", c.messages), tr("chat.lastAt", { date: date(c.last_message_at, false) }),
                   ].filter(Boolean).join(" · ")}</T>
                 </Pressable>
-                <IconButton icon="delete-outline" label={tr("chat.delete", { title: c.title })}
+                <MessageAction icon="delete-outline" label={tr("chat.delete", { title: c.title })}
                   onPress={() => setConfirming(confirming === c.id ? null : c.id)} />
               </View>
               {confirming === c.id ? (
@@ -153,11 +154,11 @@ function MessageAction({ icon, label, onPress }: { icon: IconName; label: string
   );
 }
 
-/** One message: SPIDY's on the left with its orb, the person's on the right.
+/** One message: SPIDY's on the left with its logo, the person's on the right.
  * Edit turns the person's message into a box in its place; Send asks it again
  * and SPIDY's answers after it are replaced, as in other chat apps. */
 function Bubble({ m, waiting, onReview, onSend, reading, onRead }: {
-  m: { role: string; text: string; failed?: boolean; sources?: Source[] }; waiting: boolean; onReview: () => void;
+  m: { role: string; text: string; failed?: boolean; sources?: Source[]; pictures?: Picture[] }; waiting: boolean; onReview: () => void;
   /** This reply is being read aloud now. */
   reading?: boolean;
   /** Reads this reply aloud, or stops it; absent for the person's own messages. */
@@ -170,7 +171,8 @@ function Bubble({ m, waiting, onReview, onSend, reading, onRead }: {
   const toast = useToast();
   const mine = m.role === "user";
   const [editing, setEditing] = useState(false);
-  const [value, setValue] = useState(m.text);
+  const asked = mine ? splitFiles(m.text) : { text: m.text, files: [] };
+  const [value, setValue] = useState(asked.text);
   const [busy, setBusy] = useState(false);
   const copy = async () => {
     try {
@@ -208,8 +210,8 @@ function Bubble({ m, waiting, onReview, onSend, reading, onRead }: {
           editable={!busy}
           style={{ color: t.text, fontSize: 15, lineHeight: 22, minHeight: 66, textAlign: rtl ? "right" : "left", outlineStyle: "none" } as any} />
         <View style={[styles.row, { gap: 8, justifyContent: "flex-end" }]}>
-          <Button small kind="ghost" label={tr("chat.cancel")} disabled={busy} onPress={() => { setValue(m.text); setEditing(false); }} />
-          <Button small label={tr("chat.send")} icon="send" busy={busy} disabled={!value.trim() || value.trim() === m.text}
+          <Button small kind="ghost" label={tr("chat.cancel")} disabled={busy} onPress={() => { setValue(asked.text); setEditing(false); }} />
+          <Button small label={tr("chat.send")} icon="send" busy={busy} disabled={!value.trim() || value.trim() === asked.text}
             onPress={() => void send()} />
         </View>
       </View>
@@ -218,22 +220,23 @@ function Bubble({ m, waiting, onReview, onSend, reading, onRead }: {
   return (
     <View style={{ gap: 2, alignItems: mine ? "flex-end" : "flex-start" }}>
       {/* The row spans the chat column, so a bubble's 80% is of the column, not of its own text. */}
-      <View style={[styles.row, { alignSelf: "stretch", gap: 10, alignItems: "flex-end",
+      <View style={[styles.row, { alignSelf: "stretch", gap: 12, alignItems: "flex-start",
         justifyContent: mine ? "flex-end" : "flex-start" }]}>
-        {!mine ? <View style={{ paddingBottom: 4 }}><Orb size={28} /></View> : null}
+        {!mine ? <Logo size={40} /> : null}
         <View style={{
-          maxWidth: "80%", flexShrink: 1, borderRadius: 18, paddingVertical: 10, paddingHorizontal: 14, gap: 6,
-          backgroundColor: mine ? t.accent : m.failed ? t.expiredTint : t.panel2,
+          maxWidth: "80%", flexShrink: 1, borderRadius: 18, paddingVertical: 12, paddingHorizontal: 16, gap: 6,
+          backgroundColor: mine ? t.hero : m.failed ? t.expiredTint : t.panel2,
           borderWidth: mine ? 0 : 1, borderColor: m.failed ? t.expired : t.line,
-          borderBottomEndRadius: mine ? 6 : 18, borderBottomStartRadius: mine ? 18 : 6,
+          borderBottomEndRadius: mine ? 6 : 18, borderTopStartRadius: mine ? 18 : 6,
         }}>
-          {!mine ? (
-            <View style={[styles.row, { gap: 6 }]}>
-              <T w={800} size={11} color={t.accent} label>SPIDY</T>
-              <AiTag small />
+          <T size={15} style={{ lineHeight: 23 }}>{asked.text}</T>
+          {asked.files.map((name, k) => (
+            <View key={k} style={[styles.row, { gap: 6 }]}>
+              <Icon name="attach-file" size={14} color={t.heroMuted} />
+              <T size={13} color={t.heroMuted} numberOfLines={1} style={{ flexShrink: 1 }}>{name}</T>
             </View>
-          ) : null}
-          <T size={15} color={mine ? t.onAccent : undefined} style={{ lineHeight: 22 }}>{m.text}</T>
+          ))}
+          {m.pictures?.map((p, k) => <Drawn key={k} picture={p} />)}
           {!mine && m.sources?.length ? <Sources sources={m.sources} /> : null}
           {waiting ? (
             <Pressable onPress={onReview} accessibilityRole="button" style={{ alignSelf: "flex-start" }}>
@@ -242,12 +245,34 @@ function Bubble({ m, waiting, onReview, onSend, reading, onRead }: {
           ) : null}
         </View>
       </View>
-      <View style={[styles.row, { gap: 2, paddingStart: mine ? 0 : 38 }]}>
+      <View style={[styles.row, { gap: 2, paddingStart: mine ? 0 : 50 }]}>
         <MessageAction icon="content-copy" label={tr("chat.copy")} onPress={() => void copy()} />
         {onRead ? <MessageAction icon={reading ? "stop" : "volume-up"} label={reading ? tr("chat.stopReading") : tr("chat.readAloud")}
           onPress={onRead} /> : null}
-        {mine && onSend ? <MessageAction icon="edit" label={tr("chat.edit")} onPress={() => { setValue(m.text); setEditing(true); }} /> : null}
+        {mine && onSend ? <MessageAction icon="edit" label={tr("chat.edit")} onPress={() => { setValue(asked.text); setEditing(true); }} /> : null}
+        {!mine ? <AiTag small /> : null}
       </View>
+    </View>
+  );
+}
+
+/** A picture SPIDY drew. The server keeps no copy, so it can be saved from here. */
+function Drawn({ picture }: { picture: Picture }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const uri = `data:${picture.mime_type};base64,${picture.base64}`;
+  const save = () => {
+    const a = Object.assign(document.createElement("a"), { href: uri, download: `spidy-picture.${picture.mime_type.split("/")[1]}` });
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  };
+  return (
+    <View style={{ gap: 8, paddingTop: 4 }}>
+      <Image source={{ uri }} accessibilityLabel={tr("chat.picture.alt")} resizeMode="contain"
+        style={{ width: 360, maxWidth: "100%", aspectRatio: 1, borderRadius: 12, backgroundColor: t.panel }} />
+      <T size={12} muted>{tr("chat.picture.note")}</T>
+      {Platform.OS === "web" ? <Button small kind="quiet" icon="download" label={tr("chat.picture.save")} onPress={save} /> : null}
     </View>
   );
 }
@@ -276,13 +301,24 @@ function Sources({ sources }: { sources: Source[] }) {
 
 export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: string }) {
   const t = useTheme();
-  const { client } = useSession();
+  const { client, signOut } = useSession();
   const i18n = useI18n();
   const { t: tr } = i18n;
-  const { wide } = useWide();
+  const { wide, width } = useWide();
+  /** Room for the steps beside the chat; otherwise they open under the messages. */
+  const beside = width >= 1180;
   const [listening, setListening] = useState(false);
   const [showGraph, setShowGraph] = useState(false);
   const [showList, setShowList] = useState(false);
+  const [showSteps, setShowSteps] = useState(false);
+  /** Files for the next questions of this chat; they stay until removed, so a follow-up can use them. */
+  const [files, setFiles] = useState<Attachment[]>([]);
+  const [showAttach, setShowAttach] = useState(false);
+  const [pictures, setPictures] = useState(false);
+  const [draft, setDraft] = useState<{ text: string } | null>(null);
+  useEffect(() => {
+    client.chatOptions().then((o) => setPictures(o.pictures)).catch(() => {});
+  }, [client]);
   /** The reply being read aloud, by its place in the chat. */
   const [reading, setReading] = useState<number | null>(null);
   const toast = useToast();
@@ -338,12 +374,19 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
 
   useEffect(() => {
     scroller.current?.scrollToEnd({ animated: true });
-  }, [desk.messages.length, desk.steps.length]);
+  }, [desk.messages.length, desk.steps.length, showSteps]);
+
+  // The steps open by themselves while SPIDY works. Under the messages they close
+  // again when it is done, so the answer is what shows.
+  useEffect(() => {
+    if (running) setShowSteps(true);
+    else if (!beside) setShowSteps(false);
+  }, [running, beside]);
 
   const mic = canListen()
     ? () => {
         setListening(true);
-        listenOnce((text) => desk.run(text), () => setListening(false), i18n.lang);
+        listenOnce((text) => ask(text), () => setListening(false), i18n.lang);
       }
     : undefined;
 
@@ -351,28 +394,40 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
   const trip = tripDates(desk.overview?.today ?? desk.briefing?.today);
   const suggestions = withTrip(i18n.list("chat.suggestions"), i18n.t("ask.trip", { from: i18n.date(trip.from, false), to: i18n.date(trip.to, false) }));
   const ideas = suggestions.slice(0, 5);
+  const live = useLiveVoice(desk);
+  const ask = (text: string) => {
+    setShowList(false);
+    setShowAttach(false);
+    void desk.run(text, files);
+  };
+  /** Another chat: the files belonged to the old one. */
+  const opened = () => {
+    setShowList(false);
+    setFiles([]);
+  };
+  const attach = async (kind: "photo" | "document") => {
+    try {
+      const more = await pick(kind, files.length);
+      if (!more.length) return;
+      setFiles((f) => [...f, ...more]);
+      setShowAttach(false);
+    } catch (e) {
+      toast({ text: tr(`chat.attach.${e instanceof AttachError ? e.problem : "unreadable"}`, { name: e instanceof AttachError ? e.file : "" }), failed: true });
+    }
+  };
   const conversation = (
-    <View style={{ backgroundColor: t.panel, borderColor: t.line, borderWidth: 1, borderRadius: 20, overflow: "hidden",
-      minHeight: wide ? 520 : undefined }}>
-      <View style={[styles.row, { gap: 10, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: t.line }]}>
-        <Orb size={22} />
-        <View style={{ flex: 1 }}>
-          <T w={800} size={15} numberOfLines={1}>{current?.title ?? tr("chat.newChat")}</T>
-          <T size={12} muted>{tr("chat.threadNote")}</T>
-        </View>
-      </View>
-      <View style={{ padding: 16, gap: 14 }}>
-        <AiNote client={client} />
+    <View style={{ gap: 14 }}>
         {desk.threadLoading && !desk.messages.length ? <Skeleton shape="bubbles" count={4} /> : !desk.messages.length ? (
           <View style={{ gap: 14, paddingVertical: wide ? 12 : 0 }}>
-            <View style={{ alignItems: "center", gap: 8, paddingVertical: 8 }}>
-              <Orb size={44} />
-              <T w={800} size={18} style={{ textAlign: "center" }}>{tr("chat.helloTitle")}</T>
+            <View style={{ alignItems: "center", gap: 8, paddingVertical: 12 }}>
+              <Logo size={92} />
+              <T w={800} size={wide ? 28 : 25} style={{ textAlign: "center" }}>{tr("chat.helloTitle")}</T>
               <T size={14} muted style={{ textAlign: "center", maxWidth: 460 }}>{tr("chat.hello")}</T>
             </View>
+            {/* A call or its question needs the room: the ideas come back when it ends. */}
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-              {ideas.map((idea) => (
-                <Pressable key={idea} onPress={() => desk.run(idea)} disabled={running || !online} accessibilityRole="button"
+              {(live.panel ? [] : ideas).map((idea) => (
+                <Pressable key={idea} onPress={() => ask(idea)} disabled={running || !online} accessibilityRole="button"
                   style={({ pressed, hovered }: any) => ({ flexGrow: 1, flexBasis: wide ? "45%" : "100%", borderRadius: 14,
                     borderWidth: 1, borderColor: hovered ? t.accent : t.line, backgroundColor: t.panel2, padding: 12,
                     opacity: pressed ? 0.8 : 1, flexDirection: "row", alignItems: "center", gap: 10 })}>
@@ -386,13 +441,13 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
         {desk.messages.map((m, k) => (
           <Bubble key={k} m={m} waiting={desk.pending.some((p) => (m.actionIds ?? [m.actionId]).includes(p.id))}
             onReview={() => review(desk.pending.find((p) => (m.actionIds ?? [m.actionId]).includes(p.id))?.id)}
-            onSend={running || !online ? undefined : (text) => desk.editAndRun(k, text)}
+            onSend={running || !online ? undefined : (text) => desk.editAndRun(k, text, files)}
             reading={reading === k} onRead={m.role === "user" || m.failed ? undefined : () => void readAloud(k, m)} />
         ))}
         {running ? (
           <View style={[styles.row, { gap: 10 }]}>
-            <Orb size={28} />
-            <View style={{ borderRadius: 18, borderBottomStartRadius: 6, paddingVertical: 10, paddingHorizontal: 14,
+            <Logo size={40} />
+            <View style={{ borderRadius: 18, borderTopStartRadius: 6, paddingVertical: 10, paddingHorizontal: 14, flexShrink: 1,
               backgroundColor: t.panel2, borderWidth: 1, borderColor: t.line }}>
               <T size={13} muted>{tr("chat.thinking")}</T>
             </View>
@@ -403,12 +458,12 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
               }} />
           </View>
         ) : null}
-      </View>
     </View>
   );
 
   const steps = (
-    <View style={{ backgroundColor: t.panel, borderColor: t.line, borderWidth: 1, borderRadius: 20, padding: 16, gap: 10 }}>
+    <View testID="chat-steps" style={beside ? { padding: 20, gap: 10 }
+      : { backgroundColor: t.panel, borderColor: t.line, borderWidth: 1, borderRadius: 20, padding: 16, gap: 10 }}>
       <View style={[styles.row, { gap: 8 }]}>
         <Icon name="timeline" size={19} color={t.accent} />
         <T w={800} size={15} style={{ flex: 1 }}>{tr("ask.how")}</T>
@@ -430,20 +485,35 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
     </View>
   );
 
-  const composer = (
-    <CommandBar onSubmit={desk.run} busy={running} suggestions={desk.messages.length ? suggestions : []} onMic={mic} listening={listening}
-      placeholder={tr("chat.placeholder")} disabledNote={online ? undefined : tr("chat.needsConnection")} />
+  const stepsLabel = tr(showSteps ? "chat.hideSteps" : "chat.showSteps");
+  const languageButton = <View><Button small kind="ghost" label={tr("lang.other")} onPress={i18n.toggle} /></View>;
+  const signOutButton = <IconButton icon="logout" label={tr("home.signOut")} onPress={() => void signOut()} />;
+  const header = (
+    <View style={[styles.row, { gap: 10, minHeight: 64, paddingHorizontal: wide ? 24 : 12, borderBottomWidth: 1, borderBottomColor: t.line }]}>
+      {wide ? null : (
+        <IconButton icon={showList ? "close" : "menu"} label={tr(showList ? "chat.closeMenu" : "chat.menu")} active={showList}
+          onPress={() => setShowList(!showList)} />
+      )}
+      <T w={800} size={17} numberOfLines={1} style={{ flex: 1, minWidth: 0 }} accessibilityRole="header">{current?.title ?? tr("chat.newChat")}</T>
+      {wide ? (
+        <Pressable onPress={() => setShowSteps(!showSteps)} accessibilityRole="button" accessibilityLabel={stepsLabel} aria-expanded={showSteps}
+          style={({ pressed }) => [styles.row, { gap: 8, minHeight: 44, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1,
+            borderColor: showSteps ? t.accent : t.lineStrong, opacity: pressed ? 0.8 : 1 }]}>
+          <Icon name="timeline" size={18} color={showSteps ? t.accent : t.text} />
+          <T w={700} size={13} color={showSteps ? t.accent : undefined}>{stepsLabel}</T>
+        </Pressable>
+      ) : <IconButton icon="timeline" label={stepsLabel} active={showSteps} onPress={() => { setShowList(false); setShowSteps(!showSteps); }} />}
+      <Bell />
+      {wide ? languageButton : null}
+      {wide ? signOutButton : null}
+    </View>
   );
 
-  return (
-    <View style={{ flex: 1 }}>
-      <ScrollView ref={scroller} style={{ flex: 1 }}
-        contentContainerStyle={{ padding: wide ? 32 : 16, paddingTop: wide ? 28 : 20, gap: 16, maxWidth: 1240, width: "100%", alignSelf: "center" }}>
-        <TopBar />
-        <TitleRow title={tr("chat.title")} subtitle={tr("chat.subtitle")} right={!wide ? (
-          <IconButton icon={showList ? (i18n.rtl ? "arrow-forward" : "arrow-back") : "forum"} label={showList ? tr("chat.back") : tr("chat.showChats")}
-            active={showList} onPress={() => setShowList(!showList)} />
-        ) : undefined} />
+  const thread = (
+    <View style={{ flex: 1, minWidth: 0 }}>
+      <ScrollView ref={scroller} style={{ flex: 1 }} showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ flexGrow: 1, justifyContent: desk.messages.length || desk.threadLoading ? "flex-start" : "center",
+          padding: wide ? 24 : 14, gap: 16, maxWidth: 860 + (wide ? 48 : 28), width: "100%", alignSelf: "center" }}>
         {waitingCount && !sheet ? (
           <View style={[styles.row, { gap: 12, backgroundColor: t.violetTint, borderColor: t.violet, borderWidth: 1, borderRadius: 16,
             paddingVertical: 10, paddingHorizontal: 14 }]}>
@@ -452,25 +522,85 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
             <Button small label={tr("chat.review")} icon="visibility" onPress={() => review()} />
           </View>
         ) : null}
-        {wide ? (
-          <View style={{ flexDirection: "row", gap: 20, alignItems: "flex-start" }}>
-            <View style={{ width: 260, gap: 16 }}><ChatList desk={desk} /></View>
-            <View style={{ flex: 1.6, gap: 16 }}>{conversation}</View>
-            <View style={{ flex: 1, gap: 16, minWidth: 280 }}>{steps}</View>
+        {!wide && showList ? (
+          <View style={{ flexGrow: 1, gap: 20 }}>
+            <ChatList desk={desk} onOpened={opened} />
+            <View style={{ flexGrow: 1 }} />
+            <View style={[styles.row, { gap: 12, justifyContent: "space-between", borderTopWidth: 1, borderTopColor: t.line, paddingTop: 14 }]}>
+              {languageButton}
+              {signOutButton}
+            </View>
           </View>
-        ) : showList ? (
-          <ChatList desk={desk} onOpened={() => setShowList(false)} />
         ) : (
           <>
             {conversation}
-            {desk.steps.length ? steps : null}
+            {showSteps && !beside ? steps : null}
           </>
         )}
       </ScrollView>
-      <View style={{ borderTopWidth: 1, borderTopColor: t.line, backgroundColor: t.bg, paddingHorizontal: wide ? 32 : 12, paddingVertical: 10 }}>
-        <View style={{ maxWidth: 1176, width: "100%", alignSelf: "center" }}>
-          <LiveVoice desk={desk} />
-          {composer}
+      <View style={{ paddingHorizontal: wide ? 24 : 12, paddingTop: 6, paddingBottom: 10 }}>
+        <View style={{ maxWidth: 860, width: "100%", alignSelf: "center", gap: 8 }}>
+          {live.panel}
+          {showAttach ? (
+            <View testID="attach-menu" style={{ gap: 10, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: t.line, backgroundColor: t.panel }}>
+              <View style={[styles.row, { gap: 8, flexWrap: "wrap" }]}>
+                <Button small kind="ghost" icon="photo" label={tr("chat.attach.photo")} onPress={() => void attach("photo")} />
+                {canAttachDocuments ? <Button small kind="ghost" icon="description" label={tr("chat.attach.document")} onPress={() => void attach("document")} /> : null}
+                {pictures ? <Button small kind="ghost" icon="brush" label={tr("chat.picture.create")}
+                  onPress={() => { setShowAttach(false); setDraft({ text: tr("chat.picture.draft") }); }} /> : null}
+              </View>
+              <T size={12} muted>{tr("chat.attach.note")}</T>
+            </View>
+          ) : null}
+          {files.length ? (
+            <View style={[styles.row, { gap: 8, flexWrap: "wrap" }]}>
+              {files.map((f, k) => (
+                <View key={k} style={[styles.row, { gap: 8, maxWidth: 260, paddingStart: 8, borderRadius: 12, borderWidth: 1, borderColor: t.line, backgroundColor: t.panel2 }]}>
+                  {f.uri ? <Image source={{ uri: f.uri }} style={{ width: 28, height: 28, borderRadius: 6 }} /> : <Icon name="description" size={20} color={t.accent} />}
+                  <T size={13} numberOfLines={1} style={{ flexShrink: 1 }}>{f.name}</T>
+                  <Pressable onPress={() => setFiles(files.filter((_, i) => i !== k))} accessibilityRole="button"
+                    accessibilityLabel={tr("chat.attach.remove", { name: f.name })} style={{ width: 40, height: 44, alignItems: "center", justifyContent: "center" }}>
+                    <Icon name="close" size={16} color={t.muted} />
+                  </Pressable>
+                </View>
+              ))}
+            </View>
+          ) : null}
+          <CommandBar onSubmit={ask} busy={running} onMic={mic} listening={listening} draft={draft}
+            emptyText={files.length ? tr("chat.attach.ask") : undefined}
+            leading={online ? (
+              <Pressable ref={hoverTitle(tr("chat.attach.open"))} onPress={() => setShowAttach(!showAttach)} disabled={running} accessibilityRole="button"
+                accessibilityLabel={tr("chat.attach.open")} aria-expanded={showAttach}
+                style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: showAttach ? t.accentTint : "transparent" }}>
+                <Icon name="add" size={24} color={showAttach ? t.accent : t.text} />
+              </Pressable>
+            ) : undefined}
+            talk={live.talk ? { label: tr("live.talk"), onPress: live.talk } : undefined}
+            send={{ label: tr("chat.send"), compact: !wide }}
+            placeholder={tr(wide ? "chat.askAnything" : "chat.askShort")} disabledNote={online ? undefined : tr("chat.needsConnection")} />
+          <T testID="ai-agent-note" size={wide ? 12 : 11} muted style={{ textAlign: "center" }}>{tr("chat.note")}</T>
+        </View>
+      </View>
+    </View>
+  );
+
+  return (
+    // `dir` makes the web build mirror start and end spacing in Arabic.
+    <View {...({ dir: i18n.rtl ? "rtl" : "ltr" } as object)} style={{ flex: 1, flexDirection: "row" }}>
+      {wide ? (
+        <ScrollView showsVerticalScrollIndicator={false} style={{ width: 250, flexGrow: 0, flexShrink: 0, borderEndWidth: 1, borderEndColor: t.line }} contentContainerStyle={{ padding: 14, paddingTop: 20 }}>
+          <ChatList desk={desk} onOpened={opened} />
+        </ScrollView>
+      ) : null}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        {header}
+        <View style={{ flex: 1, flexDirection: "row" }}>
+          {thread}
+          {showSteps && beside ? (
+            <ScrollView showsVerticalScrollIndicator={false} style={{ width: 310, flexGrow: 0, flexShrink: 0, borderStartWidth: 1, borderStartColor: t.line, backgroundColor: t.panel }}>
+              {steps}
+            </ScrollView>
+          ) : null}
         </View>
       </View>
       {sheet ? (

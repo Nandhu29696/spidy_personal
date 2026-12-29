@@ -15,6 +15,9 @@ for _name in ("SPIDY_OPS_DATABASE_URL", "SPIDY_AUTH_DATABASE_URL", "SPIDY_WORKER
     os.environ[_name] = ""
 # The judge demo stays off unless a test turns it on, whatever backend/.env says locally (ADR 0048).
 os.environ["SPIDY_DEMO_MODE"] = "false"
+# No test searches the web with a local key (ADR 0072), or meters live calls as free (ADR 0071); voice is off.
+os.environ.update({"TAVILY_API_KEY": "", "SPIDY_LIVE_FREE_TIER": "false",
+                   "SPIDY_LIVE_VOICE": "off", "SPIDY_LIVE_MAX_SECONDS": "420", "SPIDY_SPEECH_PROVIDER": "off"})
 # And the ordinary limits, not the lower judge-demo ones a local .env may carry.
 os.environ.update({"SPIDY_AI_REQUESTS_PER_HOUR": "60", "SPIDY_AI_MONTHLY_ACTIONS": "600",
                    "SPIDY_AI_MONTHLY_BUDGET_USD": "5.0", "SPIDY_DEMO_STARTS_PER_HOUR": "5"})
@@ -130,11 +133,14 @@ def _weather_offline():
     hands the tool its own transport. Web research starts unpaused."""
     from httpx import MockTransport, Response
 
+    from app.providers import tavily
     from app.tools import research, weather
 
     weather.set_transport(MockTransport(lambda request: Response(599, text="tests stay offline")))
     research.reset()
+    tavily.reset()
     yield
+    tavily.reset()
     weather.set_transport(None)
     research.reset()
 

@@ -57,6 +57,7 @@ function stepTitle(step: TraceStep, tn: (key: string, n: number, vars?: Record<s
   // does not show the server's English. Tool ids stay as they are.
   if (step.agent === "guardian" && step.kind === "allowed") return tr("trace.allowed");
   const tool = String(step.title).split(":")[0];
+  if (step.agent === "reader" && step.kind === "attached") return tr("trace.attached", { n: Array.isArray(d.types) ? d.types.length : 1 });
   if (step.kind === "tool_failed") return tr("trace.toolFailed", { tool });
   if (step.kind === "retrying") return tr("trace.retrying", { tool });
   if (step.kind === "reused") return tr("trace.reused", { tool });

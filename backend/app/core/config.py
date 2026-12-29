@@ -97,13 +97,20 @@ class Settings(BaseSettings):
     agent_turn_budget_seconds: float = 90.0
     speech_voice: str = "Kore"
 
+    # Pictures SPIDY draws on request (ADR 0070), e.g. "gemini-3.1-flash-lite-image". Empty = off.
+    # Google has no free use of these models: the key needs billing (about USD 0.034 a picture).
+    image_model: str = ""
+
     # Live two-way voice (ADR 0056): the person's microphone audio is relayed through
     # this server to Gemini Live and its spoken answer back. The person's voice goes
     # to Google, so it also needs their own "voice" consent; no audio is stored.
     live_voice: Literal["off", "gemini"] = "off"
     live_model: str = "gemini-3.8-live"
     live_voice_name: str = "Kore"
-    live_max_seconds: int = Field(default=300, ge=30, le=1800)
+    live_max_seconds: int = Field(default=420, ge=30, le=1800)
+    # True only while the Gemini key has no billing (ADR 0071): Google's free use of Live costs nothing, so a
+    # call's own tokens are metered at USD 0. Turn it off when billing is turned on, or calls go uncounted.
+    live_free_tier: bool = False
 
     # Email after approval (ADR 0054), to the person's own verified address only.
     # "off": nothing can be added or sent. "mock": nothing leaves the server; the
@@ -268,6 +275,11 @@ class Settings(BaseSettings):
     gemini_fallback_model: str | None = Field(default=None, validation_alias="GEMINI_FALLBACK_MODEL")
     # Gemini 3 "thinkingLevel" ("low" | "high"); unset = the model's default.
     gemini_thinking_level: str | None = Field(default=None, validation_alias="GEMINI_THINKING_LEVEL")
+    # Web search for the News and Scout agents (ADR 0072). Set: Tavily finds the pages and Gemini writes the
+    # answer. Empty: Gemini's own Google Search, which needs billing on the Gemini key.
+    tavily_api_key: str | None = Field(default=None, validation_alias="TAVILY_API_KEY")
+    # Tavily searches this server may make in one Dubai day; the free plan is 1,000 a month. 0 = no limit.
+    search_daily_limit: int = Field(default=30, ge=0)
     gemini_timeout_seconds: float = Field(default=20.0, validation_alias="GEMINI_TIMEOUT_SECONDS")
 
     # Google Sign-In (§11.2 SPIDY Account — "social login" auth method). This is

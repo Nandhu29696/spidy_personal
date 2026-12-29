@@ -269,6 +269,7 @@
     "saveFailed": "Saving failed"
   },
   "agent": {
+    "artist": "Artist",
     "listener": "Listener",
     "guardian": "Guardian",
     "spidy": "Brain",
@@ -435,17 +436,41 @@
     }
   },
   "chat": {
+    "attach": {
+      "open": "Attach a file",
+      "photo": "Photo",
+      "document": "Document",
+      "note": "A photo, PDF, Word or text file, up to 3. It goes to Google with your question and is not kept. In this demo, use samples, not real IDs.",
+      "remove": "Remove {name}",
+      "ask": "What does this file say?",
+      "tooLarge": "{name} is larger than 5 MB.",
+      "wrongType": "SPIDY can't read {name}. Use a photo, PDF, Word (.docx) or text file.",
+      "tooMany": "Attach up to 3 files.",
+      "unreadable": "That file could not be opened.",
+      "tooLong": "That document is too long. Send the pages you need, up to about 100."
+    },
+    "picture": {
+      "create": "Create a picture",
+      "draft": "Create a picture of ",
+      "alt": "Picture made by SPIDY",
+      "note": "AI-made picture. It isn't kept here, so save it if you want it.",
+      "save": "Save picture"
+    },
+    "askAnything": "Ask SPIDY anything",
+    "askShort": "Ask SPIDY",
+    "menu": "Open the chat menu",
+    "closeMenu": "Close the chat menu",
+    "showSteps": "Show steps",
+    "hideSteps": "Hide steps",
+    "note": "SPIDY is an AI agent and can make mistakes. It never pays, sends or submits without your approval.",
     "sources": "Sources from the web",
     "openSource": "Open {site}",
     "sourcesNote": "Found on the web. Rules change: check the official site.",
     "liveCall": "Live call",
     "callSeconds": "{s} s",
     "callMinutes": "{m} min {s} s",
-    "title": "Chat with SPIDY",
-    "subtitle": "Ask about documents, plans, lists, money, the weather or anything else. Steps appear as they happen.",
     "helloTitle": "What can I take off your plate?",
-    "hello": "Try a task for yourself, something for the family list, a question about this month's spending, or ask me to remember a detail.",
-    "waitingConfirm": "Waiting for your confirm above",
+    "hello": "Ask about your family, or anything else.",
     "thinking": "SPIDY is working…",
     "stop": "Stop",
     "stopping": "Stopping…",
@@ -453,7 +478,6 @@
     "streamed": "Live steps (stream)",
     "polled": "Live steps (polling)",
     "noSteps": "Steps of the next request will appear here, one by one.",
-    "placeholder": "e.g. Add milk and eggs to the shopping list",
     "suggestions": [
       "What's coming up this week?",
       "What does my family need to renew?",
@@ -465,10 +489,7 @@
       "Remember that Adam's school ends at 14:30"
     ],
     "chats": "Your chats",
-    "chatsNote": "Each chat keeps its own thread. SPIDY remembers the last few turns of the chat you are in; a new chat starts fresh.",
     "newChat": "New chat",
-    "showChats": "Chats",
-    "back": "Back to the chat",
     "noChats": "No chats yet. What you ask SPIDY is kept here, for you only.",
     "messages": {
       "one": "{n} message",
@@ -483,7 +504,6 @@
     "deleteFailed": "That chat could not be deleted.",
     "needsConnection": "Chat needs a connection.",
     "listFailed": "Your chats could not be loaded.",
-    "threadNote": "SPIDY remembers the last few turns of this chat.",
     "team": {
       "note": "Every request passes through these agents. Their steps appear here as they happen.",
       "listener": {
@@ -777,7 +797,7 @@
       },
       "cross_border_model_calls": {
         "title": "AI processing outside the UAE",
-        "body": "Chat and document reading use Google Gemini, which runs outside the UAE."
+        "body": "Chat and document reading use Google Gemini, which runs outside the UAE. Questions that need the web may go to a search service, Tavily, which may use them to improve its service. SPIDY leaves out emails and long numbers."
       },
       "scan_storage": {
         "title": "Keep document photos",
@@ -996,6 +1016,7 @@
     "tryAgain": "Try again"
   },
   "trace": {
+    "attached": "Files attached: {n}",
     "allowed": "Request is within SPIDY's allowed actions",
     "toolFailed": "{tool} didn't work; SPIDY was told and nothing was changed by it",
     "retrying": "{tool}: trying once more",

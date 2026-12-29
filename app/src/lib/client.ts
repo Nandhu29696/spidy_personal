@@ -322,8 +322,9 @@ export class SpidyClient {
     return made;
   }
   /** `thread`: a stored conversation's id, "new" for a new one, or none to continue the latest (ADR 0034). */
-  ask = (text: string, runId?: string, thread?: string | null) => {
+  ask = (text: string, runId?: string, thread?: string | null, files: { name: string; base64: string }[] = []) => {
     const body: Record<string, unknown> = { text };
+    if (files.length) body.attachments = files.map((f) => ({ name: f.name, base64: f.base64 }));
     if (runId) body.run_id = runId;
     if (thread === "new") body.new_conversation = true;
     else if (thread) body.conversation_id = thread;
@@ -351,6 +352,8 @@ export class SpidyClient {
     (hid) => this.send("DELETE", `/households/${hid}/conversations/${id}`),
     () => this.send("DELETE", `/me/conversations/${id}`), ALL_RECORDS);
 
+  /** What the chat's + menu may offer on this server (ADR 0070). */
+  chatOptions = () => this.request<{ pictures: boolean }>("GET", "/agent/options");
   /** Live voice (ADR 0056): whether it can start here, and a one-time ticket for its socket. */
   liveStatus = () => this.request<LiveStatus>("GET", "/me/voice/live");
   liveTicket = () => this.request<LiveTicket>("POST", "/me/voice/live/ticket", undefined, { signed: true });

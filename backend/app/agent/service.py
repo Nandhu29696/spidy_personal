@@ -19,6 +19,7 @@ import asyncio
 import dataclasses
 import json
 import logging
+import re
 import time
 import uuid
 from datetime import timedelta
@@ -33,6 +34,8 @@ from app.core.config import get_settings
 from app.core.outbox import emit
 from app.core.time import is_past, utcnow
 from app.agent import arabic, conversations
+from app.agent.files import NOTE as FILES_NOTE
+from app.agent.files import ChatFile, stored_text
 from app.agent.grounding import check as check_grounding
 from app.agent.recall import recall
 from app.db.membership import first_household_id
@@ -42,6 +45,7 @@ from app.db.models.reminder import Reminder
 from app.household.service import mask_card_numbers
 from app.providers.llm import ConversationTurn, LLMProvider, ToolDeclaration
 from app.tools import ToolContext, ToolRegistry, ToolResult
+from app.tools.picture import pictures_on
 
 _SYSTEM_PROMPT = (
     "You are SPIDY, a voice-first personal assistant for a family living in the UAE. "
@@ -199,8 +203,18 @@ logger = logging.getLogger("spidy.agent")
 
 # Failures worth one more try for a read-only tool: the network or a slow service, not a bug.
 _TRANSIENT = (TimeoutError, httpx.TransportError, ConnectionError)
-# Read-only tools that are still not tried twice: each web_research or news_brief call is a paid Google Search.
-_NO_RETRY = {"web_research", "news_brief"}
+def plain_text(reply: str) -> str:
+    """The chat shows plain text and reads it aloud, so the model's Markdown marks go: **bold**, *italic*, # headings,
+    and a "* " or "- " bullet becomes "• ". Nothing else in the words changes."""
+    reply = re.sub(r"\*\*(?=\S)(.+?)(?<=\S)\*\*", r"\1", reply)
+    reply = re.sub(r"^#{1,6}[ \t]+", "", reply, flags=re.MULTILINE)
+    reply = re.sub(r"^([ \t]*)[*-][ \t]+", r"\1• ", reply, flags=re.MULTILINE)
+    return re.sub(r"(?<![\w*])\*(?=[^\s*])([^*\n]+)(?<=\S)\*(?![\w*])", r"\1", reply)
+
+
+# Read-only tools that are still not tried twice: each web_research or news_brief call is a paid Google Search,
+# and each picture_create call a paid picture.
+_NO_RETRY = {"web_research", "news_brief", "picture_create"}
 CANCEL_KIND = "cancel_requested"
 # Approvals one turn may create (e.g. one renewal pack per family member); more are refused to the model.
 _MAX_PROPOSALS = 5
@@ -370,7 +384,9 @@ async def run_agent_turn(
     run_id: uuid.UUID | None = None,
     conversation: Conversation | None = None,
     embedder=None,
+    files: list[ChatFile] | None = None,
 ) -> AgentTurnResult:
+    files = files or []
     # Card numbers are masked before anything is logged, stored or sent to the model.
     user_text = mask_card_numbers(user_text)
     if conversation is None:  # callers that name none keep one running thread
@@ -387,7 +403,7 @@ async def run_agent_turn(
             reply = _with_waiting_list(reply, [s for _, s in proposals], lang)
         trace.add("spidy", "replied", reply[:300], {"total_ms": trace.elapsed_ms(),
                                                     **({"approvals": len(proposals)} if proposals else {})})
-        reply_id = _remember(db, conversation, user_text, reply, sources_of(trace.steps))
+        reply_id = _remember(db, conversation, stored_text(user_text, files), reply, sources_of(trace.steps))
         await db.commit()
         pendings = [p for p, _ in proposals]
         for pending in pendings:
@@ -416,13 +432,16 @@ async def run_agent_turn(
 
     tool_declarations = [
         ToolDeclaration(name=spec.tool_id, description=spec.description, parameters=spec.input_schema)
-        for spec in tools.model_tools()
+        for spec in tools.model_tools(chat=pictures_on() and context.pictures is not None)
     ]
     history: list[ConversationTurn] = await _load_memory(db, conversation)
-    history.append(ConversationTurn(role="user", text=user_text))
+    history.append(ConversationTurn(role="user", text=user_text, files=files))
+    if files:
+        trace.add("reader", "attached", f"Reading {len(files)} attached file{'s' if len(files) > 1 else ''}",
+                  {"types": [f.mime_type for f in files], "bytes": sum(len(f.data) for f in files)})
     memories = await _memory_block(db, context.user_id, user_text, trace, embedder)
     memories += await _records_block(db, context.user_id, user_text, trace, embedder)
-    system_prompt = _SYSTEM_PROMPT.format(today=uae_today().isoformat()) + memories
+    system_prompt = _SYSTEM_PROMPT.format(today=uae_today().isoformat()) + (FILES_NOTE if files else "") + memories
 
     settings = get_settings()
     # Identical read-only calls in one turn reuse the first result instead of running again.
@@ -508,9 +527,9 @@ async def run_agent_turn(
 
         if not response.tool_calls:
             trace.add("spidy", "thought", "Composed the answer", {"usage": response.usage}, duration_ms=think_ms)
-            if response.text:
+            if response.text and not files:  # facts from a file are not in SPIDY's records
                 _check_grounding(trace, response.text, history, memories)
-            return await done(response.text or ("" if proposals else arabic.fixed("no_response", lang)))
+            return await done(plain_text(response.text or "") or ("" if proposals else arabic.fixed("no_response", lang)))
 
         trace.add(
             "spidy",

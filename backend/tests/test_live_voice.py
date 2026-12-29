@@ -158,7 +158,7 @@ async def test_off_until_the_server_and_the_person_turn_it_on(client: AsyncClien
     monkeypatch.setattr(settings, "gemini_api_key", "test-key-not-real")
     # The voice consent is never assumed on, not even locally where the AI switch is.
     assert (await me.get(STATUS)).json() == {"available": False, "reason": "voice_consent_off",
-                                             "model": "gemini-3.8-live", "max_seconds": 300}
+                                             "model": "gemini-3.8-live", "max_seconds": 420}
     assert_problem(await me.send("POST", TICKET), 403, "voice_consent_off")
     await _voice_consent(me)
     assert (await me.get(STATUS)).json()["available"] is True
@@ -202,6 +202,10 @@ async def test_a_spoken_turn_runs_tools_and_is_kept_as_text(client: AsyncClient,
     assert setup["inputAudioTranscription"] == {} and setup["outputAudioTranscription"] == {}
     names = {d["name"] for d in setup["tools"][0]["functionDeclarations"]}
     assert {"compliance_overview", "prepare_renewal_pack", "weather_forecast"} <= names
+    # A call is also for general talk; the family's records and the approvals keep their rules.
+    rules = setup["systemInstruction"]["parts"][0]["text"]
+    assert "may talk about anything" in rules and "own records still come only from tools" in rules
+    assert "waiting_for_approval" in rules and "refused" in rules
 
     await sock.audio(b"\x01\x00" * 160)
     await sock.audio(b"\x01")  # odd length: not 16-bit audio, dropped
@@ -253,8 +257,52 @@ async def test_a_spoken_turn_runs_tools_and_is_kept_as_text(client: AsyncClient,
     assert str(said[1].id) == done["reply_message_id"]
     assert [(s.agent, s.kind) for s in steps] == [("listener", "heard"), ("guardian", "allowed"),
                                                    ("planner", "tool_result"), ("spidy", "replied")]
-    assert [(u.execution_id, u.model_id, u.tokens_in, u.tokens_out) for u in usage] == [
-        (uuid.UUID(done["run_id"]), "gemini-3.8-live", 120, 85)] * 2  # one report per model step
+    assert [(u.model_id, u.tokens_in, u.tokens_out) for u in usage] == [("gemini-3.8-live", 120, 85)] * 2
+    assert len({u.execution_id for u in usage}) == 1  # one report per model step, all one AI action
+
+
+async def _exchange(sock: Socket, gemini, usage: dict) -> None:
+    gemini.say(inputTranscription={"text": "And then?"})
+    gemini.say(outputTranscription={"text": "Then it rained."})
+    gemini.inbox.put_nowait({"usageMetadata": usage})
+    gemini.say(turnComplete=True)
+
+
+BIG = {"promptTokenCount": 15_000, "responseTokenCount": 800}  # a real turn some minutes into a call
+
+
+async def test_a_long_free_call_is_one_action_and_costs_nothing(client: AsyncClient, live_on, gemini, maker,
+                                                                monkeypatch) -> None:
+    me = await _owner(client, "lv10@example.com")
+    await _voice_consent(me)
+    settings = get_settings()
+    monkeypatch.setattr(settings, "ai_monthly_actions", 1)  # the call itself is the last action
+    monkeypatch.setattr(settings, "ai_monthly_budget_usd", 0.25)
+    monkeypatch.setattr(settings, "live_free_tier", True)
+    sock = await _call(me)
+    for _ in range(40):  # about seven minutes of talk
+        await _exchange(sock, gemini, BIG)
+        await sock.until("turn_done")
+    await sock.text({"type": "end"})
+    assert (await sock.until("ended"))["reason"] == "ended_by_user"
+    await sock.finish()
+    async with maker() as db:
+        usage = (await db.scalars(select(UsageRecord).where(UsageRecord.kind == "live_voice"))).all()
+    assert len(usage) == 40 and len({u.execution_id for u in usage}) == 1
+    assert sum(u.cost_usd for u in usage) == 0 and all(u.tokens_in == 15_000 for u in usage)
+    assert_problem(await me.send("POST", TICKET), 429, "quota_exceeded")  # the next call needs a new action
+
+
+async def test_a_paid_call_still_ends_at_the_budget(client: AsyncClient, live_on, gemini, monkeypatch) -> None:
+    me = await _owner(client, "lv11@example.com")
+    await _voice_consent(me)
+    monkeypatch.setattr(get_settings(), "ai_monthly_budget_usd", 0.05)
+    monkeypatch.setattr(get_settings(), "live_free_tier", False)
+    sock = await _call(me)
+    for _ in range(3):
+        await _exchange(sock, gemini, BIG)
+    assert (await sock.until("ended"))["reason"] == "quota_exceeded"
+    await sock.finish()
 
 
 async def test_an_action_said_aloud_only_waits_for_approval(client: AsyncClient, live_on, gemini, maker) -> None:

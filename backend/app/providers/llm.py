@@ -35,6 +35,8 @@ class ToolCall:
 class ConversationTurn:
     role: Literal["user", "model", "tool"]
     text: str | None = None
+    # role == "user": files sent with this question (app.agent.files.ChatFile), never stored.
+    files: list = dataclasses.field(default_factory=list)
     tool_call: ToolCall | None = None  # role == "model": the model is calling a tool
     tool_name: str | None = None  # role == "tool": which tool this result answers
     tool_response: dict | None = None  # role == "tool": the tool's result data

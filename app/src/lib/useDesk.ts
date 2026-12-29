@@ -1,7 +1,8 @@
 import { SpidyError, uuid4, type SpidyClient } from "./client";
+import { withFiles, type Attachment } from "./attach";
 import { limitMessage } from "./limits";
 import { isPasskeyCancel, passkeysAvailable } from "./passkey";
-import { Briefing, ConversationSummary, HouseholdSummary, Overview, parseTime, PendingAction, TraceStep } from "./types";
+import { Briefing, ConversationSummary, HouseholdSummary, Overview, parseTime, PendingAction, Picture, TraceStep } from "./types";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useI18n } from "../i18n";
@@ -30,6 +31,8 @@ export interface ChatMessage {
   failed?: boolean;
   /** Web pages a web_research answer came from (from the run's trace, and stored with the reply). */
   sources?: Source[];
+  /** Pictures SPIDY drew: shown until the chat is left, never stored (ADR 0070). */
+  pictures?: Picture[];
 }
 
 export interface Source {
@@ -156,13 +159,13 @@ export function useDesk(client: SpidyClient) {
     }
   }, [client]);
 
-  const run = useCallback(async (text: string) => {
+  const run = useCallback(async (text: string, files: Attachment[] = []) => {
     if (running.current) return;
     startRun();
     const t0 = Date.now();
     const runId = newRunId();
     currentRun.current = runId;
-    setMessages((m) => [...m, { role: "user", text, runId }]);
+    setMessages((m) => [...m, { role: "user", text: withFiles(text, files), runId }]);
     // Live steps: Server-Sent Events where the platform can read a stream
     // (web), otherwise the activity poll. The final response always carries
     // the whole trace, so either way nothing is lost.
@@ -181,14 +184,14 @@ export function useDesk(client: SpidyClient) {
       startPoll();
     }
     try {
-      const res = await client.ask(text, runId, threadRef.current);
+      const res = await client.ask(text, runId, threadRef.current, files);
       if (res.conversation_id) setThread(res.conversation_id);
       setSteps((cur) => merge(cur, res.trace));
       setReply(res.reply);
       const actionIds = (res.pending_actions?.length ? res.pending_actions : res.pending_action ? [res.pending_action] : [])
         .map((p) => p.id);
       setMessages((m) => [...m, { role: "spidy", text: res.reply, id: res.reply_message_id ?? null, runId,
-        actionId: actionIds[0] ?? null, actionIds, sources: sourcesOf(res.trace ?? []) }]);
+        actionId: actionIds[0] ?? null, actionIds, sources: sourcesOf(res.trace ?? []), pictures: res.pictures?.length ? res.pictures : undefined }]);
       setRunState(actionIds.length ? "waiting" : "done");
       setMeta(`${Date.now() - t0} ms end to end · run ${String(res.run_id).slice(0, 8)}`);
     } catch (e: any) {
@@ -304,7 +307,7 @@ export function useDesk(client: SpidyClient) {
     }
   }, [client]);
 
-  const editAndRun = useCallback(async (index: number, text: string) => {
+  const editAndRun = useCallback(async (index: number, text: string, files: Attachment[] = []) => {
     if (running.current) return;
     const before = messages.slice(0, index);
     // The server keeps only turns that got an answer, so failed ones are not counted.
@@ -312,7 +315,7 @@ export function useDesk(client: SpidyClient) {
     const id = threadRef.current;
     if (id && id !== "new") await client.rewindConversation(id, userTurn, text);
     setMessages(before);
-    await run(text);
+    await run(text, files);
   }, [client, messages, run]);
 
   /** A new chat: SPIDY starts it without the earlier turns. */

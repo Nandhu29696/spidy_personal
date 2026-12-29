@@ -5,7 +5,7 @@ import { Pressable, ScrollView, TextInput, useWindowDimensions, View } from "rea
 
 import { useI18n } from "../i18n";
 import { useSession, type SpidyClient, type UndoRef } from "../lib";
-import { Button, Icon, IconButton, IconName, Orb, styles, T, useFont, useTheme, Wordmark } from "../ui";
+import { Button, Icon, IconButton, IconName, Logo, styles, T, useFont, useTheme, Wordmark } from "../ui";
 
 // ---------------------------------------------------------------- data
 
@@ -135,12 +135,12 @@ export function Bell() {
 export function TopBar({ extra }: { extra?: React.ReactNode }) {
   const { t: tr, toggle } = useI18n();
   const { signOut } = useSession();
-  // Below 400 px (small phones) the controls sit closer, and with an extra button the orb stands in for the wordmark (audit U3).
+  // Below 400 px (small phones) the controls sit closer, and with an extra button the logo stands in for the wordmark (audit U3).
   const { width } = useWide();
   const tight = width < 400;
   return (
     <View style={[styles.row, { gap: tight ? 6 : 10, minHeight: 44 }]}>
-      <Orb size={26} />
+      <Logo size={38} />
       {tight && extra ? null : <Wordmark />}
       <View style={{ flex: 1 }} />
       {extra}

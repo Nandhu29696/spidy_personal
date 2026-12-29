@@ -17,6 +17,7 @@ in this file has been run against the live Gemini API.
 """
 
 import asyncio
+import base64
 import re
 import uuid
 
@@ -29,9 +30,17 @@ from app.providers.llm import ConversationTurn, LLMResponse, ToolCall, ToolDecla
 _DEFAULT_MODEL = "gemini-3.5-flash"  # override with GEMINI_MODEL; 2.0/2.5-flash returned 404 for our key on 2026-12-09
 
 
+def _file_parts(files: list) -> list[dict]:
+    parts: list[dict] = []
+    for f in files:
+        parts.append({"text": f"Attached file: {f.name}"})
+        parts.append({"inline_data": {"mime_type": f.mime_type, "data": base64.b64encode(f.data).decode("ascii")}})
+    return parts
+
+
 def _turn_to_gemini_content(turn: ConversationTurn) -> dict:
     if turn.role == "user" and turn.text is not None:
-        return {"role": "user", "parts": [{"text": turn.text}]}
+        return {"role": "user", "parts": [*_file_parts(turn.files), {"text": turn.text}]}
     if turn.role == "model" and turn.text is not None:
         return {"role": "model", "parts": [{"text": turn.text}]}
     if turn.role == "model" and turn.tool_call is not None:
@@ -207,6 +216,34 @@ class GeminiProvider:
         if response.status_code != 200:
             raise ProviderUnavailable(response.status_code, _error_reason(response))
         return response
+
+    async def count_file_tokens(self, files: list) -> int | None:
+        """How long attached files are, before they are sent (free of charge). None when Google gives no count."""
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{self._model}:countTokens"
+        try:
+            payload = (await self._post(url, {"contents": [{"role": "user", "parts": _file_parts(files)}]},
+                                        retry=False)).json()
+            return int(payload["totalTokens"])
+        except (httpx.HTTPError, HTTPException, KeyError, ValueError):
+            return None
+
+    async def picture(self, *, prompt: str, model: str) -> tuple[bytes | None, str, dict]:
+        """One picture from a description (ADR 0070): (image or None if the model drew nothing, mime type, usage)."""
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        body = {"contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                "generationConfig": {"responseModalities": ["TEXT", "IMAGE"]}}
+        payload = (await self._post(url, body, retry=False)).json()
+        meta = payload.get("usageMetadata") or {}
+        usage = {"model": model, "prompt_tokens": meta.get("promptTokenCount", 0),
+                 "output_tokens": meta.get("candidatesTokenCount", 0) + meta.get("thoughtsTokenCount", 0),
+                 "total_tokens": meta.get("totalTokenCount", 0)}
+        for candidate in payload.get("candidates") or []:
+            for part in (candidate.get("content") or {}).get("parts") or []:
+                inline = part.get("inlineData") or {}
+                mime = str(inline.get("mimeType", ""))
+                if inline.get("data") and mime in ("image/png", "image/jpeg", "image/webp"):
+                    return base64.b64decode(inline["data"]), mime, usage
+        return None, "", usage
 
     async def research(self, *, question: str, instruction: str) -> tuple[str | None, list[dict], dict]:
         """One `generateContent` call with Google Search grounding: the answer,
