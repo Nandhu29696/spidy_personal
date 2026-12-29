@@ -355,12 +355,9 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
     <View testID="brief" onLayout={(e) => setHeroSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
       style={{ ...t.card, backgroundColor: t.hero, borderRadius: t.radius, borderWidth: 1, borderColor: t.heroLine, padding: phone ? 16 : 24, gap: 16, overflow: "hidden" }}>
       {heroSize.w ? <StarPattern width={heroSize.w} height={heroSize.h} color={t.heroMuted} /> : null}
-      <View style={[styles.row, { justifyContent: "space-between" }]}>
-        <View style={[styles.row, { gap: 8 }]}>
-          <T w={800} size={12} color={t.heroMuted} label>{tr("brief.eyebrow")}</T>
-          <AiTag small color={t.heroMuted} />
-        </View>
-        <Logo size={50} />
+      <View style={[styles.row, { gap: 8 }]}>
+        <T w={800} size={12} color={t.heroMuted} label>{tr("brief.eyebrow")}</T>
+        <AiTag small color={t.heroMuted} />
       </View>
       <T w={700} size={21} accessibilityLiveRegion="polite">{sentence ?? tr("brief.checking")}</T>
       {skyWords ? (
@@ -467,7 +464,6 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
       {desk.reply ? (
         <View testID="answer" style={{ ...t.inner, backgroundColor: t.panel2, borderRadius: t.radiusInner, borderTopStartRadius: 6, padding: 16, gap: 8, borderWidth: 1, borderColor: t.line }}>
           <View style={[styles.row, { gap: 8 }]}>
-            <Logo size={24} />
             <T w={800} size={12} muted label>SPIDY</T>
             <AiTag small />
           </View>

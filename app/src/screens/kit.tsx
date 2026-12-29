@@ -134,11 +134,12 @@ export function TopBar({ extra }: { extra?: React.ReactNode }) {
   const { t: tr, toggle } = useI18n();
   const { signOut } = useSession();
   // Below 400 px (small phones) the controls sit closer, and with an extra button the logo stands in for the wordmark (audit U3).
-  const { width } = useWide();
+  const { wide, width } = useWide();
   const tight = width < 400;
   return (
     <View style={[styles.row, { gap: 8, minHeight: 44 }]}>
-      <Logo size={38} />
+      {/* On a wide screen the robot is already above the menu at the side. */}
+      {wide ? null : <Logo size={38} />}
       {tight && extra ? null : <Wordmark />}
       <View style={{ flex: 1 }} />
       {extra}
