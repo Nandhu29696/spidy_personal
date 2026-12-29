@@ -1239,6 +1239,9 @@
     "stageNow": "Start now",
     "stageAfter": "Then, after step {n}",
     "prepare": "Prepare {name}'s renewals first",
+    "preparing": "Preparing…",
+    "review": "See the approval",
+    "prepared": "Prepared",
     "why": "Why this order?",
     "approval": "Nothing is submitted or paid. Preparing asks for your approval on this device first."
   },

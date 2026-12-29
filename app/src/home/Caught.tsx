@@ -15,11 +15,14 @@ import { AiTag } from "../screens/Trust";
 import { Avatar, Button, Card, Icon, Status, styles, T, useTheme } from "../ui";
 import { ChainNode, familyChains, GateFact } from "./chain";
 import { sortMembers } from "./Family";
+import { PrepareButton, type PrepareState } from "./Prepare";
 
 const first = (name: string) => name.split(" ")[0];
 
-export function Caught({ people, onPrepare, onWhy }: {
+export function Caught({ people, onPrepare, onWhy, stateOf, busy }: {
   people: MemberOverview[]; onPrepare: (name: string) => void; onWhy: (name: string) => void;
+  /** How far each person's renewals are prepared; `busy` while SPIDY is answering anything. */
+  stateOf?: (person: MemberOverview) => PrepareState; busy?: boolean;
 }) {
   const t = useTheme();
   const i18n = useI18n();
@@ -113,7 +116,7 @@ export function Caught({ people, onPrepare, onWhy }: {
         ))}
 
         <View testID="caught-actions" style={styles.wrap}>
-          <Button icon="auto-awesome" label={tr("caught.prepare", { name: first(lead.name) })} onPress={() => onPrepare(lead.name)} />
+          <PrepareButton state={stateOf?.(lead)} disabled={busy} label={tr("caught.prepare", { name: first(lead.name) })} onPress={() => onPrepare(lead.name)} />
           <Button kind="ghost" icon="help-outline" label={tr("caught.why")} onPress={() => onWhy(lead.name)} />
         </View>
         <T size={12} muted>{tr("caught.approval")}</T>

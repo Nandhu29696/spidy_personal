@@ -4,6 +4,8 @@ import { Avatar, Button, Icon, IconName, Status, styles, T, useTheme } from "../
 import React from "react";
 import { View } from "react-native";
 
+import { PrepareButton, type PrepareState } from "./Prepare";
+
 export const DOC_ICON: Record<string, IconName> = {
   passport: "badge", residence_visa: "article", emirates_id: "credit-card", health_insurance: "health-and-safety",
   driving_licence: "directions-car", vehicle_insurance: "shield", vehicle_registration: "description", tenancy_contract: "home",
@@ -17,8 +19,9 @@ export function sortMembers(people: MemberOverview[]): MemberOverview[] {
 
 /** The family document wallet: each person, who sponsors their visa, every
  * document with a plain-language status, and SPIDY's next step. */
-export function FamilyWallet({ people, onPlan, onPrepare }: {
+export function FamilyWallet({ people, onPlan, onPrepare, stateOf, busy }: {
   people: MemberOverview[]; onPlan: (name: string) => void; onPrepare: (name: string) => void;
+  stateOf?: (person: MemberOverview) => PrepareState; busy?: boolean;
 }) {
   const t = useTheme();
   const { t: tr, tn, lang, docLabel, when, date } = useI18n();
@@ -74,7 +77,7 @@ export function FamilyWallet({ people, onPlan, onPrepare }: {
             )}
             <View style={styles.wrap}>
               <Button small kind="ghost" icon="help-outline" label={tr("family.why")} onPress={() => onPlan(p.name)} />
-              {next ? <Button small icon="auto-awesome" label={tr("family.prepare", { name: first })} onPress={() => onPrepare(p.name)} /> : null}
+              {next ? <PrepareButton small state={stateOf?.(p)} disabled={busy} label={tr("family.prepare", { name: first })} onPress={() => onPrepare(p.name)} /> : null}
             </View>
           </View>
         );

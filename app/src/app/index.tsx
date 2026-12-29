@@ -14,6 +14,7 @@ import { ActivityIndicator, Linking, Platform, ScrollView, useWindowDimensions, 
 import { AgentsSheet } from "../home/Agents";
 import { Caught } from "../home/Caught";
 import { FamilyWallet, sortMembers } from "../home/Family";
+import { packFor, prepareState } from "../home/Prepare";
 import { ReadAloudButton } from "../home/ReadAloud";
 import { showPart, Tour, useTour } from "../home/Tour";
 import { canListen, listenOnce, speak, speakReply } from "../home/voice";
@@ -204,10 +205,34 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
   // Approvals show under the card the request came from: Ask SPIDY, or else "SPIDY caught this".
   const [fromAsk, setFromAsk] = useState(desk.runState === "running");
   const askSpidy = (text: string) => { setFromAsk(true); desk.run(text); };
-  const prepare = (name: string) => { setFromAsk(false); desk.run(`Sort out ${name.split(" ")[0]}'s renewals for me`); };
+  // Preparing renewals: the button shows it at once, then the approval card (or, if there is none, the answer) scrolls into view.
+  const [preparing, setPreparing] = useState<string | null>(null);
+  const awaiting = useRef<string | null>(null);
+  const stateOf = (person: MemberOverview) => prepareState(person, preparing, desk.pending, desk.done);
+  const prepare = async (name: string) => {
+    if (packFor(desk.pending, name)) return scrollToApprovals();
+    if (desk.runState === "running") return;
+    setFromAsk(false);
+    setPreparing(name);
+    awaiting.current = name;
+    await desk.run(`Sort out ${name.split(" ")[0]}'s renewals for me`);
+    setPreparing(null);
+  };
+  useEffect(() => {
+    const name = awaiting.current;
+    if (!name || preparing) return;
+    if (packFor(desk.pending, name)) {
+      awaiting.current = null;
+      scrollToApprovals();
+    } else if (desk.runState === "done" || desk.runState === "failed") {
+      awaiting.current = null;
+      scrollToAsk();
+    }
+  }, [preparing, desk.pending.length, desk.runState]); // eslint-disable-line react-hooks/exhaustive-deps
   const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const askRef = useRef<React.ComponentRef<typeof View>>(null);
   const askY = useRef(0);
+  const approvalsY = useRef(0);
   const columnY = useRef(0);
   const scrollOnMount = useRef(desk.runState === "running");
 
@@ -357,7 +382,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
   );
 
   const approvals = desk.pending.length ? (
-    <View testID="approvals" style={{ gap: 12 }}>
+    <View testID="approvals" onLayout={(e) => { approvalsY.current = e.nativeEvent.layout.y; }} style={{ gap: 12 }}>
       {desk.pending.map((a) => (
         <ApprovalCard key={a.id} action={a} busy={desk.busyAction === a.id} error={desk.errorFor(a.id)} onApprove={() => desk.decide(a, true)} onDecline={() => desk.decide(a, false)}
           deviceNote={client.keyIsHardwareBacked ? undefined : tr("approval.softKey")} />
@@ -398,6 +423,12 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
     if (Platform.OS === "web" && typeof node?.scrollIntoView === "function") node.scrollIntoView({ behavior: "smooth", block: "start" });
     else scroller.current?.scrollTo({ y: Math.max(0, (wide ? columnY.current : 0) + askY.current - 12), animated: true });
   }, 300);
+  const scrollToApprovals = () => {
+    setTimeout(() => {
+      if (Platform.OS === "web") showPart("approvals");
+      else scroller.current?.scrollTo({ y: Math.max(0, (wide ? columnY.current : 0) + approvalsY.current - 12), animated: true });
+    }, 300);
+  };
   useEffect(() => {
     if (scrollOnMount.current) {
       scrollOnMount.current = false;
@@ -459,6 +490,8 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
           people={people}
           onPlan={why}
           onPrepare={prepare}
+          stateOf={stateOf}
+          busy={desk.runState === "running"}
         />
       )}
     </Card>
@@ -466,7 +499,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
 
   // SPIDY caught this: renewals across the family that wait for each other.
   const caught = desk.loaded && people.length ? (
-    <Caught people={people} onPrepare={prepare} onWhy={why} />
+    <Caught people={people} onPrepare={prepare} onWhy={why} stateOf={stateOf} busy={desk.runState === "running"} />
   ) : null;
 
   const done = desk.done.length ? (
