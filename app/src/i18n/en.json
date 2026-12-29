@@ -1211,7 +1211,7 @@
   },
   "tour": {
     "open": "Tour",
-    "label": "Guided tour · about 2 minutes",
+    "label": "Guided tour · about 3 minutes",
     "step": "Step {n} of {of}",
     "start": "Start",
     "skip": "Skip tour",
@@ -1226,7 +1226,7 @@
     "welcome": {
       "title": "Welcome to SPIDY",
       "what": "SPIDY is an AI agent for families in Dubai. It keeps track of the family's documents, bills and plans, works out what needs doing and in what order, and gets it ready. It never pays, submits or sends anything without your approval.",
-      "how": "The Haddad family here is invented, so you can try anything. This tour shows each part of the screen and reads it aloud. The speaker button turns the voice off.",
+      "how": "The Haddad family here is invented, so you can try anything. This tour opens each screen and reads it aloud. The speaker button turns the voice off.",
       "try": "Press Start."
     },
     "brief": {
@@ -1263,15 +1263,39 @@
     },
     "documents": {
       "title": "Family documents",
-      "what": "Every family member's documents in one place, each with a plain status: valid, due soon or expired, and the next 90 days on a timeline.",
-      "how": "To add a document, photograph it. SPIDY reads the dates, you check them, and then it's saved. The photo itself isn't kept.",
-      "try": "Scroll down to see Omar, Lina and Adam."
+      "what": "How ready the family's documents are: how many are expired, due soon or valid, and the next 90 days on a timeline.",
+      "how": "SPIDY counts this from the family's own records every day, with fixed rules.",
+      "try": "See what is due in the next 90 days."
     },
-    "rest": {
-      "title": "The rest of SPIDY",
-      "what": "The menu opens everything else. Chat for conversations, Documents for the family's records, Plan for tasks, shopping and the calendar, Money for spending and budgets, and More for privacy and settings.",
-      "how": "The العربية button at the top switches the whole app to Arabic, right to left.",
-      "try": "After the tour, open Money: the groceries are close to their budget."
+    "chat": {
+      "title": "Chat",
+      "what": "Longer conversations with SPIDY. Type, use the microphone, attach a photo or a document, or press Talk live to speak with it.",
+      "how": "SPIDY stops here too: anything that affects someone else waits for your approval. “Show steps” shows which agents worked on the answer.",
+      "try": "After the tour, try “We're going to London. Are our documents ready?”"
+    },
+    "vault": {
+      "title": "Documents",
+      "what": "Every document the family has, with its expiry date. Search, or tap a name to see one person only.",
+      "how": "Lists show only the last four characters of a number. To add a document, upload its photo: SPIDY reads the name and the dates, and you check them before saving.",
+      "try": "Tap Adam, then “Adam's details”."
+    },
+    "plan": {
+      "title": "Plan",
+      "what": "The family's tasks, bills, shopping list and calendar in one place.",
+      "how": "What you add for yourself is saved at once and can be undone. Anything for someone else asks you to confirm first. SPIDY never pays a bill.",
+      "try": "Tap Bills or Calendar above the list."
+    },
+    "money": {
+      "title": "Money",
+      "what": "What the family spent this month, by category, and how close each budget is to its limit.",
+      "how": "You record the spending. SPIDY adds it up and warns you early: groceries are close to their budget. It has no access to a bank or a card.",
+      "try": "Compare the three budgets."
+    },
+    "more": {
+      "title": "More",
+      "what": "The family members, SPIDY's agents, and your privacy choices.",
+      "how": "You decide what SPIDY may remember or learn, and can change it at any time. The roadmap says plainly what isn't built yet. العربية at the top switches the app to Arabic.",
+      "try": "Tap a family member to see all their details."
     },
     "safe": {
       "title": "Safe by design",

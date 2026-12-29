@@ -109,6 +109,10 @@ function SignedIn() {
   const inbox = useInbox(client, desk.overview?.household?.id, desk.changes);
   const [inboxOpen, setInboxOpen] = useState(false);
   const { wide } = useWide();
+  const [readAloud, setReadAloud] = useState(true);
+  // The judge demo's tour of every screen: once per device, and again from Home's banner.
+  const tour = useTour(client, DEMO && desk.loaded && (desk.overview?.members ?? []).length > 0);
+  const askFromTour = useRef<((question: string) => void) | null>(null);
   const tabs = tabsFor(desk);
   const shown: Tab = tabs.includes(tab) ? tab : "home";
   const go = (next: Tab) => {
@@ -125,12 +129,14 @@ function SignedIn() {
         <View style={{ flex: 1 }}>
           <Shell tab={shown} setTab={go} pendingCount={desk.pending.length} tabs={tabs}>
             <View style={{ flex: 1, display: inboxOpen && !wide ? "none" : "flex" }}>
-              {shown === "home" ? <HomeScreen desk={desk} go={setTab} /> : null}
+              {shown === "home" ? <HomeScreen desk={desk} go={setTab} tour={tour} readAloud={readAloud} setReadAloud={setReadAloud} askFromTour={askFromTour} /> : null}
               {shown === "chat" ? <ChatScreen desk={desk} deviceNote={deviceNote} /> : null}
               {shown === "docs" ? <VaultScreen {...props} /> : null}
               {shown === "plan" ? <PlanScreen {...props} /> : null}
               {shown === "money" ? <MoneyScreen {...props} /> : null}
               {shown === "more" ? <MoreScreen {...props} onSignOut={signOut} onTryAgent={(q) => { setTab("home"); desk.run(q); }} /> : null}
+              <Tour step={tour.step} setStep={tour.setStep} close={tour.close} pending={desk.pending.length} made={desk.done.length}
+                onAsk={(q) => askFromTour.current?.(q)} onTab={go} muted={!readAloud} />
             </View>
             {!wide ? panel : null}
           </Shell>
@@ -194,14 +200,18 @@ function briefSentence(i: I18n, briefing: Briefing | null, members: MemberOvervi
   return s;
 }
 
-function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
+function HomeScreen({ desk, go, tour, readAloud, setReadAloud, askFromTour }: {
+  desk: Desk; go: (tab: Tab) => void; tour: ReturnType<typeof useTour>;
+  readAloud: boolean; setReadAloud: (on: boolean) => void;
+  /** The tour's question is asked here, in Ask SPIDY. */
+  askFromTour: React.RefObject<((question: string) => void) | null>;
+}) {
   const { client, signOut } = useSession();
   const t = useTheme();
   const i18n = useI18n();
   const { t: tr, rtl } = i18n;
   const { width } = useWindowDimensions();
   const wide = width >= 1000;
-  const [readAloud, setReadAloud] = useState(true);
   const [listening, setListening] = useState(false);
   const [showGraph, setShowGraph] = useState(false);
   const [heroSize, setHeroSize] = useState({ w: 0, h: 0 });
@@ -241,16 +251,18 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
   const approvalsY = useRef(0);
   const columnY = useRef(0);
   const scrollOnMount = useRef(desk.runState === "running");
+  // An answer from before Home was opened again is on the screen, but is not read out a second time.
+  const oldReply = useRef(desk.runState === "running" ? "" : desk.reply);
 
   useEffect(() => {
-    if (!readAloud || !desk.reply) return;
+    if (!readAloud || !desk.reply || desk.reply === oldReply.current) return;
     const last = desk.messages[desk.messages.length - 1];  // SPIDY's stored reply: the natural voice can read it
     if (last?.role === "spidy" && last.id && last.text === desk.reply) speakReply(client, last.id, last.text);
     else speak(desk.reply);
   }, [desk.reply]); // eslint-disable-line react-hooks/exhaustive-deps
   // On the tour, an answer to a question asked here comes into view by itself.
   useEffect(() => {
-    if (tour.step === null || !desk.reply || !fromAsk) return undefined;
+    if (tour.step === null || !desk.reply || !fromAsk || desk.reply === oldReply.current) return undefined;
     const timer = setTimeout(() => showPart("answer"), 400);
     return () => clearTimeout(timer);
   }, [desk.reply]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -264,8 +276,6 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
   const soonest = docs.filter((d) => d.status !== "ok").sort((a, b) => a.days_left - b.days_left).slice(0, 3);
   const sentence = briefSentence(i18n, desk.briefing, people, !!home);
   const firstAlert = desk.briefing?.alerts?.[0];
-  // The judge demo's one-minute tour: once per device, and again from the banner.
-  const tour = useTour(client, DEMO && desk.loaded && people.length > 0);
 
   const mic = canListen()
     ? () => {
@@ -444,6 +454,8 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
     scrollToAsk();
   };
 
+  askFromTour.current = (question) => { askSpidy(question); scrollToAsk(); };
+
   // The answer appears in Ask SPIDY, which is above the cards that offer this question.
   const why = (name: string) => {
     desk.run(`What should ${name.split(" ")[0]} renew first, and why?`);
@@ -611,8 +623,6 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
         </>
       )}
     </ScrollView>
-    <Tour step={tour.step} setStep={tour.setStep} close={tour.close} pending={desk.pending.length} made={desk.done.length}
-      onAsk={(q) => { askSpidy(q); scrollToAsk(); }} muted={!readAloud} />
     {agentsOpen ? <AgentsSheet wide={width >= 700} today={today} onTry={tryAgent} onClose={() => setAgentsOpen(false)} /> : null}
     </View>
   );

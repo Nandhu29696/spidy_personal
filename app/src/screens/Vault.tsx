@@ -134,6 +134,7 @@ export function VaultScreen({ client, desk, deviceNote }: { client: SpidyClient;
   const paged = usePaged(shown, rows, [filter, member, query, rows]);
 
   const list = (
+    <View testID="vault">
     <Card title={tr("vault.records")} icon="folder-shared">
       <Field label={tr("vault.search")} value={query} onChange={setQuery} placeholder={tr("vault.searchHint")} />
       <Segments<Filter> value={filter} onChange={setFilter} options={(["all", "expired", "urgent", "due", "ok"] as Filter[]).map((f) => ({
@@ -159,6 +160,7 @@ export function VaultScreen({ client, desk, deviceNote }: { client: SpidyClient;
       </View>
       <Pager paged={paged} />
     </Card>
+    </View>
   );
 
   const add = !desk.can("household.all_records") ? null : (

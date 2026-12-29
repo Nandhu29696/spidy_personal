@@ -74,6 +74,7 @@ function Members({ client, hid, desk, form }: { client: SpidyClient; hid: string
   };
 
   return (
+    <View testID="members">
     <Card title={tr("members.title")} icon="family-restroom">
       <ErrorLine text={members.error} />
       {open ? <PersonPopup client={client} hid={hid} desk={desk} id={open} onClose={() => setOpen(null)} /> : null}
@@ -129,6 +130,7 @@ function Members({ client, hid, desk, form }: { client: SpidyClient; hid: string
       </> : null}
       <ErrorLine text={error} />
     </Card>
+    </View>
   );
 }
 

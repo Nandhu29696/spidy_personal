@@ -34,7 +34,7 @@ describe("Read aloud on Home", () => {
 
 describe("The tour follows Read aloud", () => {
   const tour = (muted: boolean) => (
-    <Tour step={0} setStep={jest.fn()} close={jest.fn()} pending={0} made={0} onAsk={jest.fn()} muted={muted} />
+    <Tour step={0} setStep={jest.fn()} close={jest.fn()} pending={0} made={0} onAsk={jest.fn()} onTab={jest.fn()} muted={muted} />
   );
 
   it("reads its first stop aloud while Read aloud is on", async () => {
@@ -67,7 +67,7 @@ describe("The tour follows Read aloud", () => {
 describe("The tour never covers Home", () => {
   it("sits in the page instead of floating over it, and folds to one line when its question is asked", async () => {
     const onAsk = jest.fn();
-    await render(<Tour step={5} setStep={jest.fn()} close={jest.fn()} pending={0} made={0} onAsk={onAsk} />);
+    await render(<Tour step={5} setStep={jest.fn()} close={jest.fn()} pending={0} made={0} onAsk={onAsk} onTab={jest.fn()} />);
     expect(screen.getByTestId("tour")).not.toHaveStyle({ position: "absolute" });
     expect(screen.getByText(tr("tour.ask.what"))).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole("button", { name: tr("tour.question") }));
