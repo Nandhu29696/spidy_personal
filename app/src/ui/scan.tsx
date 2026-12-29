@@ -10,6 +10,19 @@ import { useTheme } from "./theme";
 
 export const IDENTITY_DOC_TYPES = ["passport", "residence_visa", "emirates_id"];
 
+const words = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean);
+
+/** Whose records a document with this name joins: the same name, or the only person whose name has every
+ *  word of it (as the server matches, find_employee). Null: a new person is added. */
+export function ownerOf(name: string, members: MemberOverview[]): MemberOverview | null {
+  const asked = words(name);
+  if (!asked.length) return null;
+  const exact = members.filter((m) => words(m.name).join(" ") === asked.join(" "));
+  if (exact.length === 1) return exact[0];
+  const partial = members.filter((m) => { const known = words(m.name); return asked.every((w) => known.includes(w)); });
+  return partial.length === 1 ? partial[0] : null;
+}
+
 /** Reader: photo -> checked fields -> the owner confirms -> saved. The image is not stored. */
 export function ScanPanel({ client, members, onRun, onSaved, docTypes = IDENTITY_DOC_TYPES }: {
   client: SpidyClient; members: MemberOverview[]; onRun: (runId: string) => void; onSaved: () => void; docTypes?: string[];
@@ -21,7 +34,9 @@ export function ScanPanel({ client, members, onRun, onSaved, docTypes = IDENTITY
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<(Extraction & Record<string, any>) | null>(null);
   const [message, setMessage] = useState("");
-  const [form, setForm] = useState({ name: "", memberId: "", docType: "passport", number: "", issue: "", expiry: "" });
+  const [form, setForm] = useState({ name: "", docType: "passport", number: "", issue: "", expiry: "" });
+
+  const owner = ownerOf(form.name, members);
 
   const pick = async (camera: boolean) => {
     setMessage("");
@@ -41,9 +56,8 @@ export function ScanPanel({ client, members, onRun, onSaved, docTypes = IDENTITY
       const r = (await client.extractDocument(asset.base64!, mime)) as Extraction & Record<string, any>;
       setResult(r);
       onRun(r.run_id);
-      const match = members.find((m) => r.full_name && m.name.toLowerCase() === String(r.full_name).toLowerCase());
       setForm({
-        name: r.full_name ?? "", memberId: match?.id ?? "", docType: r.doc_type ?? "passport",
+        name: r.full_name ?? "", docType: r.doc_type ?? "passport",
         number: r.document_number ?? "", issue: r.issue_date ?? "", expiry: r.expiry_date ?? "",
       });
     } catch (e: any) {
@@ -57,7 +71,7 @@ export function ScanPanel({ client, members, onRun, onSaved, docTypes = IDENTITY
     setBusy(true);
     try {
       const saved = await client.saveDocument({
-        ...(form.memberId ? { member_id: form.memberId } : { member_name: form.name }),
+        ...(owner ? { member_id: owner.id } : { member_name: form.name.trim() }),
         doc_type: form.docType, number: form.number || null, issue_date: form.issue || null, expiry_date: form.expiry, source: "scan",
       });
       setMessage(tr("scan.saved", { name: saved.member, doc: docLabel(form.docType) }));
@@ -94,14 +108,10 @@ export function ScanPanel({ client, members, onRun, onSaved, docTypes = IDENTITY
       {result && result.status === "ok" ? (
         <View style={{ gap: 8 }}>
           <T size={14}>{tr("scan.check", { c: String(result.confidence) })}</T>
-          <T w={700} size={12} muted label>{tr("scan.person")}</T>
-          <View style={styles.wrap}>
-            {members.map((m) => (
-              <Chip key={m.id} label={m.name} selected={form.memberId === m.id} onPress={() => setForm({ ...form, memberId: m.id })} />
-            ))}
-            <Chip label={tr("scan.newPerson", { name: form.name || tr("scan.person") })} selected={!form.memberId} onPress={() => setForm({ ...form, memberId: "" })} />
-          </View>
+          {/* Only what the document says: no list of family names to choose from. */}
+          <T w={700} size={12} muted>{tr("scan.nameOnDoc")}</T>
           <TextInput style={input} value={form.name} onChangeText={(v) => setForm({ ...form, name: v })} placeholder={tr("scan.nameOnDoc")} placeholderTextColor={t.muted} accessibilityLabel={tr("scan.nameOnDoc")} />
+          {form.name.trim() ? <T size={12} muted>{owner ? tr("scan.savedWith", { name: owner.name }) : tr("scan.willAdd", { name: form.name.trim() })}</T> : null}
           <View style={styles.wrap}>
             {docTypes.map((k) => (
               <Chip key={k} label={docLabel(k)} selected={form.docType === k} onPress={() => setForm({ ...form, docType: k })} />
@@ -111,7 +121,7 @@ export function ScanPanel({ client, members, onRun, onSaved, docTypes = IDENTITY
           <TextInput style={dateInput} value={form.issue} onChangeText={(v) => setForm({ ...form, issue: v })} placeholder={tr("scan.issue")} placeholderTextColor={t.muted} accessibilityLabel={tr("scan.issue")} />
           <TextInput style={dateInput} value={form.expiry} onChangeText={(v) => setForm({ ...form, expiry: v })} placeholder={tr("scan.expiry")} placeholderTextColor={t.muted} accessibilityLabel={tr("scan.expiry")} />
           <View style={[styles.row, { flexWrap: "wrap" }]}>
-            <Button label={tr("scan.save")} icon="check" onPress={save} busy={busy} disabled={!/^\d{4}-\d{2}-\d{2}$/.test(form.expiry)} />
+            <Button label={tr("scan.save")} icon="check" onPress={save} busy={busy} disabled={!form.name.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(form.expiry)} />
             <Button label={tr("scan.discard")} kind="ghost" onPress={() => { setResult(null); setUri(null); }} />
           </View>
         </View>
