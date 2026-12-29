@@ -808,6 +808,7 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut, onTryAgent }: 
     </>
   ) : null;
   const settings = (
+    <>
     <Card title={tr("more.settings")} icon="settings">
       <View style={styles.wrap}>
         <Button small kind="ghost" icon="translate" label={tr("lang.other")} onPress={i18n.toggle} />
@@ -822,14 +823,17 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut, onTryAgent }: 
         }} />
       </View>
       <ErrorLine text={signOutError} />
-      <T w={700} size={12} muted label style={{ marginTop: 4 }}>{tr("more.notYet")}</T>
+    </Card>
+    <Card title={tr("more.roadmap")} icon="map">
+      <T size={13} muted>{tr("more.roadmapNote")}</T>
       {["voice", "calendarSync", "push", "scans", "beta"].map((k) => (
         <View key={k} style={[styles.row, { alignItems: "flex-start" }]}>
-          <Icon name="hourglass-empty" size={16} color={t.due} />
-          <T size={13} muted style={{ flex: 1 }}>{tr(`more.blocked.${k}`)}</T>
+          <Icon name="chevron-right" size={16} color={t.accent} />
+          <T size={13} style={{ flex: 1 }}>{tr(`more.planned.${k}`)}</T>
         </View>
       ))}
     </Card>
+    </>
   );
   return (
     <Screen title={tr("more.title")} subtitle={tr("more.subtitle")}>

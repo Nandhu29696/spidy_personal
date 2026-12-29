@@ -817,7 +817,7 @@
         "body": "Spot patterns in your own tasks and documents and suggest reminders. Fixed rules on your records, never used to train AI models."
       }
     },
-    "notBuilt": "Not available yet.",
+    "notBuilt": "On the roadmap, not built yet.",
     "memoryTitle": "What SPIDY remembers",
     "on": "On",
     "off": "Off",
@@ -863,13 +863,14 @@
     "title": "More",
     "subtitle": "Family, memory and privacy, settings.",
     "settings": "Settings",
-    "notYet": "Not available yet",
-    "blocked": {
-      "voice": "Voice processed inside the UAE (needs Azure speech in the UAE). Live voice uses Google Gemini today, with your consent.",
-      "calendarSync": "Google and Outlook calendar sync (needs app registration and Google verification).",
-      "push": "Push notifications (needs a push service set up).",
-      "scans": "Keeping document photos (needs the UAE storage vault).",
-      "beta": "Real family data and a closed beta: after UAE hosting and encryption are in place. Everything here is synthetic."
+    "roadmap": "Roadmap",
+    "roadmapNote": "Planned, not built yet. Everything in this demo uses made-up data.",
+    "planned": {
+      "voice": "Voice processed inside the UAE. Live voice uses Google Gemini today, with your consent.",
+      "calendarSync": "Google and Outlook calendar sync.",
+      "push": "Alerts on your phone.",
+      "scans": "Keeping document photos, stored in the UAE.",
+      "beta": "Real families in a closed beta, once UAE hosting and encryption are in place."
     }
   },
   "notif": {
