@@ -140,7 +140,7 @@ export function TopBar({ extra }: { extra?: React.ReactNode }) {
   const tight = width < 400;
   return (
     <View style={[styles.row, { gap: tight ? 6 : 10, minHeight: 44 }]}>
-      <Logo size={26} />
+      <Logo size={38} />
       {tight && extra ? null : <Wordmark />}
       <View style={{ flex: 1 }} />
       {extra}

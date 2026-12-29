@@ -87,7 +87,7 @@ export function Shell({ tab, setTab, pendingCount, tabs, children }: {
     <View style={{ flex: 1, flexDirection: wide ? "row" : "column", backgroundColor: t.bg }}>
       {wide ? (
         <View testID="nav" accessibilityRole="tablist" style={{ width: 96, alignItems: "center", paddingTop: 22, gap: 8, borderEndWidth: 1, borderEndColor: t.line, backgroundColor: t.panel }}>
-          <View style={{ marginBottom: 14 }}><Logo size={30} /></View>
+          <View style={{ marginBottom: 14 }}><Logo size={52} /></View>
           {nav}
         </View>
       ) : null}

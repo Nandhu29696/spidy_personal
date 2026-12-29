@@ -222,7 +222,7 @@ function Bubble({ m, waiting, onReview, onSend, reading, onRead }: {
       {/* The row spans the chat column, so a bubble's 80% is of the column, not of its own text. */}
       <View style={[styles.row, { alignSelf: "stretch", gap: 12, alignItems: "flex-start",
         justifyContent: mine ? "flex-end" : "flex-start" }]}>
-        {!mine ? <Logo size={32} /> : null}
+        {!mine ? <Logo size={40} /> : null}
         <View style={{
           maxWidth: "80%", flexShrink: 1, borderRadius: 18, paddingVertical: 12, paddingHorizontal: 16, gap: 6,
           backgroundColor: mine ? t.hero : m.failed ? t.expiredTint : t.panel2,
@@ -245,7 +245,7 @@ function Bubble({ m, waiting, onReview, onSend, reading, onRead }: {
           ) : null}
         </View>
       </View>
-      <View style={[styles.row, { gap: 2, paddingStart: mine ? 0 : 42 }]}>
+      <View style={[styles.row, { gap: 2, paddingStart: mine ? 0 : 50 }]}>
         <MessageAction icon="content-copy" label={tr("chat.copy")} onPress={() => void copy()} />
         {onRead ? <MessageAction icon={reading ? "stop" : "volume-up"} label={reading ? tr("chat.stopReading") : tr("chat.readAloud")}
           onPress={onRead} /> : null}
@@ -420,7 +420,7 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
         {desk.threadLoading && !desk.messages.length ? <Skeleton shape="bubbles" count={4} /> : !desk.messages.length ? (
           <View style={{ gap: 14, paddingVertical: wide ? 12 : 0 }}>
             <View style={{ alignItems: "center", gap: 8, paddingVertical: 12 }}>
-              <Logo size={56} />
+              <Logo size={92} />
               <T w={800} size={wide ? 28 : 25} style={{ textAlign: "center" }}>{tr("chat.helloTitle")}</T>
               <T size={14} muted style={{ textAlign: "center", maxWidth: 460 }}>{tr("chat.hello")}</T>
             </View>
@@ -446,7 +446,7 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
         ))}
         {running ? (
           <View style={[styles.row, { gap: 10 }]}>
-            <Logo size={32} />
+            <Logo size={40} />
             <View style={{ borderRadius: 18, borderTopStartRadius: 6, paddingVertical: 10, paddingHorizontal: 14, flexShrink: 1,
               backgroundColor: t.panel2, borderWidth: 1, borderColor: t.line }}>
               <T size={13} muted>{tr("chat.thinking")}</T>

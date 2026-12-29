@@ -58,7 +58,7 @@ export function SignInCard({ title, subtitle, onSignIn, onPasskey, footnote, not
     <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 20, backgroundColor: t.bg }}>
       <Card style={{ width: "100%", maxWidth: 440, gap: 16, padding: 24 }}>
         <View style={[styles.row, { gap: 10 }]}>
-          <Logo size={30} />
+          <Logo size={48} />
           <Wordmark />
           <View style={{ flex: 1 }} />
           <Button small kind="ghost" label={tr("lang.other")} onPress={toggle} />
