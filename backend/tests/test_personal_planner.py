@@ -80,3 +80,25 @@ def test_the_calendar_file_keeps_the_day_in_every_time_zone():
     text = build_calendar([(date(2027, 1, 2), "SPIDY: Renew passport", "Check the portal")])
     assert "DTSTART;VALUE=DATE:20270102\r\n" in text and "DTEND;VALUE=DATE:20270103\r\n" in text
     assert "DTSTART:" not in text and "TZID" not in text
+
+
+def _starts(plan) -> dict[str, int]:
+    return {s.doc_type: (date.fromisoformat(s.start_by) - TODAY).days for s in plan.steps}
+
+
+def test_start_dates_follow_the_order_across_the_demo_family():
+    """Every reminder in both packs was dated today, although the visa waits for the passport and the
+    sponsor's visa (29 Dec 2026)."""
+    omar = plan_for_person("Omar", [d("passport", 1460), d("health_insurance", 12), d("residence_visa", 26),
+                                    d("emirates_id", 26)], TODAY, is_sponsor=True)
+    assert _starts(omar) == {"health_insurance": 0, "residence_visa": 5, "emirates_id": 10}
+    visa = next(x for x in omar.documents if x.doc_type == "residence_visa")
+    adam = plan_for_person("Adam", [d("passport", -3), d("residence_visa", 30), d("emirates_id", 30)], TODAY,
+                           sponsor=SponsorInfo("Omar", visa, TODAY + timedelta(days=5)))
+    assert _starts(adam) == {"passport": 0, "residence_visa": 10, "emirates_id": 15}
+
+
+def test_a_waiting_step_is_not_planned_past_its_expiry_and_never_before_its_gate():
+    plan = plan_for_person("Omar", [d("passport", 900), d("health_insurance", 2), d("residence_visa", 3),
+                                    d("emirates_id", -4)], TODAY)
+    assert _starts(plan) == {"health_insurance": 0, "residence_visa": 3, "emirates_id": 3}

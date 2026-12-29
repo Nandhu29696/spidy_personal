@@ -149,6 +149,11 @@ GATES = {
 # (planning policy, see the passport note above).
 MIN_PASSPORT_DAYS_FOR_VISA = 180
 
+# A step that waits for another is planned to start this many days after it
+# (SPIDY planning policy), so the dates follow the order. Processing times vary:
+# the owner starts it sooner or later, once the step before it is done.
+STEP_GAP_DAYS = 5
+
 # Order in which renewals happen when several are due together: the passport
 # gates the visa, and the Emirates ID follows the visa.
 RENEWAL_ORDER = ("passport", "residence_visa", "emirates_id")

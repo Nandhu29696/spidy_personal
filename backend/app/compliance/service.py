@@ -127,7 +127,9 @@ def household_plans(rows: list[tuple[FamilyMember, list[Document]]], today: date
             continue
         sponsor_plan = own_plans[sponsor[0].id]
         visa = next((d for d in sponsor_plan.documents if d.doc_type == "residence_visa"), None)
-        info = SponsorInfo(name=sponsor[0].full_name.split()[0], visa=visa)
+        start = next((s.start_by for s in sponsor_plan.steps if s.doc_type == "residence_visa"), None)
+        info = SponsorInfo(name=sponsor[0].full_name.split()[0], visa=visa,
+                           visa_start=date.fromisoformat(start) if start else None)
         result.append((e, plan_for_person(e.full_name, _latest_inputs(docs), today, sponsor=info, is_sponsor=e.id in sponsor_ids)))
     return result
 
@@ -288,6 +290,23 @@ async def seed_demo(db: AsyncSession, user_id: uuid.UUID, today: date) -> tuple[
 # --------------------------------------------------------------------------- renewal pack
 
 
+def _and(names: list[str]) -> str:
+    return names[0] if len(names) < 2 else f"{', '.join(names[:-1])} and {names[-1]}"
+
+
+def _draft_text(first_name: str, plan: MemberPlan) -> str:
+    """The message in a pack, from the same steps and waits as Home's order: what can start now, then
+    what each later renewal waits for."""
+    ready = [DOC_LABELS[s.doc_type] for s in plan.steps if not s.after]
+    lines = [f"your {_and(ready)} renewal{'s' if len(ready) > 1 else ''} can start now."] if ready else []
+    for step in (s for s in plan.steps if s.after):
+        waits = [f"{w.split(':', 1)[1]}'s residence visa" if w.startswith("sponsor:") else f"your {DOC_LABELS[w]}"
+                 for w in step.after]
+        lines.append(f"{'Your' if lines else 'your'} {DOC_LABELS[step.doc_type]} comes after {_and(waits)}.")
+    return (f"Hi {first_name}, {' '.join(lines)} Please keep a recent photo and your current documents ready. "
+            "SPIDY has put the dates in our calendar.")
+
+
 def build_renewal_pack(employee: FamilyMember, plan: MemberPlan, company_name: str) -> dict | None:
     """The exact payload the owner approves. Execution performs exactly this
     and nothing else (its hash is bound to the approval)."""
@@ -309,17 +328,8 @@ def build_renewal_pack(employee: FamilyMember, plan: MemberPlan, company_name: s
         }
         for step in plan.steps
     ]
-    docs_needed = ", ".join(DOC_LABELS[s.doc_type] for s in plan.steps)
-    plural = "s" if len(plan.steps) == 1 else ""
-    if employee.relationship == "self":
-        draft = None  # your own renewals: reminders and calendar only, no message
-    else:
-        sponsor_step = next((s for s in plan.steps if (s.blocked_by or "").startswith("sponsor:")), None)
-        after = f" We'll do it after {sponsor_step.blocked_by.split(':', 1)[1]}'s visa is renewed." if sponsor_step else ""
-        draft = (
-            f"Hi {first_name}, your {docs_needed} need{plural} renewing soon.{after} "
-            f"Please keep your passport and a recent photo ready. SPIDY has put the dates in our calendar."
-        )
+    # Your own renewals: reminders and calendar only, no message.
+    draft = None if employee.relationship == "self" else _draft_text(first_name, plan)
     return {
         "member_id": str(employee.id),
         "member": employee.full_name,
