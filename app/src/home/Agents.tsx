@@ -119,8 +119,8 @@ export function AgentsSheet({ wide, today, onTry, onClose }: {
         <T w={800} size={12} muted label>{tr("agents.howTitle")}</T>
         {steps.map((s, k) => (
           <View key={k} style={[styles.row, { alignItems: "flex-start", gap: 10 }]}>
-            <View style={{ width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: t.accentTint }}>
-              <T w={800} size={12} color={t.accent}>{k + 1}</T>
+            <View style={{ width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: t.panel2 }}>
+              <T w={800} size={12} muted>{k + 1}</T>
             </View>
             <T size={14} style={{ flex: 1, lineHeight: 21 }}>{s}</T>
           </View>
@@ -142,7 +142,7 @@ export function AgentsSheet({ wide, today, onTry, onClose }: {
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       {wide ? (
-        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)", alignItems: "center", justifyContent: "center", padding: 24 }}>
+        <View style={{ flex: 1, backgroundColor: t.scrim, alignItems: "center", justifyContent: "center", padding: 24 }}>
           <View testID="agents-sheet" accessibilityViewIsModal {...({ role: "dialog", "aria-modal": true } as any)}
             style={{ width: 640, maxWidth: "100%", maxHeight: "92%", ...t.pop, backgroundColor: t.bg, borderRadius: t.radius, borderWidth: 1, borderColor: t.lineStrong }}>
             <ScrollView contentContainerStyle={{ padding: 22 }}>{content}</ScrollView>

@@ -89,7 +89,7 @@ export function ApprovalSheet({ action, wide, decide, error, deviceNote, onClose
     : expired ? "sheet.titleExpired" : phase === "failed" ? "sheet.titleFailed" : "sheet.title";
   let status: React.ReactNode = null;
   if (phase === "stepUp") {
-    status = <Banner icon="fingerprint" color={t.accent} tint={t.accentTint} title={tr("sheet.stepUp")} body={tr("sheet.stepUpBody")} />;
+    status = <Banner icon="fingerprint" color={t.lineStrong} tint={t.panel2} title={tr("sheet.stepUp")} body={tr("sheet.stepUpBody")} />;
   } else if (phase === "done") {
     status = <Banner icon="check-circle" color={t.ok} tint={t.okTint}
       title={action.tool_id === "prepare_renewal_pack" ? tr("sheet.donePack") : tr("sheet.done")} />;
@@ -135,7 +135,7 @@ export function ApprovalSheet({ action, wide, decide, error, deviceNote, onClose
   return (
     <Modal visible transparent animationType="fade" onRequestClose={working ? () => {} : onClose}>
       {wide ? (
-        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)", alignItems: "center", justifyContent: "center", padding: 24 }}>
+        <View style={{ flex: 1, backgroundColor: t.scrim, alignItems: "center", justifyContent: "center", padding: 24 }}>
           <View accessibilityViewIsModal {...({ role: "dialog", "aria-modal": true } as any)}
             style={{ width: 560, maxWidth: "100%", maxHeight: "92%", ...t.pop, backgroundColor: t.bg, borderRadius: t.radius, borderWidth: 1, borderColor: t.lineStrong }}>
             <ScrollView contentContainerStyle={{ padding: 22 }}>{content}</ScrollView>

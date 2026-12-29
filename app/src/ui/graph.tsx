@@ -62,7 +62,7 @@ export function WorkflowGraph({ steps, finished }: { steps: TraceStep[]; finishe
   const t = useTheme();
   const { nodes, lit } = graphState(steps, finished);
   const fill = (s: NodeState | undefined) =>
-    s === "active" ? t.accent : s === "done" ? t.panel2 : s === "blocked" ? t.expired : s === "waiting" ? t.urgent : t.panel;
+    s === "active" ? t.accent : s === "done" ? t.panel2 : s === "blocked" ? t.expired : s === "waiting" ? t.muted : t.panel;
   const stroke = (s: NodeState | undefined) => (s && s !== "idle" ? (s === "done" ? t.ok : fill(s)) : t.line);
   const { width } = useWindowDimensions();
   const narrow = width < 760;

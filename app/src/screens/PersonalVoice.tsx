@@ -48,13 +48,13 @@ export function PersonalVoice({ client, desk }: { client: SpidyClient; desk: Des
   return (
     <Card title={tr("voice.title")} icon="record-voice-over"
       right={c ? <Tag label={!c.enabled ? tr("privacy.off") : granted ? tr("voice.consented") : tr("voice.noConsent")}
-        color={!c.enabled ? t.muted : granted ? t.ok : t.due} /> : undefined}>
+        color={!c.enabled ? t.muted : granted ? t.ok : t.text} /> : undefined}>
       {!c ? <ErrorLine text={consent.error} /> : !c.enabled ? (
         <T size={14} muted>{tr("voice.off")}</T>
       ) : (
         <View style={{ gap: 12 }}>
           <View style={[styles.row, { alignItems: "flex-start" }]}>
-            <Icon name="warning-amber" size={18} color={t.due} />
+            <Icon name="warning-amber" size={18} color={t.muted} />
             <T size={13} style={{ flex: 1 }}>{tr("voice.syntheticOnly")}</T>
           </View>
           {c.provider?.is_mock ? <T size={12} muted>{tr("voice.mockProvider")}</T> : null}
@@ -252,7 +252,7 @@ function Profiles({ client, desk, at, onWithdrawn }: {
       {list.data && list.data.length === 0 ? <Empty icon="graphic-eq" text={tr("voice.noProfiles")} /> : null}
       {(list.data ?? []).map((p, k) => (
         <View key={p.id} style={{ gap: 8 }}>
-          <Row first={k === 0} lead={<Icon name="graphic-eq" size={19} color={t.violet} />} title={p.name}
+          <Row first={k === 0} lead={<Icon name="graphic-eq" size={19} color={t.muted} />} title={p.name}
             sub={[tr(`voice.state.${p.state}`), p.languages.join(", ").toUpperCase()].join(" · ")}
             trail={
               <View style={[styles.row, { gap: 8 }]}>
@@ -377,7 +377,7 @@ function Takes({ client, profile, onChange }: { client: SpidyClient; profile: Pr
           )}
           {verdict ? (
             <View style={[styles.row, { alignItems: "flex-start" }]}>
-              <Icon name={verdict.ok ? "check-circle" : "error-outline"} size={17} color={verdict.ok ? t.ok : t.due} />
+              <Icon name={verdict.ok ? "check-circle" : "error-outline"} size={17} color={verdict.ok ? t.ok : t.expired} />
               <T size={13} style={{ flex: 1 }}>{verdict.text}</T>
             </View>
           ) : null}
@@ -387,7 +387,7 @@ function Takes({ client, profile, onChange }: { client: SpidyClient; profile: Pr
       {takes.data && takes.data.length === 0 ? <T size={13} muted>{tr("voice.noTakes")}</T> : null}
       {(takes.data ?? []).map((x, k) => (
         <Row key={x.id} first={k === 0}
-          lead={<Icon name={x.status === "accepted" ? "check-circle" : "error-outline"} size={18} color={x.status === "accepted" ? t.ok : t.due} />}
+          lead={<Icon name={x.status === "accepted" ? "check-circle" : "error-outline"} size={18} color={x.status === "accepted" ? t.ok : t.expired} />}
           title={`${x.category ? tr(`voice.category.${x.category}`) : tr("voice.noLine")} · ${x.duration_s.toFixed(1)} s`}
           sub={x.status === "accepted" ? tr("voice.kept")
             : tr("voice.notKept", { reasons: (x.quality?.reasons ?? []).map((r) => tr(`voice.reason.${r}`)).join(", ") })}

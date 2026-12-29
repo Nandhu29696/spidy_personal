@@ -59,12 +59,12 @@ export function FamilyWallet({ people, onPlan, onPrepare, stateOf, busy }: {
             {next ? (
               <View style={{ backgroundColor: t.panel, borderRadius: t.radiusInner, padding: 12, gap: 4, borderWidth: 1, borderColor: t.line }}>
                 <View style={[styles.row, { gap: 6 }]}>
-                  <Icon name="flag" size={16} color={t.gold} />
+                  <Icon name="flag" size={16} color={t.muted} />
                   <T w={800} size={14} style={{ flex: 1 }}>
                     {tr("family.next", { action: lang === "en" ? next.action : tr("family.renew", { doc: docLabel(next.doc_type) }) })}
                   </T>
                 </View>
-                <T size={13} color={t.gold}>{tr("family.startBy", { date: date(next.start_by) })}</T>
+                <T size={13} color={t.muted}>{tr("family.startBy", { date: date(next.start_by) })}</T>
                 {/* Planner reasons come from the server in English. */}
                 <T size={13} muted style={lang === "ar" ? { writingDirection: "ltr", textAlign: "right" } : undefined}>{next.reason}</T>
                 {steps.length > 1 ? <T size={12} muted>{tn("family.moreSteps", steps.length - 1)}</T> : null}

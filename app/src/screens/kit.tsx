@@ -273,9 +273,9 @@ export function ConfirmInline({ text, onConfirm, onCancel, busy }: { text: strin
   const t = useTheme();
   const { t: tr } = useI18n();
   return (
-    <View style={{ borderColor: t.violet, borderWidth: 1, backgroundColor: t.violetTint, borderRadius: 16, padding: 12, gap: 10 }}>
+    <View style={{ borderColor: t.muted, borderWidth: 1, backgroundColor: t.panel2, borderRadius: 16, padding: 12, gap: 10 }}>
       <View style={[styles.row, { alignItems: "flex-start" }]}>
-        <Icon name="touch-app" size={18} color={t.violet} />
+        <Icon name="touch-app" size={18} color={t.muted} />
         <T size={14} style={{ flex: 1 }}>{text}</T>
       </View>
       <View style={styles.wrap}>

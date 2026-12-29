@@ -147,8 +147,8 @@ export function Tour({ step, setStep, close, pending, made, onAsk, muted = false
       <View style={{ width: "100%", maxWidth: wide ? 1080 : 600, ...t.pop, backgroundColor: t.raised, borderRadius: t.radius, borderWidth: 1,
         borderColor: t.accent, padding: small ? 12 : 16, gap: small ? 8 : 10 }}>
         <View style={[styles.row, { gap: 8 }]}>
-          <Icon name={stop.icon} size={18} color={t.accent} />
-          <T w={700} size={12} color={t.accent} label numberOfLines={1} style={{ flex: 1 }}>
+          <Icon name={stop.icon} size={18} color={t.muted} />
+          <T w={700} size={12} muted label numberOfLines={1} style={{ flex: 1 }}>
             {step === 0 ? tr("tour.label") : folded ? `${step}/${LAST} · ${title}` : tr("tour.step", { n: step, of: LAST })}
           </T>
           {folded ? next : null}
@@ -181,7 +181,7 @@ export function Tour({ step, setStep, close, pending, made, onAsk, muted = false
                   ) : null}
                   {tryIt ? (
                     <View style={[styles.row, { gap: 8, alignItems: "flex-start", backgroundColor: t.accentTint, borderRadius: t.radiusInner, paddingHorizontal: 10, paddingVertical: small ? 7 : 9 }]}>
-                      <Icon name="touch-app" size={16} color={t.accent} />
+                      <Icon name="touch-app" size={16} color={t.muted} />
                       <T w={700} size={13} style={{ flex: 1, lineHeight: 18 }}>{tryIt}</T>
                     </View>
                   ) : null}

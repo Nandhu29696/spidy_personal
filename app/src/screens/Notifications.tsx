@@ -228,7 +228,7 @@ function NotificationRow({ n, first, onOpen }: { n: AppNotification; first: bool
   const desk = useContext(DeskCtx);
   const today = desk?.overview?.today ?? localToday();
   const w = wording(n, i18n, desk?.overview?.members ?? [], today);
-  const color = n.severity === "critical" ? t.expired : n.severity === "high" ? t.due : t.accent;
+  const color = n.severity === "critical" ? t.expired : n.severity === "high" ? t.due : t.muted;
   return (
     <Pressable onPress={onOpen} accessibilityRole="button"
       accessibilityLabel={`${n.read ? "" : `${i18n.t("notif.unread")}. `}${w.title}. ${w.body}`}
@@ -264,10 +264,10 @@ function ApprovalRow({ action, onOpen }: { action: PendingAction; onOpen: () => 
   const expires = uaeClock(parseTime(action.expires_at)).slice(11);
   return (
     <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={tr("sheet.open", { title })}
-      style={({ pressed }) => ({ borderRadius: 16, borderWidth: 1, borderColor: t.accent, backgroundColor: t.panel, padding: 14, gap: 6,
+      style={({ pressed }) => ({ borderRadius: 16, borderWidth: 1, borderColor: t.lineStrong, backgroundColor: t.panel, padding: 14, gap: 6,
         opacity: pressed ? 0.85 : 1 })}>
       <View style={[styles.row, { gap: 8, flexWrap: "wrap" }]}>
-        <Tag label={tr("approval.tag")} color={t.accent} tint={t.accentTint} icon="verified-user" />
+        <Tag label={tr("approval.tag")} color={t.text} tint={t.raised} icon="verified-user" />
         <View style={{ flex: 1 }} />
         <Icon name="timer" size={16} />
         <T size={13} muted>{tr("approval.expires", { time: expires })}</T>
@@ -394,7 +394,7 @@ export function NotificationsPanel({ desk, inbox, deviceNote, onClose, go }: {
   return (
     <View style={{ position: "absolute", top: 0, bottom: 0, start: 0, end: 0 }}>
       <Pressable onPress={onClose} accessibilityLabel={tr("notif.close")}
-        style={{ position: "absolute", top: 0, bottom: 0, start: 0, end: 0, backgroundColor: "rgba(0,0,0,0.45)" }} />
+        style={{ position: "absolute", top: 0, bottom: 0, start: 0, end: 0, backgroundColor: t.scrim }} />
       <View accessibilityViewIsModal
         style={{ position: "absolute", top: 0, bottom: 0, end: 0, width: 480, maxWidth: "100%", backgroundColor: t.bg, borderStartWidth: 1, borderStartColor: t.lineStrong }}>
         {body}

@@ -14,13 +14,13 @@ import { Theme, useTheme } from "./theme";
 function look(t: Theme, status: RunStatus): { icon: IconName; color: string; tint: string } {
   switch (status) {
     case "running": return { icon: "sync", color: t.accent, tint: t.accentTint };
-    case "waiting": return { icon: "touch-app", color: t.violet, tint: t.violetTint };
+    case "waiting": return { icon: "touch-app", color: t.text, tint: t.panel2 };
     case "verified": return { icon: "verified", color: t.ok, tint: t.okTint };
     case "completed": return { icon: "check-circle", color: t.ok, tint: t.okTint };
-    case "unverified": return { icon: "report-problem", color: t.due, tint: t.dueTint };
+    case "unverified": return { icon: "report-problem", color: t.text, tint: t.panel2 };
     case "failed": return { icon: "error-outline", color: t.expired, tint: t.expiredTint };
     case "blocked": return { icon: "gpp-bad", color: t.expired, tint: t.expiredTint };
-    case "stopped": return { icon: "hourglass-disabled", color: t.due, tint: t.dueTint };
+    case "stopped": return { icon: "hourglass-disabled", color: t.muted, tint: t.panel2 };
     default: return { icon: status === "declined" ? "block" : status === "expired" ? "timer-off" : "stop-circle", color: t.muted, tint: t.panel2 };
   }
 }

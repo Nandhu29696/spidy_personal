@@ -81,7 +81,7 @@ function Members({ client, hid, desk }: { client: SpidyClient; hid: string; desk
                   m.phone].filter(Boolean).join(" · ")}
             trail={
               <View style={[styles.row, { gap: 8 }]}>
-                {m.is_emergency_contact ? <Tag label={tr("members.emergency")} color={t.expired} icon="emergency" /> : null}
+                {m.is_emergency_contact ? <Tag label={tr("members.emergency")} color={t.text} icon="emergency" /> : null}
                 {m.relationship !== "self" ? (
                   <Pressable ref={hoverTitle(tr("members.remove", { name: m.full_name }))} onPress={() => remove(m)} accessibilityRole="button" hitSlop={6} style={tap(19)}
                     accessibilityLabel={tr("members.remove", { name: m.full_name })}>
@@ -178,7 +178,7 @@ function HouseholdAccess({ client, hid, desk }: { client: SpidyClient; hid: stri
       setError(e?.message ?? tr("plan.failed"));
     }
   };
-  const statusColor = { pending: t.accent, accepted: t.ok, revoked: t.muted, expired: t.due };
+  const statusColor = { pending: t.text, accepted: t.ok, revoked: t.muted, expired: t.expired };
 
   return (
     <Card title={tr("access.title")} icon="group-add">
@@ -201,7 +201,7 @@ function HouseholdAccess({ client, hid, desk }: { client: SpidyClient; hid: stri
         {rows.map((inv, k) => (
           <View key={inv.id} style={{ gap: 8, paddingVertical: 10, borderTopWidth: k ? 1 : 0, borderTopColor: t.line }}>
             <View style={[styles.row, { gap: 10 }]}>
-              <Icon name={inv.role === "adult" ? "person" : "visibility"} size={19} color={t.violet} />
+              <Icon name={inv.role === "adult" ? "person" : "visibility"} size={19} color={t.muted} />
               <View style={{ flex: 1 }}>
                 <T w={700} size={14}>{inv.member ?? tr(`access.role.${inv.role}`)}</T>
                 <T size={12} muted>
@@ -260,7 +260,7 @@ function PeopleWithAccess({ client, hid, desk }: { client: SpidyClient; hid: str
           return (
             <View key={r.id} style={{ gap: 8, paddingVertical: 10, borderTopWidth: k ? 1 : 0, borderTopColor: t.line }}>
               <View style={[styles.row, { gap: 10 }]}>
-                <Icon name={r.role === "owner" ? "verified-user" : r.role === "viewer" ? "visibility" : "person"} size={19} color={r.role === "owner" ? t.gold : t.violet} />
+                <Icon name={r.role === "owner" ? "verified-user" : r.role === "viewer" ? "visibility" : "person"} size={19} color={t.muted} />
                 <View style={{ flex: 1 }}>
                   <T w={700} size={14}>{name}</T>
                   <T size={12} muted>{[tr(`access.role.${r.role}`), r.joined_at && !r.you ? tr("access.joinedOn", { date: date(r.joined_at, false) }) : null].filter(Boolean).join(" · ")}</T>
@@ -362,7 +362,7 @@ function JoinHousehold({ client }: { client: SpidyClient }) {
       <Field label={tr("join.field")} value={code} onChange={(v) => { setCode(v); setPreview(null); }} ltr onSubmit={() => check()} />
       {preview ? (
         <>
-          {preview.synthetic ? <Tag label={tr("join.synthetic")} color={t.due} /> : null}
+          {preview.synthetic ? <Tag label={tr("join.synthetic")} color={t.muted} /> : null}
           <ConfirmInline busy={busy} text={ask} onConfirm={join} onCancel={() => setPreview(null)} />
         </>
       ) : (
@@ -425,7 +425,7 @@ function EmailDeliveryCard({ client }: { client: SpidyClient }) {
     <Card title={tr("delivery.title")} icon="mail"
       right={s.verified ? <Tag label={tr("delivery.verified")} color={t.ok} /> : null}>
       <T size={13} muted>{tr("delivery.note")}</T>
-      {s.mock ? <T size={12} color={t.due}>{tr("delivery.mockNote")}</T> : null}
+      {s.mock ? <T size={12} color={t.muted}>{tr("delivery.mockNote")}</T> : null}
       {s.verified ? (
         <View style={[styles.row, { gap: 12, alignItems: "center", flexWrap: "wrap" }]}>
           <T size={14} style={{ flexGrow: 1, flexShrink: 1, flexBasis: 180 }}>{tr("delivery.sendingTo", { address: s.address ?? "" })}</T>
@@ -465,7 +465,7 @@ function EmailDeliveryCard({ client }: { client: SpidyClient }) {
               setMockCode(sent.mock_code ?? null);
             }, s.mock ? tr("delivery.mockCodeShown") : tr("delivery.codeSent"))} />
           {s.code_pending && mockCode ? (
-            <T size={13} color={t.due} testID="delivery-mock-code">{tr("delivery.mockCode", { code: mockCode })}</T>
+            <T size={13} color={t.muted} testID="delivery-mock-code">{tr("delivery.mockCode", { code: mockCode })}</T>
           ) : null}
           {s.code_pending ? (
             <>
@@ -538,7 +538,7 @@ function GoogleCalendarCard({ client }: { client: SpidyClient }) {
     <Card title={tr("calendar.title")} icon="event"
       right={s.connected ? <Tag label={tr("calendar.connected")} color={t.ok} /> : null}>
       <T size={13} muted>{tr("calendar.note")}</T>
-      {s.status === "needs_reconnect" ? <T size={13} color={t.due}>{tr("calendar.reconnectNote")}</T> : null}
+      {s.status === "needs_reconnect" ? <T size={13} color={t.muted}>{tr("calendar.reconnectNote")}</T> : null}
       {s.connected ? (
         <View style={[styles.row, { gap: 12, alignItems: "center" }]}>
           <T size={14} style={{ flex: 1 }}>{tr("calendar.addingTo", { account: s.account ?? "Google" })}</T>
@@ -617,7 +617,7 @@ function Privacy({ client, hid, desk }: { client: SpidyClient; hid: string; desk
               <View style={{ flex: 1, gap: 2 }}>
                 <T w={700} size={14}>{tr(`privacy.purpose.${p}.title`)}</T>
                 <T size={13} muted>{tr(`privacy.purpose.${p}.body`)}</T>
-                {off ? <T size={12} color={t.due}>{tr("privacy.notBuilt")}</T> : null}
+                {off ? <T size={12} color={t.muted}>{tr("privacy.notBuilt")}</T> : null}
               </View>
               <Toggle value={!!c?.granted} disabled={off} onValueChange={(v) => setConsent(p, v)} accessibilityLabel={tr(`privacy.purpose.${p}.title`)} />
             </View>
@@ -631,7 +631,7 @@ function Privacy({ client, hid, desk }: { client: SpidyClient; hid: string; desk
         {!memories.loading && !(memories.data?.items ?? []).length ? <Empty icon="psychology" text={tr("privacy.noMemories")} /> : null}
         <View>
           {(memories.data?.items ?? []).map((m, k) => (
-            <Row key={m.id} first={k === 0} lead={<Icon name="bookmark" size={19} color={t.violet} />} title={m.content}
+            <Row key={m.id} first={k === 0} lead={<Icon name="bookmark" size={19} color={t.muted} />} title={m.content}
               sub={`${tr(`privacy.kind.${m.kind}`)} · ${tr(`privacy.source.${m.source}`)} · ${
                 m.last_used_at ? tr("privacy.lastUsed", { date: date(m.last_used_at.slice(0, 10), false) }) : tr("privacy.notUsed")}`}
               trail={
@@ -760,7 +760,7 @@ function Passkeys({ client }: { client: SpidyClient }) {
       {!keys.loading && !list.length ? <Empty icon="key-off" text={tr("passkey.none")} /> : null}
       <View>
         {list.map((k, i) => (
-          <Row key={k.id} first={i === 0} lead={<Icon name="key" size={19} color={t.accent} />} title={k.name ?? tr("passkey.defaultName")}
+          <Row key={k.id} first={i === 0} lead={<Icon name="key" size={19} color={t.muted} />} title={k.name ?? tr("passkey.defaultName")}
             sub={[k.created_at ? tr("passkey.addedOn", { date: date(k.created_at.slice(0, 10)) }) : null,
                   k.last_used_at ? tr("passkey.usedOn", { date: date(k.last_used_at.slice(0, 10)) }) : tr("passkey.neverUsed")].filter(Boolean).join(" · ")}
             trail={
@@ -777,7 +777,7 @@ function Passkeys({ client }: { client: SpidyClient }) {
         </>
       ) : (
         <View style={[styles.row, { alignItems: "flex-start" }]}>
-          <Icon name="hourglass-empty" size={16} color={t.due} />
+          <Icon name="hourglass-empty" size={16} color={t.muted} />
           <T size={13} muted style={{ flex: 1 }}>{tr("passkey.needBrowser")}</T>
         </View>
       )}
@@ -828,7 +828,7 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut, onTryAgent }: 
       <T size={13} muted>{tr("more.roadmapNote")}</T>
       {["voice", "calendarSync", "push", "scans", "beta"].map((k) => (
         <View key={k} style={[styles.row, { alignItems: "flex-start" }]}>
-          <Icon name="chevron-right" size={16} color={t.accent} />
+          <Icon name="chevron-right" size={16} color={t.muted} />
           <T size={13} style={{ flex: 1 }}>{tr(`more.planned.${k}`)}</T>
         </View>
       ))}

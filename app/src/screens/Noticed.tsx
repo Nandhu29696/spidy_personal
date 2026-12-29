@@ -121,7 +121,7 @@ function Suggestion({ item, first, busy, onAccept, onDismiss }: {
       {why ? (
         <View style={{ backgroundColor: t.panel2, borderRadius: t.radiusInner, padding: 10, gap: 4 }}>
           {words.evidence.map((line) => <T key={line} size={13}>{line}</T>)}
-          {item.params.strict ? <T size={12} color={t.due}>{tr("learn.strict", { n: item.params.dismissed_before })}</T> : null}
+          {item.params.strict ? <T size={12} color={t.muted}>{tr("learn.strict", { n: item.params.dismissed_before })}</T> : null}
         </View>
       ) : null}
       {confirming ? (

@@ -168,9 +168,9 @@ export function SpeakerVoices({ client }: { client: SpidyClient }) {
   return (
     <View style={{ gap: 10, borderTopColor: t.line, borderTopWidth: 1, paddingTop: 12 }}>
       <View style={[styles.row, { gap: 8 }]}>
-        <Icon name="record-voice-over" size={18} color={t.violet} />
+        <Icon name="record-voice-over" size={18} color={t.muted} />
         <T w={700} size={15} style={{ flex: 1 }}>{s("title")}</T>
-        <Tag label={s("label")} color={t.violet} />
+        <Tag label={s("label")} color={t.muted} />
       </View>
       {!o.available ? <T size={13} muted>{s("unavailable")}</T> : (
         <>
@@ -308,20 +308,20 @@ function SpeakerRow({ client, o, sp, open, onToggle, onChange }: {
       setBusy(false);
     }
   };
-  const color = live.state === "ready" ? t.ok : live.state === "failed" ? t.due : t.accent;
+  const color = live.state === "ready" ? t.ok : live.state === "failed" ? t.expired : t.text;
   const canRecordTakes = live.state !== "training";
 
   return (
     <View style={{ gap: 8 }}>
-      <Row lead={<Icon name="graphic-eq" size={19} color={t.violet} />} title={live.display_name}
+      <Row lead={<Icon name="graphic-eq" size={19} color={t.muted} />} title={live.display_name}
         sub={[s(`state.${live.state}`), LANG_NAMES[live.language] ?? live.language, s("meter", { s: Math.round(live.recorded_seconds), n: live.takes })].join(" · ")}
         trail={<View style={[styles.row, { gap: 6 }]}>
           {live.active ? <Tag label={s("active")} color={t.ok} /> : <Tag label={s(`state.${live.state}`)} color={color} />}
         </View>} />
       {live.state === "training" ? (
-        <T size={13} color={t.accent}>{s("trainingStep", { step: s(`step.${live.job?.step ?? "null"}`) })}</T>
+        <T size={13} muted>{s("trainingStep", { step: s(`step.${live.job?.step ?? "null"}`) })}</T>
       ) : null}
-      {live.state === "failed" && live.failure_reason ? <T size={13} color={t.due}>{live.failure_reason}</T> : null}
+      {live.state === "failed" && live.failure_reason ? <T size={13} color={t.expired}>{live.failure_reason}</T> : null}
       <View style={[styles.row, { gap: 8, flexWrap: "wrap" }]}>
         {canRecordTakes ? <Button small kind="ghost" icon={open ? "expand-less" : "mic"} label={open ? s("closeTakes") : s("takes")} onPress={onToggle} disabled={busy} /> : null}
         {live.state === "ready" ? (

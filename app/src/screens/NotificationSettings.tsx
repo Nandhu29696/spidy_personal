@@ -84,13 +84,13 @@ export function NotificationSettings({ client }: { client: SpidyClient }) {
                 <Field label={tr("notifPrefs.to")} value={to} onChange={setTo} placeholder="07:00" ltr
                   keyboard="numbers-and-punctuation" testId="quiet-to" />
               </View>
-              {!valid ? <T size={12} color={t.due}>{tr("notifPrefs.timeHint")}</T> : null}
+              {!valid ? <T size={12} color={t.expired}>{tr("notifPrefs.timeHint")}</T> : null}
               {edited ? (
                 <Button small icon="save" label={tr("notifPrefs.saveQuiet")} disabled={!valid} busy={busy}
                   onPress={() => save({ push: { quiet_hours: { from, to } } }, tr("notifPrefs.saved"))} />
               ) : null}
               {p.push.quiet_now ? (
-                <T size={13} color={t.violet}>{tr("notifPrefs.quietNow", { to: quiet.to })}</T>
+                <T size={13} color={t.muted}>{tr("notifPrefs.quietNow", { to: quiet.to })}</T>
               ) : null}
             </View>
           ) : null}

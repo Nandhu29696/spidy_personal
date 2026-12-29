@@ -156,7 +156,7 @@ function UpNext({ client, hid, changes, onOpen }: { client: SpidyClient; hid: st
       {!cal.loading && !items.length ? <Empty icon="event-available" text={tr("plan.noEvents")} /> : null}
       <View>
         {items.map((i, k) => (
-          <Row key={i.id} first={k === 0} lead={<Icon name={UP_ICON[i.type] ?? "event"} size={20} color={i.type === "renewal" ? t.due : i.type === "birthday" ? t.violet : t.accent} />}
+          <Row key={i.id} first={k === 0} lead={<Icon name={UP_ICON[i.type] ?? "event"} size={20} color={i.type === "renewal" ? t.due : t.muted} />}
             title={i.title} sub={`${date(i.at.slice(0, 10), true)}${i.at.length > 10 ? ` · ${i.at.slice(11, 16)}` : ""}`}
             trail={i.amount ? <T w={700} size={13}>{money(i.amount)}</T> : undefined} />
         ))}
@@ -314,7 +314,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
         <ReadAloudButton on={readAloud} onChange={setReadAloud} />
       } />
       <View style={{ gap: 2 }}>
-        {today ? <T w={700} size={12} color={t.gold} label>{i18n.date(today)}</T> : null}
+        {today ? <T w={700} size={12} color={t.muted} label>{i18n.date(today)}</T> : null}
         <T w={800} size={wide ? 32 : 28} accessibilityRole="header">
           {me ? tr("home.greetName", { greeting: greeting(i18n), name: me.name.split(" ")[0] }) : greeting(i18n)}
         </T>
@@ -323,10 +323,10 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
       {home?.synthetic ? (
         // On phones the note runs full width (three lines) with Tour and Start over side by side under it;
         // wider, the buttons sit beside the note when there is room.
-        <View style={[phone ? { gap: 10 } : [styles.row, { flexWrap: "wrap" }], { backgroundColor: t.dueTint, borderColor: "#5C4A1A",
+        <View style={[phone ? { gap: 10 } : [styles.row, { flexWrap: "wrap" }], { backgroundColor: t.panel, borderColor: t.line,
           borderWidth: 1, borderRadius: t.radiusInner, paddingHorizontal: 14, paddingVertical: phone ? 12 : 8 }]}>
           <View style={[styles.row, { flex: phone ? undefined : 1, minWidth: phone ? undefined : 220, alignItems: "flex-start" }]}>
-            <Icon name="science" size={17} color={t.due} />
+            <Icon name="science" size={17} color={t.muted} />
             <T size={width < 360 ? 12 : 13} style={{ flex: 1 }}>{tr(DEMO ? "demo.banner" : "home.synthetic")}</T>
           </View>
           {DEMO ? (
@@ -342,8 +342,8 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
         </View>
       ) : null}
       {rtl ? (
-        <View style={[styles.row, { backgroundColor: t.violetTint, borderRadius: t.radiusInner, paddingHorizontal: 14, paddingVertical: 8 }]}>
-          <Icon name="translate" size={17} color={t.violet} />
+        <View style={[styles.row, { backgroundColor: t.panel2, borderRadius: t.radiusInner, paddingHorizontal: 14, paddingVertical: 8 }]}>
+          <Icon name="translate" size={17} color={t.muted} />
           <T size={13} style={{ flex: 1 }}>{tr("lang.arabicNote")}</T>
         </View>
       ) : null}
@@ -352,7 +352,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
 
   const brief = (
     <View testID="brief" onLayout={(e) => setHeroSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
-      style={{ ...t.card, backgroundColor: t.hero, borderRadius: t.radius, borderWidth: 1, borderColor: "#1E6B60", padding: 22, gap: 14, overflow: "hidden" }}>
+      style={{ ...t.card, backgroundColor: t.hero, borderRadius: t.radius, borderWidth: 1, borderColor: t.heroLine, padding: 22, gap: 14, overflow: "hidden" }}>
       {heroSize.w ? <StarPattern width={heroSize.w} height={heroSize.h} color={t.heroMuted} /> : null}
       <View style={[styles.row, { justifyContent: "space-between" }]}>
         <View style={[styles.row, { gap: 6 }]}>
@@ -466,7 +466,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
         <View testID="answer" style={{ backgroundColor: t.panel2, borderRadius: 18, borderTopStartRadius: 6, padding: 14, gap: 6, borderWidth: 1, borderColor: t.line }}>
           <View style={[styles.row, { gap: 6 }]}>
             <Logo size={24} />
-            <T w={800} size={12} color={t.accent} label>SPIDY</T>
+            <T w={800} size={12} muted label>SPIDY</T>
             <AiTag small />
           </View>
           <View accessibilityLiveRegion="polite"><Reply text={desk.reply} size={16} /></View>
@@ -545,7 +545,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
 
   const trust = (
     <View testID="trust" style={[styles.row, { alignItems: "flex-start", paddingHorizontal: 6 }]}>
-      <Icon name="shield" size={17} color={t.accent} />
+      <Icon name="shield" size={17} color={t.muted} />
       <T size={13} muted style={{ flex: 1 }}>{tr("home.trust")}</T>
     </View>
   );

@@ -16,7 +16,7 @@ export function Reply({ text, size = 15 }: { text: string; size?: number }) {
     <View style={{ gap: 10, direction: rtl ? "rtl" : "ltr" }}>
       {replyBlocks(text).map((b, k) => (b.kind === "item" ? (
         <View key={k} style={{ flexDirection: "row", gap: 8 }}>
-          <T w={700} size={size} color={t.accent} style={[line, { minWidth: b.mark === "•" ? 12 : 22 }]}>{b.mark}</T>
+          <T w={700} size={size} muted style={[line, { minWidth: b.mark === "•" ? 12 : 22 }]}>{b.mark}</T>
           <T size={size} style={[line, { flex: 1 }]}>{words(b.pieces)}</T>
         </View>
       ) : (

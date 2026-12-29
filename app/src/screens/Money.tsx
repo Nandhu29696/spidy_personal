@@ -110,10 +110,10 @@ export function MoneyScreen({ client, desk, deviceNote }: { client: SpidyClient;
                 <T w={600} size={14} style={{ flex: 1 }}>{tr(`cat.${c.category}`)}</T>
                 <T w={700} size={14}>{money(c.total)}</T>
                 {c.change_pct != null ? (
-                  <T size={12} color={c.change_pct > 0 ? t.due : t.ok} style={{ minWidth: 54, textAlign: "right" }}>{`${c.change_pct > 0 ? "▲" : "▼"} ${Math.abs(c.change_pct)}%`}</T>
+                  <T size={12} color={t.muted} style={{ minWidth: 54, textAlign: "right" }}>{`${c.change_pct > 0 ? "▲" : "▼"} ${Math.abs(c.change_pct)}%`}</T>
                 ) : <View style={{ minWidth: 54 }} />}
               </View>
-              <Bar value={c.total} max={max} color={t.accent} />
+              <Bar value={c.total} max={max} color={t.muted} />
             </View>
           ))}
         </>

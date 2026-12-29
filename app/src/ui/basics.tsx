@@ -16,8 +16,8 @@ export function Card({ children, style, title, icon, right }: {
       {title ? (
         <View style={styles.row}>
           {icon ? (
-            <View style={{ width: 34, height: 34, borderRadius: 12, backgroundColor: t.accentTint, alignItems: "center", justifyContent: "center" }}>
-              <Icon name={icon} size={19} color={t.accent} />
+            <View style={{ width: 34, height: 34, borderRadius: 12, backgroundColor: t.panel2, alignItems: "center", justifyContent: "center" }}>
+              <Icon name={icon} size={19} color={t.muted} />
             </View>
           ) : null}
           <T w={800} size={17} style={{ flex: 1 }} accessibilityRole="header">{title}</T>

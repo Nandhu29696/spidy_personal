@@ -65,7 +65,7 @@ export function Caught({ people, onPrepare, onWhy, stateOf, busy }: {
         <View style={{ gap: 8 }}>
           {facts.map((line, k) => (
             <View key={k} style={[styles.row, { gap: 8, alignItems: "flex-start" }]}>
-              <Icon name="link" size={17} color={t.gold} />
+              <Icon name="link" size={17} color={t.muted} />
               <T size={14} style={{ flex: 1, lineHeight: 21 }}>{line}</T>
             </View>
           ))}

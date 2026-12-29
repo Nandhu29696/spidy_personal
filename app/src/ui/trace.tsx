@@ -30,7 +30,7 @@ function Step({ step, last }: { step: TraceStep; last: boolean }) {
   const bad = step.kind === "refused" || step.kind === "model_error" || step.kind === "approval_rejected"
     || (step.agent === "guardian" && step.kind === "rejected");
   // Not confirmed is a warning, not a block.
-  const mark = bad ? t.expired : step.kind === "unverified" ? t.due : c;
+  const mark = bad ? t.expired : step.kind === "unverified" ? t.text : c;
   const agentName = tr(`agent.${step.agent}`);
   return (
     <Pressable onPress={() => hasDetail && setOpen(!open)} accessibilityRole={hasDetail ? "button" : undefined}

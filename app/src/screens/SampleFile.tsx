@@ -83,7 +83,7 @@ export function SampleFile({ doc, number }: { doc: VaultDocument; number?: strin
       <View testID="sample-file" style={[styles.row, { gap: 12, backgroundColor: t.panel2, borderRadius: t.radiusInner, padding: 12, flexWrap: "wrap" }]}>
         <Pressable ref={hoverTitle(tr("vault.file.preview"))} onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={tr("vault.file.preview")}
           style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: t.accentTint, alignItems: "center", justifyContent: "center" }}>
-          <Icon name="insert-drive-file" size={20} color={t.accent} />
+          <Icon name="insert-drive-file" size={20} color={t.muted} />
         </Pressable>
         <View style={{ flex: 1, minWidth: 140, gap: 2 }}>
           <T w={700} size={13} numberOfLines={1}>{name}</T>
@@ -95,7 +95,7 @@ export function SampleFile({ doc, number }: { doc: VaultDocument; number?: strin
       <T size={12} muted>{tr("vault.file.note")}</T>
       {open ? (
         <Modal visible transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-          <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.6)", alignItems: "center", justifyContent: "center", padding: 16 }}>
+          <View style={{ flex: 1, backgroundColor: t.scrim, alignItems: "center", justifyContent: "center", padding: 16 }}>
             <View accessibilityViewIsModal {...({ role: "dialog", "aria-modal": true } as any)}
               style={{ width: shown + 40, maxWidth: "100%", maxHeight: "94%", ...t.pop, backgroundColor: t.bg, borderRadius: t.radius, borderWidth: 1, borderColor: t.lineStrong }}>
               <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>

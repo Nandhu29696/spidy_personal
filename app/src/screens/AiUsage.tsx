@@ -24,7 +24,7 @@ export function AiUsage({ client, changes }: { client: SpidyClient; changes: num
   if (!u && !usage.error) return null;
   const limit = u?.limits.ai_actions ?? null;
   const share = u && limit ? Math.min(1, u.ai_actions / limit) : 0;
-  const bar = u?.exhausted ? t.expired : share >= 0.8 ? t.due : t.accent;
+  const bar = u?.exhausted ? t.expired : share >= 0.8 ? t.due : t.muted;
   return (
     <Card title={tr("usage.title")} icon="insights">
       {usage.error ? <ErrorLine text={usage.error} /> : null}

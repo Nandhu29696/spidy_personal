@@ -85,8 +85,8 @@ export function ScanPanel({ client, members, onRun, onSaved, docTypes = IDENTITY
       {uri ? <Image source={{ uri }} style={{ width: "100%", height: 160, borderRadius: t.radiusInner, backgroundColor: t.panel2 }} resizeMode="contain" /> : null}
       {busy && !result ? <T size={14} muted>{tr("scan.reading")}</T> : null}
       {result && result.status !== "ok" ? (
-        <View style={{ backgroundColor: t.urgentTint, borderColor: t.urgent, borderWidth: 1, borderRadius: t.radiusInner, padding: 12, gap: 4 }}>
-          <T w={800} color={t.urgent}>{tr("scan.retake")}</T>
+        <View style={{ backgroundColor: t.expiredTint, borderColor: t.expired, borderWidth: 1, borderRadius: t.radiusInner, padding: 12, gap: 4 }}>
+          <T w={800} color={t.expired}>{tr("scan.retake")}</T>
           <T size={14}>{result.advice ?? tr("scan.retakeAdvice")}</T>
           <T size={12} muted>{tr("scan.issues", { list: result.issues.join(", ") })}</T>
         </View>

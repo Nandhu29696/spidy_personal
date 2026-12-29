@@ -117,7 +117,7 @@ function TaskList({ client, hid, kinds, members, changes, bills, can }: {
         <View>
           {paged.items.map((x, k) => (
             <Row key={x.id} first={k === 0}
-              lead={bills ? <Icon name={KIND_ICON[x.kind] ?? "task-alt"} size={22} color={t.accent} />
+              lead={bills ? <Icon name={KIND_ICON[x.kind] ?? "task-alt"} size={22} color={t.muted} />
                 : <Check done={x.status === "done"} onPress={() => toggle(x)} label={tr("plan.markDone", { title: x.title })} />}
               title={x.title}
               sub={[tr(`kind.${x.kind}`), x.member ? x.member.split(" ")[0] : null, dueText(x.due_at, date),
@@ -125,7 +125,7 @@ function TaskList({ client, hid, kinds, members, changes, bills, can }: {
               trail={
                 <View style={[styles.row, { gap: 6 }]}>
                   {x.amount ? <T w={700} size={14}>{money(x.amount)}</T> : null}
-                  {x.visibility === "household" ? <Icon name="group" size={17} color={t.violet} /> : null}
+                  {x.visibility === "household" ? <Icon name="group" size={17} color={t.muted} /> : null}
                   {can("tasks.write") ? (
                     <Pressable ref={hoverTitle(tr("plan.remove", { title: x.title }))} onPress={() => remove(x)} accessibilityRole="button" accessibilityLabel={tr("plan.remove", { title: x.title })} hitSlop={6} style={tap(19)}>
                       <Icon name="close" size={19} color={t.muted} />
@@ -215,7 +215,7 @@ function Shopping({ client, hid, changes, can }: { client: SpidyClient; hid: str
 
   return (
     <Card title={list?.name ?? tr("plan.shoppingTitle")} icon="shopping-cart"
-      right={list ? <Tag label={tr("plan.sharedList")} color={t.violet} tint={t.violetTint} icon="group" /> : undefined}>
+      right={list ? <Tag label={tr("plan.sharedList")} color={t.muted} tint={t.panel2} icon="group" /> : undefined}>
       <ErrorLine text={lists.error ?? error} />
       {lists.loading && !lists.data ? <Skeleton shape="rows" count={4} /> : null}
       {!lists.loading && !list ? <Empty icon="shopping-cart" text={tr("plan.noList")} /> : null}
@@ -294,10 +294,10 @@ function Calendar({ client, hid, members, changes, can }: { client: SpidyClient;
         {!cal.loading && !items.length ? <Empty icon="event-available" text={tr("plan.noEvents")} /> : null}
         {days.map((d) => (
           <View key={d} style={{ gap: 2 }}>
-            <T w={800} size={12} color={t.gold} label style={{ marginTop: 6 }}>{date(d, true)}</T>
+            <T w={800} size={12} color={t.muted} label style={{ marginTop: 6 }}>{date(d, true)}</T>
             {paged.items.filter((i) => i.at.startsWith(d)).map((i, k) => (
               <Row key={i.id} first={k === 0}
-                lead={<Icon name={KIND_ICON[i.type] ?? "event"} size={21} color={i.type === "renewal" ? t.due : i.type === "birthday" ? t.violet : t.accent} />}
+                lead={<Icon name={KIND_ICON[i.type] ?? "event"} size={21} color={i.type === "renewal" ? t.due : t.muted} />}
                 title={i.title}
                 sub={[tr(`kind.${i.type}`), i.at.length > 10 ? i.at.slice(11, 16) : null, i.members.map((m) => m.split(" ")[0]).join(", ") || null,
                       i.location ?? null].filter(Boolean).join(" · ")}

@@ -119,9 +119,9 @@ export function useLiveVoice(desk: Desk): { talk?: () => void; panel: React.Reac
 
   if (asking) {
     return { panel: (
-      <View style={{ gap: 10, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: t.violet, backgroundColor: t.violetTint, marginBottom: 10 }}>
+      <View style={{ gap: 10, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: t.muted, backgroundColor: t.panel2, marginBottom: 10 }}>
         <View style={[styles.row, { gap: 8 }]}>
-          <Icon name="graphic-eq" size={20} color={t.violet} />
+          <Icon name="graphic-eq" size={20} color={t.muted} />
           <T w={700} size={15}>{tr("live.consentTitle")}</T>
         </View>
         <T size={13}>{tr("live.consentBody")}</T>
@@ -142,7 +142,7 @@ export function useLiveVoice(desk: Desk): { talk?: () => void; panel: React.Reac
   }
 
   const label = state === "connecting" ? tr("live.connecting") : state === "speaking" ? tr("live.speaking") : tr("live.listening");
-  const color = state === "speaking" ? t.violet : state === "listening" ? t.ok : t.muted;
+  const color = state === "speaking" ? t.text : state === "listening" ? t.ok : t.muted;
   return { panel: (
     <View accessibilityLiveRegion="polite" style={{ gap: 10, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: color, backgroundColor: t.panel, marginBottom: 10 }}>
       <View style={[styles.row, { gap: 8, flexWrap: "wrap" }]}>

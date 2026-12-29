@@ -54,7 +54,7 @@ function Facts({ action, expires }: { action: PendingAction; expires?: string })
       <T w={700} size={12} muted>{tr("approval.factsTitle")}</T>
       {rows.map((r, i) => (
         <View key={i} style={[styles.row, { alignItems: "flex-start" }]}>
-          <Icon name={r.icon} size={17} color={t.accent} />
+          <Icon name={r.icon} size={17} color={t.muted} />
           <T size={14} w={r.strong ? 700 : undefined} style={{ flex: 1 }}>{r.text}</T>
         </View>
       ))}
@@ -84,25 +84,25 @@ function PackSummary({ args }: { args: Record<string, any> }) {
     <View style={{ gap: 6 }}>
       {(args.reminders ?? []).map((r: any, i: number) => (
         <View key={i} style={[styles.row, { alignItems: "flex-start" }]}>
-          <Icon name="alarm" size={17} color={t.accent} />
+          <Icon name="alarm" size={17} color={t.muted} />
           <T size={14} style={{ flex: 1 }}>{tr("approval.reminder", { title: r.title, date: date(String(r.due_at)) })}</T>
         </View>
       ))}
       {args.calendar_events ? (
         <View style={styles.row}>
-          <Icon name="event" size={17} color={t.accent} />
+          <Icon name="event" size={17} color={t.muted} />
           <T size={14} style={{ flex: 1 }}>{tr("approval.calendar", { n: args.calendar_events.length })}</T>
         </View>
       ) : null}
       {args.email_to?.masked ? (
         <View style={[styles.row, { alignItems: "flex-start" }]}>
-          <Icon name="mail-outline" size={17} color={t.accent} />
+          <Icon name="mail-outline" size={17} color={t.muted} />
           <T size={14} style={{ flex: 1 }}>{tr("approval.emailTo", { to: args.email_to.masked })}</T>
         </View>
       ) : null}
       {args.calendar_to?.account ? (
         <View style={[styles.row, { alignItems: "flex-start" }]}>
-          <Icon name="event-available" size={17} color={t.accent} />
+          <Icon name="event-available" size={17} color={t.muted} />
           <T size={14} style={{ flex: 1 }}>{tr("approval.googleTo", { account: args.calendar_to.account })}</T>
         </View>
       ) : null}
@@ -120,7 +120,7 @@ function Guarantee({ icon, label }: { icon: IconName; label: string }) {
   const t = useTheme();
   return (
     <View style={[styles.row, { flexBasis: "47%", flexGrow: 1, backgroundColor: t.panel2, borderRadius: t.radiusInner, paddingVertical: 8, paddingHorizontal: 10 }]}>
-      <Icon name={icon} size={18} color={t.accent} />
+      <Icon name={icon} size={18} color={t.muted} />
       <T size={13} style={{ flex: 1 }}>{label}</T>
     </View>
   );
@@ -166,7 +166,7 @@ function PayloadLines({ action }: { action: PendingAction }) {
     <View style={{ gap: 6 }}>
       {lines.map((l, i) => (
         <View key={i} style={[styles.row, { alignItems: "flex-start" }]}>
-          <Icon name={l.icon} size={17} color={t.accent} />
+          <Icon name={l.icon} size={17} color={t.muted} />
           <T size={14} style={{ flex: 1 }}>{l.text}</T>
         </View>
       ))}
@@ -187,12 +187,12 @@ function DraftLines({ args }: { args: Record<string, any> }) {
       </View>
       {args.email_to?.masked ? (
         <View style={[styles.row, { alignItems: "flex-start" }]}>
-          <Icon name="mail-outline" size={17} color={t.accent} />
+          <Icon name="mail-outline" size={17} color={t.muted} />
           <T size={14} style={{ flex: 1 }}>{tr("approval.draftEmailTo", { to: args.email_to.masked })}</T>
         </View>
       ) : null}
       <View style={[styles.row, { alignItems: "flex-start" }]}>
-        <Icon name="block" size={17} color={t.accent} />
+        <Icon name="block" size={17} color={t.muted} />
         <T size={14} style={{ flex: 1 }}>{tr("approval.draftNotSent")}</T>
       </View>
     </View>
@@ -214,9 +214,9 @@ function OneTapCard({ action, onApprove, onDecline, busy }: {
   const online = useOnline();
   const press = useOneDecision(onApprove, onDecline);
   return (
-    <View style={{ ...t.card, backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.violet, padding: 16, gap: 10 }}>
+    <View style={{ ...t.card, backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.lineStrong, padding: 16, gap: 10 }}>
       <View style={[styles.row, { justifyContent: "space-between", flexWrap: "wrap" }]}>
-        <Tag label={tr("approval.oneTapTag")} color={t.violet} tint={t.violetTint} icon="touch-app" />
+        <Tag label={tr("approval.oneTapTag")} color={t.text} tint={t.raised} icon="touch-app" />
         <T size={12} muted>{tr(action.tool_id === "email_draft" ? "approval.oneTapWhyDraft" : "approval.oneTapWhy")}</T>
       </View>
       <T w={800} size={17}>{tr(`approval.tool.${action.tool_id}`)}</T>
@@ -274,9 +274,9 @@ export function ApprovalCard({ action, onApprove, onDecline, busy, deviceNote, e
   const stepUp = action.level >= 4;
   const expires = expiryTime(action);
   return (
-    <View style={bare ? { gap: 12 } : { ...t.card, backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.accent, padding: 18, gap: 12 }}>
+    <View style={bare ? { gap: 12 } : { ...t.card, backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.lineStrong, padding: 18, gap: 12 }}>
       <View style={[styles.row, { justifyContent: "space-between", flexWrap: "wrap" }]}>
-        <Tag label={tr("approval.tag")} color={t.accent} tint={t.accentTint} icon="verified-user" />
+        <Tag label={tr("approval.tag")} color={t.text} tint={t.raised} icon="verified-user" />
         <View style={[styles.row, { gap: 4 }]}>
           <Icon name="timer" size={16} />
           <T size={13} muted>{tr("approval.expires", { time: expires })}</T>
