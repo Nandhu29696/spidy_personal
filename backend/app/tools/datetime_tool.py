@@ -1,15 +1,14 @@
-from datetime import datetime, timezone
+from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.compliance.service import UAE_TZ
 from app.tools.base import SimpleToolSpec, ToolContext, ToolResult
 
 
 async def _handle(args: dict, context: ToolContext, db: AsyncSession) -> ToolResult:
-    # §19.2 spec says "timezone from device" — no device-timezone plumbing
-    # exists yet (that's a client-supplied value once the mobile app exists),
-    # so this always answers in UTC. Known gap, not a silent wrong answer.
-    now = datetime.now(timezone.utc)
+    # SPIDY serves families in the UAE: every time it reads, stores or says is UAE time.
+    now = datetime.now(UAE_TZ)
     data = {
         "iso": now.isoformat(),
         "date": now.strftime("%Y-%m-%d"),
@@ -19,13 +18,13 @@ async def _handle(args: dict, context: ToolContext, db: AsyncSession) -> ToolRes
     return ToolResult(
         ok=True,
         data=data,
-        spoken_hint=f"It's {data['time']} UTC on {data['weekday']}, {data['date']}.",
+        spoken_hint=f"It's {data['time']} in the UAE on {data['weekday']}, {data['date']}.",
     )
 
 
 DATETIME_NOW_TOOL = SimpleToolSpec(
     tool_id="datetime_now",
-    description="Get the current date, time and day of the week (UTC).",
+    description="Get the current date, time and day of the week in the UAE (Asia/Dubai).",
     input_schema={"type": "object", "properties": {}},
     risk_level=0,
     handler=_handle,

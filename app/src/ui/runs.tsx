@@ -5,7 +5,7 @@ import React, { useMemo } from "react";
 import { Pressable, View } from "react-native";
 
 import { useI18n } from "../i18n";
-import { groupRuns, parseTime, type PendingAction, type RunStatus, type RunSummary, type TraceStep } from "../lib";
+import { groupRuns, parseTime, uaeClock, type PendingAction, type RunStatus, type RunSummary, type TraceStep } from "../lib";
 import { styles } from "./basics";
 import { Icon, IconName } from "./icon";
 import { T } from "./text";
@@ -14,13 +14,13 @@ import { Theme, useTheme } from "./theme";
 function look(t: Theme, status: RunStatus): { icon: IconName; color: string; tint: string } {
   switch (status) {
     case "running": return { icon: "sync", color: t.accent, tint: t.accentTint };
-    case "waiting": return { icon: "touch-app", color: t.violet, tint: t.violetTint };
+    case "waiting": return { icon: "touch-app", color: t.text, tint: t.panel2 };
     case "verified": return { icon: "verified", color: t.ok, tint: t.okTint };
     case "completed": return { icon: "check-circle", color: t.ok, tint: t.okTint };
-    case "unverified": return { icon: "report-problem", color: t.due, tint: t.dueTint };
+    case "unverified": return { icon: "report-problem", color: t.text, tint: t.panel2 };
     case "failed": return { icon: "error-outline", color: t.expired, tint: t.expiredTint };
     case "blocked": return { icon: "gpp-bad", color: t.expired, tint: t.expiredTint };
-    case "stopped": return { icon: "hourglass-disabled", color: t.due, tint: t.dueTint };
+    case "stopped": return { icon: "hourglass-disabled", color: t.muted, tint: t.panel2 };
     default: return { icon: status === "declined" ? "block" : status === "expired" ? "timer-off" : "stop-circle", color: t.muted, tint: t.panel2 };
   }
 }
@@ -30,17 +30,17 @@ function RunRow({ run, first, onOpen }: { run: RunSummary; first: boolean; onOpe
   const { t: tr, tn, date, rtl } = useI18n();
   const l = look(t, run.status);
   const status = tr(`runs.status.${run.status}`);
-  const when = run.startedAt ? parseTime(run.startedAt) : null;
-  const time = when ? `${date(run.startedAt!.slice(0, 10), false)} ${when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })}` : "";
+  const when = run.startedAt ? uaeClock(parseTime(run.startedAt)) : null;
+  const time = when ? `${date(when.slice(0, 10), false)} ${when.slice(11)}` : "";
   const facts = [time, tn("runs.steps", run.steps), run.approvals ? tn("runs.approvals", run.approvals) : ""].filter(Boolean).join(" · ");
   return (
     <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={tr("runs.open", { asked: run.asked, status })}
       style={{ flexDirection: "row", gap: 12, paddingVertical: 12, minHeight: 48, borderTopWidth: first ? 0 : 1, borderTopColor: t.line }}>
       <Icon name={run.live ? "graphic-eq" : "chat-bubble-outline"} size={19} color={t.muted} />
-      <View style={{ flex: 1, gap: 6 }}>
+      <View style={{ flex: 1, gap: 8 }}>
         <T size={14} w={700} numberOfLines={2}>{run.asked}</T>
-        <View style={[styles.row, { gap: 6, flexWrap: "wrap" }]}>
-          <View style={[styles.row, { gap: 5, backgroundColor: l.tint, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 }]}>
+        <View style={[styles.row, { gap: 8, flexWrap: "wrap" }]}>
+          <View style={[styles.row, { gap: 4, backgroundColor: l.tint, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4 }]}>
             <Icon name={l.icon} size={14} color={l.color} />
             <T size={12} w={700} color={l.color}>{status}</T>
           </View>

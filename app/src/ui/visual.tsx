@@ -1,7 +1,7 @@
 // SPIDY Night visuals from the approved screens. Every number drawn here comes
 // from planner output (overview documents and their days_left); nothing is
 // decorative data. Colour is never the only cue: each visual has text beside it.
-import React from "react";
+import React, { createContext, useContext } from "react";
 import { Image, View } from "react-native";
 import Svg, { Circle, G, Path } from "react-native-svg";
 
@@ -29,16 +29,24 @@ export function Wordmark() {
   );
 }
 
-const AVATAR_BG = ["#24524B", "#3B3463", "#5A4520", "#1F3D52"];
+/** The household's names in one order, so a person keeps one avatar colour on every screen. */
+export const PeopleOrder = createContext<string[]>([]);
+
+/** A person's avatar colour: by their place in the household, or by their name when they are not in it. */
+export function avatarColor(name: string, people: string[], colors: string[]): string {
+  const at = people.indexOf(name);
+  return colors[(at >= 0 ? at : [...name].reduce((sum, c) => sum + c.charCodeAt(0), 0)) % colors.length];
+}
 
 /** Initials avatar; the ring colour is the person's most severe status. */
-export function Avatar({ name, index = 0, size = 44, status }: { name: string; index?: number; size?: number; status?: string }) {
+export function Avatar({ name, size = 44, status }: { name: string; size?: number; status?: string }) {
+  const people = useContext(PeopleOrder);
   const t = useTheme();
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("");
   const ring = status ? statusColor(t, status) : null;
   return (
     <View style={{ padding: ring ? 2 : 0, borderRadius: 999, borderWidth: ring ? 2 : 0, borderColor: ring ?? "transparent" }}>
-      <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: AVATAR_BG[index % AVATAR_BG.length], alignItems: "center", justifyContent: "center" }}>
+      <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: avatarColor(name, people, t.avatars), alignItems: "center", justifyContent: "center" }}>
         <T w={800} size={Math.round(size * 0.34)} style={{ fontFamily: "PlusJakartaSans_800ExtraBold" }}>{initials}</T>
       </View>
     </View>
@@ -129,20 +137,20 @@ export function Timeline90({ days }: { days: { days_left: number; status: string
     { d: 90, label: tr("readiness.days", { n: 90 }) },
   ];
   return (
-    <View style={{ height: 72, marginHorizontal: 22 }}
+    <View style={{ height: 72, marginHorizontal: 24 }}
       accessible accessibilityLabel={[...groups.entries()].map(([d, g]) => `${g.n} · ${d < 0 ? tr("readiness.expired") : tr("readiness.days", { n: d })}`).join(", ")}>
       <>
           <View style={{ position: "absolute", left: 0, right: 0, top: 34, height: 4, borderRadius: 2, backgroundColor: t.raised }} />
-          <View style={{ position: "absolute", top: 22, height: 28, width: 2, backgroundColor: t.gold, ...at(pos(0), 2) }} />
+          <View style={{ position: "absolute", top: 22, height: 28, width: 2, backgroundColor: t.text, ...at(pos(0), 2) }} />
           {[...groups.entries()].map(([d, g]) => (
             <View key={d} style={{ position: "absolute", top: 8, width: 24, alignItems: "center", ...at(pos(d), 24) }}>
               <T w={800} size={11} style={{ lineHeight: 14 }}>{g.n}</T>
-              <View style={{ marginTop: 3, width: 16, height: 16, borderRadius: 8, borderWidth: 3, borderColor: t.panel, backgroundColor: statusColor(t, g.status) }} />
+              <View style={{ marginTop: 4, width: 16, height: 16, borderRadius: 8, borderWidth: 3, borderColor: t.panel, backgroundColor: statusColor(t, g.status) }} />
             </View>
           ))}
           {ticks.map((k) => (
             <View key={k.d} style={{ position: "absolute", top: 54, width: 60, alignItems: "center", ...at(pos(k.d), 60) }}>
-              <T w={k.today ? 800 : 500} size={11} color={k.today ? t.gold : t.muted} style={{ lineHeight: 14 }}>{k.label}</T>
+              <T w={k.today ? 800 : 500} size={11} color={k.today ? t.text : t.muted} style={{ lineHeight: 14 }}>{k.label}</T>
             </View>
           ))}
       </>
@@ -150,26 +158,8 @@ export function Timeline90({ days }: { days: { days_left: number; status: string
   );
 }
 
-/** Colour strip from a SHA-256 hex string, so two people can compare a payload
- * hash at a glance. Decorative only: the hex is always shown beside it. */
-export function VisualHash({ hash }: { hash: string }) {
-  const blocks = [];
-  for (let i = 0; i < 8; i++) {
-    const n = parseInt(hash.slice(i * 8, i * 8 + 8), 16);
-    if (Number.isNaN(n)) break;
-    blocks.push(`hsl(${n % 360}, 72%, ${52 + ((n >>> 9) % 14)}%)`);
-  }
-  return (
-    <View style={{ flexDirection: "row", gap: 4, direction: "ltr" }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {blocks.map((c, i) => (
-        <View key={i} style={{ flex: 1, height: 10, borderRadius: 3, backgroundColor: c }} />
-      ))}
-    </View>
-  );
-}
-
 /** Thin 8-point-star (mashrabiya) line pattern for hero cards. */
-export function StarPattern({ width, height, color = "#CFE5DF" }: { width: number; height: number; color?: string }) {
+export function StarPattern({ width, height, color }: { width: number; height: number; color: string }) {
   const cell = 44;
   const stars = [];
   for (let y = 0; y < height + cell; y += cell) {

@@ -62,6 +62,7 @@
     "passkey": "Use a passkey"
   },
   "home": {
+    "demoFamily": "The Haddad family (synthetic demo)",
     "morning": "Good morning",
     "afternoon": "Good afternoon",
     "evening": "Good evening",
@@ -93,20 +94,21 @@
   },
   "approval": {
     "section": "Needs your OK",
-    "tag": "Needs your OK · L{level}",
+    "tag": "Needs your OK",
     "expires": "Expires {time}",
     "packFor": "Renewal pack · {name}",
     "reminder": "Reminder: {title} · {date}",
     "calendar": "Calendar file with {n} event(s)",
     "draftTo": "Draft to {name} (not sent)",
-    "fingerprint": "Fingerprint (SHA-256)",
+    "technical": "Technical details",
+    "fingerprint": "Fingerprint of this exact content (SHA-256)",
     "bound": "Bound to this exact content",
     "once": "Runs once",
     "deviceKey": "Signed with this device's key",
     "softKey": "(Interim software key on this phone.)",
     "approve": "Approve with this device",
     "decline": "Decline",
-    "oneTapTag": "One tap · L2",
+    "oneTapTag": "One tap",
     "oneTapWhy": "Touches other family members",
     "oneTapWhyDraft": "A draft for you to send",
     "confirm": "Confirm",
@@ -139,10 +141,10 @@
     "needsConnection": "Approving needs a connection.",
     "factsTitle": "Before you approve",
     "level": {
-      "2": "Level 2: one tap, because it changes what other family members see",
-      "draft": "Level 2: one tap, because it is written to someone outside SPIDY. Only you send it",
-      "3": "Level 3: approved with this device's key",
-      "4": "Level 4: approved with this device's key and your passkey"
+      "2": "One tap, because it changes what other family members see",
+      "draft": "One tap, because it is written to someone outside SPIDY. Only you send it",
+      "3": "Needs your approval on this device",
+      "4": "Needs your approval on this device and your passkey"
     },
     "after": {
       "task_create": "It goes on the shared list. You can change or delete it later.",
@@ -255,8 +257,8 @@
     "retakeAdvice": "Please take the photo again.",
     "issues": "Issues: {list}",
     "check": "Read with confidence {c}. Check every field, then confirm.",
-    "person": "Family member",
-    "newPerson": "New: {name}",
+    "savedWith": "Will be saved with {name}'s documents.",
+    "willAdd": "{name} will be added to your family.",
     "nameOnDoc": "Name on document",
     "number": "Document number",
     "issue": "Issue date (YYYY-MM-DD)",
@@ -546,6 +548,13 @@
     "send": "Send",
     "editFailed": "That edit could not be sent. Try again."
   },
+  "person": {
+    "open": "{name}'s details",
+    "documents": "Documents ({n})",
+    "noDocuments": "No documents yet.",
+    "renewals": "Renew in this order",
+    "comingUp": "Coming up"
+  },
   "vault": {
     "title": "Documents",
     "subtitle": "{n} records in the family vault",
@@ -720,14 +729,14 @@
     "emergencyQ": "Emergency contact",
     "confirm": "Add {name} to the family? Everyone in the household will see them.",
     "addButton": "Add person",
-    "note": "Removing a person deletes their document records for good, and ends any access their own account has. It is L4: you approve it with your passkey.",
+    "note": "Removing a person deletes their document records for good, and ends any access their own account has. You approve it with your passkey.",
     "added": "Added {name}.",
     "remove": "Remove {name}",
     "removeAsked": "Approve removing {name} above, with your passkey."
   },
   "access": {
     "title": "Who can open this household",
-    "note": "Invite someone who has their own SPIDY account. Inviting is L4: you approve it with your passkey, because they will see family records.",
+    "note": "Invite someone who has their own SPIDY account. You approve it with your passkey, because they will see family records.",
     "roleQ": "Their role",
     "role": {
       "adult": "Adult",
@@ -816,7 +825,7 @@
         "body": "Spot patterns in your own tasks and documents and suggest reminders. Fixed rules on your records, never used to train AI models."
       }
     },
-    "notBuilt": "Not available yet.",
+    "notBuilt": "On the roadmap, not built yet.",
     "memoryTitle": "What SPIDY remembers",
     "on": "On",
     "off": "Off",
@@ -849,7 +858,7 @@
     "export": "Request export",
     "download": "Download export",
     "deleteTitle": "Delete your account",
-    "deleteNote": "Your account closes at once and you are signed out on every device. Everything is erased for good 30 days later, and households you own are deleted with it. It is L4: you approve it with your passkey. Export your data first if you want a copy.",
+    "deleteNote": "Your account closes at once and you are signed out on every device. Everything is erased for good 30 days later, and households you own are deleted with it. You approve it with your passkey. Export your data first if you want a copy.",
     "exportFirst": "Export first",
     "deleteButton": "Delete my account",
     "saved": "SPIDY will remember that.",
@@ -862,13 +871,18 @@
     "title": "More",
     "subtitle": "Family, memory and privacy, settings.",
     "settings": "Settings",
-    "notYet": "Not available yet",
-    "blocked": {
-      "voice": "Voice processed inside the UAE (needs Azure speech in the UAE). Live voice uses Google Gemini today, with your consent.",
-      "calendarSync": "Google and Outlook calendar sync (needs app registration and Google verification).",
-      "push": "Push notifications (needs a push service set up).",
-      "scans": "Keeping document photos (needs the UAE storage vault).",
-      "beta": "Real family data and a closed beta: after UAE hosting and encryption are in place. Everything here is synthetic."
+    "showAll": "Show all",
+    "showLess": "Show less",
+    "allSettings": "Show all settings",
+    "lessSettings": "Show fewer settings",
+    "roadmap": "Roadmap",
+    "roadmapNote": "Planned, not built yet. Everything in this demo uses made-up data.",
+    "planned": {
+      "voice": "Voice processed inside the UAE. Live voice uses Google Gemini today, with your consent.",
+      "calendarSync": "Google and Outlook calendar sync.",
+      "push": "Alerts on your phone.",
+      "scans": "Keeping document photos, stored in the UAE.",
+      "beta": "Real families in a closed beta, once UAE hosting and encryption are in place."
     }
   },
   "notif": {
@@ -993,12 +1007,19 @@
     }
   },
   "state": {
+    "noConnection": "No connection to SPIDY. Check your internet and try again.",
+    "checkDate": "Check the date or time: write a date like 2027-01-31 and a time like 17:00.",
+    "checkFields": "Something in the form is missing or not filled in correctly.",
     "loading": "Loading",
     "offline": "You're offline. You're seeing what was already loaded; changes need a connection.",
     "backOnline": "Back online"
   },
   "sheet": {
     "title": "Approval needed",
+    "titleDone": "Approved",
+    "titleDeclined": "Declined",
+    "titleFailed": "Not approved",
+    "titleExpired": "Expired",
     "close": "Close",
     "open": "Review: {title}",
     "who": "Who this affects: {who}",
@@ -1015,6 +1036,39 @@
     "expired": "Expired. Ask SPIDY again to prepare a new one.",
     "tryAgain": "Try again"
   },
+  "toolName": {
+    "account_delete": "Account deletion",
+    "calendar_add": "Family calendar",
+    "calendar_list": "Family calendar",
+    "compliance_overview": "Family documents check",
+    "data_export": "Data export",
+    "datetime_now": "Date and time",
+    "document_delete": "Document deletion",
+    "email_draft": "Email draft",
+    "expense_add": "Expenses",
+    "finance_summary": "Spending summary",
+    "household_access": "Household access",
+    "household_invite": "Household invitation",
+    "member_remove": "Family member removal",
+    "memory_forget_all": "Forgetting saved memories",
+    "memory_save": "Memory",
+    "news_brief": "News search",
+    "notifications_list": "Notifications",
+    "picture_create": "Picture",
+    "prepare_renewal_pack": "Renewal pack",
+    "reminder_create": "Reminder",
+    "reminder_delete": "Reminder deletion",
+    "renewal_plan": "Renewal plan",
+    "shopping_add": "Shopping list",
+    "shopping_list": "Shopping list",
+    "task_complete": "Task done",
+    "task_create": "Task",
+    "task_list": "Task list",
+    "trip_check": "Trip check",
+    "voice_profile_delete": "Personal voice deletion",
+    "weather_forecast": "Weather forecast",
+    "web_research": "Web search"
+  },
   "trace": {
     "attached": "Files attached: {n}",
     "allowed": "Request is within SPIDY's allowed actions",
@@ -1028,18 +1082,20 @@
     "unverified": "Not confirmed: what was saved doesn't fully match your approval",
     "notChecked": "Not checked: SPIDY has no read-back for this action yet",
     "refused": "Blocked: {category}",
-    "approval": "Approval needed: {tool}",
-    "chose": "Chose {tools}",
+    "approval": "Asked for your approval: {label}",
+    "approved": "You approved: {label}",
+    "declined": "You declined: {label}",
+    "chose": "Decided to use: {tools}",
     "composed": "Composed the answer",
-    "toolOk": "{tool}: ok",
+    "toolOk": "{tool}: done",
     "retrieved": {
       "one": "Found 1 household record matching this message",
       "other": "Found {n} household records matching this message"
     },
     "category": {
       "payment": "payment",
-      "government_submission": "government_submission",
-      "destructive": "destructive"
+      "government_submission": "submitting to a government service",
+      "destructive": "deleting many things at once"
     }
   },
   "voice": {
@@ -1159,6 +1215,8 @@
     "step": "Step {n} of {of}",
     "start": "Start",
     "skip": "Skip tour",
+    "fold": "Make the tour smaller",
+    "unfold": "Show the tour step",
     "next": "Next",
     "back": "Back",
     "finish": "Finish",
@@ -1237,6 +1295,9 @@
     "stageNow": "Start now",
     "stageAfter": "Then, after step {n}",
     "prepare": "Prepare {name}'s renewals first",
+    "preparing": "Preparing…",
+    "review": "See the approval",
+    "prepared": "Prepared",
     "why": "Why this order?",
     "approval": "Nothing is submitted or paid. Preparing asks for your approval on this device first."
   },

@@ -29,7 +29,8 @@ export function nodeFor(step: TraceStep): [NodeKey | null, NodeState] {
   const { agent, kind } = step;
   if (agent === "listener") return ["listener", "active"];
   if (agent === "guardian") {
-    if (kind === "refused" || kind === "approval_rejected" || kind === "unverified") return ["guardian", "blocked"];
+    if (kind === "refused" || kind === "rejected" || kind === "approval_rejected") return ["guardian", "blocked"];
+    if (kind === "unverified") return ["guardian", "waiting"];
     if (kind === "approval_requested") return ["gate", "waiting"];
     if (kind === "approved" || kind === "declined") return ["gate", "active"];
     return ["guardian", "active"];
@@ -61,7 +62,7 @@ export function WorkflowGraph({ steps, finished }: { steps: TraceStep[]; finishe
   const t = useTheme();
   const { nodes, lit } = graphState(steps, finished);
   const fill = (s: NodeState | undefined) =>
-    s === "active" ? t.accent : s === "done" ? t.panel2 : s === "blocked" ? t.expired : s === "waiting" ? t.urgent : t.panel;
+    s === "active" ? t.accent : s === "done" ? t.panel2 : s === "blocked" ? t.expired : s === "waiting" ? t.muted : t.panel;
   const stroke = (s: NodeState | undefined) => (s && s !== "idle" ? (s === "done" ? t.ok : fill(s)) : t.line);
   const { width } = useWindowDimensions();
   const narrow = width < 760;

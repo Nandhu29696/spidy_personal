@@ -5,6 +5,7 @@ import { base64, DeviceKey, KeyValueStore } from "./keys";
 import { setOnline } from "./network";
 import { createPasskey, getPasskey, stepUpHeader } from "./passkey";
 import type { ActionResult, AgentReply, AiUsage, Briefing, ConversationSummary, ConversationThread, Extraction, HouseholdSummary, LiveStatus, LiveTicket, NotificationPage, NotificationStreamEvent, Overview, PendingAction, TraceStep } from "./types";
+import { uaeClock } from "./types";
 
 export class SpidyError extends Error {
   /** `code` and `traceId` come from the API's Problem Details body (ADR 0011), when present;
@@ -29,7 +30,7 @@ const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /** Today in the UAE (UTC+4, no daylight saving), for an overview with no household yet. */
 function uaeToday(): string {
-  return new Date(Date.now() + 4 * 3600_000).toISOString().slice(0, 10);
+  return uaeClock().slice(0, 10);
 }
 
 type RequestOptions = { signed?: boolean; headers?: Record<string, string>; signal?: AbortSignal; idempotencyKey?: string };

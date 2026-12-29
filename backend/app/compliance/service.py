@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.compliance.ics import build_calendar
+from app.compliance.names import same_in_other_script
 from app.compliance.planner import SEVERITY_RANK, DocInput, MemberPlan, PlanStep, SponsorInfo, plan_for_person
 from app.compliance.rules import DOC_LABELS
 from app.db.models.compliance import AgentEvent, FamilyGroup, FamilyMember, Document
@@ -27,6 +28,14 @@ UAE_TZ = timezone(timedelta(hours=4), name="GST")
 
 def uae_today() -> date:
     return datetime.now(UAE_TZ).date()
+
+
+def uae_now_words(now: datetime | None = None) -> str:
+    """Today for the model: weekday, date, time and the dates of the coming week. Given only a date, it
+    turned "on Saturday" into a Saturday of another year (29 Dec 2026)."""
+    now = (now or datetime.now(UAE_TZ)).astimezone(UAE_TZ)
+    week = ", ".join(f"{day:%A} {day.date().isoformat()}" for day in (now + timedelta(days=n) for n in range(1, 8)))
+    return f"{now:%A} {now.date().isoformat()} and the time is {now:%H:%M} (UTC+4). The coming days are {week}"
 
 
 def payload_hash(tool_id: str, args: dict) -> str:
@@ -119,7 +128,9 @@ def household_plans(rows: list[tuple[FamilyMember, list[Document]]], today: date
             continue
         sponsor_plan = own_plans[sponsor[0].id]
         visa = next((d for d in sponsor_plan.documents if d.doc_type == "residence_visa"), None)
-        info = SponsorInfo(name=sponsor[0].full_name.split()[0], visa=visa)
+        start = next((s.start_by for s in sponsor_plan.steps if s.doc_type == "residence_visa"), None)
+        info = SponsorInfo(name=sponsor[0].full_name.split()[0], visa=visa,
+                           visa_start=date.fromisoformat(start) if start else None)
         result.append((e, plan_for_person(e.full_name, _latest_inputs(docs), today, sponsor=info, is_sponsor=e.id in sponsor_ids)))
     return result
 
@@ -187,6 +198,8 @@ async def find_employee(db: AsyncSession, user_id: uuid.UUID, name_or_id: str) -
     # "Zed Haddad" must not match the whole family through the shared surname.
     tokens = set(query.split())
     partial = [e for e in employees if tokens <= set(_normalise(e.full_name).split())]
+    # آدم for Adam: the same name in the other alphabet.
+    partial = partial or [e for e in employees if same_in_other_script(query, e.full_name)]
     if len(partial) == 1:
         return partial[0], partial
     return None, partial
@@ -243,6 +256,12 @@ _SYNTHETIC_FAMILY = (
 _RELATION_LABEL = {"self": "You (visa sponsor)", "spouse": "Spouse", "child": "Son", "parent": "Parent"}
 
 
+def demo_number(name: str, doc_type: str) -> str:
+    """An invented document number: its own for every document, the same in every demo family."""
+    digits = int(hashlib.sha256(f"{name}:{doc_type}".encode()).hexdigest(), 16) % 900_000 + 100_000
+    return f"DEMO-{doc_type[:2].upper()}-{digits}"
+
+
 async def _seed_household(db: AsyncSession, user_id: uuid.UUID, today: date) -> FamilyGroup:
     home = FamilyGroup(owner_user_id=user_id, name=SYNTHETIC_HOUSEHOLD, emirate="Dubai", synthetic=True)
     db.add(home)
@@ -250,7 +269,7 @@ async def _seed_household(db: AsyncSession, user_id: uuid.UUID, today: date) -> 
     await set_context(db, user_id, home.id)  # the new household is now this session's RLS tenant
     await ensure_household_schedules(db, home.id, user_id)  # daily expiry scan (ADR 0012)
     ids: dict[str, uuid.UUID] = {}
-    for i, (name, relation, sponsor, offsets) in enumerate(_SYNTHETIC_FAMILY):
+    for name, relation, sponsor, offsets in _SYNTHETIC_FAMILY:
         member = FamilyMember(
             tenant_id=home.id, full_name=name, role=_RELATION_LABEL.get(relation), relationship=relation,
             sponsor_id=ids.get(sponsor) if sponsor else None,
@@ -261,7 +280,7 @@ async def _seed_household(db: AsyncSession, user_id: uuid.UUID, today: date) -> 
         for doc_type, offset in offsets.items():
             doc = Document(tenant_id=home.id, member_id=member.id, doc_type=doc_type,
                            expiry_date=today + timedelta(days=offset), source="synthetic")
-            await set_document_number(db, doc, home.id, f"DEMO-{doc_type[:2].upper()}-{2000 + i}")
+            await set_document_number(db, doc, home.id, demo_number(name, doc_type))
             db.add(doc)
     db.add(owner_membership(home, member_id=ids.get(_SYNTHETIC_FAMILY[0][0])))  # the owner is the "self" member
     await db.commit()
@@ -280,7 +299,39 @@ async def seed_demo(db: AsyncSession, user_id: uuid.UUID, today: date) -> tuple[
 # --------------------------------------------------------------------------- renewal pack
 
 
-def build_renewal_pack(employee: FamilyMember, plan: MemberPlan, company_name: str) -> dict | None:
+def _and(names: list[str]) -> str:
+    return names[0] if len(names) < 2 else f"{', '.join(names[:-1])} and {names[-1]}"
+
+
+def _draft_text(first_name: str, plan: MemberPlan, reader: str | None = None) -> str:
+    """The message in a pack, from the same steps and waits as Home's order: what can start now, then
+    what each later renewal waits for. `reader` is the parent it is written to, for a child's renewals."""
+    whose = f"{first_name}'s" if reader else "your"
+    ready = [DOC_LABELS[s.doc_type] for s in plan.steps if not s.after]
+    lines = [f"{whose} {_and(ready)} renewal{'s' if len(ready) > 1 else ''} can start now."] if ready else []
+    for step in (s for s in plan.steps if s.after):
+        waits = [f"{w.split(':', 1)[1]}'s residence visa" if w.startswith("sponsor:") else f"{whose} {DOC_LABELS[w]}"
+                 for w in step.after]
+        lines.append(f"{'Your' if lines and not reader else whose} {DOC_LABELS[step.doc_type]} comes after {_and(waits)}.")
+    return (f"Hi {reader or first_name}, {' '.join(lines)} Please keep a recent photo and {whose} current documents ready. "
+            "SPIDY has put the dates in our calendar.")
+
+
+def is_minor(member: FamilyMember, today: date) -> bool:
+    """A child of the family, unless the record's birth date says they are 18 or older."""
+    if member.relationship != "child":
+        return False
+    born = member.birth_date
+    return born is None or today.year - born.year - ((today.month, today.day) < (born.month, born.day)) < 18
+
+
+def parent_to_write_to(family: list[FamilyMember]) -> FamilyMember | None:
+    """Who a child's message goes to: the owner's spouse, since the owner is the one sending it; else the owner."""
+    return next((m for wanted in ("spouse", "self") for m in family if m.relationship == wanted), None)
+
+
+def build_renewal_pack(employee: FamilyMember, plan: MemberPlan, company_name: str,
+                       parent: FamilyMember | None = None) -> dict | None:
     """The exact payload the owner approves. Execution performs exactly this
     and nothing else (its hash is bound to the approval)."""
     if not plan.steps:
@@ -301,30 +352,24 @@ def build_renewal_pack(employee: FamilyMember, plan: MemberPlan, company_name: s
         }
         for step in plan.steps
     ]
-    docs_needed = ", ".join(DOC_LABELS[s.doc_type] for s in plan.steps)
-    plural = "s" if len(plan.steps) == 1 else ""
-    if employee.relationship == "self":
-        draft = None  # your own renewals: reminders and calendar only, no message
-    else:
-        sponsor_step = next((s for s in plan.steps if (s.blocked_by or "").startswith("sponsor:")), None)
-        after = f" We'll do it after {sponsor_step.blocked_by.split(':', 1)[1]}'s visa is renewed." if sponsor_step else ""
-        draft = (
-            f"Hi {first_name}, your {docs_needed} need{plural} renewing soon.{after} "
-            f"Please keep your passport and a recent photo ready. SPIDY has put the dates in our calendar."
-        )
+    # Your own renewals: reminders and calendar only, no message.
+    # A child's message is written to a parent, never to the child.
+    to = parent.full_name if parent else employee.full_name
+    draft = None if employee.relationship == "self" else _draft_text(first_name, plan, to.split()[0] if parent else None)
     return {
         "member_id": str(employee.id),
         "member": employee.full_name,
         "reminders": reminders,
         "calendar_events": events,
-        "draft_message": {"to": employee.full_name, "text": draft, "channel": "share_sheet"} if draft else None,
+        "draft_message": {"to": to, "text": draft, "channel": "share_sheet"} if draft else None,
     }
 
 
 def pack_summary(pack: dict) -> str:
     n = len(pack["reminders"])
     items = f"{n} reminder{'s' if n != 1 else ''}"
-    items += ", a calendar file and a draft message to them" if pack.get("draft_message") else " and a calendar file"
+    draft = pack.get("draft_message")
+    items += f", a calendar file and a draft message to {draft['to'].split()[0]}" if draft else " and a calendar file"
     email, google = pack.get("email_to"), pack.get("calendar_to")
     if email:  # ADR 0054: the person's own verified address, named in what they approve
         items += f", the checklist emailed to you at {email['masked']}"

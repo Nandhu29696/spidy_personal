@@ -139,3 +139,20 @@ async def test_the_purge_erases_ended_demos_and_nothing_else(client: AsyncClient
     assert await count(FamilyGroup, FamilyGroup.id == uuid.UUID(running.hid)) == 1
     assert await count(User, User.email == "demo-purge-real@example.com") == 1
     assert len((await real.get(real.h("/documents"))).json()) > 0
+
+
+def test_demo_school_events_avoid_holidays_and_every_document_has_its_own_number():
+    """29 Dec 2026: the parent-teacher meeting fell on 1 January, and all of Omar's numbers ended in 2000."""
+    from datetime import date, timedelta
+
+    from app.compliance.service import _SYNTHETIC_FAMILY, demo_number
+    from app.household.service import school_day
+
+    assert school_day(date(2026, 12, 29), 3) == date(2027, 1, 4)
+    for n in range(400):
+        today = date(2026, 1, 1) + timedelta(days=n)
+        day = school_day(today, 3)
+        assert today + timedelta(days=3) <= day <= today + timedelta(days=8)
+        assert day.weekday() <= 3 and (day.month, day.day) not in {(1, 1), (12, 2), (12, 3)}
+    numbers = [demo_number(name, doc) for name, _, _, docs in _SYNTHETIC_FAMILY for doc in docs]
+    assert len({n[-4:] for n in numbers}) == len(numbers) == 16

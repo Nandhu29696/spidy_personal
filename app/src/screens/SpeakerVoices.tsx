@@ -166,11 +166,11 @@ export function SpeakerVoices({ client }: { client: SpidyClient }) {
   const speakers = list.data ?? [];
   const full = speakers.length >= (o.speaker_limit ?? 2);
   return (
-    <View style={{ gap: 10, borderTopColor: t.line, borderTopWidth: 1, paddingTop: 12 }}>
+    <View style={{ gap: 8, borderTopColor: t.line, borderTopWidth: 1, paddingTop: 12 }}>
       <View style={[styles.row, { gap: 8 }]}>
-        <Icon name="record-voice-over" size={18} color={t.violet} />
+        <Icon name="record-voice-over" size={18} color={t.muted} />
         <T w={700} size={15} style={{ flex: 1 }}>{s("title")}</T>
-        <Tag label={s("label")} color={t.violet} />
+        <Tag label={s("label")} color={t.muted} />
       </View>
       {!o.available ? <T size={13} muted>{s("unavailable")}</T> : (
         <>
@@ -226,7 +226,7 @@ function AddSpeaker({ client, o, onDone, onCancel }: { client: SpidyClient; o: O
   };
 
   return (
-    <View style={{ gap: 10 }}>
+    <View style={{ gap: 8 }}>
       <Field label={s("displayName")} value={display} onChange={setDisplay} placeholder={s("displayHint")} testId="speaker-display" />
       <Field label={s("fullName")} value={fullName} onChange={setFullName} placeholder={s("fullHint")} testId="speaker-full-name" />
       <T w={700} size={12} muted>{s("relationship")}</T>
@@ -242,9 +242,9 @@ function AddSpeaker({ client, o, onDone, onCancel }: { client: SpidyClient; o: O
       <T w={700} size={12} muted label>{s("readAloud")}</T>
       <T size={15} w={600} style={{ fontStyle: "italic" }}>“{fill(o.consent?.spoken_line ?? "")}”</T>
       {!canRecord() ? <T size={13} muted>{s("recordWeb")}</T> : (
-        <View style={[styles.row, { gap: 10, flexWrap: "wrap" }]}>
+        <View style={[styles.row, { gap: 8, flexWrap: "wrap" }]}>
           {mic.recording
-            ? <Button small icon="stop" label={s("stop")} onPress={async () => setClip(await mic.stop())} />
+            ? <Button small kind="ghost" icon="stop" label={s("stop")} onPress={async () => setClip(await mic.stop())} />
             : <Button small kind="ghost" icon="mic" label={clip ? s("recordAgain") : s("record")} disabled={!fullName.trim()}
                 onPress={async () => { setError(null); setClip(null); await mic.start(); }} />}
           {mic.recording ? <LevelBar level={mic.level} /> : null}
@@ -308,20 +308,20 @@ function SpeakerRow({ client, o, sp, open, onToggle, onChange }: {
       setBusy(false);
     }
   };
-  const color = live.state === "ready" ? t.ok : live.state === "failed" ? t.due : t.accent;
+  const color = live.state === "ready" ? t.ok : live.state === "failed" ? t.expired : t.text;
   const canRecordTakes = live.state !== "training";
 
   return (
     <View style={{ gap: 8 }}>
-      <Row lead={<Icon name="graphic-eq" size={19} color={t.violet} />} title={live.display_name}
+      <Row lead={<Icon name="graphic-eq" size={19} color={t.muted} />} title={live.display_name}
         sub={[s(`state.${live.state}`), LANG_NAMES[live.language] ?? live.language, s("meter", { s: Math.round(live.recorded_seconds), n: live.takes })].join(" · ")}
-        trail={<View style={[styles.row, { gap: 6 }]}>
+        trail={<View style={[styles.row, { gap: 8 }]}>
           {live.active ? <Tag label={s("active")} color={t.ok} /> : <Tag label={s(`state.${live.state}`)} color={color} />}
         </View>} />
       {live.state === "training" ? (
-        <T size={13} color={t.accent}>{s("trainingStep", { step: s(`step.${live.job?.step ?? "null"}`) })}</T>
+        <T size={13} muted>{s("trainingStep", { step: s(`step.${live.job?.step ?? "null"}`) })}</T>
       ) : null}
-      {live.state === "failed" && live.failure_reason ? <T size={13} color={t.due}>{live.failure_reason}</T> : null}
+      {live.state === "failed" && live.failure_reason ? <T size={13} color={t.expired}>{live.failure_reason}</T> : null}
       <View style={[styles.row, { gap: 8, flexWrap: "wrap" }]}>
         {canRecordTakes ? <Button small kind="ghost" icon={open ? "expand-less" : "mic"} label={open ? s("closeTakes") : s("takes")} onPress={onToggle} disabled={busy} /> : null}
         {live.state === "ready" ? (
@@ -331,7 +331,7 @@ function SpeakerRow({ client, o, sp, open, onToggle, onChange }: {
           })} />
         ) : null}
         {live.state === "ready" && !live.active ? (
-          <Button small icon="record-voice-over" label={s("use")} disabled={busy} onPress={() => act(async () => {
+          <Button small kind="ghost" icon="record-voice-over" label={s("use")} disabled={busy} onPress={() => act(async () => {
             await client.send("POST", `${S}/${sp.id}/use`);
             resetPersonalVoice();
             onChange();
@@ -389,7 +389,7 @@ function Takes({ client, o, sp, onChange }: { client: SpidyClient; o: Options; s
   };
 
   return (
-    <View style={{ gap: 10, borderColor: t.line, borderWidth: 1, borderRadius: 16, padding: 12 }}>
+    <View style={{ gap: 8, borderColor: t.line, borderWidth: 1, borderRadius: t.radiusInner, padding: 12 }}>
       {line ? (
         <>
           <T w={700} size={12} muted label>{s("lineOf", { n: at + 1, total: lines.length })}</T>
@@ -397,9 +397,9 @@ function Takes({ client, o, sp, onChange }: { client: SpidyClient; o: Options; s
         </>
       ) : <T size={14}>{s("free", { lang: LANG_NAMES[sp.language] ?? sp.language })}</T>}
       {!canRecord() ? <T size={13} muted>{s("recordWeb")}</T> : (
-        <View style={[styles.row, { gap: 10, flexWrap: "wrap" }]}>
+        <View style={[styles.row, { gap: 8, flexWrap: "wrap" }]}>
           {mic.recording
-            ? <Button small icon="stop" label={s("stopAndSend")} onPress={send} />
+            ? <Button small kind="ghost" icon="stop" label={s("stopAndSend")} onPress={send} />
             : <Button small kind="ghost" icon="mic" label={s("recordTake")} busy={busy}
                 onPress={async () => { setError(null); setNote(null); await mic.start(); }} />}
           {mic.recording ? <LevelBar level={mic.level} /> : null}
@@ -407,7 +407,7 @@ function Takes({ client, o, sp, onChange }: { client: SpidyClient; o: Options; s
             onPress={() => setIndex(at + 1)} /> : null}
         </View>
       )}
-      {note ? <View style={[styles.row, { gap: 6 }]}><Icon name="check-circle" size={17} color={t.ok} /><T size={13}>{note}</T></View> : null}
+      {note ? <View style={[styles.row, { gap: 8 }]}><Icon name="check-circle" size={17} color={t.ok} /><T size={13}>{note}</T></View> : null}
       <T w={700} size={12} muted label>{s("takeList")}</T>
       {detail.data && !detail.data.take_list?.length ? <T size={13} muted>{s("noTakes")}</T> : null}
       {(detail.data?.take_list ?? []).map((x, k) => (

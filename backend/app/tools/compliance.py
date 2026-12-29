@@ -98,7 +98,10 @@ async def _prepare_pack(args: dict, context: ToolContext, db: AsyncSession) -> P
     if error:
         return Proposal(args=None, error=error)
     company = await service.get_company(db, context.user_id)
-    pack = service.build_renewal_pack(employee, plan, company.name)
+    parent = None
+    if service.is_minor(employee, service.uae_today()):
+        parent = service.parent_to_write_to([m for m, _ in await service.list_employees_with_docs(db, company.id)])
+    pack = service.build_renewal_pack(employee, plan, company.name, parent)
     if pack is None:
         return Proposal(args=None, error={"error": "nothing_due", "member": employee.full_name})
     address = await delivery.verified_email(db, context.user_id)
@@ -119,7 +122,7 @@ async def _execute_pack(args: dict, context: ToolContext, db: AsyncSession) -> T
     n = len(result["reminder_ids"])
     hint = (
         f"Done. {n} reminder{'s' if n != 1 else ''} set, the calendar file is ready, and the "
-        f"draft message to {args['member']} is waiting for you to send."
+        f"draft message to {args['draft_message']['to']} is waiting for you to send."
         if args.get("draft_message")
         else f"Done. {n} reminder{'s' if n != 1 else ''} set and the calendar file is ready."
     )

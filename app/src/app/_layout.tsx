@@ -2,7 +2,7 @@ import { loadAsync, useFonts } from "expo-font";
 import { SessionProvider } from "../lib";
 import { I18nProvider, useI18n } from "../i18n";
 import { ARABIC_FONTS, FONT_ASSETS, LATIN_FONTS, personalTheme, ThemeProvider } from "../ui";
-import { Stack } from "expo-router";
+import { DarkTheme, Stack, ThemeProvider as NavigationTheme } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import React, { useEffect } from "react";
 import { ActivityIndicator, Platform, View } from "react-native";
@@ -13,6 +13,10 @@ const CONFIGURED = process.env.EXPO_PUBLIC_SPIDY_API_URL;
 const API_BASE = CONFIGURED === "same-origin" ? "" : (CONFIGURED ?? "http://127.0.0.1:8001");
 
 const WEB = Platform.OS === "web";
+
+// The router paints its own background behind every screen; its default is light grey.
+const NAVIGATION = { ...DarkTheme, colors: { ...DarkTheme.colors, background: personalTheme.bg, card: personalTheme.panel,
+  text: personalTheme.text, border: personalTheme.line, primary: personalTheme.accent } };
 
 /** Mirrors the whole layout for Arabic: rows, start/end paddings and text. */
 function Directional({ children }: { children: React.ReactNode }) {
@@ -40,7 +44,9 @@ export default function RootLayout() {
         <SessionProvider baseUrl={API_BASE} namespace="spidy.personal" deviceName={Platform.OS === "web" ? "SPIDY Personal (web)" : "SPIDY Personal (phone)"}>
           <StatusBar style="light" />
           <Directional>
-            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: personalTheme.bg } }} />
+            <NavigationTheme value={NAVIGATION}>
+              <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: personalTheme.bg } }} />
+            </NavigationTheme>
           </Directional>
         </SessionProvider>
       </I18nProvider>

@@ -51,12 +51,12 @@ describe("Chat", () => {
     expect(screen.getByTestId("chat-steps")).toBeOnTheScreen();
   });
 
-  it("closes the steps again on a phone, so the answer is what shows", async () => {
+  it("keeps the steps on a phone too, after the answer has come", async () => {
     await size(390);
     const view = await render(<ChatScreen desk={desk({ runState: "running" })} />);
     expect(screen.getByTestId("chat-steps")).toBeOnTheScreen();
     await view.rerender(<ChatScreen desk={desk({ runState: "done" })} />);
-    expect(screen.queryByTestId("chat-steps")).toBeNull();
+    expect(screen.getByTestId("chat-steps")).toBeOnTheScreen();
   });
 
   it("holds the chats, the language and signing out in the phone's menu", async () => {

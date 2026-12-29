@@ -48,13 +48,13 @@ export function PersonalVoice({ client, desk }: { client: SpidyClient; desk: Des
   return (
     <Card title={tr("voice.title")} icon="record-voice-over"
       right={c ? <Tag label={!c.enabled ? tr("privacy.off") : granted ? tr("voice.consented") : tr("voice.noConsent")}
-        color={!c.enabled ? t.muted : granted ? t.ok : t.due} /> : undefined}>
+        color={!c.enabled ? t.muted : granted ? t.ok : t.text} /> : undefined}>
       {!c ? <ErrorLine text={consent.error} /> : !c.enabled ? (
         <T size={14} muted>{tr("voice.off")}</T>
       ) : (
         <View style={{ gap: 12 }}>
           <View style={[styles.row, { alignItems: "flex-start" }]}>
-            <Icon name="warning-amber" size={18} color={t.due} />
+            <Icon name="warning-amber" size={18} color={t.muted} />
             <T size={13} style={{ flex: 1 }}>{tr("voice.syntheticOnly")}</T>
           </View>
           {c.provider?.is_mock ? <T size={12} muted>{tr("voice.mockProvider")}</T> : null}
@@ -163,16 +163,16 @@ function GiveConsent({ client, statement, onGiven }: {
   };
 
   return (
-    <View style={{ gap: 10 }}>
+    <View style={{ gap: 8 }}>
       <T w={700} size={12} muted label>{tr("voice.statement")}</T>
       <T size={14}>{statement.text}</T>
       <Field label={tr("voice.typedName")} value={name} onChange={setName} placeholder={tr("voice.typedNameHint")} testId="voice-name" />
       <T w={700} size={12} muted label>{tr("voice.readAloud")}</T>
       <T size={15} w={600} style={{ fontStyle: "italic" }}>“{statement.spoken_line}”</T>
       {!canRecord() ? <T size={13} muted>{tr("voice.recordWebOnly")}</T> : (
-        <View style={[styles.row, { gap: 10, flexWrap: "wrap" }]}>
+        <View style={[styles.row, { gap: 8, flexWrap: "wrap" }]}>
           {mic.recording
-            ? <Button small icon="stop" label={tr("voice.stop")} onPress={stop} />
+            ? <Button small kind="ghost" icon="stop" label={tr("voice.stop")} onPress={stop} />
             : <Button small kind="ghost" icon="mic" label={clip ? tr("voice.recordAgain") : tr("voice.record")} onPress={record} />}
           {mic.recording ? <LevelBar level={mic.level} /> : null}
           {clip ? <T size={13} muted>{tr("voice.recorded", { s: clip.seconds.toFixed(1) })}</T> : null}
@@ -246,13 +246,13 @@ function Profiles({ client, desk, at, onWithdrawn }: {
   });
 
   return (
-    <View style={{ gap: 10 }}>
+    <View style={{ gap: 8 }}>
       <T size={13} muted>{tr("voice.consentedOn", { date: at ? at.slice(0, 10) : "" })}</T>
       <T w={700} size={12} muted label>{tr("voice.profiles")}</T>
       {list.data && list.data.length === 0 ? <Empty icon="graphic-eq" text={tr("voice.noProfiles")} /> : null}
       {(list.data ?? []).map((p, k) => (
         <View key={p.id} style={{ gap: 8 }}>
-          <Row first={k === 0} lead={<Icon name="graphic-eq" size={19} color={t.violet} />} title={p.name}
+          <Row first={k === 0} lead={<Icon name="graphic-eq" size={19} color={t.muted} />} title={p.name}
             sub={[tr(`voice.state.${p.state}`), p.languages.join(", ").toUpperCase()].join(" · ")}
             trail={
               <View style={[styles.row, { gap: 8 }]}>
@@ -275,7 +275,7 @@ function Profiles({ client, desk, at, onWithdrawn }: {
           {open === p.id ? <Takes client={client} profile={p} onChange={list.reload} /> : null}
         </View>
       ))}
-      <View style={[styles.row, { gap: 10, alignItems: "flex-end", flexWrap: "wrap" }]}>
+      <View style={[styles.row, { gap: 8, alignItems: "flex-end", flexWrap: "wrap" }]}>
         <Field label={tr("voice.newName")} value={name} onChange={setName} placeholder={tr("voice.newNameHint")} testId="voice-profile-name" />
         <Button small icon="add" label={tr("voice.create")} disabled={!name.trim() || busy} onPress={() => act(async () => {
           await client.send("POST", `${V}/profiles`, { name: name.trim(), languages: ["en"] });
@@ -355,18 +355,18 @@ function Takes({ client, profile, onChange }: { client: SpidyClient; profile: Pr
   };
 
   return (
-    <View style={{ gap: 10, borderColor: t.line, borderWidth: 1, borderRadius: 16, padding: 12 }}>
+    <View style={{ gap: 8, borderColor: t.line, borderWidth: 1, borderRadius: t.radiusInner, padding: 12 }}>
       {profile.state === "ready_to_train" ? <T size={13} color={t.ok}>{tr("voice.readyNote")}</T> : null}
       {line ? (
-        <View style={{ gap: 6 }}>
+        <View style={{ gap: 8 }}>
           <T w={700} size={12} muted label>
             {tr("voice.lineOf", { n: String(at + 1), total: String(lines.length), category: tr(`voice.category.${line.category}`) })}
           </T>
           <T size={15} w={600} style={{ fontStyle: "italic" }}>“{line.text}”</T>
           {!canRecord() ? <T size={13} muted>{tr("voice.recordWebOnly")}</T> : (
-            <View style={[styles.row, { gap: 10, flexWrap: "wrap" }]}>
+            <View style={[styles.row, { gap: 8, flexWrap: "wrap" }]}>
               {mic.recording
-                ? <Button small icon="stop" label={tr("voice.stopAndSend")} onPress={stopAndSend} />
+                ? <Button small kind="ghost" icon="stop" label={tr("voice.stopAndSend")} onPress={stopAndSend} />
                 : <Button small kind="ghost" icon="mic" label={tr("voice.recordLine")} onPress={record} busy={busy} />}
               {mic.recording ? <LevelBar level={mic.level} /> : null}
               {!mic.recording ? (
@@ -377,7 +377,7 @@ function Takes({ client, profile, onChange }: { client: SpidyClient; profile: Pr
           )}
           {verdict ? (
             <View style={[styles.row, { alignItems: "flex-start" }]}>
-              <Icon name={verdict.ok ? "check-circle" : "error-outline"} size={17} color={verdict.ok ? t.ok : t.due} />
+              <Icon name={verdict.ok ? "check-circle" : "error-outline"} size={17} color={verdict.ok ? t.ok : t.expired} />
               <T size={13} style={{ flex: 1 }}>{verdict.text}</T>
             </View>
           ) : null}
@@ -387,7 +387,7 @@ function Takes({ client, profile, onChange }: { client: SpidyClient; profile: Pr
       {takes.data && takes.data.length === 0 ? <T size={13} muted>{tr("voice.noTakes")}</T> : null}
       {(takes.data ?? []).map((x, k) => (
         <Row key={x.id} first={k === 0}
-          lead={<Icon name={x.status === "accepted" ? "check-circle" : "error-outline"} size={18} color={x.status === "accepted" ? t.ok : t.due} />}
+          lead={<Icon name={x.status === "accepted" ? "check-circle" : "error-outline"} size={18} color={x.status === "accepted" ? t.ok : t.expired} />}
           title={`${x.category ? tr(`voice.category.${x.category}`) : tr("voice.noLine")} · ${x.duration_s.toFixed(1)} s`}
           sub={x.status === "accepted" ? tr("voice.kept")
             : tr("voice.notKept", { reasons: (x.quality?.reasons ?? []).map((r) => tr(`voice.reason.${r}`)).join(", ") })}

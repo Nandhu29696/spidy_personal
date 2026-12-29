@@ -4,7 +4,7 @@
     { "fg": "text", "bg": ["bg", "surface", "surface2", "raised"], "kind": "text", "use": "Body text" },
     { "fg": "muted", "bg": ["bg", "surface", "surface2", "raised"], "kind": "text", "use": "Secondary text, placeholders" },
     { "fg": "mint", "bg": ["bg", "surface", "surface2", "raised", "tint.mint"], "kind": "text", "use": "Links, quiet buttons, permission tags, SPIDY name" },
-    { "fg": "gold", "bg": ["bg", "surface", "surface2", "hero"], "kind": "text", "use": "Eyebrows, 'Today', key numbers" },
+    { "fg": "gold", "bg": ["bg", "surface", "surface2"], "kind": "text", "use": "Eyebrows, 'Today', key numbers" },
     { "fg": "violet", "bg": ["surface", "surface2", "tint.violet"], "kind": "text", "use": "AI trace labels" },
     { "fg": "onMint", "bg": ["mint"], "kind": "text", "use": "Primary button label" },
     { "fg": "text", "bg": ["hero", "hero2", "tint.mint", "tint.violet", "status.okTint", "status.dueTint", "status.urgentTint", "status.expiredTint"], "kind": "text", "use": "Text on the hero and on tinted panels" },

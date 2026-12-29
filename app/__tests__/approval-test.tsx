@@ -25,11 +25,13 @@ const draft = (): PendingAction => ({
 afterEach(() => setOnline(true));
 
 describe("ApprovalCard", () => {
-  it("shows who it is for, what approving does, the level and the content fingerprint", async () => {
+  it("shows who it is for, what approving does and how it is approved, with the fingerprint folded away", async () => {
     await render(<ApprovalCard action={pack()} onApprove={jest.fn()} onDecline={jest.fn()} />);
     expect(screen.getByText(tr("approval.packFor", { name: "Omar Haddad" }))).toBeOnTheScreen();
     expect(screen.getByText(tr("approval.after.prepare_renewal_pack"))).toBeOnTheScreen();
     expect(screen.getByText(tr("approval.level.3"))).toBeOnTheScreen();
+    expect(screen.queryByText(pack().payload_hash!)).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: tr("approval.technical") }));
     expect(screen.getByText(pack().payload_hash!)).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: tr("approval.approve") })).toBeEnabled();
   });
@@ -82,6 +84,8 @@ describe("ApprovalSheet", () => {
     await open(pack(), decide);
     await fireEvent.press(screen.getByRole("button", { name: tr("approval.approve") }));
     expect(await screen.findByText(tr("sheet.donePack"))).toBeOnTheScreen();
+    expect(screen.getByText(tr("sheet.titleDone"))).toBeOnTheScreen();
+    expect(screen.queryByText(tr("sheet.title"))).toBeNull();
     expect(decide).toHaveBeenCalledWith(true, expect.any(Function));
     expect(screen.queryByRole("button", { name: tr("approval.approve") })).not.toBeOnTheScreen();
   });

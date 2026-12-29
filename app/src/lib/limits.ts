@@ -10,6 +10,10 @@ type DateFmt = (iso: string, withWeekday?: boolean) => string;
 /** The judge demo (ADR 0048): a new demo family starts with a full allowance, so that is the advice, not next month. */
 export const DEMO = process.env.EXPO_PUBLIC_SPIDY_DEMO === "1";
 
+/** The demo shows only the main parts of each screen; the rest waits behind "Show all" or on its own tab.
+ *  Nothing is removed: set this to false to show everything again. Real accounts always see everything. */
+export const SIMPLE = DEMO;
+
 export function limitMessage(e: any, tr: Tr, date: DateFmt, demo: boolean = DEMO): string | null {
   if (e?.code === "file_too_long") return tr("chat.attach.tooLong");
   if (e?.code === "daily_budget_reached") return tr("ask.dailyReached");

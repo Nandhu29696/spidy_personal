@@ -93,7 +93,7 @@ async def proposal_summary(tool_id: str, args: dict, db: AsyncSession) -> str | 
     if tool_id == "prepare_renewal_pack":
         n = len(args.get("reminders") or [])
         items = _count(n, "تذكير واحد", "تذكيران", "تذكيرات", "تذكيرًا")
-        items += "، وملف تقويم، ومسودة رسالة إليهم" if args.get("draft_message") else " وملف تقويم"
+        items += f"، وملف تقويم، ومسودة رسالة إلى {_first(args['draft_message']['to'])}" if args.get("draft_message") else " وملف تقويم"
         email, google = args.get("email_to"), args.get("calendar_to")
         if email:
             items += f"، وإرسال القائمة إلى بريدك {email['masked']}"

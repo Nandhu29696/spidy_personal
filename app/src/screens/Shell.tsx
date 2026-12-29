@@ -30,14 +30,14 @@ function NavItem({ tab, icon, on, rail, badge, onPress }: {
   return (
     <Pressable onPress={onPress} accessibilityRole="tab" aria-selected={on} accessibilityLabel={tr(`nav.${tab}`)}
       style={({ pressed }) => ({
-        alignItems: "center", justifyContent: "center", gap: 3, borderRadius: 16, opacity: pressed ? 0.8 : 1,
-        paddingVertical: rail ? 10 : 6, width: rail ? 76 : undefined, flex: rail ? undefined : 1,
+        alignItems: "center", justifyContent: "center", gap: 4, borderRadius: 16, opacity: pressed ? 0.8 : 1,
+        paddingVertical: 8, width: rail ? 76 : undefined, flex: rail ? undefined : 1,
         backgroundColor: on && rail ? t.accentTint : "transparent",
       })}>
       <View>
         <Icon name={icon} size={23} color={on ? t.accent : t.muted} />
         {badge ? (
-          <View style={{ position: "absolute", top: -4, end: -8, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: t.expired, alignItems: "center", justifyContent: "center", paddingHorizontal: 3 }}>
+          <View style={{ position: "absolute", top: -4, end: -8, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: t.expired, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 }}>
             <T w={800} size={10} color={t.bg} style={{ lineHeight: 13 }}>{badge}</T>
           </View>
         ) : null}
@@ -86,8 +86,8 @@ export function Shell({ tab, setTab, pendingCount, tabs, children }: {
   return (
     <View style={{ flex: 1, flexDirection: wide ? "row" : "column", backgroundColor: t.bg }}>
       {wide ? (
-        <View testID="nav" accessibilityRole="tablist" style={{ width: 96, alignItems: "center", paddingTop: 22, gap: 8, borderEndWidth: 1, borderEndColor: t.line, backgroundColor: t.panel }}>
-          <View style={{ marginBottom: 14 }}><Logo size={52} /></View>
+        <View testID="nav" accessibilityRole="tablist" style={{ width: 96, alignItems: "center", paddingTop: 24, gap: 8, borderEndWidth: 1, borderEndColor: t.line, backgroundColor: t.panel }}>
+          <View style={{ marginBottom: 16 }}><Logo size={52} /></View>
           {nav}
         </View>
       ) : null}
@@ -96,7 +96,7 @@ export function Shell({ tab, setTab, pendingCount, tabs, children }: {
         {children}
       </View>
       {wide ? null : (
-        <View testID="nav" accessibilityRole="tablist" style={[styles.row, { borderTopWidth: 1, borderTopColor: t.line, backgroundColor: t.panel, paddingHorizontal: 4, paddingTop: 6, paddingBottom: 10, gap: 0 }]}>
+        <View testID="nav" accessibilityRole="tablist" style={[styles.row, { borderTopWidth: 1, borderTopColor: t.line, backgroundColor: t.panel, paddingHorizontal: 4, paddingTop: 8, paddingBottom: 8, gap: 0 }]}>
           {nav}
         </View>
       )}

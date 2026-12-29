@@ -1,14 +1,13 @@
-import { parseTime, PendingAction } from "../lib";
+import { parseTime, PendingAction, uaeClock } from "../lib";
 import { useOnline } from "../lib/network";
 import { useI18n } from "../i18n";
-import React, { useCallback, useRef } from "react";
-import { View } from "react-native";
+import React, { useCallback, useRef, useState } from "react";
+import { Pressable, View } from "react-native";
 
 import { Button, styles, Tag } from "./basics";
 import { Icon, IconName } from "./icon";
 import { T } from "./text";
 import { useTheme } from "./theme";
-import { VisualHash } from "./visual";
 
 /** Who a pack is for. Current payloads use `member`; older ones used other keys. */
 export function actionSubject(action: PendingAction): string | undefined {
@@ -51,11 +50,11 @@ function Facts({ action, expires }: { action: PendingAction; expires?: string })
   rows.push({ icon: level >= 4 ? "fingerprint" : level === 3 ? "vpn-key" : "touch-app", text: tr(`approval.level.${levelKey}`) });
   if (expires) rows.push({ icon: "timer", text: tr("approval.expires", { time: expires }) });
   return (
-    <View style={{ backgroundColor: t.panel2, borderRadius: t.radiusInner, padding: 12, gap: 8 }}>
+    <View style={{ ...t.inner, backgroundColor: t.panel2, borderRadius: t.radiusInner, padding: 12, gap: 8 }}>
       <T w={700} size={12} muted>{tr("approval.factsTitle")}</T>
       {rows.map((r, i) => (
         <View key={i} style={[styles.row, { alignItems: "flex-start" }]}>
-          <Icon name={r.icon} size={17} color={t.accent} />
+          <Icon name={r.icon} size={17} color={t.muted} />
           <T size={14} w={r.strong ? 700 : undefined} style={{ flex: 1 }}>{r.text}</T>
         </View>
       ))}
@@ -75,40 +74,40 @@ function useOneDecision(onApprove: () => unknown, onDecline: () => unknown) {
 }
 
 function expiryTime(action: PendingAction): string {
-  return parseTime(action.expires_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+  return uaeClock(parseTime(action.expires_at)).slice(11);
 }
 
 function PackSummary({ args }: { args: Record<string, any> }) {
   const t = useTheme();
   const { t: tr, date } = useI18n();
   return (
-    <View style={{ gap: 6 }}>
+    <View style={{ gap: 8 }}>
       {(args.reminders ?? []).map((r: any, i: number) => (
         <View key={i} style={[styles.row, { alignItems: "flex-start" }]}>
-          <Icon name="alarm" size={17} color={t.accent} />
+          <Icon name="alarm" size={17} color={t.muted} />
           <T size={14} style={{ flex: 1 }}>{tr("approval.reminder", { title: r.title, date: date(String(r.due_at)) })}</T>
         </View>
       ))}
       {args.calendar_events ? (
         <View style={styles.row}>
-          <Icon name="event" size={17} color={t.accent} />
+          <Icon name="event" size={17} color={t.muted} />
           <T size={14} style={{ flex: 1 }}>{tr("approval.calendar", { n: args.calendar_events.length })}</T>
         </View>
       ) : null}
       {args.email_to?.masked ? (
         <View style={[styles.row, { alignItems: "flex-start" }]}>
-          <Icon name="mail-outline" size={17} color={t.accent} />
+          <Icon name="mail-outline" size={17} color={t.muted} />
           <T size={14} style={{ flex: 1 }}>{tr("approval.emailTo", { to: args.email_to.masked })}</T>
         </View>
       ) : null}
       {args.calendar_to?.account ? (
         <View style={[styles.row, { alignItems: "flex-start" }]}>
-          <Icon name="event-available" size={17} color={t.accent} />
+          <Icon name="event-available" size={17} color={t.muted} />
           <T size={14} style={{ flex: 1 }}>{tr("approval.googleTo", { account: args.calendar_to.account })}</T>
         </View>
       ) : null}
       {args.draft_message ? (
-        <View style={{ backgroundColor: t.panel2, borderRadius: t.radiusInner, padding: 12, marginTop: 2, gap: 4 }}>
+        <View style={{ ...t.inner, backgroundColor: t.panel2, borderRadius: t.radiusInner, padding: 12, marginTop: 2, gap: 4 }}>
           <T w={700} size={12} muted>{tr("approval.draftTo", { name: args.draft_message.to })}</T>
           <T size={14}>{args.draft_message.text}</T>
         </View>
@@ -120,8 +119,8 @@ function PackSummary({ args }: { args: Record<string, any> }) {
 function Guarantee({ icon, label }: { icon: IconName; label: string }) {
   const t = useTheme();
   return (
-    <View style={[styles.row, { flexBasis: "47%", flexGrow: 1, backgroundColor: t.panel2, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 10 }]}>
-      <Icon name={icon} size={18} color={t.accent} />
+    <View style={[styles.row, { flexBasis: "47%", flexGrow: 1, ...t.inner, backgroundColor: t.panel2, borderRadius: t.radiusInner, paddingVertical: 8, paddingHorizontal: 8 }]}>
+      <Icon name={icon} size={18} color={t.muted} />
       <T size={13} style={{ flex: 1 }}>{label}</T>
     </View>
   );
@@ -164,10 +163,10 @@ function PayloadLines({ action }: { action: PendingAction }) {
     return null;
   }
   return (
-    <View style={{ gap: 6 }}>
+    <View style={{ gap: 8 }}>
       {lines.map((l, i) => (
         <View key={i} style={[styles.row, { alignItems: "flex-start" }]}>
-          <Icon name={l.icon} size={17} color={t.accent} />
+          <Icon name={l.icon} size={17} color={t.muted} />
           <T size={14} style={{ flex: 1 }}>{l.text}</T>
         </View>
       ))}
@@ -180,20 +179,20 @@ function DraftLines({ args }: { args: Record<string, any> }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   return (
-    <View style={{ gap: 6 }}>
-      <View style={{ backgroundColor: t.panel2, borderRadius: t.radiusInner, padding: 12, gap: 4 }}>
+    <View style={{ gap: 8 }}>
+      <View style={{ ...t.inner, backgroundColor: t.panel2, borderRadius: t.radiusInner, padding: 12, gap: 4 }}>
         <T w={700} size={12} muted>{tr("approval.draftFor", { to: args.to_address ? `${args.to} · ${args.to_address}` : args.to })}</T>
         <T w={700} size={14}>{tr("approval.draftSubject", { subject: args.subject })}</T>
         <T size={14} selectable>{args.body}</T>
       </View>
       {args.email_to?.masked ? (
         <View style={[styles.row, { alignItems: "flex-start" }]}>
-          <Icon name="mail-outline" size={17} color={t.accent} />
+          <Icon name="mail-outline" size={17} color={t.muted} />
           <T size={14} style={{ flex: 1 }}>{tr("approval.draftEmailTo", { to: args.email_to.masked })}</T>
         </View>
       ) : null}
       <View style={[styles.row, { alignItems: "flex-start" }]}>
-        <Icon name="block" size={17} color={t.accent} />
+        <Icon name="block" size={17} color={t.muted} />
         <T size={14} style={{ flex: 1 }}>{tr("approval.draftNotSent")}</T>
       </View>
     </View>
@@ -215,9 +214,9 @@ function OneTapCard({ action, onApprove, onDecline, busy }: {
   const online = useOnline();
   const press = useOneDecision(onApprove, onDecline);
   return (
-    <View style={{ backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.violet, padding: 16, gap: 10 }}>
+    <View style={{ ...t.card, backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.lineStrong, padding: 16, gap: 8 }}>
       <View style={[styles.row, { justifyContent: "space-between", flexWrap: "wrap" }]}>
-        <Tag label={tr("approval.oneTapTag")} color={t.violet} tint={t.violetTint} icon="touch-app" />
+        <Tag label={tr("approval.oneTapTag")} color={t.text} tint={t.raised} icon="touch-app" />
         <T size={12} muted>{tr(action.tool_id === "email_draft" ? "approval.oneTapWhyDraft" : "approval.oneTapWhy")}</T>
       </View>
       <T w={800} size={17}>{tr(`approval.tool.${action.tool_id}`)}</T>
@@ -231,6 +230,30 @@ function OneTapCard({ action, onApprove, onDecline, busy }: {
         <Button label={tr("approval.notNow")} kind="ghost" onPress={press.decline} disabled={busy || !online} />
       </View>
       {!online ? <T size={13} muted>{tr("approval.needsConnection")}</T> : null}
+    </View>
+  );
+}
+
+/** The content's fingerprint and the key note, folded away: for whoever wants to check them. */
+function TechnicalDetails({ hash, note }: { hash?: string; note?: string }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const [open, setOpen] = useState(false);
+  if (!hash && !note) return null;
+  return (
+    <View style={{ gap: 8 }}>
+      <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityLabel={tr("approval.technical")}
+        aria-expanded={open} style={[styles.row, { gap: 4, minHeight: 32, alignSelf: "flex-start" }]}>
+        <T w={700} size={13} muted>{tr("approval.technical")}</T>
+        <Icon name={open ? "expand-less" : "expand-more"} size={18} color={t.muted} />
+      </Pressable>
+      {open ? (
+        <View style={{ ...t.inner, backgroundColor: t.panel2, borderRadius: t.radiusInner, paddingVertical: 8, paddingHorizontal: 12, gap: 4 }}>
+          {hash ? <T size={11} muted>{tr("approval.fingerprint")}</T> : null}
+          {hash ? <T mono selectable size={12} style={{ writingDirection: "ltr", textAlign: "left" }}>{hash}</T> : null}
+          {note ? <T size={12} muted>{note}</T> : null}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -251,9 +274,9 @@ export function ApprovalCard({ action, onApprove, onDecline, busy, deviceNote, e
   const stepUp = action.level >= 4;
   const expires = expiryTime(action);
   return (
-    <View style={bare ? { gap: 12 } : { backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.accent, padding: 18, gap: 12 }}>
+    <View style={bare ? { gap: 12 } : { ...t.card, backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.lineStrong, padding: 16, gap: 12 }}>
       <View style={[styles.row, { justifyContent: "space-between", flexWrap: "wrap" }]}>
-        <Tag label={tr("approval.tag", { level: action.level })} color={t.accent} tint={t.accentTint} icon="verified-user" />
+        <Tag label={tr("approval.tag")} color={t.text} tint={t.raised} icon="verified-user" />
         <View style={[styles.row, { gap: 4 }]}>
           <Icon name="timer" size={16} />
           <T size={13} muted>{tr("approval.expires", { time: expires })}</T>
@@ -263,15 +286,6 @@ export function ApprovalCard({ action, onApprove, onDecline, busy, deviceNote, e
       <T size={14} muted>{action.spoken_summary}</T>
       {action.args.reminders ? <PackSummary args={action.args} /> : <PayloadLines action={action} />}
       <Facts action={action} />
-      {action.payload_hash ? (
-        <View style={{ gap: 8 }}>
-          <VisualHash hash={action.payload_hash} />
-          <View style={{ backgroundColor: t.panel2, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12 }}>
-            <T size={11} muted>{tr("approval.fingerprint")}</T>
-            <T mono selectable size={12} style={{ writingDirection: "ltr", textAlign: "left" }}>{action.payload_hash}</T>
-          </View>
-        </View>
-      ) : null}
       <View style={[styles.wrap]}>
         <Guarantee icon="tag" label={tr("approval.bound")} />
         <Guarantee icon="timer" label={tr("approval.expires", { time: expires })} />
@@ -279,7 +293,7 @@ export function ApprovalCard({ action, onApprove, onDecline, busy, deviceNote, e
         <Guarantee icon="vpn-key" label={tr("approval.deviceKey")} />
         {stepUp ? <Guarantee icon="fingerprint" label={tr("approval.passkeyCheck")} /> : null}
       </View>
-      {deviceNote ? <T size={12} muted>{deviceNote}</T> : null}
+      <TechnicalDetails hash={action.payload_hash ?? undefined} note={deviceNote} />
       <View style={[styles.row, { flexWrap: "wrap" }]}>
         <View style={{ flexGrow: 1 }}>
           <Button label={stepUp ? tr("approval.approvePasskey") : tr("approval.approve")} icon="fingerprint" onPress={press.approve} busy={busy}
@@ -304,12 +318,12 @@ export function ResultCard({ action, onCalendar, onCopy, onWhatsApp, onMail }: {
     const d = r.draft;
     const masked = action.args.email_to?.masked;
     return (
-      <View style={{ backgroundColor: t.panel, borderRadius: t.radiusInner, borderWidth: 1, borderColor: t.ok, padding: 16, gap: 8 }}>
+      <View style={{ ...t.card, backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.ok, padding: 16, gap: 8 }}>
         <View style={styles.row}>
           <Icon name="mail-outline" size={20} color={t.ok} />
           <T w={800} size={16} style={{ flex: 1 }}>{tr("result.emailDraft", { to: d.to })}</T>
         </View>
-        <View style={{ backgroundColor: t.panel2, padding: 10, borderRadius: 12, gap: 4 }}>
+        <View style={{ ...t.inner, backgroundColor: t.panel2, padding: 8, borderRadius: t.radiusInner, gap: 4 }}>
           <T w={700} size={14}>{d.subject}</T>
           <T size={14} selectable>{d.body}</T>
         </View>
@@ -335,7 +349,7 @@ export function ResultCard({ action, onCalendar, onCopy, onWhatsApp, onMail }: {
     </View>
   );
   return (
-    <View style={{ backgroundColor: t.panel, borderRadius: t.radiusInner, borderWidth: 1, borderColor: t.ok, padding: 16, gap: 8 }}>
+    <View style={{ ...t.card, backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.ok, padding: 16, gap: 8 }}>
       <View style={styles.row}>
         <Icon name="check-circle" size={20} color={t.ok} />
         <T w={800} size={16} style={{ flex: 1 }}>{tr("result.title", { name: actionSubject(action) ?? action.tool_id })}</T>
@@ -343,7 +357,7 @@ export function ResultCard({ action, onCalendar, onCopy, onWhatsApp, onMail }: {
       {line("alarm", tr("result.reminders", { n: (r.reminder_ids ?? []).length }))}
       {line("event", tr("result.calendar"))}
       {draft ? line("edit-note", tr("result.draft")) : null}
-      {draft ? <T size={14} style={{ backgroundColor: t.panel2, padding: 10, borderRadius: 12 }}>{draft.text}</T> : null}
+      {draft ? <T size={14} style={{ ...t.inner, backgroundColor: t.panel2, padding: 8, borderRadius: t.radiusInner }}>{draft.text}</T> : null}
       <View style={styles.wrap}>
         {onCalendar ? <Button small kind="ghost" icon="event" label={tr("result.ics")} onPress={onCalendar} /> : null}
         {draft && onWhatsApp ? <Button small kind="ghost" icon="chat" label={tr("result.whatsapp")} onPress={() => onWhatsApp(draft.text)} /> : null}

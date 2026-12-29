@@ -7,11 +7,13 @@ invokes this handler from POST /api/v1/actions/{id}/authorize.
 """
 
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.compliance.service import UAE_TZ, uae_now_words, uae_today
+from app.core.time import as_aware_utc
 from app.db.models.reminder import Reminder
 from app.household.alarms import create_reminder_task, follow_alarm
 from app.tools.base import SimpleToolSpec, ToolContext, ToolResult
@@ -24,14 +26,18 @@ async def _create_handler(args: dict, context: ToolContext, db: AsyncSession) ->
         return ToolResult(ok=False, data={"error": "missing_fields"}, spoken_hint="I need a title and a date for that.")
 
     try:
-        due_at = datetime.fromisoformat(due_at_raw)
-        if due_at.tzinfo is None:
-            due_at = due_at.replace(tzinfo=timezone.utc)
+        due_at = datetime.fromisoformat(str(due_at_raw))
+        # A time without an offset is the user's own clock: UAE time, never UTC.
+        due_at = due_at.astimezone(UAE_TZ) if due_at.tzinfo else due_at.replace(tzinfo=UAE_TZ)
     except ValueError:
         return ToolResult(ok=False, data={"error": "invalid_due_at"}, spoken_hint="I couldn't understand that date.")
 
+    if due_at.date() < uae_today():
+        return ToolResult(ok=False, data={"error": "date_in_past", "now": uae_now_words()},
+                          spoken_hint="That date has already passed.")
+
     # ADR 0008: the reminder is saved as a task in Plan, with this row as its alarm.
-    reminder = await create_reminder_task(db, context.user_id, title, due_at, args.get("recurrence"))
+    reminder = await create_reminder_task(db, context.user_id, title, as_aware_utc(due_at), args.get("recurrence"))
     await db.commit()
     await db.refresh(reminder)
 
@@ -71,7 +77,8 @@ REMINDER_CREATE_TOOL = SimpleToolSpec(
         "type": "object",
         "properties": {
             "title": {"type": "string"},
-            "due_at": {"type": "string", "description": "ISO 8601 date-time"},
+            "due_at": {"type": "string", "description": "ISO 8601 date-time in UAE time, exactly as the user said it, "
+                       "e.g. 2026-12-19T17:00:00+04:00 for 5pm. Never convert it to UTC."},
             "recurrence": {"type": "string", "description": "Optional recurrence rule, e.g. 'yearly'"},
         },
         "required": ["title", "due_at"],

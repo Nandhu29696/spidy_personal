@@ -36,7 +36,7 @@ export function sampleSvg(fields: { title: string; holder: string; number: strin
     + `<rect width="${W}" height="${H}" rx="18" fill="#F4F8F7"/>`
     + `<rect width="${W}" height="72" rx="18" fill="#0F3A33"/><rect y="54" width="${W}" height="18" fill="#0F3A33"/>`
     + `<text x="40" y="45" font-size="21" font-weight="700" fill="#FFFFFF">SPIDY · Sample document record</text>`
-    + `<text x="${W - 40}" y="45" font-size="13" font-weight="700" fill="#3EE6C1" text-anchor="end">SYNTHETIC SAMPLE</text>`
+    + `<text x="${W - 40}" y="45" font-size="13" font-weight="700" fill="#4FC3A1" text-anchor="end">SYNTHETIC SAMPLE</text>`
     + `<text x="${W / 2}" y="330" font-size="58" font-weight="700" fill="#0F3A33" fill-opacity="0.07" text-anchor="middle" transform="rotate(-16 ${W / 2} 300)">SYNTHETIC · NOT OFFICIAL</text>`
     + `<text x="40" y="124" font-size="28" font-weight="700" fill="#0B1514">${esc(fields.title)}</text>`
     + body
@@ -80,10 +80,10 @@ export function SampleFile({ doc, number }: { doc: VaultDocument; number?: strin
   return (
     <View style={{ gap: 8 }}>
       <T w={700} size={12} muted label>{tr("vault.file.title")}</T>
-      <View testID="sample-file" style={[styles.row, { gap: 12, backgroundColor: t.panel2, borderRadius: 14, padding: 12, flexWrap: "wrap" }]}>
+      <View testID="sample-file" style={[styles.row, { gap: 12, ...t.inner, backgroundColor: t.panel2, borderRadius: t.radiusInner, padding: 12, flexWrap: "wrap" }]}>
         <Pressable ref={hoverTitle(tr("vault.file.preview"))} onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={tr("vault.file.preview")}
           style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: t.accentTint, alignItems: "center", justifyContent: "center" }}>
-          <Icon name="insert-drive-file" size={20} color={t.accent} />
+          <Icon name="insert-drive-file" size={20} color={t.muted} />
         </Pressable>
         <View style={{ flex: 1, minWidth: 140, gap: 2 }}>
           <T w={700} size={13} numberOfLines={1}>{name}</T>
@@ -95,21 +95,21 @@ export function SampleFile({ doc, number }: { doc: VaultDocument; number?: strin
       <T size={12} muted>{tr("vault.file.note")}</T>
       {open ? (
         <Modal visible transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-          <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.6)", alignItems: "center", justifyContent: "center", padding: 16 }}>
+          <View style={{ flex: 1, backgroundColor: t.scrim, alignItems: "center", justifyContent: "center", padding: 16 }}>
             <View accessibilityViewIsModal {...({ role: "dialog", "aria-modal": true } as any)}
-              style={{ width: shown + 40, maxWidth: "100%", maxHeight: "94%", backgroundColor: t.bg, borderRadius: 22, borderWidth: 1, borderColor: t.lineStrong }}>
-              <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>
-                <View style={[styles.row, { gap: 10 }]}>
+              style={{ width: shown + 40, maxWidth: "100%", maxHeight: "94%", ...t.card, backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.lineStrong }}>
+              <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }}>
+                <View style={[styles.row, { gap: 8 }]}>
                   <View style={{ flex: 1 }}>
                     <T w={800} size={18} accessibilityRole="header">{`${doc.member} · ${label}`}</T>
                     <T size={12} muted>{name}</T>
                   </View>
                   <IconButton icon="close" label={tr("vault.close")} onPress={() => setOpen(false)} />
                 </View>
-                <View style={{ borderRadius: 14, overflow: "hidden", alignSelf: "center" }}>
+                <View style={{ borderRadius: t.radiusInner, overflow: "hidden", alignSelf: "center" }}>
                   <SvgXml xml={svg} width={shown} height={(shown * H) / W} />
                 </View>
-                <View style={[styles.row, { gap: 10, justifyContent: "flex-end", flexWrap: "wrap" }]}>
+                <View style={[styles.row, { gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }]}>
                   <Button small kind="ghost" label={tr("vault.close")} onPress={() => setOpen(false)} />
                   <Button small icon="download" label={tr("vault.file.download")} onPress={() => void download()} />
                 </View>

@@ -2,12 +2,13 @@
 // filterable. Numbers are masked in the list. Correcting a record is an L2
 // one-tap confirm; deleting one is an L3 approval, from this screen only.
 import React, { useState } from "react";
-import { View } from "react-native";
+import { View, useWindowDimensions } from "react-native";
 
 import { useI18n } from "../i18n";
-import type { SpidyClient, VaultDocument } from "../lib";
+import { type SpidyClient, type VaultDocument } from "../lib";
 import { Avatar, Button, Card, Chip, Icon, ScanPanel, Skeleton, Status, styles, T, Tag, useTheme } from "../ui";
 import { ConfirmInline, Empty, ErrorLine, Field, Pager, Row, Screen, Segments, useLoad, usePaged, useToast, useWide } from "./kit";
+import { PersonPopup } from "./Person";
 import { Approvals, Desk } from "./Shell";
 import { SampleFile } from "./SampleFile";
 
@@ -72,7 +73,7 @@ function DocumentDetail({ client, hid, doc, onClose, onChanged, desk }: {
         <Status status={doc.status === "urgent" ? "expired" : doc.status} label={when(doc.days_left)} size={14} />
         <Tag label={tr(`vault.source.${doc.source}`)} color={t.muted} tint={t.panel2} />
       </View>
-      <View style={{ gap: 6 }}>
+      <View style={{ gap: 8 }}>
         <T size={13} muted>{tr("vault.number")}</T>
         <T mono selectable size={15} style={{ writingDirection: "ltr", textAlign: "left" }}>{full.data?.number ?? "…"}</T>
         <T size={13} muted>{tr("vault.expiry")} · {date(doc.expiry_date, true)}{doc.issue_date ? ` · ${tr("vault.issued")} ${date(doc.issue_date)}` : ""}</T>
@@ -103,14 +104,18 @@ function DocumentDetail({ client, hid, doc, onClose, onChanged, desk }: {
 
 /** Rows per page, so the list fits on one screen without scrolling. */
 const PAGE = 6;
+/** What the page needs besides the rows on a wide screen, and one row: the list takes as many rows as fit. */
+const AROUND = 616, ROW = 68;
 
 export function VaultScreen({ client, desk, deviceNote }: { client: SpidyClient; desk: Desk; deviceNote?: string }) {
   const { t: tr, docLabel, when } = useI18n();
   const { wide } = useWide();
+  const { height } = useWindowDimensions();
   const hid = desk.overview?.household?.id;
   const [filter, setFilter] = useState<Filter>("all");
   const [member, setMember] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [person, setPerson] = useState<string | null>(null);
   const [open, setOpen] = useState<VaultDocument | null>(null);
   const docs = useLoad(
     async () => (hid ? client.get<VaultDocument[]>(`/households/${hid}/documents`) : []),
@@ -118,13 +123,15 @@ export function VaultScreen({ client, desk, deviceNote }: { client: SpidyClient;
   );
   const all = docs.data ?? [];
   const people = Array.from(new Set(all.map((d) => d.member)));
+  const chosen = member ? all.find((d) => d.member === member) : undefined;
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = all.filter((d) =>
     (filter === "all" || d.status === filter) && (!member || d.member === member) &&
     words.every((w) => `${d.member} ${docLabel(d.doc_type, d.label)} ${d.label}`.toLowerCase().includes(w)));
   const count = (f: Filter) => all.filter((d) => f === "all" || d.status === f).length;
   // A new search or filter starts again on page 1.
-  const paged = usePaged(shown, PAGE, [filter, member, query]);
+  const rows = wide ? Math.min(PAGE, Math.max(3, Math.floor((height - AROUND) / ROW))) : PAGE;
+  const paged = usePaged(shown, rows, [filter, member, query, rows]);
 
   const list = (
     <Card title={tr("vault.records")} icon="folder-shared">
@@ -135,15 +142,16 @@ export function VaultScreen({ client, desk, deviceNote }: { client: SpidyClient;
       <View style={styles.wrap}>
         <Chip label={tr("vault.everyone")} selected={!member} onPress={() => setMember(null)} />
         {people.map((p) => <Chip key={p} label={p.split(" ")[0]} selected={member === p} onPress={() => setMember(member === p ? null : p)} />)}
+        {chosen ? <Button small kind="ghost" icon="person" label={tr("person.open", { name: chosen.member.split(" ")[0] })} onPress={() => setPerson(chosen.member_id)} /> : null}
       </View>
       <ErrorLine text={docs.error} />
       {!hid ? <Empty icon="family-restroom" text={tr("family.empty")} /> : null}
       {hid && docs.loading && !docs.data ? <Skeleton shape="rows" count={5} /> : null}
-      {hid && !docs.loading && !shown.length ? <Empty icon="search-off" text={tr("vault.none")} /> : null}
+      {hid && !docs.loading && !docs.error && !shown.length ? <Empty icon="search-off" text={tr("vault.none")} /> : null}
       <View>
         {paged.items.map((d, k) => (
           <Row key={d.id} first={k === 0} onPress={() => setOpen(d)} testId={`${d.member} ${docLabel(d.doc_type, d.label)}`}
-            lead={<Avatar name={d.member} index={people.indexOf(d.member)} size={32} />}
+            lead={<Avatar name={d.member} size={32} />}
             title={`${d.member.split(" ")[0]} · ${docLabel(d.doc_type, d.label)}`}
             sub={d.number_last4 ? `•••• ${d.number_last4}` : undefined}
             trail={<Status status={d.status === "urgent" ? "expired" : d.status} label={when(d.days_left, true)} />} />
@@ -166,25 +174,30 @@ export function VaultScreen({ client, desk, deviceNote }: { client: SpidyClient;
       onChanged={() => { docs.reload(); desk.refreshAll(); }} />
   ) : null;
 
+  const privacy = (
+    <View style={[styles.row, { paddingHorizontal: 8 }]}>
+      <Icon name="lock" size={16} />
+      <T size={12} muted style={{ flex: 1 }}>{tr("vault.privacy")}</T>
+    </View>
+  );
+
   return (
-    <Screen title={tr("vault.title")} subtitle={tr("vault.subtitle", { n: all.length })}>
+    <Screen title={tr("vault.title")} subtitle={tr("vault.subtitle", { n: all.length })} hideBar>
       <Approvals desk={desk} deviceNote={deviceNote} />
+      {person && hid ? <PersonPopup client={client} hid={hid} desk={desk} id={person} onClose={() => setPerson(null)} /> : null}
       {wide ? (
-        <View style={{ flexDirection: "row", gap: 20, alignItems: "flex-start" }}>
+        <View style={{ flexDirection: "row", gap: 16, alignItems: "flex-start" }}>
           <View style={{ flex: 1.2, gap: 16 }}>{list}</View>
-          <View style={{ flex: 1, gap: 16 }}>{detail}{add}</View>
+          <View style={{ flex: 1, gap: 16 }}>{detail}{add}{privacy}</View>
         </View>
       ) : (
         <>
           {detail}
           {list}
           {add}
+          {privacy}
         </>
       )}
-      <View style={[styles.row, { paddingHorizontal: 6 }]}>
-        <Icon name="lock" size={16} />
-        <T size={12} muted style={{ flex: 1 }}>{tr("vault.privacy")}</T>
-      </View>
     </Screen>
   );
 }

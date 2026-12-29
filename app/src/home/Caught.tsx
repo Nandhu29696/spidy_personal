@@ -10,16 +10,18 @@ import React from "react";
 import { View } from "react-native";
 
 import { useI18n } from "../i18n";
-import type { MemberOverview } from "../lib";
+import { SIMPLE, type MemberOverview } from "../lib";
 import { AiTag } from "../screens/Trust";
 import { Avatar, Button, Card, Icon, Status, styles, T, useTheme } from "../ui";
 import { ChainNode, familyChains, GateFact } from "./chain";
-import { sortMembers } from "./Family";
+import { PrepareButton, type PrepareState } from "./Prepare";
 
 const first = (name: string) => name.split(" ")[0];
 
-export function Caught({ people, onPrepare, onWhy }: {
+export function Caught({ people, onPrepare, onWhy, stateOf, busy }: {
   people: MemberOverview[]; onPrepare: (name: string) => void; onWhy: (name: string) => void;
+  /** How far each person's renewals are prepared; `busy` while SPIDY is answering anything. */
+  stateOf?: (person: MemberOverview) => PrepareState; busy?: boolean;
 }) {
   const t = useTheme();
   const i18n = useI18n();
@@ -40,7 +42,6 @@ export function Caught({ people, onPrepare, onWhy }: {
     tr(other ? "caught.other" : "caught.gateFact", {
       name: first(g.member.name), gate: docLabel(g.gate), doc: docLabel(g.gated), when: when(g.days_left),
     });
-  const index = Object.fromEntries(sortMembers(people).map((m, k) => [m.id, k]));
 
   // The person to start with: the sponsor others wait for, or whoever owns the first step.
   const lead = found.sponsors[0]?.sponsor ?? chain.stages[0][0].member;
@@ -48,8 +49,8 @@ export function Caught({ people, onPrepare, onWhy }: {
     ...found.sponsors.map((f) => tr(f.dependants.length > 1 ? "caught.sponsorFact" : "caught.sponsorFactOne",
       { names: and(f.dependants.map((d) => first(d.name))), sponsor: first(f.sponsor.name) })),
     ...found.gates.map((g) => gateLine(g, false)),
-  ].slice(0, 3);
-  const others = found.otherGates.slice(0, 2).map((g) => gateLine(g, true));
+  ].slice(0, SIMPLE ? 0 : 3);
+  const others = found.otherGates.slice(0, SIMPLE ? 0 : 2).map((g) => gateLine(g, true));
 
   return (
     <View testID="caught">
@@ -61,14 +62,15 @@ export function Caught({ people, onPrepare, onWhy }: {
         </T>
         <T size={14} muted style={{ lineHeight: 21 }}>{tr("caught.sub")}</T>
 
-        <View style={{ gap: 8 }}>
+        {/* The short view leaves these out: each step below says what it waits for. */}
+        {facts.length ? <View style={{ gap: 8 }}>
           {facts.map((line, k) => (
             <View key={k} style={[styles.row, { gap: 8, alignItems: "flex-start" }]}>
-              <Icon name="link" size={17} color={t.gold} />
+              <Icon name="link" size={17} color={t.muted} />
               <T size={14} style={{ flex: 1, lineHeight: 21 }}>{line}</T>
             </View>
           ))}
-        </View>
+        </View> : null}
 
         <View testID="caught-order" style={{ gap: 0, marginTop: 4 }}>
           {chain.stages.map((stage, s) => (
@@ -80,15 +82,15 @@ export function Caught({ people, onPrepare, onWhy }: {
                 </View>
                 {s < chain.stages.length - 1 ? <View style={{ flex: 1, width: 2, backgroundColor: t.line, marginVertical: 2 }} /> : null}
               </View>
-              <View style={{ flex: 1, gap: 6, paddingBottom: s < chain.stages.length - 1 ? 14 : 0 }}>
-                <T w={700} size={12} color={s === 0 ? t.accent : t.muted} label style={{ marginTop: 5 }}>
+              <View style={{ flex: 1, gap: 8, paddingBottom: s < chain.stages.length - 1 ? 16 : 0 }}>
+                <T w={700} size={12} color={s === 0 ? t.accent : t.muted} label style={{ marginTop: 4 }}>
                   {s === 0 ? tr("caught.stageNow") : tr("caught.stageAfter", { n: s })}
                 </T>
                 {stage.map((n) => (
                   <View key={n.key} testID={`caught-step-${first(n.member.name).toLowerCase()}-${n.step.doc_type}`}
-                    style={{ backgroundColor: t.panel2, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, gap: 4 }}>
-                    <View style={[styles.row, { gap: 10 }]}>
-                      <Avatar name={n.member.name} index={index[n.member.id] ?? 0} size={26} />
+                    style={{ ...t.inner, backgroundColor: t.panel2, borderRadius: t.radiusInner, paddingHorizontal: 12, paddingVertical: 8, gap: 4 }}>
+                    <View style={[styles.row, { gap: 8 }]}>
+                      <Avatar name={n.member.name} size={26} />
                       {/* On the narrowest phones the status drops under the name instead of running off the edge. */}
                       <View style={{ flex: 1, flexDirection: "row", flexWrap: "wrap", alignItems: "center",
                         justifyContent: "space-between", columnGap: 10, rowGap: 2 }}>
@@ -113,7 +115,7 @@ export function Caught({ people, onPrepare, onWhy }: {
         ))}
 
         <View testID="caught-actions" style={styles.wrap}>
-          <Button icon="auto-awesome" label={tr("caught.prepare", { name: first(lead.name) })} onPress={() => onPrepare(lead.name)} />
+          <PrepareButton state={stateOf?.(lead)} disabled={busy} label={tr("caught.prepare", { name: first(lead.name) })} onPress={() => onPrepare(lead.name)} />
           <Button kind="ghost" icon="help-outline" label={tr("caught.why")} onPress={() => onWhy(lead.name)} />
         </View>
         <T size={12} muted>{tr("caught.approval")}</T>

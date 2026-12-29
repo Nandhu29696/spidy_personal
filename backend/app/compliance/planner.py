@@ -12,6 +12,7 @@ from app.compliance.rules import (
     PERSONAL_DOC_TYPES,
     PERSONAL_RENEWAL_ORDER,
     RULES,
+    STEP_GAP_DAYS,
 )
 
 SEVERITY_RANK = {"ok": 0, "due": 1, "urgent": 2, "expired": 3}
@@ -94,6 +95,8 @@ class SponsorInfo:
 
     name: str
     visa: DocStatus | None
+    # When the sponsor's own visa step starts, if it is due for renewal.
+    visa_start: date | None = None
 
 
 def plan_for_person(
@@ -160,6 +163,7 @@ def plan_for_person(
     if is_sponsor and "residence_visa" in needs:
         reasons["residence_visa"] = reasons.get("residence_visa", "") + " Family members' visas depend on this one."
 
+    starts: dict[str, date] = {}
     steps: list[PlanStep] = []
     for doc_type in PERSONAL_RENEWAL_ORDER:
         if doc_type not in needs:
@@ -168,6 +172,13 @@ def plan_for_person(
         rule = RULES[doc_type]
         expiry = date.fromisoformat(status.expiry_date)
         start_by = max(today, expiry - timedelta(days=rule.lead_days))
+        # Never before the steps it waits for: each of those gets STEP_GAP_DAYS first, but a step is
+        # not planned past its own expiry while there is still time.
+        before = [sponsor.visa_start if g.startswith("sponsor:") and sponsor else starts.get(g) for g in after.get(doc_type, [])]
+        if any(before):
+            last = max(d for d in before if d)
+            start_by = max(start_by, last, min(last + timedelta(days=STEP_GAP_DAYS), max(expiry, last)))
+        starts[doc_type] = start_by
         reason = f"The {status.label} {_when(status.days_left)}."
         gate = blocked_by.get(doc_type)
         for own_gate in (g for g in after.get(doc_type, []) if not g.startswith("sponsor:")):

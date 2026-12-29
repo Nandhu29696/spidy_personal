@@ -10,8 +10,9 @@ import { View } from "react-native";
 
 import { useI18n } from "../i18n";
 import type { HouseholdTask, SpidyClient } from "../lib";
-import { Button, Card, Icon, Skeleton, styles, T, Tag, useTheme } from "../ui";
+import { Button, Card, Icon, Skeleton, styles, T, useTheme } from "../ui";
 import { ConfirmInline, ErrorLine, money, useLoad, useUndo } from "./kit";
+import { AiTag } from "./Trust";
 
 export interface Insight {
   id: string;
@@ -75,7 +76,7 @@ export function Noticed({ client, hid, changes, onChanged }: {
 
   if (!found.data.enabled) {
     return (
-      <Card title={tr("learn.title")} icon="auto-awesome" right={<Tag label={tr("trust.aiAgent")} color={t.violet} />}>
+      <Card title={tr("learn.title")} icon="auto-awesome" right={<AiTag small />}>
         <T w={700} size={15}>{tr("learn.inviteTitle")}</T>
         <T size={14} muted style={{ lineHeight: 21 }}>{tr("learn.inviteBody")}</T>
         <View style={styles.wrap}>
@@ -89,7 +90,7 @@ export function Noticed({ client, hid, changes, onChanged }: {
 
   const items = found.data.items;
   return (
-    <Card title={tr("learn.title")} icon="auto-awesome" right={<Tag label={tr("trust.aiAgent")} color={t.violet} />}>
+    <Card title={tr("learn.title")} icon="auto-awesome" right={<AiTag small />}>
       {!items.length ? <T size={14} muted>{tr("learn.none")}</T> : null}
       {items.map((item, k) => (
         <Suggestion key={item.id} item={item} first={k === 0} busy={busy === item.id}
@@ -119,9 +120,9 @@ function Suggestion({ item, first, busy, onAccept, onDismiss }: {
       <T w={700} size={15} style={{ lineHeight: 22 }}>{words.headline}</T>
       <T size={14} muted style={{ lineHeight: 21 }}>{words.offer}</T>
       {why ? (
-        <View style={{ backgroundColor: t.panel2, borderRadius: 12, padding: 10, gap: 4 }}>
+        <View style={{ ...t.inner, backgroundColor: t.panel2, borderRadius: t.radiusInner, padding: 8, gap: 4 }}>
           {words.evidence.map((line) => <T key={line} size={13}>{line}</T>)}
-          {item.params.strict ? <T size={12} color={t.due}>{tr("learn.strict", { n: item.params.dismissed_before })}</T> : null}
+          {item.params.strict ? <T size={12} color={t.muted}>{tr("learn.strict", { n: item.params.dismissed_before })}</T> : null}
         </View>
       ) : null}
       {confirming ? (
@@ -129,7 +130,7 @@ function Suggestion({ item, first, busy, onAccept, onDismiss }: {
           onConfirm={() => { setConfirming(false); onAccept(); }} onCancel={() => setConfirming(false)} />
       ) : (
         <View style={styles.wrap}>
-          <Button small icon="check" label={words.accept} busy={busy} onPress={shared ? () => setConfirming(true) : onAccept} />
+          <Button small kind={first ? "primary" : "ghost"} icon="check" label={words.accept} busy={busy} onPress={shared ? () => setConfirming(true) : onAccept} />
           <Button small kind="ghost" label={tr("learn.notNow")} disabled={busy} onPress={onDismiss} />
           <Button small kind="quiet" icon={why ? "expand-less" : "help-outline"} label={tr("learn.why")} onPress={() => setWhy(!why)} />
         </View>

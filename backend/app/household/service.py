@@ -477,6 +477,19 @@ async def _voice_export(db: AsyncSession, user_id: uuid.UUID) -> dict:
 _BIRTHDAYS = {"Omar Haddad": (1984, -40), "Lina Haddad": (1988, 120), "Adam Haddad": (2015, 6)}
 
 
+# UAE public holidays with a fixed date (the Eid and other Islamic holidays move every year).
+_FIXED_HOLIDAYS = {(1, 1), (12, 2), (12, 3)}
+
+
+def school_day(today: date, days: int) -> date:
+    """The first Monday to Thursday from `days` ahead that is not a fixed public holiday: the demo's
+    school events never land on 1 January, a weekend or the short Friday."""
+    day = today + timedelta(days=days)
+    while day.weekday() > 3 or (day.month, day.day) in _FIXED_HOLIDAYS:
+        day += timedelta(days=1)
+    return day
+
+
 DEWA_BILL = "Electricity and water bill (pay in the DEWA app)"
 
 
@@ -520,6 +533,7 @@ async def seed_personal_extras(db: AsyncSession, household: FamilyGroup, user_id
                 people[name].birth_date = day.replace(year=year)
             except ValueError:
                 people[name].birth_date = date(year, 3, 1)
+    swimming, meeting = ((school_day(today, n) - today).days for n in (2, 3))
     adam, lina = people.get("Adam Haddad"), people.get("Lina Haddad")
     hid = household.id
 
@@ -534,7 +548,7 @@ async def seed_personal_extras(db: AsyncSession, household: FamilyGroup, user_id
         task("subscription", "Mobile plan", 18, amount=Decimal("199.00"), recurrence="monthly"),
         task("chore", "Water the balcony plants", 1, recurrence="weekly", visibility="household",
              assignee_member_id=adam.id if adam else None),
-        task("school", "Adam: swimming class (bring the towel)", 2, recurrence="weekly", visibility="household",
+        task("school", "Adam: swimming class (bring the towel)", swimming, recurrence="weekly", visibility="household",
              assignee_member_id=adam.id if adam else None),
         task("task", "Book a passport photo for Adam", 0, priority=1),
         task("note", "Ask the landlord about the AC service before summer", None),
@@ -565,8 +579,8 @@ async def seed_personal_extras(db: AsyncSession, household: FamilyGroup, user_id
     for category, limit in (("groceries", "2500"), ("dining", "800"), ("fuel", "600")):
         db.add(Budget(tenant_id=hid, owner_user_id=user_id, period=period, category=category, limit_amount=Decimal(limit)))
     db.add_all([
-        CalendarEvent(tenant_id=hid, owner_user_id=user_id, title="Parent-teacher meeting", starts_at=at(3, 16),
-                      ends_at=at(3, 17), location="School", visibility="household", source="synthetic",
+        CalendarEvent(tenant_id=hid, owner_user_id=user_id, title="Parent-teacher meeting", starts_at=at(meeting, 16),
+                      ends_at=at(meeting, 17), location="School", visibility="household", source="synthetic",
                       member_ids=[str(m.id) for m in (adam, lina) if m]),
         CalendarEvent(tenant_id=hid, owner_user_id=user_id, title="Dentist check-up", starts_at=at(9, 11),
                       location="Clinic", visibility="private", source="synthetic",

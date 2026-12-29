@@ -5,6 +5,7 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 
 import { AGENT_COUNT, AgentsCard, AgentsSheet } from "../src/home/Agents";
 import { Caught } from "../src/home/Caught";
+import { prepareState } from "../src/home/Prepare";
 import { I18nProvider, makeI18n } from "../src/i18n";
 import type { MemberOverview, PlanStep } from "../src/lib";
 
@@ -81,5 +82,37 @@ describe("SPIDY caught this", () => {
   it("shows nothing when no renewal waits on another", async () => {
     await render(<Caught people={[{ ...family[0], steps: [step(1, "health_insurance")] }]} onPrepare={jest.fn()} onWhy={jest.fn()} />);
     expect(screen.queryByTestId("caught")).not.toBeOnTheScreen();
+  });
+});
+
+describe("Preparing renewals", () => {
+  const omar = family[0];
+  const pack = (over: object = {}) => ({
+    id: "p1", tool_id: "prepare_renewal_pack", status: "pending", expires_at: new Date(Date.now() + 600_000).toISOString(),
+    args: { member: "Omar Haddad", reminders: omar.steps!.map((s) => ({ title: `${s.action} for Omar Haddad` })) }, ...over,
+  }) as any;
+
+  it("goes from working, to the approval, to prepared", async () => {
+    expect(prepareState(omar, null, [], [])).toBe("idle");
+    expect(prepareState(omar, "Omar Haddad", [], [])).toBe("working");
+    expect(prepareState(omar, null, [pack()], [])).toBe("waiting");
+    expect(prepareState(omar, null, [], [pack({ status: "executed" })])).toBe("prepared");
+    expect(prepareState(family[1], null, [], [pack({ status: "executed" })])).toBe("idle");
+  });
+
+  it("can be prepared again when a new renewal is due, or a month later", () => {
+    const later = { ...omar, steps: [...omar.steps!, step(3, "emirates_id")] };
+    expect(prepareState(later, null, [], [pack({ status: "executed" })])).toBe("idle");
+    expect(prepareState(omar, null, [], [pack({ status: "executed" })], Date.now() + 31 * 86400_000)).toBe("idle");
+  });
+
+  it("shows that it is working and takes no second press, then says Prepared instead of the button", async () => {
+    const onPrepare = jest.fn();
+    const view = await render(<Caught people={family} onPrepare={onPrepare} onWhy={jest.fn()} stateOf={() => "working"} />);
+    await fireEvent.press(screen.getByRole("button", { name: tr("caught.preparing") }));
+    expect(onPrepare).not.toHaveBeenCalled();
+    await view.rerender(<Caught people={family} onPrepare={onPrepare} onWhy={jest.fn()} stateOf={() => "prepared"} />);
+    expect(screen.getByText(tr("caught.prepared"))).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: tr("caught.prepare", { name: "Omar" }) })).toBeNull();
   });
 });

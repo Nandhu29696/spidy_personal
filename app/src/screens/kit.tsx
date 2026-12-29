@@ -1,10 +1,10 @@
 // Shared pieces for the Phase 2 screens: data loading, the undo toast, text
 // fields, segment tabs, the inline one-tap confirm and money formatting.
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
+import { Modal, Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
 
 import { useI18n } from "../i18n";
-import { useSession, type SpidyClient, type UndoRef } from "../lib";
+import { uaeClock, useSession, type SpidyClient, type UndoRef } from "../lib";
 import { Button, Icon, IconButton, IconName, Logo, styles, T, useFont, useTheme, Wordmark } from "../ui";
 
 // ---------------------------------------------------------------- data
@@ -42,13 +42,11 @@ export const money = (n: number | null | undefined) =>
   n == null ? "" : `AED ${n.toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
 
 export function thisMonth(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  return uaeClock().slice(0, 7);
 }
 
 export function todayIso(offsetDays = 0): string {
-  const d = new Date(Date.now() + offsetDays * 86400000);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return uaeClock(new Date(Date.now() + offsetDays * 86400000)).slice(0, 10);
 }
 
 // ---------------------------------------------------------------- undo toast
@@ -74,8 +72,8 @@ export function ToastHost({ children }: { children: React.ReactNode }) {
       {toast ? (
         <View pointerEvents="box-none" style={{ position: "absolute", start: 0, end: 0, bottom: 86, alignItems: "center", paddingHorizontal: 16 }}>
           <View accessibilityLiveRegion="polite" style={[styles.row, {
-            backgroundColor: t.raised, borderColor: t.lineStrong, borderWidth: 1, borderRadius: 16, paddingVertical: 10,
-            paddingHorizontal: 14, maxWidth: 560, width: "100%", gap: 12,
+            ...t.card, backgroundColor: t.raised, borderColor: t.lineStrong, borderWidth: 1, borderRadius: t.radiusInner, paddingVertical: 8,
+            paddingHorizontal: 16, maxWidth: 560, width: "100%", gap: 12,
           }]}>
             <Icon name={toast.failed ? "error-outline" : "check-circle"} size={19} color={toast.failed ? t.expired : t.ok} />
             <T size={14} style={{ flex: 1 }}>{toast.text}</T>
@@ -136,11 +134,12 @@ export function TopBar({ extra }: { extra?: React.ReactNode }) {
   const { t: tr, toggle } = useI18n();
   const { signOut } = useSession();
   // Below 400 px (small phones) the controls sit closer, and with an extra button the logo stands in for the wordmark (audit U3).
-  const { width } = useWide();
+  const { wide, width } = useWide();
   const tight = width < 400;
   return (
-    <View style={[styles.row, { gap: tight ? 6 : 10, minHeight: 44 }]}>
-      <Logo size={38} />
+    <View style={[styles.row, { gap: 8, minHeight: 44 }]}>
+      {/* On a wide screen the robot is already above the menu at the side. */}
+      {wide ? null : <Logo size={38} />}
       {tight && extra ? null : <Wordmark />}
       <View style={{ flex: 1 }} />
       {extra}
@@ -151,13 +150,47 @@ export function TopBar({ extra }: { extra?: React.ReactNode }) {
   );
 }
 
+/** A form in a pop-up: centred over the screen, closed with the X, Escape or a press outside. */
+export function Popup({ title, icon, onClose, children }: { title: string; icon?: IconName; onClose: () => void; children: React.ReactNode }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof document === "undefined") return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 16 }}>
+        <Pressable onPress={onClose} accessible={false} {...({ tabIndex: -1, "aria-hidden": true } as any)}
+          style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, backgroundColor: t.scrim }} />
+        <View testID="popup" accessibilityViewIsModal {...({ role: "dialog", "aria-modal": true, "aria-label": title } as any)}
+          style={{ width: 560, maxWidth: "100%", maxHeight: "92%", ...t.card, backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.lineStrong }}>
+          <View style={[styles.row, { gap: 8, padding: 16, paddingBottom: 8 }]}>
+            {icon ? <Icon name={icon} size={20} color={t.muted} /> : null}
+            <T w={800} size={18} style={{ flex: 1 }} accessibilityRole="header">{title}</T>
+            <IconButton icon="close" label={tr("sheet.close")} onPress={onClose} />
+          </View>
+          {/* The title stays put; a thin bar shows only when the rest is too long to fit. */}
+          <ScrollView keyboardShouldPersistTaps="handled" persistentScrollbar
+            style={[{ flexShrink: 1, marginBottom: 16 }, Platform.OS === "web" ? ({ scrollbarWidth: "thin", scrollbarColor: `${t.muted} transparent` } as any) : null]}
+            contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 4, gap: 12 }}>
+            {children}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
 /** A screen's title and subtitle under the bar, with room for its own buttons. */
 export function TitleRow({ title, subtitle, right }: { title: string; subtitle?: string; right?: React.ReactNode }) {
   const { wide } = useWide();
   return (
     <View style={[styles.row, { flexWrap: "wrap", gap: 12 }]}>
       <View style={{ flex: 1, minWidth: 200, gap: 2 }}>
-        <T w={800} size={wide ? 30 : 26} accessibilityRole="header">{title}</T>
+        <T w={800} size={wide ? 32 : 28} accessibilityRole="header">{title}</T>
         {subtitle ? <T size={14} muted>{subtitle}</T> : null}
       </View>
       {right}
@@ -185,7 +218,7 @@ export function Pager({ paged }: { paged: { at: number; pages: number; size: num
       accessibilityLabel={tr("vault.pages")}>
       <Button small kind="ghost" icon={rtl ? "chevron-right" : "chevron-left"} label={tr("vault.prev")}
         disabled={at === 0} onPress={() => setPage(at - 1)} />
-      <View style={[styles.row, { gap: 6 }]}>
+      <View style={[styles.row, { gap: 8 }]}>
         {Array.from({ length: pages }, (_, k) => (
           <Pressable key={k} onPress={() => setPage(k)} accessibilityRole="button"
             accessibilityLabel={tr("vault.pageOf", { n: k + 1, of: pages })} {...({ "aria-current": k === at ? "page" : undefined } as object)}
@@ -209,14 +242,16 @@ export function useWide() {
   return { width, wide: width >= 900, narrow: width < 640 };
 }
 
-export function Screen({ title, subtitle, right, children }: {
+export function Screen({ title, subtitle, right, children, hideBar }: {
   title: string; subtitle?: string; right?: React.ReactNode; children: React.ReactNode;
+  /** No scrollbar, for a page made to fit the window; a small window can still scroll it. */
+  hideBar?: boolean;
 }) {
   const t = useTheme();
   const { wide } = useWide();
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }}
-      contentContainerStyle={{ padding: wide ? 32 : 16, paddingTop: wide ? 28 : 20, paddingBottom: 120, gap: 16, maxWidth: 1240, width: "100%", alignSelf: "center" }}>
+    <ScrollView showsVerticalScrollIndicator={!hideBar} style={{ flex: 1, backgroundColor: t.bg }}
+      contentContainerStyle={{ padding: wide ? 32 : 16, paddingTop: wide ? 24 : 16, paddingBottom: wide ? 32 : 24, gap: 16, maxWidth: 1240, width: "100%", alignSelf: "center" }}>
       <TopBar />
       <TitleRow title={title} subtitle={subtitle} right={right} />
       {children}
@@ -235,7 +270,7 @@ export function Segments<K extends string>({ value, options, onChange }: {
         return (
           <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="tab" aria-selected={on}
             style={({ pressed }) => [styles.row, {
-              gap: 6, borderRadius: 999, paddingHorizontal: 14, minHeight: 44, borderWidth: 1,
+              gap: 8, borderRadius: 999, paddingHorizontal: 16, minHeight: 44, borderWidth: 1,
               borderColor: on ? t.accent : t.line, backgroundColor: on ? t.accentTint : pressed ? t.panel2 : t.panel,
             }]}>
             {o.icon ? <Icon name={o.icon} size={17} color={on ? t.accent : t.muted} /> : null}
@@ -262,8 +297,8 @@ export function Field({ label, value, onChange, placeholder, keyboard, multiline
       <TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={t.muted}
         keyboardType={keyboard ?? "default"} multiline={multiline} accessibilityLabel={label} onSubmitEditing={onSubmit}
         style={{
-          backgroundColor: t.panel2, borderColor: t.lineStrong, borderWidth: 1, borderRadius: 14, color: t.text, fontSize: 15,
-          paddingHorizontal: 14, paddingVertical: 10, minHeight: multiline ? 72 : 44, ...font(500), outlineStyle: "none",
+          backgroundColor: t.panel2, borderColor: t.lineStrong, borderWidth: 1, borderRadius: t.radiusControl, color: t.text, fontSize: 15,
+          paddingHorizontal: 16, paddingVertical: 8, minHeight: multiline ? 72 : 44, ...font(500), outlineStyle: "none",
           textAlign: ltr ? "left" : rtl ? "right" : "left", writingDirection: ltr ? "ltr" : undefined,
         } as any} />
     </View>
@@ -275,9 +310,9 @@ export function ConfirmInline({ text, onConfirm, onCancel, busy }: { text: strin
   const t = useTheme();
   const { t: tr } = useI18n();
   return (
-    <View style={{ borderColor: t.violet, borderWidth: 1, backgroundColor: t.violetTint, borderRadius: 16, padding: 12, gap: 10 }}>
+    <View style={{ borderColor: t.muted, borderWidth: 1, backgroundColor: t.panel2, borderRadius: t.radiusInner, padding: 12, gap: 8 }}>
       <View style={[styles.row, { alignItems: "flex-start" }]}>
-        <Icon name="touch-app" size={18} color={t.violet} />
+        <Icon name="touch-app" size={18} color={t.muted} />
         <T size={14} style={{ flex: 1 }}>{text}</T>
       </View>
       <View style={styles.wrap}>
@@ -291,16 +326,27 @@ export function ConfirmInline({ text, onConfirm, onCancel, busy }: { text: strin
 export function Empty({ icon, text }: { icon: IconName; text: string }) {
   const t = useTheme();
   return (
-    <View style={[styles.row, { paddingVertical: 14, gap: 10 }]}>
+    <View style={[styles.row, { paddingVertical: 16, gap: 8 }]}>
       <Icon name={icon} size={20} color={t.muted} />
       <T size={14} muted style={{ flex: 1 }}>{text}</T>
     </View>
   );
 }
 
+/** Technical messages a person can't act on, as plain words: no connection, or a field the server could not read. */
+export function plainError(text: string): "state.noConnection" | "state.checkDate" | "state.checkFields" | null {
+  if (/failed to fetch|networkerror|load failed|network request failed/i.test(text)) return "state.noConnection";
+  if (/valid (date|datetime|time)\b/i.test(text)) return "state.checkDate";
+  if (/^[\w.]+: (Input should|String should|Value error|Field required)/.test(text)) return "state.checkFields";
+  return null;
+}
+
 export function ErrorLine({ text }: { text: string | null }) {
   const t = useTheme();
-  return text ? <T size={13} color={t.expired} accessibilityLiveRegion="polite">{text}</T> : null;
+  const { t: tr } = useI18n();
+  if (!text) return null;
+  const plain = plainError(text);
+  return <T size={13} color={t.expired} accessibilityLiveRegion="polite">{plain ? tr(plain) : text}</T>;
 }
 
 /** A row in a list: leading icon or avatar, text block, trailing content. */
@@ -309,7 +355,7 @@ export function Row({ lead, title, sub, trail, onPress, first, testId }: {
 }) {
   const t = useTheme();
   const body = (
-    <View style={[styles.row, { gap: 12, paddingVertical: 11, borderTopWidth: first ? 0 : 1, borderTopColor: t.line }]}>
+    <View style={[styles.row, { gap: 12, paddingVertical: 12, borderTopWidth: first ? 0 : 1, borderTopColor: t.line }]}>
       {lead}
       <View style={{ flex: 1, gap: 2 }}>
         <T w={600} size={15}>{title}</T>

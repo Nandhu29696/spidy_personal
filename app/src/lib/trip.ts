@@ -1,3 +1,5 @@
+import { uaeClock } from "./types";
+
 /**
  * The trip in the Ask SPIDY suggestions: about three weeks out, ten nights
  * long, so the Travel agent (trip_check) has real dates to check the family's
@@ -5,7 +7,7 @@
  * passport and Omar's visa running out mid-trip.
  */
 export function tripDates(todayIso?: string): { from: string; to: string } {
-  const base = todayIso && /^\d{4}-\d{2}-\d{2}/.test(todayIso) ? todayIso.slice(0, 10) : new Date().toISOString().slice(0, 10);
+  const base = todayIso && /^\d{4}-\d{2}-\d{2}/.test(todayIso) ? todayIso.slice(0, 10) : uaeClock().slice(0, 10);
   const add = (n: number) => {
     const d = new Date(`${base}T00:00:00Z`);
     d.setUTCDate(d.getUTCDate() + n);

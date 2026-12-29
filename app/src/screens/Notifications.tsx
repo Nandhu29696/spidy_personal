@@ -11,7 +11,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { Pressable, ScrollView, View } from "react-native";
 
 import { I18n, useI18n } from "../i18n";
-import { parseTime, SpidyError, type AppNotification, type MemberOverview, type PendingAction, type SpidyClient } from "../lib";
+import { parseTime, SpidyError, uaeClock, type AppNotification, type MemberOverview, type PendingAction, type SpidyClient } from "../lib";
 import { actionSubject, ApprovalCard, ApprovalSheet, Button, Icon, IconButton, IconName, RecentRuns, Skeleton, styles, T, Tag, useTheme } from "../ui";
 import { Empty, ErrorLine, Segments, useToast, useWide } from "./kit";
 import type { Desk, Tab } from "./Shell";
@@ -184,8 +184,7 @@ function daysUntil(iso: string, today: string): number {
 }
 
 function localToday(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return uaeClock().slice(0, 10);
 }
 
 /** Title and body in the UI language. A document reminder and an accepted
@@ -229,7 +228,7 @@ function NotificationRow({ n, first, onOpen }: { n: AppNotification; first: bool
   const desk = useContext(DeskCtx);
   const today = desk?.overview?.today ?? localToday();
   const w = wording(n, i18n, desk?.overview?.members ?? [], today);
-  const color = n.severity === "critical" ? t.expired : n.severity === "high" ? t.due : t.accent;
+  const color = n.severity === "critical" ? t.expired : n.severity === "high" ? t.due : t.muted;
   return (
     <Pressable onPress={onOpen} accessibilityRole="button"
       accessibilityLabel={`${n.read ? "" : `${i18n.t("notif.unread")}. `}${w.title}. ${w.body}`}
@@ -246,7 +245,7 @@ function NotificationRow({ n, first, onOpen }: { n: AppNotification; first: bool
         <T size={13} muted style={w.server && i18n.rtl ? { writingDirection: "ltr", textAlign: "right" } : undefined}>{w.body}</T>
       </View>
       {n.read ? <View style={{ width: 8 }} /> : (
-        <View accessibilityElementsHidden style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: t.accent, marginTop: 6 }} />
+        <View accessibilityElementsHidden style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: t.accent, marginTop: 8 }} />
       )}
     </Pressable>
   );
@@ -262,13 +261,13 @@ function ApprovalRow({ action, onOpen }: { action: PendingAction; onOpen: () => 
   const { t: tr, rtl } = useI18n();
   const subject = action.tool_id === "prepare_renewal_pack" ? actionSubject(action) : undefined;
   const title = subject ? tr("approval.packFor", { name: subject }) : tr(`approval.tool.${action.tool_id}`);
-  const expires = parseTime(action.expires_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+  const expires = uaeClock(parseTime(action.expires_at)).slice(11);
   return (
     <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={tr("sheet.open", { title })}
-      style={({ pressed }) => ({ borderRadius: 16, borderWidth: 1, borderColor: t.accent, backgroundColor: t.panel, padding: 14, gap: 6,
+      style={({ pressed }) => ({ borderRadius: t.radiusInner, borderWidth: 1, borderColor: t.lineStrong, backgroundColor: t.panel, padding: 16, gap: 8,
         opacity: pressed ? 0.85 : 1 })}>
       <View style={[styles.row, { gap: 8, flexWrap: "wrap" }]}>
-        <Tag label={tr("approval.tag", { level: action.level })} color={t.accent} tint={t.accentTint} icon="verified-user" />
+        <Tag label={tr("approval.tag")} color={t.text} tint={t.raised} icon="verified-user" />
         <View style={{ flex: 1 }} />
         <Icon name="timer" size={16} />
         <T size={13} muted>{tr("approval.expires", { time: expires })}</T>
@@ -329,10 +328,10 @@ export function NotificationsPanel({ desk, inbox, deviceNote, onClose, go }: {
       )))}
       {desk.expired.map((a) => (
         <View key={a.id} aria-disabled
-          style={{ borderRadius: 16, borderWidth: 1, borderColor: t.line, backgroundColor: t.panel2, padding: 14, gap: 4, opacity: 0.6 }}>
+          style={{ borderRadius: t.radiusInner, borderWidth: 1, borderColor: t.line, backgroundColor: t.panel2, padding: 16, gap: 4, opacity: 0.6 }}>
           <T w={700} size={14}>{tr(`approval.tool.${a.tool_id}`)}</T>
           <T size={13} muted numberOfLines={2}>{a.spoken_summary}</T>
-          <View style={[styles.row, { gap: 6 }]}>
+          <View style={[styles.row, { gap: 8 }]}>
             <Icon name="timer-off" size={16} color={t.muted} />
             <T size={13} muted style={{ flex: 1 }}>{tr("notif.expired")}</T>
           </View>
@@ -343,8 +342,8 @@ export function NotificationsPanel({ desk, inbox, deviceNote, onClose, go }: {
 
   const body = (
     <DeskCtx.Provider value={desk}>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: wide ? 22 : 16, paddingTop: 20, paddingBottom: 120, gap: 16 }}>
-        <View style={[styles.row, { gap: 10 }]}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: wide ? 24 : 16, paddingTop: 16, paddingBottom: 120, gap: 16 }}>
+        <View style={[styles.row, { gap: 8 }]}>
           <View style={{ flex: 1, gap: 2 }}>
             <T w={800} size={wide ? 24 : 26} accessibilityRole="header">{tr("notif.title")}</T>
             <T size={13} muted>{tr("notif.subtitle")}</T>
@@ -352,7 +351,7 @@ export function NotificationsPanel({ desk, inbox, deviceNote, onClose, go }: {
           <IconButton icon="close" label={tr("notif.close")} onPress={onClose} />
         </View>
         {waiting}
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: 8 }}>
           <View style={[styles.row, { gap: 8, flexWrap: "wrap" }]}>
             <T w={800} size={12} muted label style={{ flex: 1 }}>{tr("notif.activity")}</T>
             <Button small kind="ghost" icon="done-all" label={tr("notif.markAll")} disabled={!inbox.unread} busy={busy} onPress={markAll} />
@@ -369,7 +368,7 @@ export function NotificationsPanel({ desk, inbox, deviceNote, onClose, go }: {
           </View>
           {inbox.hasOlder ? <Button small kind="ghost" icon="expand-more" label={tr("notif.older")} onPress={inbox.loadOlder} /> : null}
         </View>
-        <View style={{ gap: 6 }}>
+        <View style={{ gap: 8 }}>
           <View style={[styles.row, { gap: 8, flexWrap: "wrap" }]}>
             <T w={800} size={12} muted label style={{ flex: 1, minWidth: 140 }}>{tr("runs.title")}</T>
             <Button small kind="quiet" icon="account-tree" label={tr("notif.log")} onPress={() => { go("chat"); onClose(); }} />
@@ -395,7 +394,7 @@ export function NotificationsPanel({ desk, inbox, deviceNote, onClose, go }: {
   return (
     <View style={{ position: "absolute", top: 0, bottom: 0, start: 0, end: 0 }}>
       <Pressable onPress={onClose} accessibilityLabel={tr("notif.close")}
-        style={{ position: "absolute", top: 0, bottom: 0, start: 0, end: 0, backgroundColor: "rgba(0,0,0,0.45)" }} />
+        style={{ position: "absolute", top: 0, bottom: 0, start: 0, end: 0, backgroundColor: t.scrim }} />
       <View accessibilityViewIsModal
         style={{ position: "absolute", top: 0, bottom: 0, end: 0, width: 480, maxWidth: "100%", backgroundColor: t.bg, borderStartWidth: 1, borderStartColor: t.lineStrong }}>
         {body}

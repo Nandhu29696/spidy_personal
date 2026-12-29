@@ -2,7 +2,7 @@
 export type Piece = { text: string; bold?: boolean };
 export type Block = { kind: "text" | "heading" | "item"; mark?: string; pieces: Piece[] };
 
-const ITEM = /^\s*(?:(\d{1,2})[.)]|[•*\-–])\s+(.*)$/;
+const ITEM = /^\s*(?:([\d٠-٩]{1,2})[.)]|[•*\-–])\s+(.*)$/;
 const HEADING = /^\s*#{1,6}\s+(.*)$/;
 /** The short name an item opens with, before ": ", " (" or a dash: "Backend Engineer (microservices)". */
 const LEAD = /^(.{2,60}?)(?=:(?:\s|$)|\s\(|\s[–—-]\s)/;
@@ -34,6 +34,12 @@ export function replyBlocks(reply: string): Block[] {
     open = true;
   }
   return out;
+}
+
+/** Is this reply written in Arabic? Its layout follows its own language, whatever the screen's. A Latin name inside it changes nothing. */
+export function isArabic(reply: string): boolean {
+  const arabic = (reply.match(/[\u0621-\u064a]/g) ?? []).length;
+  return arabic > 0 && arabic * 2 >= (reply.match(/[A-Za-z]/g) ?? []).length;
 }
 
 /** The same reply as plain words, for copying, reading aloud and one-line previews. */
