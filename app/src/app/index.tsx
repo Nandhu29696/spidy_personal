@@ -4,7 +4,7 @@ import {
 } from "../lib";
 import { I18n, useI18n } from "../i18n";
 import {
-  ApprovalCard, Avatar, Button, Card, CommandBar, Icon, Logo, readiness, ReadinessRing, Reply, ResultCard, ScanPanel,
+  ApprovalCard, Avatar, Button, Card, CommandBar, Icon, Logo, PeopleOrder, readiness, ReadinessRing, Reply, ResultCard, ScanPanel,
   SignInCard, Skeleton, StarPattern, Status, styles, T, Timeline90, TraceTimeline, useTheme, Wordmark, WorkflowGraph,
 } from "../ui";
 import * as Clipboard from "expo-clipboard";
@@ -118,6 +118,7 @@ function SignedIn() {
     <NotificationsPanel desk={desk} inbox={inbox} deviceNote={deviceNote} onClose={() => setInboxOpen(false)} go={go} />
   ) : null;
   return (
+    <PeopleOrder.Provider value={sortMembers(desk.overview?.members ?? []).map((p) => p.name)}>
     <BellProvider value={{ unread: inbox.unread, pending: desk.pending.length, open: () => setInboxOpen(true) }}>
       <ToastHost>
         <View style={{ flex: 1 }}>
@@ -136,6 +137,7 @@ function SignedIn() {
         </View>
       </ToastHost>
     </BellProvider>
+    </PeopleOrder.Provider>
   );
 }
 
@@ -261,7 +263,6 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
   const soonest = docs.filter((d) => d.status !== "ok").sort((a, b) => a.days_left - b.days_left).slice(0, 3);
   const sentence = briefSentence(i18n, desk.briefing, people, !!home);
   const firstAlert = desk.briefing?.alerts?.[0];
-  const indexOf = (name: string) => sortMembers(people).findIndex((p) => p.name === name);
   // The judge demo's one-minute tour: once per device, and again from the banner.
   const tour = useTour(client, DEMO && desk.loaded && people.length > 0);
 
@@ -409,7 +410,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
       <View>
         {soonest.map((d, k) => (
           <View key={`${d.person}-${d.doc_type}`} style={[styles.row, { gap: 10, paddingVertical: 10, borderTopWidth: k ? 1 : 0, borderTopColor: t.line }]}>
-            <Avatar name={d.person} index={indexOf(d.person)} size={28} />
+            <Avatar name={d.person} size={28} />
             <T size={14} style={{ flex: 1 }}>{`${d.person.split(" ")[0]} · ${i18n.docLabel(d.doc_type, d.label)}`}</T>
             <Status status={d.status} label={i18n.when(d.days_left, true)} />
           </View>

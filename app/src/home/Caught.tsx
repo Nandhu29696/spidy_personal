@@ -14,7 +14,6 @@ import type { MemberOverview } from "../lib";
 import { AiTag } from "../screens/Trust";
 import { Avatar, Button, Card, Icon, Status, styles, T, useTheme } from "../ui";
 import { ChainNode, familyChains, GateFact } from "./chain";
-import { sortMembers } from "./Family";
 import { PrepareButton, type PrepareState } from "./Prepare";
 
 const first = (name: string) => name.split(" ")[0];
@@ -43,7 +42,6 @@ export function Caught({ people, onPrepare, onWhy, stateOf, busy }: {
     tr(other ? "caught.other" : "caught.gateFact", {
       name: first(g.member.name), gate: docLabel(g.gate), doc: docLabel(g.gated), when: when(g.days_left),
     });
-  const index = Object.fromEntries(sortMembers(people).map((m, k) => [m.id, k]));
 
   // The person to start with: the sponsor others wait for, or whoever owns the first step.
   const lead = found.sponsors[0]?.sponsor ?? chain.stages[0][0].member;
@@ -91,7 +89,7 @@ export function Caught({ people, onPrepare, onWhy, stateOf, busy }: {
                   <View key={n.key} testID={`caught-step-${first(n.member.name).toLowerCase()}-${n.step.doc_type}`}
                     style={{ backgroundColor: t.panel2, borderRadius: t.radiusInner, paddingHorizontal: 12, paddingVertical: 10, gap: 4 }}>
                     <View style={[styles.row, { gap: 10 }]}>
-                      <Avatar name={n.member.name} index={index[n.member.id] ?? 0} size={26} />
+                      <Avatar name={n.member.name} size={26} />
                       {/* On the narrowest phones the status drops under the name instead of running off the edge. */}
                       <View style={{ flex: 1, flexDirection: "row", flexWrap: "wrap", alignItems: "center",
                         justifyContent: "space-between", columnGap: 10, rowGap: 2 }}>

@@ -143,7 +143,7 @@ export function VaultScreen({ client, desk, deviceNote }: { client: SpidyClient;
       <View>
         {paged.items.map((d, k) => (
           <Row key={d.id} first={k === 0} onPress={() => setOpen(d)} testId={`${d.member} ${docLabel(d.doc_type, d.label)}`}
-            lead={<Avatar name={d.member} index={people.indexOf(d.member)} size={32} />}
+            lead={<Avatar name={d.member} size={32} />}
             title={`${d.member.split(" ")[0]} · ${docLabel(d.doc_type, d.label)}`}
             sub={d.number_last4 ? `•••• ${d.number_last4}` : undefined}
             trail={<Status status={d.status === "urgent" ? "expired" : d.status} label={when(d.days_left, true)} />} />

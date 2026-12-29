@@ -29,7 +29,7 @@ export function FamilyWallet({ people, onPlan, onPrepare, stateOf, busy }: {
   const byId = Object.fromEntries(people.map((p) => [p.id, p]));
   return (
     <View style={{ gap: 12 }}>
-      {sortMembers(people).map((p, index) => {
+      {sortMembers(people).map((p) => {
         const sponsor = p.sponsor_id ? byId[String(p.sponsor_id)] : null;
         const steps = p.steps ?? [];
         const next = steps[0];
@@ -39,7 +39,7 @@ export function FamilyWallet({ people, onPlan, onPrepare, stateOf, busy }: {
         return (
           <View key={p.id} style={{ backgroundColor: t.panel2, borderRadius: t.radiusInner, padding: 16, gap: 12 }}>
             <View style={[styles.row, { gap: 12 }]}>
-              <Avatar name={p.name} index={index} status={p.severity} />
+              <Avatar name={p.name} status={p.severity} />
               <View style={{ flex: 1 }}>
                 <T w={800} size={17}>{p.name}</T>
                 <T size={13} muted>

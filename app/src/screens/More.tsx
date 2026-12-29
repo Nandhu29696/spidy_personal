@@ -76,7 +76,7 @@ function Members({ client, hid, desk }: { client: SpidyClient; hid: string; desk
       <ErrorLine text={members.error} />
       <View>
         {people.map((m, k) => (
-          <Row key={m.id} first={k === 0} lead={<Avatar name={m.full_name} index={k} size={34} />} title={m.full_name}
+          <Row key={m.id} first={k === 0} lead={<Avatar name={m.full_name} size={34} />} title={m.full_name}
             sub={[tr(`members.rel.${m.relationship ?? "other"}`), m.birth_date ? tr("members.born", { date: date(m.birth_date) }) : null,
                   m.phone].filter(Boolean).join(" · ")}
             trail={
