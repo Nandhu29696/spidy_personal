@@ -102,3 +102,20 @@ def test_a_waiting_step_is_not_planned_past_its_expiry_and_never_before_its_gate
     plan = plan_for_person("Omar", [d("passport", 900), d("health_insurance", 2), d("residence_visa", 3),
                                     d("emirates_id", -4)], TODAY)
     assert _starts(plan) == {"health_insurance": 0, "residence_visa": 3, "emirates_id": 3}
+
+
+def test_a_childs_message_goes_to_a_parent_and_an_adults_to_them():
+    from app.compliance.service import build_renewal_pack, is_minor, parent_to_write_to
+    from app.db.models.compliance import FamilyMember
+
+    def person(name: str, relationship: str, born: date | None = None) -> FamilyMember:
+        return FamilyMember(full_name=name, relationship=relationship, birth_date=born)
+
+    omar, lina, adam = person("Omar Haddad", "self"), person("Lina Haddad", "spouse"), person("Adam Haddad", "child")
+    assert parent_to_write_to([omar, adam, lina]) is lina and parent_to_write_to([omar, adam]) is omar
+    assert is_minor(adam, TODAY) and not is_minor(lina, TODAY)
+    assert is_minor(person("Sam", "child", date(2008, 12, 10)), TODAY)  # 18 tomorrow
+    assert not is_minor(person("Sam", "child", date(2008, 12, 9)), TODAY)
+    plan = plan_for_person("Lina Haddad", [d("passport", 20)], TODAY)
+    draft = build_renewal_pack(lina, plan, "Home")["draft_message"]
+    assert draft["to"] == "Lina Haddad" and draft["text"].startswith("Hi Lina, your passport renewal can start now.")

@@ -62,11 +62,13 @@ async def test_pack_for_dependant_mentions_sponsor_first(client: AsyncClient) ->
     _override_llm([LLMResponse(text=None, tool_calls=[ToolCall(call_id="p", name="prepare_renewal_pack", args={"member": "Adam"})])])
     r = await _post_signed(client, "/api/v1/agent/message", key, device_id, token, {"text": "Sort out Adam's visa"})
     draft = r.json()["pending_action"]["args"]["draft_message"]
-    assert draft["to"] == "Adam Haddad"
+    # Adam is 11: the message goes to a parent, not to him (29 Dec 2026).
+    assert draft["to"] == "Lina Haddad" and draft["text"].startswith("Hi Lina, ")
+    assert "Adam's current documents" in draft["text"] and "your" not in draft["text"]
     # Only the visa, then the Emirates ID, wait (as Home shows); the passport starts now (29 Dec 2026).
-    assert "your passport renewal can start now." in draft["text"]
-    assert "Your residence visa comes after your passport and Omar's residence visa." in draft["text"]
-    assert "Your Emirates ID comes after your residence visa." in draft["text"]
+    assert "Adam's passport renewal can start now." in draft["text"]
+    assert "Adam's residence visa comes after Adam's passport and Omar's residence visa." in draft["text"]
+    assert "Adam's Emirates ID comes after Adam's residence visa." in draft["text"]
 
 
 async def test_personal_document_types_accepted(client: AsyncClient) -> None:

@@ -294,20 +294,35 @@ def _and(names: list[str]) -> str:
     return names[0] if len(names) < 2 else f"{', '.join(names[:-1])} and {names[-1]}"
 
 
-def _draft_text(first_name: str, plan: MemberPlan) -> str:
+def _draft_text(first_name: str, plan: MemberPlan, reader: str | None = None) -> str:
     """The message in a pack, from the same steps and waits as Home's order: what can start now, then
-    what each later renewal waits for."""
+    what each later renewal waits for. `reader` is the parent it is written to, for a child's renewals."""
+    whose = f"{first_name}'s" if reader else "your"
     ready = [DOC_LABELS[s.doc_type] for s in plan.steps if not s.after]
-    lines = [f"your {_and(ready)} renewal{'s' if len(ready) > 1 else ''} can start now."] if ready else []
+    lines = [f"{whose} {_and(ready)} renewal{'s' if len(ready) > 1 else ''} can start now."] if ready else []
     for step in (s for s in plan.steps if s.after):
-        waits = [f"{w.split(':', 1)[1]}'s residence visa" if w.startswith("sponsor:") else f"your {DOC_LABELS[w]}"
+        waits = [f"{w.split(':', 1)[1]}'s residence visa" if w.startswith("sponsor:") else f"{whose} {DOC_LABELS[w]}"
                  for w in step.after]
-        lines.append(f"{'Your' if lines else 'your'} {DOC_LABELS[step.doc_type]} comes after {_and(waits)}.")
-    return (f"Hi {first_name}, {' '.join(lines)} Please keep a recent photo and your current documents ready. "
+        lines.append(f"{'Your' if lines and not reader else whose} {DOC_LABELS[step.doc_type]} comes after {_and(waits)}.")
+    return (f"Hi {reader or first_name}, {' '.join(lines)} Please keep a recent photo and {whose} current documents ready. "
             "SPIDY has put the dates in our calendar.")
 
 
-def build_renewal_pack(employee: FamilyMember, plan: MemberPlan, company_name: str) -> dict | None:
+def is_minor(member: FamilyMember, today: date) -> bool:
+    """A child of the family, unless the record's birth date says they are 18 or older."""
+    if member.relationship != "child":
+        return False
+    born = member.birth_date
+    return born is None or today.year - born.year - ((today.month, today.day) < (born.month, born.day)) < 18
+
+
+def parent_to_write_to(family: list[FamilyMember]) -> FamilyMember | None:
+    """Who a child's message goes to: the owner's spouse, since the owner is the one sending it; else the owner."""
+    return next((m for wanted in ("spouse", "self") for m in family if m.relationship == wanted), None)
+
+
+def build_renewal_pack(employee: FamilyMember, plan: MemberPlan, company_name: str,
+                       parent: FamilyMember | None = None) -> dict | None:
     """The exact payload the owner approves. Execution performs exactly this
     and nothing else (its hash is bound to the approval)."""
     if not plan.steps:
@@ -329,20 +344,23 @@ def build_renewal_pack(employee: FamilyMember, plan: MemberPlan, company_name: s
         for step in plan.steps
     ]
     # Your own renewals: reminders and calendar only, no message.
-    draft = None if employee.relationship == "self" else _draft_text(first_name, plan)
+    # A child's message is written to a parent, never to the child.
+    to = parent.full_name if parent else employee.full_name
+    draft = None if employee.relationship == "self" else _draft_text(first_name, plan, to.split()[0] if parent else None)
     return {
         "member_id": str(employee.id),
         "member": employee.full_name,
         "reminders": reminders,
         "calendar_events": events,
-        "draft_message": {"to": employee.full_name, "text": draft, "channel": "share_sheet"} if draft else None,
+        "draft_message": {"to": to, "text": draft, "channel": "share_sheet"} if draft else None,
     }
 
 
 def pack_summary(pack: dict) -> str:
     n = len(pack["reminders"])
     items = f"{n} reminder{'s' if n != 1 else ''}"
-    items += ", a calendar file and a draft message to them" if pack.get("draft_message") else " and a calendar file"
+    draft = pack.get("draft_message")
+    items += f", a calendar file and a draft message to {draft['to'].split()[0]}" if draft else " and a calendar file"
     email, google = pack.get("email_to"), pack.get("calendar_to")
     if email:  # ADR 0054: the person's own verified address, named in what they approve
         items += f", the checklist emailed to you at {email['masked']}"
