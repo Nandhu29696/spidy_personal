@@ -166,12 +166,15 @@ export function Popup({ title, icon, onClose, children }: { title: string; icon?
           style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, backgroundColor: t.scrim }} />
         <View testID="popup" accessibilityViewIsModal {...({ role: "dialog", "aria-modal": true, "aria-label": title } as any)}
           style={{ width: 560, maxWidth: "100%", maxHeight: "92%", ...t.card, backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.lineStrong }}>
-          <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 12 }}>
-            <View style={[styles.row, { gap: 8 }]}>
-              {icon ? <Icon name={icon} size={20} color={t.muted} /> : null}
-              <T w={800} size={18} style={{ flex: 1 }} accessibilityRole="header">{title}</T>
-              <IconButton icon="close" label={tr("sheet.close")} onPress={onClose} />
-            </View>
+          <View style={[styles.row, { gap: 8, padding: 16, paddingBottom: 8 }]}>
+            {icon ? <Icon name={icon} size={20} color={t.muted} /> : null}
+            <T w={800} size={18} style={{ flex: 1 }} accessibilityRole="header">{title}</T>
+            <IconButton icon="close" label={tr("sheet.close")} onPress={onClose} />
+          </View>
+          {/* The title stays put; a thin bar shows only when the rest is too long to fit. */}
+          <ScrollView keyboardShouldPersistTaps="handled" persistentScrollbar
+            style={[{ flexShrink: 1, marginBottom: 16 }, Platform.OS === "web" ? ({ scrollbarWidth: "thin", scrollbarColor: `${t.muted} transparent` } as any) : null]}
+            contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 4, gap: 12 }}>
             {children}
           </ScrollView>
         </View>
