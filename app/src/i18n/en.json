@@ -1069,6 +1069,8 @@
     "notChecked": "Not checked: SPIDY has no read-back for this action yet",
     "refused": "Blocked: {category}",
     "approval": "Asked for your approval: {label}",
+    "approved": "You approved: {label}",
+    "declined": "You declined: {label}",
     "chose": "Decided to use: {tools}",
     "composed": "Composed the answer",
     "toolOk": "{tool}: done",

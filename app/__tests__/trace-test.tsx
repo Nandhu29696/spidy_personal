@@ -11,6 +11,9 @@ describe("Agent steps", () => {
     expect(toolName("compliance_overview", tr)).toBe("Family documents check");
     expect(stepTitle(step({ title: "compliance_overview: ok" }), tn, tr)).toBe("Family documents check: done");
     expect(stepTitle(step({ title: "compliance_overview: not_found" }), tn, tr)).toBe("Family documents check: not found");
+    expect(stepTitle(step({ agent: "guardian", kind: "approved", title: "Owner approved prepare_renewal_pack on a signed device" }), tn, tr))
+      .toBe("You approved: Renewal pack");
+    expect(stepTitle(step({ agent: "guardian", kind: "declined", title: "Owner declined account_delete" }), tn, tr)).toMatch(/^You declined: /);
     expect(toolName("some_new_tool", tr)).toBe("some new tool");
   });
 

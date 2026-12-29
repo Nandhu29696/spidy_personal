@@ -1112,6 +1112,8 @@
     "notChecked": "لم يُتحقق: لا يوجد بعد تحقق لهذا الإجراء",
     "refused": "رُفض: {category}",
     "approval": "طلب موافقتك: {label}",
+    "approved": "وافقتَ على: {label}",
+    "declined": "رفضتَ: {label}",
     "chose": "قرر استخدام: {tools}",
     "composed": "صاغ الإجابة",
     "toolOk": "{tool}: تم",

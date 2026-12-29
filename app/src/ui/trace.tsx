@@ -84,10 +84,13 @@ export function stepTitle(step: TraceStep, tn: (key: string, n: number, vars?: R
     const label = tr(`trace.category.${d.category}`);
     return tr("trace.refused", { category: label.startsWith("trace.") ? d.category : label });
   }
-  if (step.agent === "guardian" && step.kind === "approval_requested") {
-    const tool = String(step.title).replace(/^Approval needed: /, "");
+  // "Approval needed: x", "Owner approved x on a signed device", "Owner declined x"
+  const asked = /^(Approval needed:|Owner approved|Owner declined) ([a-z_]+)/.exec(String(step.title));
+  if (step.agent === "guardian" && asked) {
+    const tool = asked[2];
     const label = tr(`approval.tool.${tool}`);
-    return tr("trace.approval", { label: label.startsWith("approval.") ? toolName(tool, tr) : label });
+    const key = asked[1] === "Owner approved" ? "trace.approved" : asked[1] === "Owner declined" ? "trace.declined" : "trace.approval";
+    return tr(key, { label: label.startsWith("approval.") ? toolName(tool, tr) : label });
   }
   if (step.agent === "spidy" && step.kind === "thought") {
     return Array.isArray(d.tools) ? tr("trace.chose", { tools: [...new Set(d.tools.map((x) => toolName(String(x), tr)))].join(", ") }) : tr("trace.composed");
