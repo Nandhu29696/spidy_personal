@@ -571,7 +571,7 @@
     "everyone": "Everyone",
     "none": "No documents match.",
     "addBody": "Photograph any of the 8 document types: passport, residence visa, Emirates ID, health insurance, driving licence, car insurance, car registration or tenancy contract. You check the fields before saving; the photo isn't stored.",
-    "privacy": "Numbers show only their last 4 characters in lists. Demo data is synthetic. Encryption of stored numbers arrives with the UAE hosting phase.",
+    "privacy": "Document numbers are stored encrypted, and lists show only their last 4 characters. Demo data is synthetic.",
     "close": "Close",
     "source": {
       "manual": "Entered by you",
@@ -882,7 +882,7 @@
       "calendarSync": "Google and Outlook calendar sync.",
       "push": "Alerts on your phone.",
       "scans": "Keeping document photos, stored in the UAE.",
-      "beta": "Real families in a closed beta, once UAE hosting and encryption are in place."
+      "beta": "Real families in a closed beta, once UAE hosting is in place and more of the records are encrypted."
     }
   },
   "notif": {
