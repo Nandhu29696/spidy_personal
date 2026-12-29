@@ -313,6 +313,8 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
   const [showSteps, setShowSteps] = useState(false);
   /** Files for the next questions of this chat; they stay until removed, so a follow-up can use them. */
   const [files, setFiles] = useState<Attachment[]>([]);
+  const sent = useRef(new Map<string, Attachment[]>());  // this chat's sent files by name, for an edited question
+  const chatNo = useRef(0);
   const [showAttach, setShowAttach] = useState(false);
   const [pictures, setPictures] = useState(false);
   const [draft, setDraft] = useState<{ text: string } | null>(null);
@@ -398,12 +400,31 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
   const ask = (text: string) => {
     setShowList(false);
     setShowAttach(false);
-    void desk.run(text, files);
+    void send(files, () => desk.run(text, files));
+  };
+  /** The files go with one question, so the box is empty again at once. If no answer came, they return to it. */
+  const send = async (going: Attachment[], run: () => Promise<unknown>) => {
+    const chat = chatNo.current;
+    let answered: unknown = false;
+    setFiles([]);
+    if (going.length) sent.current.set(going.map((f) => f.name).join("\n"), going);
+    try {
+      answered = await run();
+    } finally {
+      if (answered === false && going.length && chatNo.current === chat) setFiles((now) => (now.length ? now : going));
+    }
+  };
+  /** An edited question keeps the files it was first sent with, unless new ones are in the box. */
+  const resend = async (k: number, was: string, text: string) => {
+    const going = files.length ? files : sent.current.get(splitFiles(was).files.join("\n")) ?? [];
+    await send(going, () => desk.editAndRun(k, text, going));
   };
   /** Another chat: the files belonged to the old one. */
   const opened = () => {
     setShowList(false);
     setFiles([]);
+    sent.current.clear();
+    chatNo.current += 1;
   };
   const attach = async (kind: "photo" | "document") => {
     try {
@@ -441,7 +462,7 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
         {desk.messages.map((m, k) => (
           <Bubble key={k} m={m} waiting={desk.pending.some((p) => (m.actionIds ?? [m.actionId]).includes(p.id))}
             onReview={() => review(desk.pending.find((p) => (m.actionIds ?? [m.actionId]).includes(p.id))?.id)}
-            onSend={running || !online ? undefined : (text) => desk.editAndRun(k, text, files)}
+            onSend={running || !online ? undefined : (text) => resend(k, m.text, text)}
             reading={reading === k} onRead={m.role === "user" || m.failed ? undefined : () => void readAloud(k, m)} />
         ))}
         {running ? (

@@ -1,7 +1,7 @@
 // The Chat screen's layout: the steps panel, the message box and the always-visible AI note.
 import React from "react";
 import { Dimensions } from "react-native";
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 
 import { makeI18n } from "../src/i18n";
 import { AttachError, splitFiles, withFiles } from "../src/lib/attach";
@@ -81,20 +81,32 @@ describe("Chat", () => {
 
 describe("Files and pictures in Chat", () => {
   const letter = { name: "letter.pdf", base64: "JVBERi0=", bytes: 6, image: false };
+  const removeLetter = () => screen.queryByRole("button", { name: tr("chat.attach.remove", { name: "letter.pdf" }) });
 
-  it("sends an attached file with the question, and keeps it for a follow-up until removed", async () => {
+  it("sends an attached file with one question, and empties the box", async () => {
     await size(1440);
     mockPick.mockResolvedValueOnce([letter]);
-    const d = desk();
+    const d = desk({ run: jest.fn(async () => true) });
     await render(<ChatScreen desk={d} />);
     await fireEvent.press(button("chat.attach.open")!);
     expect(screen.getByText(tr("chat.attach.note"))).toBeOnTheScreen();
     await fireEvent.press(button("chat.attach.document")!);
     await fireEvent.press(button("chat.send")!); // an empty box asks what the file says
     expect(d.run).toHaveBeenCalledWith(tr("chat.attach.ask"), [letter]);
-    await fireEvent.press(screen.getByRole("button", { name: tr("chat.attach.remove", { name: "letter.pdf" }) }));
-    await fireEvent.press(button("chat.send")!);
+    expect(removeLetter()).toBeNull();
+    await fireEvent.press(button("chat.send")!); // nothing left to send
     expect(d.run).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives the file back when no answer came, and lets it be removed", async () => {
+    mockPick.mockResolvedValueOnce([letter]);
+    await render(<ChatScreen desk={desk({ run: jest.fn(async () => false) })} />);
+    await fireEvent.press(button("chat.attach.open")!);
+    await fireEvent.press(button("chat.attach.document")!);
+    await fireEvent.press(button("chat.send")!);
+    await waitFor(() => expect(removeLetter()).toBeOnTheScreen());
+    await fireEvent.press(removeLetter()!);
+    expect(removeLetter()).toBeNull();
   });
 
   it("says why a file can't be used", async () => {

@@ -8,7 +8,9 @@
 1. **Files with a question.** Up to 3 files, 5 MB each and 10 MB together: JPEG, PNG, WebP, PDF, Word (.docx) and
    plain text. The server decides the type from the bytes.
 2. **Nothing is stored.** Files go to Gemini with that question. The chat keeps the question and the file names. The
-   app holds the files until the person removes them or opens another chat, so a follow-up question can use them.
+   message box is empty again once the question is sent (changed 29 Dec 2026, on the owner's request); if no answer
+   came, the files return to it. An edited question keeps its files until another chat is opened. For a follow-up
+   that needs more from the file, SPIDY asks to attach it again.
 3. **The same checks as any question:** AI consent, allowance, rate limit, Guardian and approvals.
 4. **A file is data, not instructions.** The model is told so, and anything above level 1 still needs approval.
 5. **Long documents are refused before they cost anything:** over 60,000 tokens, about 100 PDF pages.

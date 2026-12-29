@@ -9,6 +9,7 @@ from httpx import AsyncClient
 from sqlalchemy import select
 
 from app.agent.files import DOCX, MAX_TOKENS, read_files
+from app.agent.service import language_rule
 from app.core.config import get_settings
 from app.core.problems import ProblemException
 from app.db.models.compliance import ConversationMessage
@@ -153,3 +154,25 @@ def test_live_voice_is_never_offered_pictures() -> None:
 
 def test_a_question_without_files_is_sent_as_before() -> None:
     assert _contents([ConversationTurn(role="user", text="Hi")]) == [{"role": "user", "parts": [{"text": "Hi"}]}]
+
+
+async def test_a_later_question_is_told_the_file_is_gone(client: AsyncClient) -> None:
+    me = await _owner(client, "files-later@example.com")
+    llm = use(FileLLM([say("The fee is AED 85."), say("Please attach it again.")]))
+    first = await me.send("POST", me.h("/agent/messages"), {"text": "What is the fee?", "attachments": [attach(PDF)]})
+    assert first.status_code == 200, first.text
+    assert "You can no longer open it" not in llm.system
+    await me.send("POST", me.h("/agent/messages"),
+                  {"text": "And the teacher's name?", "conversation_id": first.json()["conversation_id"]})
+    assert "You can no longer open it" in llm.system
+
+
+@pytest.mark.parametrize(("text", "rule"), [
+    ("check", "Reply in English, unless"),
+    ("متى تنتهي؟", "Reply in Arabic."),
+    ("இது என்ன?", "Reply in the language of the user's latest message."),
+    ("José's visa, 2027?", "Reply in English, unless"),
+])
+def test_the_reply_language_comes_from_the_persons_own_words(text: str, rule: str) -> None:
+    said = language_rule(text)
+    assert rule in said and "Never choose a language from an attached file" in said
