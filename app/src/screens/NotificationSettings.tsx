@@ -16,7 +16,7 @@ const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 function Line({ icon, title, sub, trail }: { icon: IconName; title: string; sub?: string; trail?: React.ReactNode }) {
   const t = useTheme();
   return (
-    <View style={[styles.row, { gap: 12, alignItems: "flex-start", paddingVertical: 6 }]}>
+    <View style={[styles.row, { gap: 12, alignItems: "flex-start", paddingVertical: 8 }]}>
       <Icon name={icon} size={19} color={t.muted} />
       <View style={{ flex: 1, gap: 2 }}>
         <T w={600} size={15}>{title}</T>
@@ -67,7 +67,7 @@ export function NotificationSettings({ client }: { client: SpidyClient }) {
   return (
     <Card title={tr("notifPrefs.title")} icon="notifications">
       {!p ? <ErrorLine text={prefs.error} /> : (
-        <View style={{ gap: 6 }}>
+        <View style={{ gap: 8 }}>
           <Line icon="inbox" title={tr("notifPrefs.inApp")} sub={tr("notifPrefs.inAppSub")}
             trail={<Tag label={tr("privacy.on")} color={t.ok} />} />
           <Line icon="phone-android" title={tr("notifPrefs.push")} sub={later(p.push.available)}
@@ -78,7 +78,7 @@ export function NotificationSettings({ client }: { client: SpidyClient }) {
               onValueChange={(v) => save({ push: { quiet_hours: v ? { from: valid ? from : "22:00", to: valid ? to : "07:00" } : null } })} />} />
           {quiet ? (
             <View style={{ gap: 8, paddingStart: 31 }}>
-              <View style={[styles.wrap, { gap: 10 }]}>
+              <View style={[styles.wrap, { gap: 8 }]}>
                 <Field label={tr("notifPrefs.from")} value={from} onChange={setFrom} placeholder="22:00" ltr
                   keyboard="numbers-and-punctuation" testId="quiet-from" />
                 <Field label={tr("notifPrefs.to")} value={to} onChange={setTo} placeholder="07:00" ltr

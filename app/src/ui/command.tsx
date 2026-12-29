@@ -43,7 +43,7 @@ export function CommandBar({ onSubmit, busy, suggestions = [], placeholder, onMi
   };
   return (
     <View style={{ gap: 12 }}>
-      <View style={[styles.row, { backgroundColor: t.panel2, borderColor: t.lineStrong, borderWidth: 1, borderRadius: t.radiusControl, paddingStart: leading ? 6 : 16, paddingEnd: 6, paddingVertical: 6 }]}>
+      <View style={[styles.row, { backgroundColor: t.panel2, borderColor: t.lineStrong, borderWidth: 1, borderRadius: t.radiusControl, paddingStart: leading ? 8 : 16, paddingEnd: 8, paddingVertical: 8 }]}>
         {leading}
         <TextInput
           ref={input}
@@ -57,7 +57,7 @@ export function CommandBar({ onSubmit, busy, suggestions = [], placeholder, onMi
           editable={!busy && !off}
           returnKeyType="send"
           accessibilityLabel={tr("ask.label")}
-          style={{ flex: 1, minWidth: 0, minHeight: 44, color: t.text, fontSize: 16, paddingVertical: 10, textAlign: rtl ? "right" : "left", ...font(500), outlineStyle: "none" } as any}
+          style={{ flex: 1, minWidth: 0, minHeight: 44, color: t.text, fontSize: 16, paddingVertical: 8, textAlign: rtl ? "right" : "left", ...font(500), outlineStyle: "none" } as any}
         />
         {onMic && !off ? (
           <Pressable ref={hoverTitle(listening ? tr("ask.listening") : tr("ask.mic"))} onPress={onMic} accessibilityRole="button" accessibilityLabel={listening ? tr("ask.listening") : tr("ask.mic")}
@@ -69,7 +69,7 @@ export function CommandBar({ onSubmit, busy, suggestions = [], placeholder, onMi
           <Pressable ref={hoverTitle(talk.label)} onPress={talk.onPress} disabled={busy} accessibilityRole="button" accessibilityLabel={talk.label}
             aria-disabled={busy}
             style={[styles.row, { gap: 8, minWidth: 44, minHeight: 44, borderRadius: 999, justifyContent: "center", backgroundColor: t.accentTint,
-              paddingHorizontal: sendLook?.compact ? 0 : 14, opacity: busy ? 0.55 : 1 }]}>
+              paddingHorizontal: sendLook?.compact ? 0 : 16, opacity: busy ? 0.55 : 1 }]}>
             <Icon name="graphic-eq" size={19} color={t.accent} />
             {sendLook?.compact ? null : <T w={700} size={14} color={t.accent}>{talk.label}</T>}
           </Pressable>
@@ -85,7 +85,7 @@ export function CommandBar({ onSubmit, busy, suggestions = [], placeholder, onMi
         ) : (
           <Pressable onPress={() => send(text)} disabled={busy || off} accessibilityRole="button" accessibilityLabel={tr("ask.run")}
             aria-disabled={busy || off}
-            style={{ backgroundColor: t.accent, borderRadius: 999, paddingHorizontal: 18, minHeight: 44, justifyContent: "center", opacity: busy || off ? 0.55 : 1 }}>
+            style={{ backgroundColor: t.accent, borderRadius: 999, paddingHorizontal: 16, minHeight: 44, justifyContent: "center", opacity: busy || off ? 0.55 : 1 }}>
             <T w={800} size={14} color={t.onAccent}>{busy ? tr("ask.working") : tr("ask.run")}</T>
           </Pressable>
         )}

@@ -13,7 +13,7 @@ export function Reply({ text, size = 15 }: { text: string; size?: number }) {
   const line = { lineHeight: Math.round(size * (rtl ? 1.65 : 1.55)), textAlign: rtl ? "right" : "left", writingDirection: rtl ? "rtl" : "ltr" } as const;
   const words = (all: Piece[]) => all.map((p, k) => (p.bold ? <T key={k} w={700} size={size} style={line}>{p.text}</T> : p.text));
   return (
-    <View style={{ gap: 10, direction: rtl ? "rtl" : "ltr" }}>
+    <View style={{ gap: 8, direction: rtl ? "rtl" : "ltr" }}>
       {replyBlocks(text).map((b, k) => (b.kind === "item" ? (
         <View key={k} style={{ flexDirection: "row", gap: 8 }}>
           <T w={700} size={size} muted style={[line, { minWidth: b.mark === "•" ? 12 : 22 }]}>{b.mark}</T>

@@ -72,8 +72,8 @@ export function ToastHost({ children }: { children: React.ReactNode }) {
       {toast ? (
         <View pointerEvents="box-none" style={{ position: "absolute", start: 0, end: 0, bottom: 86, alignItems: "center", paddingHorizontal: 16 }}>
           <View accessibilityLiveRegion="polite" style={[styles.row, {
-            ...t.card, backgroundColor: t.raised, borderColor: t.lineStrong, borderWidth: 1, borderRadius: t.radiusInner, paddingVertical: 10,
-            paddingHorizontal: 14, maxWidth: 560, width: "100%", gap: 12,
+            ...t.card, backgroundColor: t.raised, borderColor: t.lineStrong, borderWidth: 1, borderRadius: t.radiusInner, paddingVertical: 8,
+            paddingHorizontal: 16, maxWidth: 560, width: "100%", gap: 12,
           }]}>
             <Icon name={toast.failed ? "error-outline" : "check-circle"} size={19} color={toast.failed ? t.expired : t.ok} />
             <T size={14} style={{ flex: 1 }}>{toast.text}</T>
@@ -137,7 +137,7 @@ export function TopBar({ extra }: { extra?: React.ReactNode }) {
   const { width } = useWide();
   const tight = width < 400;
   return (
-    <View style={[styles.row, { gap: tight ? 6 : 10, minHeight: 44 }]}>
+    <View style={[styles.row, { gap: 8, minHeight: 44 }]}>
       <Logo size={38} />
       {tight && extra ? null : <Wordmark />}
       <View style={{ flex: 1 }} />
@@ -183,7 +183,7 @@ export function Pager({ paged }: { paged: { at: number; pages: number; size: num
       accessibilityLabel={tr("vault.pages")}>
       <Button small kind="ghost" icon={rtl ? "chevron-right" : "chevron-left"} label={tr("vault.prev")}
         disabled={at === 0} onPress={() => setPage(at - 1)} />
-      <View style={[styles.row, { gap: 6 }]}>
+      <View style={[styles.row, { gap: 8 }]}>
         {Array.from({ length: pages }, (_, k) => (
           <Pressable key={k} onPress={() => setPage(k)} accessibilityRole="button"
             accessibilityLabel={tr("vault.pageOf", { n: k + 1, of: pages })} {...({ "aria-current": k === at ? "page" : undefined } as object)}
@@ -214,7 +214,7 @@ export function Screen({ title, subtitle, right, children }: {
   const { wide } = useWide();
   return (
     <ScrollView style={{ flex: 1, backgroundColor: t.bg }}
-      contentContainerStyle={{ padding: wide ? 32 : 16, paddingTop: wide ? 28 : 20, paddingBottom: 120, gap: 16, maxWidth: 1240, width: "100%", alignSelf: "center" }}>
+      contentContainerStyle={{ padding: wide ? 32 : 16, paddingTop: wide ? 24 : 16, paddingBottom: 120, gap: 16, maxWidth: 1240, width: "100%", alignSelf: "center" }}>
       <TopBar />
       <TitleRow title={title} subtitle={subtitle} right={right} />
       {children}
@@ -233,7 +233,7 @@ export function Segments<K extends string>({ value, options, onChange }: {
         return (
           <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="tab" aria-selected={on}
             style={({ pressed }) => [styles.row, {
-              gap: 6, borderRadius: 999, paddingHorizontal: 14, minHeight: 44, borderWidth: 1,
+              gap: 8, borderRadius: 999, paddingHorizontal: 16, minHeight: 44, borderWidth: 1,
               borderColor: on ? t.accent : t.line, backgroundColor: on ? t.accentTint : pressed ? t.panel2 : t.panel,
             }]}>
             {o.icon ? <Icon name={o.icon} size={17} color={on ? t.accent : t.muted} /> : null}
@@ -261,7 +261,7 @@ export function Field({ label, value, onChange, placeholder, keyboard, multiline
         keyboardType={keyboard ?? "default"} multiline={multiline} accessibilityLabel={label} onSubmitEditing={onSubmit}
         style={{
           backgroundColor: t.panel2, borderColor: t.lineStrong, borderWidth: 1, borderRadius: t.radiusControl, color: t.text, fontSize: 15,
-          paddingHorizontal: 14, paddingVertical: 10, minHeight: multiline ? 72 : 44, ...font(500), outlineStyle: "none",
+          paddingHorizontal: 16, paddingVertical: 8, minHeight: multiline ? 72 : 44, ...font(500), outlineStyle: "none",
           textAlign: ltr ? "left" : rtl ? "right" : "left", writingDirection: ltr ? "ltr" : undefined,
         } as any} />
     </View>
@@ -273,7 +273,7 @@ export function ConfirmInline({ text, onConfirm, onCancel, busy }: { text: strin
   const t = useTheme();
   const { t: tr } = useI18n();
   return (
-    <View style={{ borderColor: t.muted, borderWidth: 1, backgroundColor: t.panel2, borderRadius: t.radiusInner, padding: 12, gap: 10 }}>
+    <View style={{ borderColor: t.muted, borderWidth: 1, backgroundColor: t.panel2, borderRadius: t.radiusInner, padding: 12, gap: 8 }}>
       <View style={[styles.row, { alignItems: "flex-start" }]}>
         <Icon name="touch-app" size={18} color={t.muted} />
         <T size={14} style={{ flex: 1 }}>{text}</T>
@@ -289,7 +289,7 @@ export function ConfirmInline({ text, onConfirm, onCancel, busy }: { text: strin
 export function Empty({ icon, text }: { icon: IconName; text: string }) {
   const t = useTheme();
   return (
-    <View style={[styles.row, { paddingVertical: 14, gap: 10 }]}>
+    <View style={[styles.row, { paddingVertical: 16, gap: 8 }]}>
       <Icon name={icon} size={20} color={t.muted} />
       <T size={14} muted style={{ flex: 1 }}>{text}</T>
     </View>
@@ -307,7 +307,7 @@ export function Row({ lead, title, sub, trail, onPress, first, testId }: {
 }) {
   const t = useTheme();
   const body = (
-    <View style={[styles.row, { gap: 12, paddingVertical: 11, borderTopWidth: first ? 0 : 1, borderTopColor: t.line }]}>
+    <View style={[styles.row, { gap: 12, paddingVertical: 12, borderTopWidth: first ? 0 : 1, borderTopColor: t.line }]}>
       {lead}
       <View style={{ flex: 1, gap: 2 }}>
         <T w={600} size={15}>{title}</T>

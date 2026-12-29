@@ -35,9 +35,10 @@ function clock(seconds: number): string {
 }
 
 function Banner({ icon, color, tint, title, body }: { icon: IconName; color: string; tint: string; title: string; body?: string }) {
+  const t = useTheme();
   return (
-    <View accessibilityLiveRegion="polite" style={{ backgroundColor: tint, borderColor: color, borderWidth: 1, borderRadius: t.radiusInner, padding: 14, gap: 6 }}>
-      <View style={[styles.row, { gap: 10 }]}>
+    <View accessibilityLiveRegion="polite" style={{ backgroundColor: tint, borderColor: color, borderWidth: 1, borderRadius: t.radiusInner, padding: 16, gap: 8 }}>
+      <View style={[styles.row, { gap: 8 }]}>
         <Icon name={icon} size={22} color={color} />
         <T w={800} size={16} style={{ flex: 1 }}>{title}</T>
       </View>
@@ -102,9 +103,9 @@ export function ApprovalSheet({ action, wide, decide, error, deviceNote, onClose
   }
 
   const content = (
-    <View style={{ gap: 14 }}>
-      <View style={[styles.row, { gap: 10 }]}>
-        <View ref={title} accessibilityRole="header" {...({ tabIndex: -1 } as any)} style={{ flex: 1 }}>
+    <View style={{ gap: 16 }}>
+      <View style={[styles.row, { gap: 8 }]}>
+        <View ref={title} accessibilityRole="header" {...({ tabIndex: -1 } as any)} style={{ flex: 1, ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : null) }}>
           <T w={800} size={wide ? 22 : 24}>{tr(heading)}</T>
         </View>
         <IconButton icon="close" label={tr("sheet.close")} onPress={working ? () => {} : onClose} />
@@ -138,12 +139,12 @@ export function ApprovalSheet({ action, wide, decide, error, deviceNote, onClose
         <View style={{ flex: 1, backgroundColor: t.scrim, alignItems: "center", justifyContent: "center", padding: 24 }}>
           <View accessibilityViewIsModal {...({ role: "dialog", "aria-modal": true } as any)}
             style={{ width: 560, maxWidth: "100%", maxHeight: "92%", ...t.card, backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.lineStrong }}>
-            <ScrollView contentContainerStyle={{ padding: 22 }}>{content}</ScrollView>
+            <ScrollView contentContainerStyle={{ padding: 24 }}>{content}</ScrollView>
           </View>
         </View>
       ) : (
         <View accessibilityViewIsModal {...({ role: "dialog", "aria-modal": true } as any)} style={{ flex: 1, backgroundColor: t.bg }}>
-          <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 22, paddingBottom: 60 }}>{content}</ScrollView>
+          <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 24, paddingBottom: 64 }}>{content}</ScrollView>
         </View>
       )}
     </Modal>

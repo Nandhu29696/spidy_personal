@@ -54,7 +54,7 @@ function AgentRow({ a, question, onTry }: { a: Agent; question?: string; onTry?:
         <T w={800} size={15}>{tr(`agent.${a.key}`)}</T>
         <T size={14} style={{ lineHeight: 21 }}>{tr(`agents.list.${a.key}.what`)}</T>
         {approval.startsWith("agents.") ? null : (
-          <View style={[styles.row, { gap: 6, alignItems: "flex-start" }]}>
+          <View style={[styles.row, { gap: 8, alignItems: "flex-start" }]}>
             <Icon name="verified-user" size={14} color={t.muted} />
             <T size={12} muted style={{ flex: 1 }}>{approval}</T>
           </View>
@@ -105,7 +105,7 @@ export function AgentsSheet({ wide, today, onTry, onClose }: {
   const content = (
     <View style={{ gap: 16 }}>
       <View style={[styles.row, { alignItems: "flex-start" }]}>
-        <View style={{ flex: 1, gap: 6 }}>
+        <View style={{ flex: 1, gap: 8 }}>
           {/* Focus moves here when the sheet opens, for screen readers; no ring is drawn for it. */}
           <View ref={title} accessibilityRole="header" {...({ tabIndex: -1 } as any)} style={Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : undefined}>
             <T w={800} size={22}>{tr("agents.title")}</T>
@@ -115,10 +115,10 @@ export function AgentsSheet({ wide, today, onTry, onClose }: {
         <IconButton icon="close" label={tr("agents.close")} onPress={onClose} />
       </View>
 
-      <View testID="agents-how" style={{ ...t.inner, backgroundColor: t.panel2, borderRadius: t.radiusInner, borderWidth: 1, borderColor: t.line, padding: 14, gap: 10 }}>
+      <View testID="agents-how" style={{ ...t.inner, backgroundColor: t.panel2, borderRadius: t.radiusInner, borderWidth: 1, borderColor: t.line, padding: 16, gap: 8 }}>
         <T w={800} size={12} muted label>{tr("agents.howTitle")}</T>
         {steps.map((s, k) => (
-          <View key={k} style={[styles.row, { alignItems: "flex-start", gap: 10 }]}>
+          <View key={k} style={[styles.row, { alignItems: "flex-start", gap: 8 }]}>
             <View style={{ width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: t.panel2 }}>
               <T w={800} size={12} muted>{k + 1}</T>
             </View>
@@ -145,12 +145,12 @@ export function AgentsSheet({ wide, today, onTry, onClose }: {
         <View style={{ flex: 1, backgroundColor: t.scrim, alignItems: "center", justifyContent: "center", padding: 24 }}>
           <View testID="agents-sheet" accessibilityViewIsModal {...({ role: "dialog", "aria-modal": true } as any)}
             style={{ width: 640, maxWidth: "100%", maxHeight: "92%", ...t.card, backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.lineStrong }}>
-            <ScrollView contentContainerStyle={{ padding: 22 }}>{content}</ScrollView>
+            <ScrollView contentContainerStyle={{ padding: 24 }}>{content}</ScrollView>
           </View>
         </View>
       ) : (
         <View testID="agents-sheet" accessibilityViewIsModal {...({ role: "dialog", "aria-modal": true } as any)} style={{ flex: 1, backgroundColor: t.bg }}>
-          <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 22, paddingBottom: 60 }}>{content}</ScrollView>
+          <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 24, paddingBottom: 64 }}>{content}</ScrollView>
         </View>
       )}
     </Modal>

@@ -119,7 +119,7 @@ function Suggestion({ item, first, busy, onAccept, onDismiss }: {
       <T w={700} size={15} style={{ lineHeight: 22 }}>{words.headline}</T>
       <T size={14} muted style={{ lineHeight: 21 }}>{words.offer}</T>
       {why ? (
-        <View style={{ ...t.inner, backgroundColor: t.panel2, borderRadius: t.radiusInner, padding: 10, gap: 4 }}>
+        <View style={{ ...t.inner, backgroundColor: t.panel2, borderRadius: t.radiusInner, padding: 8, gap: 4 }}>
           {words.evidence.map((line) => <T key={line} size={13}>{line}</T>)}
           {item.params.strict ? <T size={12} color={t.muted}>{tr("learn.strict", { n: item.params.dismissed_before })}</T> : null}
         </View>
@@ -129,7 +129,7 @@ function Suggestion({ item, first, busy, onAccept, onDismiss }: {
           onConfirm={() => { setConfirming(false); onAccept(); }} onCancel={() => setConfirming(false)} />
       ) : (
         <View style={styles.wrap}>
-          <Button small icon="check" label={words.accept} busy={busy} onPress={shared ? () => setConfirming(true) : onAccept} />
+          <Button small kind={first ? "primary" : "ghost"} icon="check" label={words.accept} busy={busy} onPress={shared ? () => setConfirming(true) : onAccept} />
           <Button small kind="ghost" label={tr("learn.notNow")} disabled={busy} onPress={onDismiss} />
           <Button small kind="quiet" icon={why ? "expand-less" : "help-outline"} label={tr("learn.why")} onPress={() => setWhy(!why)} />
         </View>

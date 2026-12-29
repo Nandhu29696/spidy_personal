@@ -52,12 +52,12 @@ export function SignInCard({ title, subtitle, onSignIn, onPasskey, footnote, not
   };
   const input = {
     color: t.text, backgroundColor: t.panel2, borderColor: t.lineStrong, borderWidth: 1, borderRadius: t.radiusControl,
-    paddingHorizontal: 14, minHeight: 50, fontSize: 16, textAlign: rtl ? "right" : "left", ...font(500),
+    paddingHorizontal: 16, minHeight: 50, fontSize: 16, textAlign: rtl ? "right" : "left", ...font(500),
   } as const;
   return (
-    <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 20, backgroundColor: t.bg }}>
+    <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 16, backgroundColor: t.bg }}>
       <Card style={{ width: "100%", maxWidth: 440, gap: 16, padding: 24 }}>
-        <View style={[styles.row, { gap: 10 }]}>
+        <View style={[styles.row, { gap: 8 }]}>
           <Logo size={48} />
           <Wordmark />
           <View style={{ flex: 1 }} />

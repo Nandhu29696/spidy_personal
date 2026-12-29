@@ -36,7 +36,7 @@ function Step({ step, last }: { step: TraceStep; last: boolean }) {
     <Pressable onPress={() => hasDetail && setOpen(!open)} accessibilityRole={hasDetail ? "button" : undefined}
       aria-expanded={hasDetail ? open : undefined} style={{ flexDirection: "row", gap: 12 }}>
       <View style={{ alignItems: "center", width: 14 }}>
-        <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: mark, marginTop: 5 }} />
+        <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: mark, marginTop: 4 }} />
         {last ? null : <View style={{ flex: 1, width: 2, backgroundColor: t.line, marginTop: 2 }} />}
       </View>
       <View style={{ flex: 1, gap: 2, paddingBottom: last ? 0 : 12 }}>

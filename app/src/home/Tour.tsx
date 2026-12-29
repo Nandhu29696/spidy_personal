@@ -145,7 +145,7 @@ export function Tour({ step, setStep, close, pending, made, onAsk, muted = false
   return (
     <View testID="tour" style={{ backgroundColor: t.bg, alignItems: "center", paddingHorizontal: small ? 8 : 12, paddingTop: 8, paddingBottom: small ? 8 : 12 }}>
       <View style={{ width: "100%", maxWidth: wide ? 1080 : 600, ...t.card, backgroundColor: t.raised, borderRadius: t.radius, borderWidth: 1,
-        borderColor: t.accent, padding: small ? 12 : 16, gap: small ? 8 : 10 }}>
+        borderColor: t.accent, padding: small ? 12 : 16, gap: 8 }}>
         <View style={[styles.row, { gap: 8 }]}>
           <Icon name={stop.icon} size={18} color={t.muted} />
           <T w={700} size={12} muted label numberOfLines={1} style={{ flex: 1 }}>
@@ -166,13 +166,13 @@ export function Tour({ step, setStep, close, pending, made, onAsk, muted = false
         </View>
         {folded ? null : (
           <>
-            <View style={{ flexDirection: wide ? "row" : "column", gap: wide ? 24 : small ? 8 : 10 }}>
+            <View style={{ flexDirection: wide ? "row" : "column", gap: wide ? 24 : 8 }}>
               <View style={{ flex: wide ? 1 : undefined, gap: 4 }}>
                 <T w={800} size={small ? 16 : 18} accessibilityRole="header">{title}</T>
                 <T size={words.size} style={{ lineHeight: words.lineHeight }} accessibilityLiveRegion="polite">{what}</T>
               </View>
               {how || tryIt ? (
-                <View style={{ flex: wide ? 1 : undefined, gap: small ? 6 : 8 }}>
+                <View style={{ flex: wide ? 1 : undefined, gap: 8 }}>
                   {how ? (
                     <View style={[styles.row, { gap: 8, alignItems: "flex-start" }]}>
                       <Icon name="settings-suggest" size={16} color={t.muted} />
@@ -180,7 +180,7 @@ export function Tour({ step, setStep, close, pending, made, onAsk, muted = false
                     </View>
                   ) : null}
                   {tryIt ? (
-                    <View style={[styles.row, { gap: 8, alignItems: "flex-start", backgroundColor: t.accentTint, borderRadius: t.radiusInner, paddingHorizontal: 10, paddingVertical: small ? 7 : 9 }]}>
+                    <View style={[styles.row, { gap: 8, alignItems: "flex-start", backgroundColor: t.accentTint, borderRadius: t.radiusInner, paddingHorizontal: 8, paddingVertical: 8 }]}>
                       <Icon name="touch-app" size={16} color={t.muted} />
                       <T w={700} size={13} style={{ flex: 1, lineHeight: 18 }}>{tryIt}</T>
                     </View>
@@ -193,7 +193,7 @@ export function Tour({ step, setStep, close, pending, made, onAsk, muted = false
                 onPress={() => { setFolded(true); onAsk(tr("tour.question")); }} />
             ) : null}
             <View style={[styles.row, { gap: 8 }]}>
-              <View style={[styles.row, { gap: 6, flex: 1 }]}>
+              <View style={[styles.row, { gap: 8, flex: 1 }]}>
                 {STOPS.map((s, k) => (
                   <View key={s.key} style={{ width: k === step ? 18 : 6, height: 6, borderRadius: 3, backgroundColor: k === step ? t.accent : t.lineStrong }} />
                 ))}

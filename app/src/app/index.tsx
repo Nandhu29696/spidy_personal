@@ -75,7 +75,7 @@ function DemoStart() {
     session.startDemo().catch((e: unknown) => setError(e instanceof Error && e.message ? e.message : tr("demo.failed")));
   }, [attempt]);
   return (
-    <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 14, padding: 24, backgroundColor: t.bg }}>
+    <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 16, padding: 24, backgroundColor: t.bg }}>
       <Wordmark />
       {error ? (
         <>
@@ -309,7 +309,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
   const phone = width < 480;
 
   const header = (
-    <View style={{ gap: 14 }}>
+    <View style={{ gap: 16 }}>
       <TopBar extra={
         <ReadAloudButton on={readAloud} onChange={setReadAloud} />
       } />
@@ -323,8 +323,8 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
       {home?.synthetic ? (
         // On phones the note runs full width (three lines) with Tour and Start over side by side under it;
         // wider, the buttons sit beside the note when there is room.
-        <View style={[phone ? { gap: 10 } : [styles.row, { flexWrap: "wrap" }], { backgroundColor: t.panel, borderColor: t.line,
-          borderWidth: 1, borderRadius: t.radiusInner, paddingHorizontal: 14, paddingVertical: phone ? 12 : 8 }]}>
+        <View style={[phone ? { gap: 8 } : [styles.row, { flexWrap: "wrap" }], { backgroundColor: t.panel, borderColor: t.line,
+          borderWidth: 1, borderRadius: t.radiusInner, paddingHorizontal: 16, paddingVertical: phone ? 12 : 8 }]}>
           <View style={[styles.row, { flex: phone ? undefined : 1, minWidth: phone ? undefined : 220, alignItems: "flex-start" }]}>
             <Icon name="science" size={17} color={t.muted} />
             <T size={width < 360 ? 12 : 13} style={{ flex: 1 }}>{tr(DEMO ? "demo.banner" : "home.synthetic")}</T>
@@ -342,7 +342,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
         </View>
       ) : null}
       {rtl ? (
-        <View style={[styles.row, { ...t.inner, backgroundColor: t.panel2, borderRadius: t.radiusInner, paddingHorizontal: 14, paddingVertical: 8 }]}>
+        <View style={[styles.row, { ...t.inner, backgroundColor: t.panel2, borderRadius: t.radiusInner, paddingHorizontal: 16, paddingVertical: 8 }]}>
           <Icon name="translate" size={17} color={t.muted} />
           <T size={13} style={{ flex: 1 }}>{tr("lang.arabicNote")}</T>
         </View>
@@ -352,10 +352,10 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
 
   const brief = (
     <View testID="brief" onLayout={(e) => setHeroSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
-      style={{ ...t.card, backgroundColor: t.hero, borderRadius: t.radius, borderWidth: 1, borderColor: t.heroLine, padding: 22, gap: 14, overflow: "hidden" }}>
+      style={{ ...t.card, backgroundColor: t.hero, borderRadius: t.radius, borderWidth: 1, borderColor: t.heroLine, padding: phone ? 16 : 24, gap: 16, overflow: "hidden" }}>
       {heroSize.w ? <StarPattern width={heroSize.w} height={heroSize.h} color={t.heroMuted} /> : null}
       <View style={[styles.row, { justifyContent: "space-between" }]}>
-        <View style={[styles.row, { gap: 6 }]}>
+        <View style={[styles.row, { gap: 8 }]}>
           <T w={800} size={12} color={t.heroMuted} label>{tr("brief.eyebrow")}</T>
           <AiTag small color={t.heroMuted} />
         </View>
@@ -397,7 +397,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
   const readinessCard = docs.length ? (
     <View testID="documents">
     <Card title={tr("readiness.title")} icon="health-and-safety">
-      <View style={[styles.row, { gap: 18 }]}>
+      <View style={[styles.row, { gap: 16 }]}>
         <ReadinessRing r={ready} />
         <View style={{ flex: 1, gap: 8 }}>
           <Status status="expired" label={`${ready.expired}  ${tr("readiness.expired")}`} size={14} />
@@ -405,11 +405,11 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
           <Status status="ok" label={`${ready.ok}  ${tr("readiness.ok")}`} size={14} />
         </View>
       </View>
-      <T w={700} size={12} muted label style={{ marginTop: 6 }}>{tr("readiness.next90")}</T>
+      <T w={700} size={12} muted label style={{ marginTop: 8 }}>{tr("readiness.next90")}</T>
       <Timeline90 days={docs} />
       <View>
         {soonest.map((d, k) => (
-          <View key={`${d.person}-${d.doc_type}`} style={[styles.row, { gap: 10, paddingVertical: 10, borderTopWidth: k ? 1 : 0, borderTopColor: t.line }]}>
+          <View key={`${d.person}-${d.doc_type}`} style={[styles.row, { gap: 8, paddingVertical: 8, borderTopWidth: k ? 1 : 0, borderTopColor: t.line }]}>
             <Avatar name={d.person} size={28} />
             <T size={14} style={{ flex: 1 }}>{`${d.person.split(" ")[0]} · ${i18n.docLabel(d.doc_type, d.label)}`}</T>
             <Status status={d.status} label={i18n.when(d.days_left, true)} />
@@ -454,7 +454,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
   const ask = (
     <View testID="ask" ref={askRef} onLayout={(e) => { askY.current = e.nativeEvent.layout.y; }}>
     <Card>
-      <View style={[styles.row, { gap: 10, flexWrap: "wrap" }]}>
+      <View style={[styles.row, { gap: 8, flexWrap: "wrap" }]}>
         <Logo size={36} />
         <T w={800} size={17} style={{ flex: 1 }} accessibilityRole="header">{tr("ask.title")}</T>
         <Button small kind="quiet" icon="groups" label={tr("agents.open")} onPress={() => setAgentsOpen(true)} />
@@ -463,8 +463,8 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
       <CommandBar onSubmit={askSpidy} busy={desk.runState === "running"} suggestions={withTrip(i18n.list("ask.suggestions"), tripIdea)} onMic={mic} listening={listening}
         disabledNote={online ? undefined : tr("chat.needsConnection")} />
       {desk.reply ? (
-        <View testID="answer" style={{ ...t.inner, backgroundColor: t.panel2, borderRadius: t.radiusInner, borderTopStartRadius: 6, padding: 14, gap: 6, borderWidth: 1, borderColor: t.line }}>
-          <View style={[styles.row, { gap: 6 }]}>
+        <View testID="answer" style={{ ...t.inner, backgroundColor: t.panel2, borderRadius: t.radiusInner, borderTopStartRadius: 6, padding: 16, gap: 8, borderWidth: 1, borderColor: t.line }}>
+          <View style={[styles.row, { gap: 8 }]}>
             <Logo size={24} />
             <T w={800} size={12} muted label>SPIDY</T>
             <AiTag small />
@@ -473,7 +473,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
         </View>
       ) : null}
       {desk.steps.length ? (
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: 8 }}>
           <View style={[styles.row, { flexWrap: "wrap" }]}>
             <T w={700} size={12} muted label style={{ flex: 1 }}>{tr("ask.how")}</T>
             <Button small kind="quiet" icon="hub" label={showGraph ? tr("ask.hideAgents") : tr("ask.showAgents")} onPress={() => setShowGraph(!showGraph)} />
@@ -544,7 +544,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
   ) : null;
 
   const trust = (
-    <View testID="trust" style={[styles.row, { alignItems: "flex-start", paddingHorizontal: 6 }]}>
+    <View testID="trust" style={[styles.row, { alignItems: "flex-start", paddingHorizontal: 8 }]}>
       <Icon name="shield" size={17} color={t.muted} />
       <T size={13} muted style={{ flex: 1 }}>{tr("home.trust")}</T>
     </View>
@@ -553,7 +553,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
   return (
     <View style={{ flex: 1 }}>
     <ScrollView ref={scroller} style={{ flex: 1, backgroundColor: t.bg }}
-      contentContainerStyle={{ padding: wide ? 32 : 16, paddingTop: wide ? 28 : 20, paddingBottom: wide ? 32 : 16,
+      contentContainerStyle={{ padding: wide ? 32 : 16, paddingTop: wide ? 24 : 16, paddingBottom: wide ? 32 : 16,
         gap: 16, maxWidth: 1240, width: "100%", alignSelf: "center" }}>
       {header}
       {shared ? (
@@ -564,7 +564,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
           {trust}
         </View>
       ) : wide ? (
-        <View onLayout={(e) => { columnY.current = e.nativeEvent.layout.y; }} style={{ flexDirection: "row", gap: 20, alignItems: "flex-start" }}>
+        <View onLayout={(e) => { columnY.current = e.nativeEvent.layout.y; }} style={{ flexDirection: "row", gap: 16, alignItems: "flex-start" }}>
           <View style={{ flex: 1.1, gap: 16 }}>
             {brief}
             {ask}

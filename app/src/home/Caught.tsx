@@ -81,14 +81,14 @@ export function Caught({ people, onPrepare, onWhy, stateOf, busy }: {
                 </View>
                 {s < chain.stages.length - 1 ? <View style={{ flex: 1, width: 2, backgroundColor: t.line, marginVertical: 2 }} /> : null}
               </View>
-              <View style={{ flex: 1, gap: 6, paddingBottom: s < chain.stages.length - 1 ? 14 : 0 }}>
-                <T w={700} size={12} color={s === 0 ? t.accent : t.muted} label style={{ marginTop: 5 }}>
+              <View style={{ flex: 1, gap: 8, paddingBottom: s < chain.stages.length - 1 ? 16 : 0 }}>
+                <T w={700} size={12} color={s === 0 ? t.accent : t.muted} label style={{ marginTop: 4 }}>
                   {s === 0 ? tr("caught.stageNow") : tr("caught.stageAfter", { n: s })}
                 </T>
                 {stage.map((n) => (
                   <View key={n.key} testID={`caught-step-${first(n.member.name).toLowerCase()}-${n.step.doc_type}`}
-                    style={{ ...t.inner, backgroundColor: t.panel2, borderRadius: t.radiusInner, paddingHorizontal: 12, paddingVertical: 10, gap: 4 }}>
-                    <View style={[styles.row, { gap: 10 }]}>
+                    style={{ ...t.inner, backgroundColor: t.panel2, borderRadius: t.radiusInner, paddingHorizontal: 12, paddingVertical: 8, gap: 4 }}>
+                    <View style={[styles.row, { gap: 8 }]}>
                       <Avatar name={n.member.name} size={26} />
                       {/* On the narrowest phones the status drops under the name instead of running off the edge. */}
                       <View style={{ flex: 1, flexDirection: "row", flexWrap: "wrap", alignItems: "center",

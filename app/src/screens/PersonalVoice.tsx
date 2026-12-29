@@ -163,16 +163,16 @@ function GiveConsent({ client, statement, onGiven }: {
   };
 
   return (
-    <View style={{ gap: 10 }}>
+    <View style={{ gap: 8 }}>
       <T w={700} size={12} muted label>{tr("voice.statement")}</T>
       <T size={14}>{statement.text}</T>
       <Field label={tr("voice.typedName")} value={name} onChange={setName} placeholder={tr("voice.typedNameHint")} testId="voice-name" />
       <T w={700} size={12} muted label>{tr("voice.readAloud")}</T>
       <T size={15} w={600} style={{ fontStyle: "italic" }}>“{statement.spoken_line}”</T>
       {!canRecord() ? <T size={13} muted>{tr("voice.recordWebOnly")}</T> : (
-        <View style={[styles.row, { gap: 10, flexWrap: "wrap" }]}>
+        <View style={[styles.row, { gap: 8, flexWrap: "wrap" }]}>
           {mic.recording
-            ? <Button small icon="stop" label={tr("voice.stop")} onPress={stop} />
+            ? <Button small kind="ghost" icon="stop" label={tr("voice.stop")} onPress={stop} />
             : <Button small kind="ghost" icon="mic" label={clip ? tr("voice.recordAgain") : tr("voice.record")} onPress={record} />}
           {mic.recording ? <LevelBar level={mic.level} /> : null}
           {clip ? <T size={13} muted>{tr("voice.recorded", { s: clip.seconds.toFixed(1) })}</T> : null}
@@ -246,7 +246,7 @@ function Profiles({ client, desk, at, onWithdrawn }: {
   });
 
   return (
-    <View style={{ gap: 10 }}>
+    <View style={{ gap: 8 }}>
       <T size={13} muted>{tr("voice.consentedOn", { date: at ? at.slice(0, 10) : "" })}</T>
       <T w={700} size={12} muted label>{tr("voice.profiles")}</T>
       {list.data && list.data.length === 0 ? <Empty icon="graphic-eq" text={tr("voice.noProfiles")} /> : null}
@@ -275,7 +275,7 @@ function Profiles({ client, desk, at, onWithdrawn }: {
           {open === p.id ? <Takes client={client} profile={p} onChange={list.reload} /> : null}
         </View>
       ))}
-      <View style={[styles.row, { gap: 10, alignItems: "flex-end", flexWrap: "wrap" }]}>
+      <View style={[styles.row, { gap: 8, alignItems: "flex-end", flexWrap: "wrap" }]}>
         <Field label={tr("voice.newName")} value={name} onChange={setName} placeholder={tr("voice.newNameHint")} testId="voice-profile-name" />
         <Button small icon="add" label={tr("voice.create")} disabled={!name.trim() || busy} onPress={() => act(async () => {
           await client.send("POST", `${V}/profiles`, { name: name.trim(), languages: ["en"] });
@@ -355,18 +355,18 @@ function Takes({ client, profile, onChange }: { client: SpidyClient; profile: Pr
   };
 
   return (
-    <View style={{ gap: 10, borderColor: t.line, borderWidth: 1, borderRadius: t.radiusInner, padding: 12 }}>
+    <View style={{ gap: 8, borderColor: t.line, borderWidth: 1, borderRadius: t.radiusInner, padding: 12 }}>
       {profile.state === "ready_to_train" ? <T size={13} color={t.ok}>{tr("voice.readyNote")}</T> : null}
       {line ? (
-        <View style={{ gap: 6 }}>
+        <View style={{ gap: 8 }}>
           <T w={700} size={12} muted label>
             {tr("voice.lineOf", { n: String(at + 1), total: String(lines.length), category: tr(`voice.category.${line.category}`) })}
           </T>
           <T size={15} w={600} style={{ fontStyle: "italic" }}>“{line.text}”</T>
           {!canRecord() ? <T size={13} muted>{tr("voice.recordWebOnly")}</T> : (
-            <View style={[styles.row, { gap: 10, flexWrap: "wrap" }]}>
+            <View style={[styles.row, { gap: 8, flexWrap: "wrap" }]}>
               {mic.recording
-                ? <Button small icon="stop" label={tr("voice.stopAndSend")} onPress={stopAndSend} />
+                ? <Button small kind="ghost" icon="stop" label={tr("voice.stopAndSend")} onPress={stopAndSend} />
                 : <Button small kind="ghost" icon="mic" label={tr("voice.recordLine")} onPress={record} busy={busy} />}
               {mic.recording ? <LevelBar level={mic.level} /> : null}
               {!mic.recording ? (

@@ -79,7 +79,7 @@ export function ScanPanel({ client, members, onRun, onSaved, docTypes = IDENTITY
   return (
     <View style={{ gap: 12 }}>
       <View style={[styles.row, { flexWrap: "wrap" }]}>
-        {Platform.OS !== "web" ? <Button label={tr("scan.takePhoto")} icon="photo-camera" onPress={() => pick(true)} busy={busy && !result} /> : null}
+        {Platform.OS !== "web" ? <Button kind={result ? "ghost" : "primary"} label={tr("scan.takePhoto")} icon="photo-camera" onPress={() => pick(true)} busy={busy && !result} /> : null}
         <Button label={Platform.OS === "web" ? tr("scan.upload") : tr("scan.choose")} icon="upload-file" kind="ghost" onPress={() => pick(false)} disabled={busy} />
       </View>
       {uri ? <Image source={{ uri }} style={{ width: "100%", height: 160, borderRadius: t.radiusInner, backgroundColor: t.panel2 }} resizeMode="contain" /> : null}
@@ -92,7 +92,7 @@ export function ScanPanel({ client, members, onRun, onSaved, docTypes = IDENTITY
         </View>
       ) : null}
       {result && result.status === "ok" ? (
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: 8 }}>
           <T size={14}>{tr("scan.check", { c: String(result.confidence) })}</T>
           <T w={700} size={12} muted label>{tr("scan.person")}</T>
           <View style={styles.wrap}>

@@ -137,7 +137,7 @@ export function Timeline90({ days }: { days: { days_left: number; status: string
     { d: 90, label: tr("readiness.days", { n: 90 }) },
   ];
   return (
-    <View style={{ height: 72, marginHorizontal: 22 }}
+    <View style={{ height: 72, marginHorizontal: 24 }}
       accessible accessibilityLabel={[...groups.entries()].map(([d, g]) => `${g.n} · ${d < 0 ? tr("readiness.expired") : tr("readiness.days", { n: d })}`).join(", ")}>
       <>
           <View style={{ position: "absolute", left: 0, right: 0, top: 34, height: 4, borderRadius: 2, backgroundColor: t.raised }} />
@@ -145,7 +145,7 @@ export function Timeline90({ days }: { days: { days_left: number; status: string
           {[...groups.entries()].map(([d, g]) => (
             <View key={d} style={{ position: "absolute", top: 8, width: 24, alignItems: "center", ...at(pos(d), 24) }}>
               <T w={800} size={11} style={{ lineHeight: 14 }}>{g.n}</T>
-              <View style={{ marginTop: 3, width: 16, height: 16, borderRadius: 8, borderWidth: 3, borderColor: t.panel, backgroundColor: statusColor(t, g.status) }} />
+              <View style={{ marginTop: 4, width: 16, height: 16, borderRadius: 8, borderWidth: 3, borderColor: t.panel, backgroundColor: statusColor(t, g.status) }} />
             </View>
           ))}
           {ticks.map((k) => (

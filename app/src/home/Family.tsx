@@ -26,6 +26,8 @@ export function FamilyWallet({ people, onPlan, onPrepare, stateOf, busy }: {
   const t = useTheme();
   const { t: tr, tn, lang, docLabel, when, date } = useI18n();
   if (!people.length) return <T muted>{tr("family.empty")}</T>;
+  // One filled button in the card: the first person with something to prepare.
+  const main = sortMembers(people).find((p) => (p.steps ?? []).length)?.id;
   const byId = Object.fromEntries(people.map((p) => [p.id, p]));
   return (
     <View style={{ gap: 12 }}>
@@ -49,7 +51,7 @@ export function FamilyWallet({ people, onPlan, onPrepare, stateOf, busy }: {
             </View>
             <View style={{ gap: 8 }}>
               {p.documents.map((d) => (
-                <View key={d.doc_type} style={[styles.row, { gap: 10 }]}>
+                <View key={d.doc_type} style={[styles.row, { gap: 8 }]}>
                   <Icon name={DOC_ICON[d.doc_type] ?? "description"} size={18} color={t.muted} />
                   <T size={15} style={{ flex: 1 }}>{docLabel(d.doc_type, d.label)}</T>
                   <Status status={d.status} label={when(d.days_left)} />
@@ -58,7 +60,7 @@ export function FamilyWallet({ people, onPlan, onPrepare, stateOf, busy }: {
             </View>
             {next ? (
               <View style={{ backgroundColor: t.panel, borderRadius: t.radiusInner, padding: 12, gap: 4, borderWidth: 1, borderColor: t.line }}>
-                <View style={[styles.row, { gap: 6 }]}>
+                <View style={[styles.row, { gap: 8 }]}>
                   <Icon name="flag" size={16} color={t.muted} />
                   <T w={800} size={14} style={{ flex: 1 }}>
                     {tr("family.next", { action: lang === "en" ? next.action : tr("family.renew", { doc: docLabel(next.doc_type) }) })}
@@ -70,14 +72,14 @@ export function FamilyWallet({ people, onPlan, onPrepare, stateOf, busy }: {
                 {steps.length > 1 ? <T size={12} muted>{tn("family.moreSteps", steps.length - 1)}</T> : null}
               </View>
             ) : (
-              <View style={[styles.row, { gap: 6 }]}>
+              <View style={[styles.row, { gap: 8 }]}>
                 <Icon name="check-circle" size={18} color={t.ok} />
                 <T w={700} size={14} color={t.ok}>{tr("family.allGood")}</T>
               </View>
             )}
             <View style={styles.wrap}>
               <Button small kind="ghost" icon="help-outline" label={tr("family.why")} onPress={() => onPlan(p.name)} />
-              {next ? <PrepareButton small state={stateOf?.(p)} disabled={busy} label={tr("family.prepare", { name: first })} onPress={() => onPrepare(p.name)} /> : null}
+              {next ? <PrepareButton small kind={p.id === main ? "primary" : "ghost"} state={stateOf?.(p)} disabled={busy} label={tr("family.prepare", { name: first })} onPress={() => onPrepare(p.name)} /> : null}
             </View>
           </View>
         );

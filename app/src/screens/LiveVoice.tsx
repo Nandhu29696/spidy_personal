@@ -119,7 +119,7 @@ export function useLiveVoice(desk: Desk): { talk?: () => void; panel: React.Reac
 
   if (asking) {
     return { panel: (
-      <View style={{ gap: 10, padding: 14, borderRadius: t.radiusInner, borderWidth: 1, borderColor: t.muted, backgroundColor: t.panel2, marginBottom: 10 }}>
+      <View style={{ gap: 8, padding: 16, borderRadius: t.radiusInner, borderWidth: 1, borderColor: t.muted, backgroundColor: t.panel2, marginBottom: 8 }}>
         <View style={[styles.row, { gap: 8 }]}>
           <Icon name="graphic-eq" size={20} color={t.muted} />
           <T w={700} size={15}>{tr("live.consentTitle")}</T>
@@ -144,7 +144,7 @@ export function useLiveVoice(desk: Desk): { talk?: () => void; panel: React.Reac
   const label = state === "connecting" ? tr("live.connecting") : state === "speaking" ? tr("live.speaking") : tr("live.listening");
   const color = state === "speaking" ? t.text : state === "listening" ? t.ok : t.muted;
   return { panel: (
-    <View accessibilityLiveRegion="polite" style={{ gap: 10, padding: 14, borderRadius: t.radiusInner, borderWidth: 1, borderColor: color, backgroundColor: t.panel, marginBottom: 10 }}>
+    <View accessibilityLiveRegion="polite" style={{ gap: 8, padding: 16, borderRadius: t.radiusInner, borderWidth: 1, borderColor: color, backgroundColor: t.panel, marginBottom: 8 }}>
       <View style={[styles.row, { gap: 8, flexWrap: "wrap" }]}>
         <Icon name="graphic-eq" size={20} color={color} />
         <T w={700} size={15}>{tr("live.title")}</T>
@@ -157,7 +157,7 @@ export function useLiveVoice(desk: Desk): { talk?: () => void; panel: React.Reac
       {lines.length ? (
         // The newest words stay in view; a long call scrolls inside the panel instead of pushing the page.
         <ScrollView ref={words} showsVerticalScrollIndicator={false} style={{ maxHeight: Math.max(120, height * 0.45) }}
-          contentContainerStyle={{ gap: 6 }} onContentSizeChange={() => words.current?.scrollToEnd({ animated: false })}>
+          contentContainerStyle={{ gap: 8 }} onContentSizeChange={() => words.current?.scrollToEnd({ animated: false })}>
           {lines.map((l, k) => (
             <T key={k} size={14} muted={l.who === "you"}>
               <T w={700} size={14}>{l.who === "you" ? tr("live.you") : "SPIDY"}: </T>

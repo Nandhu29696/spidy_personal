@@ -92,7 +92,7 @@ function Members({ client, hid, desk }: { client: SpidyClient; hid: string; desk
             } />
         ))}
       </View>
-      <T w={700} size={12} muted label style={{ marginTop: 6 }}>{tr("members.add")}</T>
+      <T w={700} size={12} muted label style={{ marginTop: 8 }}>{tr("members.add")}</T>
       <View style={styles.wrap}>
         <Field label={tr("members.name")} value={name} onChange={setName} placeholder={tr("members.nameHint")} />
         <Field label={tr("members.birth")} value={birth} onChange={setBirth} ltr placeholder="YYYY-MM-DD" />
@@ -106,7 +106,7 @@ function Members({ client, hid, desk }: { client: SpidyClient; hid: string; desk
         <Chip label={tr("members.noSponsor")} selected={!sponsor} onPress={() => setSponsor(null)} />
         {people.map((m) => <Chip key={m.id} label={m.full_name.split(" ")[0]} selected={sponsor === m.id} onPress={() => setSponsor(m.id)} />)}
       </View>
-      <View style={[styles.row, { gap: 10 }]}>
+      <View style={[styles.row, { gap: 8 }]}>
         <Toggle value={emergency} onValueChange={setEmergency} accessibilityLabel={tr("members.emergencyQ")} />
         <T size={14} style={{ flex: 1 }}>{tr("members.emergencyQ")}</T>
       </View>
@@ -199,8 +199,8 @@ function HouseholdAccess({ client, hid, desk }: { client: SpidyClient; hid: stri
       {!invitations.loading && !rows.length ? <T size={13} muted>{tr("access.none")}</T> : null}
       <View>
         {rows.map((inv, k) => (
-          <View key={inv.id} style={{ gap: 8, paddingVertical: 10, borderTopWidth: k ? 1 : 0, borderTopColor: t.line }}>
-            <View style={[styles.row, { gap: 10 }]}>
+          <View key={inv.id} style={{ gap: 8, paddingVertical: 8, borderTopWidth: k ? 1 : 0, borderTopColor: t.line }}>
+            <View style={[styles.row, { gap: 8 }]}>
               <Icon name={inv.role === "adult" ? "person" : "visibility"} size={19} color={t.muted} />
               <View style={{ flex: 1 }}>
                 <T w={700} size={14}>{inv.member ?? tr(`access.role.${inv.role}`)}</T>
@@ -217,7 +217,7 @@ function HouseholdAccess({ client, hid, desk }: { client: SpidyClient; hid: stri
               <>
                 <T size={12} muted mono selectable numberOfLines={1} style={{ writingDirection: "ltr" }}>{inviteLink(inv.token)}</T>
                 <View style={styles.wrap}>
-                  <Button small icon="content-copy" label={tr("access.copy")} onPress={() => copy(inv.token!)} />
+                  <Button small kind="ghost" icon="content-copy" label={tr("access.copy")} onPress={() => copy(inv.token!)} />
                   <Button small kind="ghost" icon="link-off" label={tr("access.cancel")} onPress={() => cancel(inv)} />
                 </View>
               </>
@@ -258,8 +258,8 @@ function PeopleWithAccess({ client, hid, desk }: { client: SpidyClient; hid: str
           const name = r.you ? tr("access.you") : r.member ?? tr(`access.role.${r.role === "viewer" ? "viewer" : "adult"}`);
           const other = r.role === "viewer" ? "adult" : "viewer";
           return (
-            <View key={r.id} style={{ gap: 8, paddingVertical: 10, borderTopWidth: k ? 1 : 0, borderTopColor: t.line }}>
-              <View style={[styles.row, { gap: 10 }]}>
+            <View key={r.id} style={{ gap: 8, paddingVertical: 8, borderTopWidth: k ? 1 : 0, borderTopColor: t.line }}>
+              <View style={[styles.row, { gap: 8 }]}>
                 <Icon name={r.role === "owner" ? "verified-user" : r.role === "viewer" ? "visibility" : "person"} size={19} color={t.muted} />
                 <View style={{ flex: 1 }}>
                   <T w={700} size={14}>{name}</T>
@@ -434,7 +434,7 @@ function EmailDeliveryCard({ client }: { client: SpidyClient }) {
         </View>
       ) : null}
       {s.verified ? (
-        <View style={[styles.row, { gap: 10, alignItems: "center" }]}>
+        <View style={[styles.row, { gap: 8, alignItems: "center" }]}>
           <View style={{ flex: 1, gap: 2 }}>
             <T size={14} w={600}>{tr("delivery.alertsTitle")}</T>
             <T size={13} muted>{tr("delivery.alertsNote", { n: String(s.alerts_per_day) })}</T>
@@ -458,7 +458,7 @@ function EmailDeliveryCard({ client }: { client: SpidyClient }) {
         <>
           <Field label={tr("delivery.addressLabel")} value={address || s.address || ""} onChange={setAddress}
             placeholder="name@example.com" ltr testId="delivery-address" />
-          <Button small icon="send" label={s.code_pending ? tr("delivery.resend") : tr("delivery.sendCode")}
+          <Button small kind={s.code_pending ? "ghost" : "primary"} icon="send" label={s.code_pending ? tr("delivery.resend") : tr("delivery.sendCode")}
             busy={busy} disabled={!typed}
             onPress={() => void act(async () => {
               const sent = await client.send<EmailDelivery & { mock_code?: string }>("PUT", "/me/delivery/email", { address: typed });
@@ -613,7 +613,7 @@ function Privacy({ client, hid, desk }: { client: SpidyClient; hid: string; desk
           const c = (consents.data ?? []).find((x) => x.purpose === p);
           const off = NOT_BUILT.has(p);
           return (
-            <View key={p} style={[styles.row, { gap: 12, paddingVertical: 10, borderTopWidth: k ? 1 : 0, borderTopColor: t.line, alignItems: "flex-start" }]}>
+            <View key={p} style={[styles.row, { gap: 12, paddingVertical: 8, borderTopWidth: k ? 1 : 0, borderTopColor: t.line, alignItems: "flex-start" }]}>
               <View style={{ flex: 1, gap: 2 }}>
                 <T w={700} size={14}>{tr(`privacy.purpose.${p}.title`)}</T>
                 <T size={13} muted>{tr(`privacy.purpose.${p}.body`)}</T>
@@ -856,7 +856,7 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut, onTryAgent }: 
           <DeleteAccount client={client} desk={desk} />
         </>
       ) : wide ? (
-        <View style={{ flexDirection: "row", gap: 20, alignItems: "flex-start" }}>
+        <View style={{ flexDirection: "row", gap: 16, alignItems: "flex-start" }}>
           <View style={{ flex: 1, gap: 16 }}>
             {agents}
             <YourHouseholds client={client} desk={desk} />

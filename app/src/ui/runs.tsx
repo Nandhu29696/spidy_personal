@@ -37,10 +37,10 @@ function RunRow({ run, first, onOpen }: { run: RunSummary; first: boolean; onOpe
     <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={tr("runs.open", { asked: run.asked, status })}
       style={{ flexDirection: "row", gap: 12, paddingVertical: 12, minHeight: 48, borderTopWidth: first ? 0 : 1, borderTopColor: t.line }}>
       <Icon name={run.live ? "graphic-eq" : "chat-bubble-outline"} size={19} color={t.muted} />
-      <View style={{ flex: 1, gap: 6 }}>
+      <View style={{ flex: 1, gap: 8 }}>
         <T size={14} w={700} numberOfLines={2}>{run.asked}</T>
-        <View style={[styles.row, { gap: 6, flexWrap: "wrap" }]}>
-          <View style={[styles.row, { gap: 5, backgroundColor: l.tint, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 }]}>
+        <View style={[styles.row, { gap: 8, flexWrap: "wrap" }]}>
+          <View style={[styles.row, { gap: 4, backgroundColor: l.tint, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4 }]}>
             <Icon name={l.icon} size={14} color={l.color} />
             <T size={12} w={700} color={l.color}>{status}</T>
           </View>

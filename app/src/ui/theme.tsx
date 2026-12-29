@@ -43,6 +43,9 @@ export interface Theme {
   dark: boolean;
 }
 
+/** Every gap, padding and margin: an 8px scale, with 2, 4 and 12 for tight spots. */
+export const SPACE = [0, 2, 4, 8, 12, 16, 24, 32, 48, 64, 120];
+
 const DEPTH = {
   card: { boxShadow: "0px 8px 24px rgba(0,0,0,0.35), inset 0px 1px 0px rgba(255,255,255,0.05)" },
   inner: { boxShadow: "inset 0px 1px 0px rgba(255,255,255,0.05)" },

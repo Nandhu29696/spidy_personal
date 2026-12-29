@@ -188,7 +188,7 @@ export function MoneyScreen({ client, desk, deviceNote }: { client: SpidyClient;
     <Screen title={tr("money.title")} subtitle={tr("money.subtitle")}>
       <Approvals desk={desk} deviceNote={deviceNote} />
       {!hid ? <Empty icon="family-restroom" text={tr("family.empty")} /> : wide ? (
-        <View style={{ flexDirection: "row", gap: 20, alignItems: "flex-start" }}>
+        <View style={{ flexDirection: "row", gap: 16, alignItems: "flex-start" }}>
           <View style={{ flex: 1.1, gap: 16 }}>{overview}{list}</View>
           <View style={{ flex: 1, gap: 16 }}>{add}{budgets}</View>
         </View>

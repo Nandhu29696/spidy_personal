@@ -66,7 +66,7 @@ export function Skeleton({ shape = "rows", count = 3, delay = 300 }: { shape?: S
   let body: React.ReactNode;
   if (shape === "rows") {
     body = items.map((i) => (
-      <View key={i} style={[styles.row, { gap: 12, paddingVertical: 11, borderTopWidth: i ? 1 : 0, borderTopColor: t.line }]}>
+      <View key={i} style={[styles.row, { gap: 12, paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderTopColor: t.line }]}>
         {block({ width: 36, height: 36, borderRadius: 18 })}
         <View style={{ flex: 1, gap: 8 }}>
           {block({ height: 14, width: `${70 - (i % 3) * 12}%` })}
@@ -76,7 +76,7 @@ export function Skeleton({ shape = "rows", count = 3, delay = 300 }: { shape?: S
     ));
   } else if (shape === "cards") {
     body = items.map((i) => (
-      <View key={i} style={{ backgroundColor: t.panel, borderColor: t.line, borderWidth: 1, borderRadius: t.radius, padding: 16, gap: 10 }}>
+      <View key={i} style={{ backgroundColor: t.panel, borderColor: t.line, borderWidth: 1, borderRadius: t.radius, padding: 16, gap: 8 }}>
         {block({ height: 16, width: "40%" })}
         {block({ height: 12, width: "85%" })}
         {block({ height: 12, width: "65%" })}
@@ -134,7 +134,7 @@ export function OfflineBanner() {
   if (online && !back) return null;
   return (
     <View accessibilityLiveRegion="polite"
-      style={[styles.row, { gap: 10, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: online ? t.okTint : t.expiredTint,
+      style={[styles.row, { gap: 8, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: online ? t.okTint : t.expiredTint,
         borderBottomWidth: 1, borderBottomColor: online ? t.ok : t.expired }]}>
       <Icon name={online ? "wifi" : "wifi-off"} size={18} color={online ? t.ok : t.expired} />
       <T size={13} w={600} style={{ flex: 1 }}>{online ? tr("state.backOnline") : tr("state.offline")}</T>

@@ -12,7 +12,7 @@ export function Card({ children, style, title, icon, right }: {
 }) {
   const t = useTheme();
   return (
-    <View style={[{ backgroundColor: t.panel, borderColor: t.line, borderWidth: 1, borderRadius: t.radius, padding: 18, gap: 12 }, t.card, style]}>
+    <View style={[{ backgroundColor: t.panel, borderColor: t.line, borderWidth: 1, borderRadius: t.radius, padding: 16, gap: 12 }, t.card, style]}>
       {title ? (
         <View style={styles.row}>
           {icon ? (
@@ -66,7 +66,7 @@ export function Button({ label, onPress, kind = "primary", busy, disabled, small
       {({ pressed }) => (
         <View style={{
           backgroundColor: look.bg, borderColor: look.border, borderWidth: 1, borderRadius: 999,
-          minHeight: small ? 36 : 48, paddingHorizontal: small ? 14 : 20,
+          minHeight: small ? 36 : 48, paddingHorizontal: small ? 16 : 24,
           opacity: disabled ? 0.45 : pressed ? 0.82 : 1,
           flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
         }}>
@@ -125,7 +125,7 @@ export function Status({ status, label, size = 13 }: { status: string; label: st
   const t = useTheme();
   const c = statusColor(t, status);
   return (
-    <View style={[styles.row, { gap: 6 }]}>
+    <View style={[styles.row, { gap: 8 }]}>
       <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c }} />
       <T w={status === "ok" ? 500 : 700} size={size} color={status === "ok" ? t.muted : c}>{label}</T>
     </View>
@@ -137,7 +137,7 @@ export function Tag({ label, status, color, tint, icon }: { label: string; statu
   const t = useTheme();
   const c = color ?? statusColor(t, status ?? "");
   return (
-    <View style={[styles.row, { gap: 6, backgroundColor: tint ?? statusTint(t, status ?? ""), borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, alignSelf: "flex-start" }]}>
+    <View style={[styles.row, { gap: 8, backgroundColor: tint ?? statusTint(t, status ?? ""), borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4, alignSelf: "flex-start" }]}>
       {icon ? <Icon name={icon} size={15} color={c} /> : null}
       <T w={700} size={12} color={c}>{label}</T>
     </View>
@@ -155,7 +155,7 @@ export function Chip({ label, onPress, selected }: { label: string; onPress: () 
       style={{ minHeight: 44, marginVertical: -4, justifyContent: "center" }}>
       {({ pressed }) => (
         <View style={{
-          borderColor: selected ? t.accent : t.line, borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, minHeight: 36, minWidth: 44,
+          borderColor: selected ? t.accent : t.line, borderWidth: 1, borderRadius: 999, paddingHorizontal: 16, minHeight: 36, minWidth: 44,
           alignItems: "center", justifyContent: "center",
           backgroundColor: selected ? t.accentTint : pressed ? t.panel2 : t.panel,
         }}>

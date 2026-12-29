@@ -123,7 +123,7 @@ function TaskList({ client, hid, kinds, members, changes, bills, can }: {
               sub={[tr(`kind.${x.kind}`), x.member ? x.member.split(" ")[0] : null, dueText(x.due_at, date),
                     x.recurrence !== "none" ? tr(`plan.every.${x.recurrence}`) : null].filter(Boolean).join(" · ")}
               trail={
-                <View style={[styles.row, { gap: 6 }]}>
+                <View style={[styles.row, { gap: 8 }]}>
                   {x.amount ? <T w={700} size={14}>{money(x.amount)}</T> : null}
                   {x.visibility === "household" ? <Icon name="group" size={17} color={t.muted} /> : null}
                   {can("tasks.write") ? (
@@ -294,7 +294,7 @@ function Calendar({ client, hid, members, changes, can }: { client: SpidyClient;
         {!cal.loading && !items.length ? <Empty icon="event-available" text={tr("plan.noEvents")} /> : null}
         {days.map((d) => (
           <View key={d} style={{ gap: 2 }}>
-            <T w={800} size={12} color={t.muted} label style={{ marginTop: 6 }}>{date(d, true)}</T>
+            <T w={800} size={12} color={t.muted} label style={{ marginTop: 8 }}>{date(d, true)}</T>
             {paged.items.filter((i) => i.at.startsWith(d)).map((i, k) => (
               <Row key={i.id} first={k === 0}
                 lead={<Icon name={KIND_ICON[i.type] ?? "event"} size={21} color={i.type === "renewal" ? t.due : t.muted} />}

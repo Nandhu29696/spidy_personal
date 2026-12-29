@@ -72,7 +72,7 @@ function DocumentDetail({ client, hid, doc, onClose, onChanged, desk }: {
         <Status status={doc.status === "urgent" ? "expired" : doc.status} label={when(doc.days_left)} size={14} />
         <Tag label={tr(`vault.source.${doc.source}`)} color={t.muted} tint={t.panel2} />
       </View>
-      <View style={{ gap: 6 }}>
+      <View style={{ gap: 8 }}>
         <T size={13} muted>{tr("vault.number")}</T>
         <T mono selectable size={15} style={{ writingDirection: "ltr", textAlign: "left" }}>{full.data?.number ?? "…"}</T>
         <T size={13} muted>{tr("vault.expiry")} · {date(doc.expiry_date, true)}{doc.issue_date ? ` · ${tr("vault.issued")} ${date(doc.issue_date)}` : ""}</T>
@@ -170,7 +170,7 @@ export function VaultScreen({ client, desk, deviceNote }: { client: SpidyClient;
     <Screen title={tr("vault.title")} subtitle={tr("vault.subtitle", { n: all.length })}>
       <Approvals desk={desk} deviceNote={deviceNote} />
       {wide ? (
-        <View style={{ flexDirection: "row", gap: 20, alignItems: "flex-start" }}>
+        <View style={{ flexDirection: "row", gap: 16, alignItems: "flex-start" }}>
           <View style={{ flex: 1.2, gap: 16 }}>{list}</View>
           <View style={{ flex: 1, gap: 16 }}>{detail}{add}</View>
         </View>
@@ -181,7 +181,7 @@ export function VaultScreen({ client, desk, deviceNote }: { client: SpidyClient;
           {add}
         </>
       )}
-      <View style={[styles.row, { paddingHorizontal: 6 }]}>
+      <View style={[styles.row, { paddingHorizontal: 8 }]}>
         <Icon name="lock" size={16} />
         <T size={12} muted style={{ flex: 1 }}>{tr("vault.privacy")}</T>
       </View>

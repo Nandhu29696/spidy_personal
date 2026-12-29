@@ -98,8 +98,8 @@ export function SampleFile({ doc, number }: { doc: VaultDocument; number?: strin
           <View style={{ flex: 1, backgroundColor: t.scrim, alignItems: "center", justifyContent: "center", padding: 16 }}>
             <View accessibilityViewIsModal {...({ role: "dialog", "aria-modal": true } as any)}
               style={{ width: shown + 40, maxWidth: "100%", maxHeight: "94%", ...t.card, backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.lineStrong }}>
-              <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>
-                <View style={[styles.row, { gap: 10 }]}>
+              <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }}>
+                <View style={[styles.row, { gap: 8 }]}>
                   <View style={{ flex: 1 }}>
                     <T w={800} size={18} accessibilityRole="header">{`${doc.member} · ${label}`}</T>
                     <T size={12} muted>{name}</T>
@@ -109,7 +109,7 @@ export function SampleFile({ doc, number }: { doc: VaultDocument; number?: strin
                 <View style={{ borderRadius: t.radiusInner, overflow: "hidden", alignSelf: "center" }}>
                   <SvgXml xml={svg} width={shown} height={(shown * H) / W} />
                 </View>
-                <View style={[styles.row, { gap: 10, justifyContent: "flex-end", flexWrap: "wrap" }]}>
+                <View style={[styles.row, { gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }]}>
                   <Button small kind="ghost" label={tr("vault.close")} onPress={() => setOpen(false)} />
                   <Button small icon="download" label={tr("vault.file.download")} onPress={() => void download()} />
                 </View>
