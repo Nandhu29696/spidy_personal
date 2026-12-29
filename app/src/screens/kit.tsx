@@ -333,9 +333,20 @@ export function Empty({ icon, text }: { icon: IconName; text: string }) {
   );
 }
 
+/** Technical messages a person can't act on, as plain words: no connection, or a field the server could not read. */
+export function plainError(text: string): "state.noConnection" | "state.checkDate" | "state.checkFields" | null {
+  if (/failed to fetch|networkerror|load failed|network request failed/i.test(text)) return "state.noConnection";
+  if (/valid (date|datetime|time)\b/i.test(text)) return "state.checkDate";
+  if (/^[\w.]+: (Input should|String should|Value error|Field required)/.test(text)) return "state.checkFields";
+  return null;
+}
+
 export function ErrorLine({ text }: { text: string | null }) {
   const t = useTheme();
-  return text ? <T size={13} color={t.expired} accessibilityLiveRegion="polite">{text}</T> : null;
+  const { t: tr } = useI18n();
+  if (!text) return null;
+  const plain = plainError(text);
+  return <T size={13} color={t.expired} accessibilityLiveRegion="polite">{plain ? tr(plain) : text}</T>;
 }
 
 /** A row in a list: leading icon or avatar, text block, trailing content. */

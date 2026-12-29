@@ -114,7 +114,7 @@ function TaskList({ client, hid, kinds, members, changes, bills, can }: {
         {bills ? <T size={13} muted>{tr("plan.billsNote")}</T> : null}
         <ErrorLine text={tasks.error} />
         {tasks.loading && !tasks.data ? <Skeleton shape="rows" count={4} /> : null}
-        {!tasks.loading && !rows.length ? <Empty icon="inbox" text={tr("plan.none")} /> : null}
+        {!tasks.loading && !tasks.error && !rows.length ? <Empty icon="inbox" text={tr("plan.none")} /> : null}
         <View>
           {paged.items.map((x, k) => (
             <Row key={x.id} first={k === 0}
@@ -218,7 +218,7 @@ function Shopping({ client, hid, changes, can }: { client: SpidyClient; hid: str
       right={list ? <Tag label={tr("plan.sharedList")} color={t.muted} tint={t.panel2} icon="group" /> : undefined}>
       <ErrorLine text={lists.error ?? error} />
       {lists.loading && !lists.data ? <Skeleton shape="rows" count={4} /> : null}
-      {!lists.loading && !list ? <Empty icon="shopping-cart" text={tr("plan.noList")} /> : null}
+      {!lists.loading && !lists.error && !list ? <Empty icon="shopping-cart" text={tr("plan.noList")} /> : null}
       <View>
         {paged.items.map((i, k) => (
           <Row key={i.id} first={k === 0} lead={<Check done={i.done} onPress={() => toggle(i.id, i.done)} label={tr("plan.markDone", { title: i.title })} />}
@@ -293,7 +293,7 @@ function Calendar({ client, hid, members, changes, can }: { client: SpidyClient;
         <T size={13} muted>{tr("plan.calendarNote")}</T>
         <ErrorLine text={cal.error} />
         {cal.loading && !cal.data ? <Skeleton shape="lines" count={5} /> : null}
-        {!cal.loading && !items.length ? <Empty icon="event-available" text={tr("plan.noEvents")} /> : null}
+        {!cal.loading && !cal.error && !items.length ? <Empty icon="event-available" text={tr("plan.noEvents")} /> : null}
         {days.map((d) => (
           <View key={d} style={{ gap: 2 }}>
             <T w={800} size={12} color={t.muted} label style={{ marginTop: 8 }}>{date(d, true)}</T>

@@ -1007,6 +1007,9 @@
     }
   },
   "state": {
+    "noConnection": "No connection to SPIDY. Check your internet and try again.",
+    "checkDate": "Check the date or time: write a date like 2027-01-31 and a time like 17:00.",
+    "checkFields": "Something in the form is missing or not filled in correctly.",
     "loading": "Loading",
     "offline": "You're offline. You're seeing what was already loaded; changes need a connection.",
     "backOnline": "Back online"

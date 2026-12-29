@@ -181,8 +181,9 @@ export function MoneyScreen({ client, desk, deviceNote }: { client: SpidyClient;
   const list = (
     <Card title={tr("money.expenses")} icon="receipt-long"
       right={<Button small icon="add" label={tr("money.add")} onPress={() => setOpen("spend")} />}>
+      <ErrorLine text={expenses.error} />
       {expenses.loading && !expenses.data ? <Skeleton shape="rows" count={4} /> : null}
-      {!expenses.loading && !(expenses.data ?? []).length ? <Empty icon="receipt-long" text={tr("money.noSpend")} /> : null}
+      {!expenses.loading && !expenses.error && !(expenses.data ?? []).length ? <Empty icon="receipt-long" text={tr("money.noSpend")} /> : null}
       <View>
         {(allSpending ? spending : spending.slice(0, 4)).map((e, k) => (
           <Row key={e.id} first={k === 0} title={e.merchant ?? tr(`cat.${e.category}`)}

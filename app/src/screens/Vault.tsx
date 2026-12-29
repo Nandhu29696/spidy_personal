@@ -147,7 +147,7 @@ export function VaultScreen({ client, desk, deviceNote }: { client: SpidyClient;
       <ErrorLine text={docs.error} />
       {!hid ? <Empty icon="family-restroom" text={tr("family.empty")} /> : null}
       {hid && docs.loading && !docs.data ? <Skeleton shape="rows" count={5} /> : null}
-      {hid && !docs.loading && !shown.length ? <Empty icon="search-off" text={tr("vault.none")} /> : null}
+      {hid && !docs.loading && !docs.error && !shown.length ? <Empty icon="search-off" text={tr("vault.none")} /> : null}
       <View>
         {paged.items.map((d, k) => (
           <Row key={d.id} first={k === 0} onPress={() => setOpen(d)} testId={`${d.member} ${docLabel(d.doc_type, d.label)}`}
