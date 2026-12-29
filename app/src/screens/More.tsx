@@ -17,6 +17,7 @@ import { Avatar, Button, Card, Chip, hoverTitle, Icon, Skeleton, styles, T, Tag,
 import { ConfirmInline, Empty, ErrorLine, Field, Row, Screen, useLoad, useToast, useUndo, useWide } from "./kit";
 import { AiUsage } from "./AiUsage";
 import { NotificationSettings } from "./NotificationSettings";
+import { PersonPopup } from "./Person";
 import { PersonalVoice } from "./PersonalVoice";
 import { Approvals, Desk } from "./Shell";
 
@@ -27,7 +28,7 @@ const NOT_BUILT = new Set(["scan_storage", "calendar_sync"]);
 
 function Members({ client, hid, desk, form }: { client: SpidyClient; hid: string; desk: Desk; form: boolean }) {
   const t = useTheme();
-  const { t: tr, date } = useI18n();
+  const { t: tr, date, rtl } = useI18n();
   const toast = useToast();
   const members = useLoad(() => client.get<FamilyMember[]>(`/households/${hid}/members`), [client, hid, desk.changes]);
   const [name, setName] = useState("");
@@ -39,6 +40,7 @@ function Members({ client, hid, desk, form }: { client: SpidyClient; hid: string
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
   const people = members.data ?? [];
 
   // L4 (ADR 0032): this only asks; the owner approves above with a passkey.
@@ -74,22 +76,29 @@ function Members({ client, hid, desk, form }: { client: SpidyClient; hid: string
   return (
     <Card title={tr("members.title")} icon="family-restroom">
       <ErrorLine text={members.error} />
+      {open ? <PersonPopup client={client} hid={hid} desk={desk} id={open} onClose={() => setOpen(null)} /> : null}
       <View>
         {people.map((m, k) => (
-          <Row key={m.id} first={k === 0} lead={<Avatar name={m.full_name} size={34} />} title={m.full_name}
+          <View key={m.id} style={[styles.row, { gap: 8, borderTopWidth: k ? 1 : 0, borderTopColor: t.line }]}>
+          <View style={{ flex: 1 }}>
+          <Row first onPress={() => setOpen(m.id)} testId={tr("person.open", { name: m.full_name.split(" ")[0] })}
+            lead={<Avatar name={m.full_name} size={34} />} title={m.full_name}
             sub={[tr(`members.rel.${m.relationship ?? "other"}`), m.birth_date ? tr("members.born", { date: date(m.birth_date) }) : null,
                   m.phone].filter(Boolean).join(" · ")}
             trail={
               <View style={[styles.row, { gap: 8 }]}>
                 {m.is_emergency_contact ? <Tag label={tr("members.emergency")} color={t.text} icon="emergency" /> : null}
+                <Icon name={rtl ? "chevron-left" : "chevron-right"} size={20} color={t.muted} />
+              </View>
+            } />
+          </View>
                 {m.relationship !== "self" ? (
                   <Pressable ref={hoverTitle(tr("members.remove", { name: m.full_name }))} onPress={() => remove(m)} accessibilityRole="button" hitSlop={6} style={tap(19)}
                     accessibilityLabel={tr("members.remove", { name: m.full_name })}>
                     <Icon name="person-remove" size={19} color={t.muted} />
                   </Pressable>
                 ) : null}
-              </View>
-            } />
+          </View>
         ))}
       </View>
       {form ? <>

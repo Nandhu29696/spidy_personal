@@ -548,6 +548,13 @@
     "send": "Send",
     "editFailed": "That edit could not be sent. Try again."
   },
+  "person": {
+    "open": "{name}'s details",
+    "documents": "Documents ({n})",
+    "noDocuments": "No documents yet.",
+    "renewals": "Renew in this order",
+    "comingUp": "Coming up"
+  },
   "vault": {
     "title": "Documents",
     "subtitle": "{n} records in the family vault",

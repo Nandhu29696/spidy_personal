@@ -5,9 +5,10 @@ import React, { useState } from "react";
 import { View, useWindowDimensions } from "react-native";
 
 import { useI18n } from "../i18n";
-import { SIMPLE, type SpidyClient, type VaultDocument } from "../lib";
+import { type SpidyClient, type VaultDocument } from "../lib";
 import { Avatar, Button, Card, Chip, Icon, ScanPanel, Skeleton, Status, styles, T, Tag, useTheme } from "../ui";
 import { ConfirmInline, Empty, ErrorLine, Field, Pager, Row, Screen, Segments, useLoad, usePaged, useToast, useWide } from "./kit";
+import { PersonPopup } from "./Person";
 import { Approvals, Desk } from "./Shell";
 import { SampleFile } from "./SampleFile";
 
@@ -104,7 +105,7 @@ function DocumentDetail({ client, hid, doc, onClose, onChanged, desk }: {
 /** Rows per page, so the list fits on one screen without scrolling. */
 const PAGE = 6;
 /** What the page needs besides the rows on a wide screen, and one row: the list takes as many rows as fit. */
-const AROUND = 560, ROW = 68;
+const AROUND = 616, ROW = 68;
 
 export function VaultScreen({ client, desk, deviceNote }: { client: SpidyClient; desk: Desk; deviceNote?: string }) {
   const { t: tr, docLabel, when } = useI18n();
@@ -114,6 +115,7 @@ export function VaultScreen({ client, desk, deviceNote }: { client: SpidyClient;
   const [filter, setFilter] = useState<Filter>("all");
   const [member, setMember] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [person, setPerson] = useState<string | null>(null);
   const [open, setOpen] = useState<VaultDocument | null>(null);
   const docs = useLoad(
     async () => (hid ? client.get<VaultDocument[]>(`/households/${hid}/documents`) : []),
@@ -121,6 +123,7 @@ export function VaultScreen({ client, desk, deviceNote }: { client: SpidyClient;
   );
   const all = docs.data ?? [];
   const people = Array.from(new Set(all.map((d) => d.member)));
+  const chosen = member ? all.find((d) => d.member === member) : undefined;
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = all.filter((d) =>
     (filter === "all" || d.status === filter) && (!member || d.member === member) &&
@@ -136,10 +139,11 @@ export function VaultScreen({ client, desk, deviceNote }: { client: SpidyClient;
       <Segments<Filter> value={filter} onChange={setFilter} options={(["all", "expired", "urgent", "due", "ok"] as Filter[]).map((f) => ({
         key: f, label: tr(`vault.filter.${f}`), count: count(f),
       }))} />
-      {SIMPLE ? null : <View style={styles.wrap}>
+      <View style={styles.wrap}>
         <Chip label={tr("vault.everyone")} selected={!member} onPress={() => setMember(null)} />
         {people.map((p) => <Chip key={p} label={p.split(" ")[0]} selected={member === p} onPress={() => setMember(member === p ? null : p)} />)}
-      </View>}
+        {chosen ? <Button small kind="ghost" icon="person" label={tr("person.open", { name: chosen.member.split(" ")[0] })} onPress={() => setPerson(chosen.member_id)} /> : null}
+      </View>
       <ErrorLine text={docs.error} />
       {!hid ? <Empty icon="family-restroom" text={tr("family.empty")} /> : null}
       {hid && docs.loading && !docs.data ? <Skeleton shape="rows" count={5} /> : null}
@@ -180,6 +184,7 @@ export function VaultScreen({ client, desk, deviceNote }: { client: SpidyClient;
   return (
     <Screen title={tr("vault.title")} subtitle={tr("vault.subtitle", { n: all.length })} hideBar>
       <Approvals desk={desk} deviceNote={deviceNote} />
+      {person && hid ? <PersonPopup client={client} hid={hid} desk={desk} id={person} onClose={() => setPerson(null)} /> : null}
       {wide ? (
         <View style={{ flexDirection: "row", gap: 16, alignItems: "flex-start" }}>
           <View style={{ flex: 1.2, gap: 16 }}>{list}</View>
