@@ -4,7 +4,7 @@ import {
 } from "../lib";
 import { I18n, useI18n } from "../i18n";
 import {
-  ApprovalCard, Avatar, Button, Card, CommandBar, Icon, Logo, readiness, ReadinessRing, ResultCard, ScanPanel,
+  ApprovalCard, Avatar, Button, Card, CommandBar, Icon, Logo, readiness, ReadinessRing, Reply, ResultCard, ScanPanel,
   SignInCard, Skeleton, StarPattern, Status, styles, T, Timeline90, TraceTimeline, useTheme, Wordmark, WorkflowGraph,
 } from "../ui";
 import * as Clipboard from "expo-clipboard";
@@ -428,7 +428,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
             <T w={800} size={12} color={t.accent} label>SPIDY</T>
             <AiTag small />
           </View>
-          <T size={16} style={{ lineHeight: 25 }} accessibilityLiveRegion="polite">{desk.reply}</T>
+          <View accessibilityLiveRegion="polite"><Reply text={desk.reply} size={16} /></View>
         </View>
       ) : null}
       {desk.steps.length ? (

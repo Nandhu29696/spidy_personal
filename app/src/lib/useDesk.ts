@@ -159,8 +159,9 @@ export function useDesk(client: SpidyClient) {
     }
   }, [client]);
 
-  const run = useCallback(async (text: string, files: Attachment[] = []) => {
-    if (running.current) return;
+  /** Asks SPIDY. False when no answer came, so the caller can give the files back. */
+  const run = useCallback(async (text: string, files: Attachment[] = []): Promise<boolean> => {
+    if (running.current) return false;
     startRun();
     const t0 = Date.now();
     const runId = newRunId();
@@ -194,11 +195,13 @@ export function useDesk(client: SpidyClient) {
         actionId: actionIds[0] ?? null, actionIds, sources: sourcesOf(res.trace ?? []), pictures: res.pictures?.length ? res.pictures : undefined }]);
       setRunState(actionIds.length ? "waiting" : "done");
       setMeta(`${Date.now() - t0} ms end to end · run ${String(res.run_id).slice(0, 8)}`);
+      return true;
     } catch (e: any) {
       const msg = e?.code === "owner_only" ? tr("household.ownerOnly") : limitMessage(e, tr, date) ?? e?.message ?? tr("ask.failed");
       setReply(msg);
       setMessages((m) => [...m, { role: "spidy", text: msg, runId, failed: true }]);
       setRunState("failed");
+      return false;
     } finally {
       if (poll) clearInterval(poll);
       setTimeout(() => abort?.abort(), 1500); // let the stream deliver its last step
@@ -315,7 +318,7 @@ export function useDesk(client: SpidyClient) {
     const id = threadRef.current;
     if (id && id !== "new") await client.rewindConversation(id, userTurn, text);
     setMessages(before);
-    await run(text, files);
+    return run(text, files);
   }, [client, messages, run]);
 
   /** A new chat: SPIDY starts it without the earlier turns. */

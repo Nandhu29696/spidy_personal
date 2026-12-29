@@ -8,7 +8,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { Image, Linking, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
 
 import { useI18n } from "../i18n";
-import { agentColor, ApprovalSheet, Button, CommandBar, hoverTitle, Icon, IconButton, IconName, Logo, Skeleton, styles, T, Tag, TraceTimeline, useTheme, WorkflowGraph } from "../ui";
+import { agentColor, ApprovalSheet, Button, CommandBar, hoverTitle, Icon, IconButton, IconName, Logo, Reply, Skeleton, styles, T, Tag, TraceTimeline, useTheme, WorkflowGraph } from "../ui";
+import { plainReply } from "../lib/reply";
 import { AttachError, canAttachDocuments, pick, splitFiles, tripDates, useOnline, useSession, withTrip, type Attachment, type PendingAction, type Picture,
   type Source } from "../lib";
 import { canListen, listenOnce, speak, speakReply, stopSpeaking } from "../home/voice";
@@ -174,13 +175,14 @@ function Bubble({ m, waiting, onReview, onSend, reading, onRead }: {
   const asked = mine ? splitFiles(m.text) : { text: m.text, files: [] };
   const [value, setValue] = useState(asked.text);
   const [busy, setBusy] = useState(false);
+  const words = mine ? m.text : plainReply(m.text);
   const copy = async () => {
     try {
-      await Clipboard.setStringAsync(m.text);
+      await Clipboard.setStringAsync(words);
     } catch {
       // Some browsers refuse the clipboard API; a hidden text area still copies.
       if (typeof document === "undefined") return toast({ text: tr("chat.copyFailed"), failed: true });
-      const area = Object.assign(document.createElement("textarea"), { value: m.text });
+      const area = Object.assign(document.createElement("textarea"), { value: words });
       document.body.appendChild(area);
       area.select();
       const ok = document.execCommand("copy");
@@ -229,7 +231,7 @@ function Bubble({ m, waiting, onReview, onSend, reading, onRead }: {
           borderWidth: mine ? 0 : 1, borderColor: m.failed ? t.expired : t.line,
           borderBottomEndRadius: mine ? 6 : 18, borderTopStartRadius: mine ? 18 : 6,
         }}>
-          <T size={15} style={{ lineHeight: 23 }}>{asked.text}</T>
+          {mine ? <T size={15} style={{ lineHeight: 23 }}>{asked.text}</T> : <Reply text={m.text} />}
           {asked.files.map((name, k) => (
             <View key={k} style={[styles.row, { gap: 6 }]}>
               <Icon name="attach-file" size={14} color={t.heroMuted} />
@@ -313,6 +315,8 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
   const [showSteps, setShowSteps] = useState(false);
   /** Files for the next questions of this chat; they stay until removed, so a follow-up can use them. */
   const [files, setFiles] = useState<Attachment[]>([]);
+  const sent = useRef(new Map<string, Attachment[]>());  // this chat's sent files by name, for an edited question
+  const chatNo = useRef(0);
   const [showAttach, setShowAttach] = useState(false);
   const [pictures, setPictures] = useState(false);
   const [draft, setDraft] = useState<{ text: string } | null>(null);
@@ -344,8 +348,8 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
     }
     setReading(k);
     const done = () => setReading((r) => (r === k ? null : r));
-    if (!m.id) return speak(m.text, done);  // not stored on the server: the device voice
-    const voice = await speakReply(client, m.id, m.text, 1.0, done);
+    if (!m.id) return speak(plainReply(m.text), done);  // not stored on the server: the device voice
+    const voice = await speakReply(client, m.id, plainReply(m.text), 1.0, done);
     if (voice === "personal") toast({ text: tr("chat.readInPersonalVoice") });
     else if (voice === "natural") toast({ text: tr("chat.readInNaturalVoice") });
   };
@@ -398,12 +402,31 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
   const ask = (text: string) => {
     setShowList(false);
     setShowAttach(false);
-    void desk.run(text, files);
+    void send(files, () => desk.run(text, files));
+  };
+  /** The files go with one question, so the box is empty again at once. If no answer came, they return to it. */
+  const send = async (going: Attachment[], run: () => Promise<unknown>) => {
+    const chat = chatNo.current;
+    let answered: unknown = false;
+    setFiles([]);
+    if (going.length) sent.current.set(going.map((f) => f.name).join("\n"), going);
+    try {
+      answered = await run();
+    } finally {
+      if (answered === false && going.length && chatNo.current === chat) setFiles((now) => (now.length ? now : going));
+    }
+  };
+  /** An edited question keeps the files it was first sent with, unless new ones are in the box. */
+  const resend = async (k: number, was: string, text: string) => {
+    const going = files.length ? files : sent.current.get(splitFiles(was).files.join("\n")) ?? [];
+    await send(going, () => desk.editAndRun(k, text, going));
   };
   /** Another chat: the files belonged to the old one. */
   const opened = () => {
     setShowList(false);
     setFiles([]);
+    sent.current.clear();
+    chatNo.current += 1;
   };
   const attach = async (kind: "photo" | "document") => {
     try {
@@ -441,7 +464,7 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
         {desk.messages.map((m, k) => (
           <Bubble key={k} m={m} waiting={desk.pending.some((p) => (m.actionIds ?? [m.actionId]).includes(p.id))}
             onReview={() => review(desk.pending.find((p) => (m.actionIds ?? [m.actionId]).includes(p.id))?.id)}
-            onSend={running || !online ? undefined : (text) => desk.editAndRun(k, text, files)}
+            onSend={running || !online ? undefined : (text) => resend(k, m.text, text)}
             reading={reading === k} onRead={m.role === "user" || m.failed ? undefined : () => void readAloud(k, m)} />
         ))}
         {running ? (
