@@ -130,5 +130,6 @@ async def test_a_refusal_pauses_search_and_logs_only_the_status(db_session, web,
 def test_a_reply_has_no_markdown_marks() -> None:
     assert plain_text("Top:\n* **26 Dec (Gulf Today):** Roads close.\n- Two\n## More") == (
         "Top:\n• 26 Dec (Gulf Today): Roads close.\n• Two\nMore")
-    for same in ("2 * 3 * 4 = 24", "-5 °C tonight", "AED 85 - due 14 January", "a ** b ** c", ""):
+    assert plain_text("From *The National* and *Gulf Today*.") == "From The National and Gulf Today."
+    for same in ("2 * 3 * 4 = 24", "2*3*4", "*required", "-5 °C tonight", "AED 85 - due 14 January", "a ** b ** c", ""):
         assert plain_text(same) == same

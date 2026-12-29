@@ -204,11 +204,12 @@ logger = logging.getLogger("spidy.agent")
 # Failures worth one more try for a read-only tool: the network or a slow service, not a bug.
 _TRANSIENT = (TimeoutError, httpx.TransportError, ConnectionError)
 def plain_text(reply: str) -> str:
-    """The chat shows plain text and reads it aloud, so the model's Markdown marks go: **bold**, # headings,
+    """The chat shows plain text and reads it aloud, so the model's Markdown marks go: **bold**, *italic*, # headings,
     and a "* " or "- " bullet becomes "• ". Nothing else in the words changes."""
     reply = re.sub(r"\*\*(?=\S)(.+?)(?<=\S)\*\*", r"\1", reply)
     reply = re.sub(r"^#{1,6}[ \t]+", "", reply, flags=re.MULTILINE)
-    return re.sub(r"^([ \t]*)[*-][ \t]+", r"\1• ", reply, flags=re.MULTILINE)
+    reply = re.sub(r"^([ \t]*)[*-][ \t]+", r"\1• ", reply, flags=re.MULTILINE)
+    return re.sub(r"(?<![\w*])\*(?=[^\s*])([^*\n]+)(?<=\S)\*(?![\w*])", r"\1", reply)
 
 
 # Read-only tools that are still not tried twice: each web_research or news_brief call is a paid Google Search,
