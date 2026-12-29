@@ -1,7 +1,7 @@
 // Shared pieces for the Phase 2 screens: data loading, the undo toast, text
 // fields, segment tabs, the inline one-tap confirm and money formatting.
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
+import { Modal, Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
 
 import { useI18n } from "../i18n";
 import { uaeClock, useSession, type SpidyClient, type UndoRef } from "../lib";
@@ -146,6 +146,37 @@ export function TopBar({ extra }: { extra?: React.ReactNode }) {
       <Button small kind="ghost" label={tr("lang.other")} onPress={toggle} />
       <IconButton icon="logout" label={tr("home.signOut")} onPress={() => void signOut()} />
     </View>
+  );
+}
+
+/** A form in a pop-up: centred over the screen, closed with the X, Escape or a press outside. */
+export function Popup({ title, icon, onClose, children }: { title: string; icon?: IconName; onClose: () => void; children: React.ReactNode }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof document === "undefined") return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 16 }}>
+        <Pressable onPress={onClose} accessible={false} {...({ tabIndex: -1, "aria-hidden": true } as any)}
+          style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, backgroundColor: t.scrim }} />
+        <View testID="popup" accessibilityViewIsModal {...({ role: "dialog", "aria-modal": true, "aria-label": title } as any)}
+          style={{ width: 560, maxWidth: "100%", maxHeight: "92%", ...t.card, backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.lineStrong }}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 12 }}>
+            <View style={[styles.row, { gap: 8 }]}>
+              {icon ? <Icon name={icon} size={20} color={t.muted} /> : null}
+              <T w={800} size={18} style={{ flex: 1 }} accessibilityRole="header">{title}</T>
+              <IconButton icon="close" label={tr("sheet.close")} onPress={onClose} />
+            </View>
+            {children}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
   );
 }
 

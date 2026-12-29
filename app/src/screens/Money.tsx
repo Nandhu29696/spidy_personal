@@ -7,7 +7,7 @@ import { Pressable, View } from "react-native";
 import { useI18n } from "../i18n";
 import type { Expense, FinanceSummary, SpidyClient } from "../lib";
 import { Button, Card, Chip, hoverTitle, Icon, IconButton, Metric, Skeleton, statusColor, styles, T, Tag, tap, useTheme } from "../ui";
-import { Empty, ErrorLine, Field, money, Row, Screen, thisMonth, todayIso, useLoad, useUndo, useWide } from "./kit";
+import { Empty, ErrorLine, Field, money, Popup, Row, Screen, thisMonth, todayIso, useLoad, useUndo, useWide } from "./kit";
 import { Approvals, Desk } from "./Shell";
 
 const CATEGORIES = ["groceries", "dining", "transport", "fuel", "utilities", "rent", "school", "health", "shopping", "subscriptions", "travel", "household", "other"];
@@ -45,6 +45,8 @@ export function MoneyScreen({ client, desk, deviceNote }: { client: SpidyClient;
   const [merchant, setMerchant] = useState("");
   const [day, setDay] = useState(todayIso());
   const [limit, setLimit] = useState("");
+  const [open, setOpen] = useState<"spend" | "budget" | null>(null);
+  const [allSpending, setAllSpending] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const s = summary.data;
@@ -59,6 +61,7 @@ export function MoneyScreen({ client, desk, deviceNote }: { client: SpidyClient;
       });
       setAmount("");
       setMerchant("");
+      setOpen(null);
       reload();
       undo(tr("money.added", { amount: money(made.amount), category: tr(`cat.${made.category}`) }), { collection: "expenses", id: made.id, action: "created" });
     } catch (e: any) {
@@ -73,6 +76,7 @@ export function MoneyScreen({ client, desk, deviceNote }: { client: SpidyClient;
     try {
       await client.send("PUT", `/households/${hid}/budgets`, { period, category, limit_amount: Number(limit) });
       setLimit("");
+      setOpen(null);
       reload();
     } catch (e: any) {
       setError(e?.message ?? tr("plan.failed"));
@@ -122,7 +126,8 @@ export function MoneyScreen({ client, desk, deviceNote }: { client: SpidyClient;
   );
 
   const budgets = (
-    <Card title={tr("money.budgets")} icon="savings">
+    <Card title={tr("money.budgets")} icon="savings"
+      right={<Button small kind="ghost" icon="tune" label={tr("money.setBudget")} onPress={() => setOpen("budget")} />}>
       {s && !s.budgets.length ? <Empty icon="savings" text={tr("money.noBudgets")} /> : null}
       {(s?.budgets ?? []).map((b) => {
         const c = b.status === "over" ? statusColor(t, "expired") : b.status === "near" ? statusColor(t, "due") : t.ok;
@@ -137,38 +142,49 @@ export function MoneyScreen({ client, desk, deviceNote }: { client: SpidyClient;
           </View>
         );
       })}
-      <View style={styles.wrap}>
-        <Field label={tr("money.limitFor", { category: tr(`cat.${category}`) })} value={limit} onChange={setLimit} ltr keyboard="decimal-pad" placeholder="0" />
-      </View>
-      <Button small kind="ghost" icon="tune" label={tr("money.setBudget")} disabled={!(Number(limit) > 0)} busy={busy} onPress={setBudget} />
     </Card>
   );
 
-  const add = (
-    <Card title={tr("money.add")} icon="add-card">
+  const categories = (
+    <View style={styles.wrap}>
+      {CATEGORIES.map((c) => <Chip key={c} label={tr(`cat.${c}`)} selected={category === c} onPress={() => setCategory(c)} />)}
+    </View>
+  );
+  const close = () => { setOpen(null); setError(null); };
+  const budgetForm = (
+    <Popup title={tr("money.setBudget")} icon="tune" onClose={close}>
+      {categories}
+      <Field label={tr("money.limitFor", { category: tr(`cat.${category}`) })} value={limit} onChange={setLimit} ltr keyboard="decimal-pad" placeholder="0" />
+      <Button icon="tune" label={tr("money.setBudget")} disabled={!(Number(limit) > 0)} busy={busy} onPress={setBudget} />
+      <ErrorLine text={error} />
+    </Popup>
+  );
+
+  const spendForm = (
+    <Popup title={tr("money.add")} icon="add-card" onClose={close}>
       <View style={styles.wrap}>
         <Field label={tr("plan.amount")} value={amount} onChange={setAmount} ltr keyboard="decimal-pad" placeholder="0.00" />
         <Field label={tr("money.where")} value={merchant} onChange={setMerchant} placeholder={tr("money.whereHint")} />
         <Field label={tr("money.when")} value={day} onChange={setDay} ltr placeholder="YYYY-MM-DD" />
       </View>
-      <View style={styles.wrap}>
-        {CATEGORIES.map((c) => <Chip key={c} label={tr(`cat.${c}`)} selected={category === c} onPress={() => setCategory(c)} />)}
-      </View>
+      {categories}
       <Button icon="add" label={tr("money.record")} disabled={!(Number(amount) > 0)} busy={busy} onPress={addExpense} />
       <View style={[styles.row, { alignItems: "flex-start" }]}>
         <Icon name="credit-card-off" size={16} />
         <T size={12} muted style={{ flex: 1 }}>{tr("money.noCards")}</T>
       </View>
       <ErrorLine text={error} />
-    </Card>
+    </Popup>
   );
 
+  const spending = expenses.data ?? [];
   const list = (
-    <Card title={tr("money.expenses")} icon="receipt-long">
+    <Card title={tr("money.expenses")} icon="receipt-long"
+      right={<Button small icon="add" label={tr("money.add")} onPress={() => setOpen("spend")} />}>
       {expenses.loading && !expenses.data ? <Skeleton shape="rows" count={4} /> : null}
       {!expenses.loading && !(expenses.data ?? []).length ? <Empty icon="receipt-long" text={tr("money.noSpend")} /> : null}
       <View>
-        {(expenses.data ?? []).map((e, k) => (
+        {(allSpending ? spending : spending.slice(0, 4)).map((e, k) => (
           <Row key={e.id} first={k === 0} title={e.merchant ?? tr(`cat.${e.category}`)}
             sub={`${tr(`cat.${e.category}`)} · ${date(e.spent_on)}${e.source === "synthetic" ? ` · ${tr("money.synthetic")}` : ""}`}
             trail={
@@ -181,6 +197,9 @@ export function MoneyScreen({ client, desk, deviceNote }: { client: SpidyClient;
             } />
         ))}
       </View>
+      {spending.length > 4 ? (
+        <Button small kind="quiet" icon={allSpending ? "expand-less" : "expand-more"} label={tr(allSpending ? "more.showLess" : "more.showAll")} onPress={() => setAllSpending(!allSpending)} />
+      ) : null}
     </Card>
   );
 
@@ -189,17 +208,17 @@ export function MoneyScreen({ client, desk, deviceNote }: { client: SpidyClient;
       <Approvals desk={desk} deviceNote={deviceNote} />
       {!hid ? <Empty icon="family-restroom" text={tr("family.empty")} /> : wide ? (
         <View style={{ flexDirection: "row", gap: 16, alignItems: "flex-start" }}>
-          <View style={{ flex: 1.1, gap: 16 }}>{overview}{list}</View>
-          <View style={{ flex: 1, gap: 16 }}>{add}{budgets}</View>
+          <View style={{ flex: 1.1, gap: 16 }}>{overview}</View>
+          <View style={{ flex: 1, gap: 16 }}>{budgets}{list}</View>
         </View>
       ) : (
         <>
           {overview}
-          {add}
           {budgets}
           {list}
         </>
       )}
+      {open === "spend" ? spendForm : open === "budget" ? budgetForm : null}
     </Screen>
   );
 }

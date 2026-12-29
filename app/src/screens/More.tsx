@@ -11,7 +11,7 @@ import { Linking, Platform, Pressable, View } from "react-native";
 
 import { AgentsCard, AgentsSheet } from "../home/Agents";
 import { useI18n } from "../i18n";
-import { isPasskeyCancel, passkeysAvailable } from "../lib";
+import { isPasskeyCancel, passkeysAvailable, SIMPLE } from "../lib";
 import type { ConsentState, FamilyMember, HouseholdAccessRow, Invitation, InvitationPreview, Memory, PendingAction, SpidyClient } from "../lib";
 import { Avatar, Button, Card, Chip, hoverTitle, Icon, Skeleton, styles, T, Tag, tap, Toggle, useTheme } from "../ui";
 import { ConfirmInline, Empty, ErrorLine, Field, Row, Screen, useLoad, useToast, useUndo, useWide } from "./kit";
@@ -25,7 +25,7 @@ const PURPOSES = ["memory_long_term", "learning", "cross_border_model_calls", "s
 // Purposes whose feature is not built yet: the switch is shown but disabled.
 const NOT_BUILT = new Set(["scan_storage", "calendar_sync"]);
 
-function Members({ client, hid, desk }: { client: SpidyClient; hid: string; desk: Desk }) {
+function Members({ client, hid, desk, form }: { client: SpidyClient; hid: string; desk: Desk; form: boolean }) {
   const t = useTheme();
   const { t: tr, date } = useI18n();
   const toast = useToast();
@@ -92,6 +92,7 @@ function Members({ client, hid, desk }: { client: SpidyClient; hid: string; desk
             } />
         ))}
       </View>
+      {form ? <>
       <T w={700} size={12} muted label style={{ marginTop: 8 }}>{tr("members.add")}</T>
       <View style={styles.wrap}>
         <Field label={tr("members.name")} value={name} onChange={setName} placeholder={tr("members.nameHint")} />
@@ -116,6 +117,7 @@ function Members({ client, hid, desk }: { client: SpidyClient; hid: string; desk
         <Button icon="person-add" label={tr("members.addButton")} disabled={!name.trim()} onPress={() => setConfirming(true)} />
       )}
       <T size={12} muted>{tr("members.note")}</T>
+      </> : null}
       <ErrorLine text={error} />
     </Card>
   );
@@ -556,7 +558,7 @@ function GoogleCalendarCard({ client }: { client: SpidyClient }) {
   );
 }
 
-function Privacy({ client, hid, desk }: { client: SpidyClient; hid: string; desk: Desk }) {
+function Privacy({ client, hid, desk, all }: { client: SpidyClient; hid: string; desk: Desk; all: boolean }) {
   const t = useTheme();
   const { t: tr, date } = useI18n();
   const toast = useToast();
@@ -609,7 +611,7 @@ function Privacy({ client, hid, desk }: { client: SpidyClient; hid: string; desk
     <View style={{ gap: 16 }}>
       <Card title={tr("privacy.consents")} icon="verified-user">
         <T size={13} muted>{tr("privacy.consentsNote")}</T>
-        {PURPOSES.map((p, k) => {
+        {PURPOSES.filter((p) => all || !NOT_BUILT.has(p)).map((p, k) => {
           const c = (consents.data ?? []).find((x) => x.purpose === p);
           const off = NOT_BUILT.has(p);
           return (
@@ -624,6 +626,7 @@ function Privacy({ client, hid, desk }: { client: SpidyClient; hid: string; desk
           );
         })}
       </Card>
+      {all ? <>
       <EmailDeliveryCard client={client} />
       <GoogleCalendarCard client={client} />
       {!desk.can("memory.own") ? null : <Card title={tr("privacy.memoryTitle")} icon="psychology" right={<Tag label={enabled ? tr("privacy.on") : tr("privacy.off")} color={enabled ? t.ok : t.muted} />}>
@@ -660,6 +663,7 @@ function Privacy({ client, hid, desk }: { client: SpidyClient; hid: string; desk
           {exported.ready ? <Button small icon="file-download" label={tr("privacy.download")} onPress={exported.download} /> : null}
         </View>
       </Card>
+      </> : null}
       <ErrorLine text={error} />
     </View>
   );
@@ -798,9 +802,11 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut, onTryAgent }: 
   const hid = desk.overview?.household?.id;
   const [signOutError, setSignOutError] = useState<string | null>(null);
   const [agentsOpen, setAgentsOpen] = useState(false);
+  // The demo opens on the main cards; "Show all settings" brings the rest. An invitation link needs its card at once.
+  const [all, setAll] = useState(!SIMPLE || !!inviteFromUrl());
   const agents = <AgentsCard onOpen={() => setAgentsOpen(true)} />;
   // The owner's cards (§10.7): members.read, household.invite, roles.manage.
-  const members = hid && desk.can("members.read") ? <Members client={client} hid={hid} desk={desk} /> : null;
+  const members = hid && desk.can("members.read") ? <Members client={client} hid={hid} desk={desk} form={all} /> : null;
   const access = hid ? (
     <>
       {desk.can("household.invite") ? <HouseholdAccess client={client} hid={hid} desk={desk} /> : null}
@@ -821,9 +827,13 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut, onTryAgent }: 
             setSignOutError(e?.message ?? tr("plan.failed"));
           }
         }} />
+        {SIMPLE && hid ? <Button small kind="ghost" icon={all ? "expand-less" : "expand-more"} label={tr(all ? "more.lessSettings" : "more.allSettings")} onPress={() => setAll(!all)} /> : null}
       </View>
       <ErrorLine text={signOutError} />
     </Card>
+    </>
+  );
+  const roadmap = (
     <Card title={tr("more.roadmap")} icon="map">
       <T size={13} muted>{tr("more.roadmapNote")}</T>
       {["voice", "calendarSync", "push", "scans", "beta"].map((k) => (
@@ -833,7 +843,6 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut, onTryAgent }: 
         </View>
       ))}
     </Card>
-    </>
   );
   return (
     <Screen title={tr("more.title")} subtitle={tr("more.subtitle")}>
@@ -852,9 +861,28 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut, onTryAgent }: 
           <NotificationSettings client={client} />
           <PersonalVoice client={client} desk={desk} />
           {settings}
+          {roadmap}
           <Passkeys client={client} />
           <DeleteAccount client={client} desk={desk} />
         </>
+      ) : !all ? (
+        wide ? (
+          <View style={{ flexDirection: "row", gap: 16, alignItems: "flex-start" }}>
+            <View style={{ flex: 1, gap: 16 }}>{agents}{members}{settings}</View>
+            <View style={{ flex: 1, gap: 16 }}>
+              <Privacy client={client} hid={hid} desk={desk} all={false} />
+              {roadmap}
+            </View>
+          </View>
+        ) : (
+          <>
+            {agents}
+            {members}
+            <Privacy client={client} hid={hid} desk={desk} all={false} />
+            {settings}
+            {roadmap}
+          </>
+        )
       ) : wide ? (
         <View style={{ flexDirection: "row", gap: 16, alignItems: "flex-start" }}>
           <View style={{ flex: 1, gap: 16 }}>
@@ -864,12 +892,13 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut, onTryAgent }: 
             <NotificationSettings client={client} />
             <PersonalVoice client={client} desk={desk} />
             {settings}
+            {roadmap}
             <Passkeys client={client} />
           </View>
           <View style={{ flex: 1, gap: 16 }}>
             {access}
             <JoinHousehold client={client} />
-            <Privacy client={client} hid={hid} desk={desk} />
+            <Privacy client={client} hid={hid} desk={desk} all />
             <AiUsage client={client} changes={desk.changes} />
             <DeleteAccount client={client} desk={desk} />
           </View>
@@ -881,11 +910,12 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut, onTryAgent }: 
           {members}
           {access}
           <JoinHousehold client={client} />
-          <Privacy client={client} hid={hid} desk={desk} />
+          <Privacy client={client} hid={hid} desk={desk} all />
           <AiUsage client={client} changes={desk.changes} />
           <NotificationSettings client={client} />
           <PersonalVoice client={client} desk={desk} />
           {settings}
+          {roadmap}
           <Passkeys client={client} />
           <DeleteAccount client={client} desk={desk} />
         </>

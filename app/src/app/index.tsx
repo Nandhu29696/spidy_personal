@@ -1,6 +1,7 @@
 import {
   Briefing, CalendarItem, cityKey, MemberOverview, skyOf, SpidyClient, TodayWeather, tripDates, uaeClock, useDesk, useOnline, useSession,
   withTrip,
+  SIMPLE,
 } from "../lib";
 import { I18n, useI18n } from "../i18n";
 import {
@@ -407,7 +408,8 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
       </View>
       <T w={700} size={12} muted label style={{ marginTop: 8 }}>{tr("readiness.next90")}</T>
       <Timeline90 days={docs} />
-      <View>
+      {/* On the short Home, "SPIDY caught this" already lists these documents. */}
+      {SIMPLE && people.length ? null : <View>
         {soonest.map((d, k) => (
           <View key={`${d.person}-${d.doc_type}`} style={[styles.row, { gap: 8, paddingVertical: 8, borderTopWidth: k ? 1 : 0, borderTopColor: t.line }]}>
             <Avatar name={d.person} size={28} />
@@ -415,7 +417,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
             <Status status={d.status} label={i18n.when(d.days_left, true)} />
           </View>
         ))}
-      </View>
+      </View>}
     </Card>
     </View>
   ) : null;
@@ -550,6 +552,9 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
     </View>
   );
 
+  // The short Home (SIMPLE): the week is on Plan, and each person's papers and "Add a document" are on Documents.
+  const short = SIMPLE && people.length > 0;
+
   return (
     <View style={{ flex: 1 }}>
     <ScrollView ref={scroller} style={{ flex: 1, backgroundColor: t.bg }}
@@ -565,21 +570,32 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
         </View>
       ) : wide ? (
         <View onLayout={(e) => { columnY.current = e.nativeEvent.layout.y; }} style={{ flexDirection: "row", gap: 16, alignItems: "flex-start" }}>
-          <View style={{ flex: 1.1, gap: 16 }}>
+          <View style={{ flex: short ? 1 : 1.1, gap: 16 }}>
             {brief}
             {ask}
             {fromAsk ? approvals : null}
-            {caught}
-            {fromAsk ? null : approvals}
-            {noticed}
-            {done}
+            {short ? readinessCard : caught}
+            {short || fromAsk ? null : approvals}
+            {short ? trust : noticed}
+            {short ? null : done}
           </View>
           <View style={{ flex: 1, gap: 16 }}>
-            {readinessCard}
-            {upNext}
-            {family}
-            {add}
-            {trust}
+            {short ? (
+              <>
+                {caught}
+                {fromAsk ? null : approvals}
+                {done}
+                {noticed}
+              </>
+            ) : (
+              <>
+                {readinessCard}
+                {upNext}
+                {family}
+                {add}
+                {trust}
+              </>
+            )}
           </View>
         </View>
       ) : (
@@ -591,10 +607,10 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
           {fromAsk ? null : approvals}
           {noticed}
           {readinessCard}
-          {upNext}
-          {family}
+          {short ? null : upNext}
+          {short ? null : family}
           {done}
-          {add}
+          {short ? null : add}
           {trust}
         </>
       )}

@@ -5,7 +5,7 @@ import React, { useState } from "react";
 import { View } from "react-native";
 
 import { useI18n } from "../i18n";
-import type { SpidyClient, VaultDocument } from "../lib";
+import { SIMPLE, type SpidyClient, type VaultDocument } from "../lib";
 import { Avatar, Button, Card, Chip, Icon, ScanPanel, Skeleton, Status, styles, T, Tag, useTheme } from "../ui";
 import { ConfirmInline, Empty, ErrorLine, Field, Pager, Row, Screen, Segments, useLoad, usePaged, useToast, useWide } from "./kit";
 import { Approvals, Desk } from "./Shell";
@@ -132,10 +132,10 @@ export function VaultScreen({ client, desk, deviceNote }: { client: SpidyClient;
       <Segments<Filter> value={filter} onChange={setFilter} options={(["all", "expired", "urgent", "due", "ok"] as Filter[]).map((f) => ({
         key: f, label: tr(`vault.filter.${f}`), count: count(f),
       }))} />
-      <View style={styles.wrap}>
+      {SIMPLE ? null : <View style={styles.wrap}>
         <Chip label={tr("vault.everyone")} selected={!member} onPress={() => setMember(null)} />
         {people.map((p) => <Chip key={p} label={p.split(" ")[0]} selected={member === p} onPress={() => setMember(member === p ? null : p)} />)}
-      </View>
+      </View>}
       <ErrorLine text={docs.error} />
       {!hid ? <Empty icon="family-restroom" text={tr("family.empty")} /> : null}
       {hid && docs.loading && !docs.data ? <Skeleton shape="rows" count={5} /> : null}

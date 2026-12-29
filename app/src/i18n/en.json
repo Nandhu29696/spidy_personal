@@ -864,6 +864,10 @@
     "title": "More",
     "subtitle": "Family, memory and privacy, settings.",
     "settings": "Settings",
+    "showAll": "Show all",
+    "showLess": "Show less",
+    "allSettings": "Show all settings",
+    "lessSettings": "Show fewer settings",
     "roadmap": "Roadmap",
     "roadmapNote": "Planned, not built yet. Everything in this demo uses made-up data.",
     "planned": {

@@ -10,7 +10,7 @@ import React from "react";
 import { View } from "react-native";
 
 import { useI18n } from "../i18n";
-import type { MemberOverview } from "../lib";
+import { SIMPLE, type MemberOverview } from "../lib";
 import { AiTag } from "../screens/Trust";
 import { Avatar, Button, Card, Icon, Status, styles, T, useTheme } from "../ui";
 import { ChainNode, familyChains, GateFact } from "./chain";
@@ -49,8 +49,8 @@ export function Caught({ people, onPrepare, onWhy, stateOf, busy }: {
     ...found.sponsors.map((f) => tr(f.dependants.length > 1 ? "caught.sponsorFact" : "caught.sponsorFactOne",
       { names: and(f.dependants.map((d) => first(d.name))), sponsor: first(f.sponsor.name) })),
     ...found.gates.map((g) => gateLine(g, false)),
-  ].slice(0, 3);
-  const others = found.otherGates.slice(0, 2).map((g) => gateLine(g, true));
+  ].slice(0, SIMPLE ? 0 : 3);
+  const others = found.otherGates.slice(0, SIMPLE ? 0 : 2).map((g) => gateLine(g, true));
 
   return (
     <View testID="caught">
@@ -62,14 +62,15 @@ export function Caught({ people, onPrepare, onWhy, stateOf, busy }: {
         </T>
         <T size={14} muted style={{ lineHeight: 21 }}>{tr("caught.sub")}</T>
 
-        <View style={{ gap: 8 }}>
+        {/* The short view leaves these out: each step below says what it waits for. */}
+        {facts.length ? <View style={{ gap: 8 }}>
           {facts.map((line, k) => (
             <View key={k} style={[styles.row, { gap: 8, alignItems: "flex-start" }]}>
               <Icon name="link" size={17} color={t.muted} />
               <T size={14} style={{ flex: 1, lineHeight: 21 }}>{line}</T>
             </View>
           ))}
-        </View>
+        </View> : null}
 
         <View testID="caught-order" style={{ gap: 0, marginTop: 4 }}>
           {chain.stages.map((stage, s) => (
