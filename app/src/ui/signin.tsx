@@ -6,7 +6,7 @@ import { TextInput, View } from "react-native";
 import { Button, Card, styles } from "./basics";
 import { T, useFont } from "./text";
 import { useTheme } from "./theme";
-import { Orb, Wordmark } from "./visual";
+import { Logo, Wordmark } from "./visual";
 
 export function SignInCard({ title, subtitle, onSignIn, onPasskey, footnote, notice }: {
   title: string; subtitle: string; footnote?: string;
@@ -58,7 +58,7 @@ export function SignInCard({ title, subtitle, onSignIn, onPasskey, footnote, not
     <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 20, backgroundColor: t.bg }}>
       <Card style={{ width: "100%", maxWidth: 440, gap: 16, padding: 24 }}>
         <View style={[styles.row, { gap: 10 }]}>
-          <Orb size={30} />
+          <Logo size={30} />
           <Wordmark />
           <View style={{ flex: 1 }} />
           <Button small kind="ghost" label={tr("lang.other")} onPress={toggle} />

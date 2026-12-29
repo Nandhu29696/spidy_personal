@@ -1,5 +1,5 @@
-// Live two-way voice (ADR 0056): a "Talk live" button beside the message box, and while a call
-// is open, a panel with its state, both live transcripts, Stop and End. Web only. Hidden when the
+// Live two-way voice (ADR 0056): the "Talk live" button inside the message box, and while a call
+// is open, a panel above it with its state, both live transcripts, Stop and End. Web only. Hidden when the
 // server has live voice off. The person's own "Live voice" consent is asked for, with what it means,
 // before the first call.
 import React, { useEffect, useRef, useState } from "react";
@@ -23,7 +23,9 @@ function clock(seconds: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-export function LiveVoice({ desk }: { desk: Desk }) {
+/** `talk` starts a call (absent when live voice is off, or a call or its question is open);
+ * `panel` goes above the message box: the consent question, the open call, or what went wrong. */
+export function useLiveVoice(desk: Desk): { talk?: () => void; panel: React.ReactNode } {
   const t = useTheme();
   const { t: tr } = useI18n();
   const { client } = useSession();
@@ -50,7 +52,7 @@ export function LiveVoice({ desk }: { desk: Desk }) {
     return () => clearInterval(timer);
   }, [inCall, state]);
 
-  if (!able || !status || status.reason === "live_voice_off") return null;
+  if (!able || !status || status.reason === "live_voice_off") return { panel: null };
 
   const add = (who: Line["who"], text: string) =>
     setLines((cur) => {
@@ -114,7 +116,7 @@ export function LiveVoice({ desk }: { desk: Desk }) {
   };
 
   if (asking) {
-    return (
+    return { panel: (
       <View style={{ gap: 10, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: t.violet, backgroundColor: t.violetTint, marginBottom: 10 }}>
         <View style={[styles.row, { gap: 8 }]}>
           <Icon name="graphic-eq" size={20} color={t.violet} />
@@ -127,24 +129,19 @@ export function LiveVoice({ desk }: { desk: Desk }) {
         </View>
         {error ? <T size={13} color={t.expired}>{error}</T> : null}
       </View>
-    );
+    ) };
   }
 
   if (!inCall) {
-    return (
-      <View style={{ gap: 6, marginBottom: 8 }}>
-        <View style={[styles.row, { gap: 8 }]}>
-          <Button small kind="ghost" icon="graphic-eq" label={tr("live.talk")} onPress={press} />
-          <T size={12} muted style={{ flex: 1 }}>{tr("live.privacy")}</T>
-        </View>
-        {error ? <T size={13} color={t.expired}>{error}</T> : null}
-      </View>
-    );
+    return {
+      talk: () => void press(),
+      panel: error ? <T size={13} color={t.expired} accessibilityLiveRegion="polite" style={{ marginBottom: 8 }}>{error}</T> : null,
+    };
   }
 
   const label = state === "connecting" ? tr("live.connecting") : state === "speaking" ? tr("live.speaking") : tr("live.listening");
   const color = state === "speaking" ? t.violet : state === "listening" ? t.ok : t.muted;
-  return (
+  return { panel: (
     <View accessibilityLiveRegion="polite" style={{ gap: 10, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: color, backgroundColor: t.panel, marginBottom: 10 }}>
       <View style={[styles.row, { gap: 8, flexWrap: "wrap" }]}>
         <Icon name="graphic-eq" size={20} color={color} />
@@ -170,5 +167,5 @@ export function LiveVoice({ desk }: { desk: Desk }) {
       <T size={12} muted>{tr("live.privacy")}</T>
       {error ? <T size={13} color={t.expired}>{error}</T> : null}
     </View>
-  );
+  ) };
 }

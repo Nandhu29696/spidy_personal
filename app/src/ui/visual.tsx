@@ -2,36 +2,19 @@
 // from planner output (overview documents and their days_left); nothing is
 // decorative data. Colour is never the only cue: each visual has text beside it.
 import React from "react";
-import { View } from "react-native";
-import Svg, { Circle, Defs, G, LinearGradient, Path, RadialGradient, Stop } from "react-native-svg";
+import { Image, View } from "react-native";
+import Svg, { Circle, G, Path } from "react-native-svg";
 
 import type { DocStatus } from "../lib";
 import { useI18n } from "../i18n";
 import { T } from "./text";
 import { statusColor, useTheme } from "./theme";
 
-/** SPIDY's mark: a mint-violet-gold orb. */
-export function Orb({ size = 36 }: { size?: number }) {
+/** SPIDY's logo: the robot at its desk, in a circle. Decorative: the name is always beside it. */
+export function Logo({ size = 36 }: { size?: number }) {
   return (
-    // The hiding props sit on a View: react-native-svg hands its own props to the
-    // DOM on web, where importantForAccessibility is not a valid attribute.
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-    <Svg width={size} height={size} viewBox="0 0 36 36">
-      <Defs>
-        <LinearGradient id="orbRing" x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor="#3EE6B8" />
-          <Stop offset="0.35" stopColor="#7CC4FF" />
-          <Stop offset="0.65" stopColor="#A99BFF" />
-          <Stop offset="1" stopColor="#F2C26B" />
-        </LinearGradient>
-        <RadialGradient id="orbCore" cx="0.35" cy="0.35" r="0.75">
-          <Stop offset="0" stopColor="#F2F6F4" />
-          <Stop offset="0.7" stopColor="#3EE6B8" />
-        </RadialGradient>
-      </Defs>
-      <Circle cx="18" cy="18" r="18" fill="url(#orbRing)" />
-      <Circle cx="18" cy="18" r="9" fill="url(#orbCore)" opacity={0.92} />
-    </Svg>
+      <Image source={require("../../assets/spidy-logo.png")} style={{ width: size, height: size }} />
     </View>
   );
 }

@@ -4,7 +4,7 @@ import {
 } from "../lib";
 import { I18n, useI18n } from "../i18n";
 import {
-  ApprovalCard, Avatar, Button, Card, CommandBar, Icon, Orb, readiness, ReadinessRing, ResultCard, ScanPanel,
+  ApprovalCard, Avatar, Button, Card, CommandBar, Icon, Logo, readiness, ReadinessRing, ResultCard, ScanPanel,
   SignInCard, Skeleton, StarPattern, Status, styles, T, Timeline90, TraceTimeline, useTheme, Wordmark, WorkflowGraph,
 } from "../ui";
 import * as Clipboard from "expo-clipboard";
@@ -324,7 +324,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
           <T w={800} size={12} color={t.heroMuted} label>{tr("brief.eyebrow")}</T>
           <AiTag small color={t.heroMuted} />
         </View>
-        <Orb size={34} />
+        <Logo size={34} />
       </View>
       <T w={700} size={21} accessibilityLiveRegion="polite">{sentence ?? tr("brief.checking")}</T>
       {skyWords ? (
@@ -414,7 +414,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
     <View testID="ask" ref={askRef} onLayout={(e) => { askY.current = e.nativeEvent.layout.y; }}>
     <Card>
       <View style={[styles.row, { gap: 10, flexWrap: "wrap" }]}>
-        <Orb size={24} />
+        <Logo size={24} />
         <T w={800} size={17} style={{ flex: 1 }} accessibilityRole="header">{tr("ask.title")}</T>
         <Button small kind="quiet" icon="groups" label={tr("agents.open")} onPress={() => setAgentsOpen(true)} />
       </View>
@@ -424,7 +424,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
       {desk.reply ? (
         <View style={{ backgroundColor: t.panel2, borderRadius: 18, borderTopStartRadius: 6, padding: 14, gap: 6, borderWidth: 1, borderColor: t.line }}>
           <View style={[styles.row, { gap: 6 }]}>
-            <Orb size={16} />
+            <Logo size={16} />
             <T w={800} size={12} color={t.accent} label>SPIDY</T>
             <AiTag small />
           </View>
