@@ -19,6 +19,7 @@ import asyncio
 import dataclasses
 import json
 import logging
+import re
 import time
 import uuid
 from datetime import timedelta
@@ -202,6 +203,14 @@ logger = logging.getLogger("spidy.agent")
 
 # Failures worth one more try for a read-only tool: the network or a slow service, not a bug.
 _TRANSIENT = (TimeoutError, httpx.TransportError, ConnectionError)
+def plain_text(reply: str) -> str:
+    """The chat shows plain text and reads it aloud, so the model's Markdown marks go: **bold**, # headings,
+    and a "* " or "- " bullet becomes "• ". Nothing else in the words changes."""
+    reply = re.sub(r"\*\*(?=\S)(.+?)(?<=\S)\*\*", r"\1", reply)
+    reply = re.sub(r"^#{1,6}[ \t]+", "", reply, flags=re.MULTILINE)
+    return re.sub(r"^([ \t]*)[*-][ \t]+", r"\1• ", reply, flags=re.MULTILINE)
+
+
 # Read-only tools that are still not tried twice: each web_research or news_brief call is a paid Google Search,
 # and each picture_create call a paid picture.
 _NO_RETRY = {"web_research", "news_brief", "picture_create"}
@@ -519,7 +528,7 @@ async def run_agent_turn(
             trace.add("spidy", "thought", "Composed the answer", {"usage": response.usage}, duration_ms=think_ms)
             if response.text and not files:  # facts from a file are not in SPIDY's records
                 _check_grounding(trace, response.text, history, memories)
-            return await done(response.text or ("" if proposals else arabic.fixed("no_response", lang)))
+            return await done(plain_text(response.text or "") or ("" if proposals else arabic.fixed("no_response", lang)))
 
         trace.add(
             "spidy",

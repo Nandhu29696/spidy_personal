@@ -65,10 +65,10 @@ replies left the server.
      conversation. It shows in the chat list and can be deleted like any other.
    - Each turn is one run in the activity trace: heard, tools, approvals, replied.
 7. **Cost and limits.**
-   - Each turn is one AI action, metered as usage kind `live_voice` from Gemini's usage reports (migration 0033).
+   - (Changed by ADR 0071: a whole call is one AI action.) Each turn is one AI action, metered as usage kind `live_voice` from Gemini's usage reports (migration 0033).
    - Live models are not in SPIDY's price list. Until Google's audio prices are added, the meter records them at
      the highest listed price with `price_known=false`. That is a placeholder, not a real price.
-   - **Time limit:** a call lasts at most `SPIDY_LIVE_MAX_SECONDS` (default 300 s).
+   - **Time limit:** a call lasts at most `SPIDY_LIVE_MAX_SECONDS` (default 300 s; 420 s since ADR 0071).
    - **One call at a time** per person in each server process.
    - **Allowance:** after a turn that uses up the allowance, the call ends.
 8. **The app (web only for now).**

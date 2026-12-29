@@ -797,7 +797,7 @@
       },
       "cross_border_model_calls": {
         "title": "AI processing outside the UAE",
-        "body": "Chat and document reading use Google Gemini, which runs outside the UAE."
+        "body": "Chat and document reading use Google Gemini, which runs outside the UAE. Questions that need the web may go to a search service, Tavily, which may use them to improve its service. SPIDY leaves out emails and long numbers."
       },
       "scan_storage": {
         "title": "Keep document photos",

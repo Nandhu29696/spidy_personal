@@ -302,12 +302,13 @@ async def live_socket(ws: WebSocket, session_factory=Depends(get_session_factory
 
 # ---------------------------------------------------------------- the bridge
 class _Turn:
-    """One exchange: what the person said, what SPIDY said, and its run in the activity trace."""
+    """One exchange: what the person said, what SPIDY said, and its run in the activity trace.
+    Its model use is metered under the call, so a whole call is one AI action (ADR 0071)."""
 
-    def __init__(self, db, user_id: uuid.UUID, llm) -> None:
+    def __init__(self, db, user_id: uuid.UUID, llm, call_id: uuid.UUID) -> None:
         self.run_id = uuid.uuid4()
         self.trace = Trace(db, user_id, self.run_id)
-        self.metered = Metered(llm, db, user_id=user_id, kind="live_voice", execution_id=self.run_id)
+        self.metered = Metered(llm, db, user_id=user_id, kind="live_voice", execution_id=call_id)
         self.heard: list[str] = []
         self.said: list[str] = []
         self.checked = False
@@ -330,6 +331,7 @@ class LiveBridge:
                  device_id: uuid.UUID, max_seconds: int, model: str) -> None:
         self.db, self.ws, self.upstream, self.tools, self.llm = db, ws, upstream, tools, llm
         self.user_id, self.device_id, self.max_seconds, self.model = user_id, device_id, max_seconds, model
+        self.call_id = uuid.uuid4()
         self.turn: _Turn | None = None
         self.last_metered: Metered | None = None
         self.conversation = None
@@ -455,12 +457,15 @@ class LiveBridge:
                 await self._finish_turn()
                 try:
                     await check_allowance(self.db, self.user_id)
-                except ProblemException:
-                    return "quota_exceeded"
+                except ProblemException as exc:
+                    # The count of actions is checked when a call starts: a call that began as the last
+                    # one may finish. A money limit still ends it.
+                    if (exc.extra or {}).get("limit") != "actions":
+                        return "quota_exceeded"
 
     def _current(self) -> _Turn:
         if self.turn is None:
-            self.turn = _Turn(self.db, self.user_id, self.llm)
+            self.turn = _Turn(self.db, self.user_id, self.llm, self.call_id)
         return self.turn
 
     async def _meter(self, meta: dict) -> None:
@@ -470,7 +475,7 @@ class LiveBridge:
             target = self._current().metered
         target.record({"model": self.model, "prompt_tokens": int(meta.get("promptTokenCount") or 0),
                        "output_tokens": int(meta.get("responseTokenCount") or 0) + int(meta.get("thoughtsTokenCount") or 0)},
-                      time.perf_counter())
+                      time.perf_counter(), free=get_settings().live_free_tier)
         if self.turn is None:  # late report: no turn will commit it
             await self.db.commit()
 

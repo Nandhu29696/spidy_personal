@@ -1,6 +1,6 @@
 # Plan: free web search for the News and Scout agents (Tavily)
 
-- **Status:** Proposed, 27 December 2026. No Tavily code is written yet. Waiting for the owner's review and API key.
+- **Status:** Code ready, 29 December 2026 (ADR 0072). Waiting for the owner's API key; not yet run against Tavily.
 - **Covers:** task 1 of `SPIDY_fix_prompt.md`.
 
 ## The problem
