@@ -103,7 +103,8 @@ async def _on_action_proposed(db: AsyncSession, event: DomainEvent, now: datetim
 # event type -> subscriber. Events with no subscriber are marked dispatched.
 # A subscriber reads only `type`, `tenant_id` and `user_id`, so it takes a
 # DomainEvent here or a bus Message in the notifications service.
-SUBSCRIBERS = {"document.saved": _on_document_saved, "invitation.accepted": _on_invitation_accepted,
+SUBSCRIBERS = {"document.saved": _on_document_saved, "demo.seeded": _on_document_saved,
+               "invitation.accepted": _on_invitation_accepted,
                "renewal_pack.executed": _on_renewal_pack_executed,
                # ADR 0065: an approved email draft goes to the person's own address by the same job.
                "email_draft.executed": _on_renewal_pack_executed,
