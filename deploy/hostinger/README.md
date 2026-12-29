@@ -48,7 +48,7 @@ the site as a judge would open it.
 
 When Nginx holds ports 80 and 443, the script uses `docker-compose.shared.yml` as well: SPIDY listens on a
 free port of `127.0.0.1` only, Caddy is not started, and Nginx gets one site of its own,
-`zz-spidy-demo.conf`, with its own Let's Encrypt certificate. The suggested address is
+`zzzz-spidy-demo.conf`, with its own Let's Encrypt certificate. The suggested address is
 `spidy.srv….hstgr.cloud`. Other sites, PM2 apps, databases and the firewall are not changed, and the
 script stops before changing anything if Nginx already has an error, another site uses the address, less
 than 14 GB of disk is free, or something other than Nginx holds the ports. It asks before installing Docker.
@@ -56,7 +56,7 @@ than 14 GB of disk is free, or something other than Nginx holds the ports. It as
 To take SPIDY off such a server (the last command deletes only SPIDY's containers and demo database):
 
 ```bash
-rm /etc/nginx/sites-enabled/zz-spidy-demo.conf && nginx -t && systemctl reload nginx
+rm /etc/nginx/sites-enabled/zzzz-spidy-demo.conf && nginx -t && systemctl reload nginx
 cd /opt/spidy/deploy/hostinger
 docker compose -f docker-compose.yml -f docker-compose.shared.yml down -v
 ```

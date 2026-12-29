@@ -76,12 +76,14 @@ fi
 [[ "$DOMAIN" =~ ^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$ ]] || die "'$DOMAIN' is not a full address such as demo.example.com"
 
 if [ "$MODE" = shared ]; then
-  # Nginx answers an unknown name (such as the bare IP) with the first site it reads, so SPIDY's comes last.
-  SITE=/etc/nginx/conf.d/zz-spidy-demo.conf
+  # Nginx answers an unknown name (such as the bare IP) with the first site it reads, so SPIDY's comes last:
+  # after zzz-spidy-business.conf too. OLD_SITE is the name used until 29 Dec 2026, which that file came after.
+  SITE=/etc/nginx/conf.d/zzzz-spidy-demo.conf
   ! grep -qE '^[[:space:]]*include[[:space:]]+/etc/nginx/sites-enabled/\*;' /etc/nginx/nginx.conf \
-    || SITE=/etc/nginx/sites-enabled/zz-spidy-demo.conf
+    || SITE=/etc/nginx/sites-enabled/zzzz-spidy-demo.conf
+  OLD_SITE=${SITE/zzzz-/zz-}
   TAKEN=$(grep -RlE "server_name[^;]*[[:space:]]${DOMAIN//./\\.}[[:space:];]" /etc/nginx/conf.d /etc/nginx/sites-enabled 2>/dev/null \
-    | grep -vx "$SITE" || true)
+    | grep -vxF -e "$SITE" -e "$OLD_SITE" || true)
   [ -z "$TAKEN" ] || die "another Nginx site already uses $DOMAIN ($TAKEN). Choose another address."
 fi
 
@@ -163,6 +165,7 @@ else
 
   # Reads SPIDY's own site from stdin; takes it away again if Nginx does not accept it.
   put_site() {
+    rm -f "$OLD_SITE"
     sed -e "s#@DOMAIN@#$DOMAIN#g" -e "s#@PORT@#$PORT#g" > "$SITE"
     if ! nginx -t 2>/tmp/spidy-nginx.txt; then
       cat /tmp/spidy-nginx.txt
