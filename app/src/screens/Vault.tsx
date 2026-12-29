@@ -2,7 +2,7 @@
 // filterable. Numbers are masked in the list. Correcting a record is an L2
 // one-tap confirm; deleting one is an L3 approval, from this screen only.
 import React, { useState } from "react";
-import { View } from "react-native";
+import { View, useWindowDimensions } from "react-native";
 
 import { useI18n } from "../i18n";
 import { SIMPLE, type SpidyClient, type VaultDocument } from "../lib";
@@ -103,10 +103,13 @@ function DocumentDetail({ client, hid, doc, onClose, onChanged, desk }: {
 
 /** Rows per page, so the list fits on one screen without scrolling. */
 const PAGE = 6;
+/** What the page needs besides the rows on a wide screen, and one row: the list takes as many rows as fit. */
+const AROUND = 560, ROW = 68;
 
 export function VaultScreen({ client, desk, deviceNote }: { client: SpidyClient; desk: Desk; deviceNote?: string }) {
   const { t: tr, docLabel, when } = useI18n();
   const { wide } = useWide();
+  const { height } = useWindowDimensions();
   const hid = desk.overview?.household?.id;
   const [filter, setFilter] = useState<Filter>("all");
   const [member, setMember] = useState<string | null>(null);
@@ -124,7 +127,8 @@ export function VaultScreen({ client, desk, deviceNote }: { client: SpidyClient;
     words.every((w) => `${d.member} ${docLabel(d.doc_type, d.label)} ${d.label}`.toLowerCase().includes(w)));
   const count = (f: Filter) => all.filter((d) => f === "all" || d.status === f).length;
   // A new search or filter starts again on page 1.
-  const paged = usePaged(shown, PAGE, [filter, member, query]);
+  const rows = wide ? Math.min(PAGE, Math.max(3, Math.floor((height - AROUND) / ROW))) : PAGE;
+  const paged = usePaged(shown, rows, [filter, member, query, rows]);
 
   const list = (
     <Card title={tr("vault.records")} icon="folder-shared">
@@ -166,25 +170,29 @@ export function VaultScreen({ client, desk, deviceNote }: { client: SpidyClient;
       onChanged={() => { docs.reload(); desk.refreshAll(); }} />
   ) : null;
 
+  const privacy = (
+    <View style={[styles.row, { paddingHorizontal: 8 }]}>
+      <Icon name="lock" size={16} />
+      <T size={12} muted style={{ flex: 1 }}>{tr("vault.privacy")}</T>
+    </View>
+  );
+
   return (
-    <Screen title={tr("vault.title")} subtitle={tr("vault.subtitle", { n: all.length })}>
+    <Screen title={tr("vault.title")} subtitle={tr("vault.subtitle", { n: all.length })} hideBar>
       <Approvals desk={desk} deviceNote={deviceNote} />
       {wide ? (
         <View style={{ flexDirection: "row", gap: 16, alignItems: "flex-start" }}>
           <View style={{ flex: 1.2, gap: 16 }}>{list}</View>
-          <View style={{ flex: 1, gap: 16 }}>{detail}{add}</View>
+          <View style={{ flex: 1, gap: 16 }}>{detail}{add}{privacy}</View>
         </View>
       ) : (
         <>
           {detail}
           {list}
           {add}
+          {privacy}
         </>
       )}
-      <View style={[styles.row, { paddingHorizontal: 8 }]}>
-        <Icon name="lock" size={16} />
-        <T size={12} muted style={{ flex: 1 }}>{tr("vault.privacy")}</T>
-      </View>
     </Screen>
   );
 }

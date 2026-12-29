@@ -238,14 +238,16 @@ export function useWide() {
   return { width, wide: width >= 900, narrow: width < 640 };
 }
 
-export function Screen({ title, subtitle, right, children }: {
+export function Screen({ title, subtitle, right, children, hideBar }: {
   title: string; subtitle?: string; right?: React.ReactNode; children: React.ReactNode;
+  /** No scrollbar, for a page made to fit the window; a small window can still scroll it. */
+  hideBar?: boolean;
 }) {
   const t = useTheme();
   const { wide } = useWide();
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }}
-      contentContainerStyle={{ padding: wide ? 32 : 16, paddingTop: wide ? 24 : 16, paddingBottom: 120, gap: 16, maxWidth: 1240, width: "100%", alignSelf: "center" }}>
+    <ScrollView showsVerticalScrollIndicator={!hideBar} style={{ flex: 1, backgroundColor: t.bg }}
+      contentContainerStyle={{ padding: wide ? 32 : 16, paddingTop: wide ? 24 : 16, paddingBottom: wide ? 32 : 24, gap: 16, maxWidth: 1240, width: "100%", alignSelf: "center" }}>
       <TopBar />
       <TitleRow title={title} subtitle={subtitle} right={right} />
       {children}
