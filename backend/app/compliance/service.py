@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.compliance.ics import build_calendar
+from app.compliance.names import same_in_other_script
 from app.compliance.planner import SEVERITY_RANK, DocInput, MemberPlan, PlanStep, SponsorInfo, plan_for_person
 from app.compliance.rules import DOC_LABELS
 from app.db.models.compliance import AgentEvent, FamilyGroup, FamilyMember, Document
@@ -197,6 +198,8 @@ async def find_employee(db: AsyncSession, user_id: uuid.UUID, name_or_id: str) -
     # "Zed Haddad" must not match the whole family through the shared surname.
     tokens = set(query.split())
     partial = [e for e in employees if tokens <= set(_normalise(e.full_name).split())]
+    # آدم for Adam: the same name in the other alphabet.
+    partial = partial or [e for e in employees if same_in_other_script(query, e.full_name)]
     if len(partial) == 1:
         return partial[0], partial
     return None, partial

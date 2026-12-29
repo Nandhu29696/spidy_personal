@@ -90,3 +90,23 @@ async def test_unknown_name_with_family_surname_is_not_found(client: AsyncClient
     assert r.json()["pending_action"] is None
     error = fake.calls[1][-1].tool_response
     assert error["error"] == "member_not_found" and error["candidates"] == []
+
+
+def test_a_name_in_arabic_letters_is_the_same_person() -> None:
+    from app.compliance.names import same_in_other_script as same
+
+    pairs = {"آدم": "Adam", "ادم": "Adam", "عمر": "Omar", "لينا": "Lina", "حداد": "Haddad", "فاطمة": "Fatimah", "محمد": "Mohammed",
+             "علي": "Ali", "مريم": "Mariam", "خالد": "Khalid", "يوسف": "Yousef", "نور": "Noor", "سارة": "Sara", "شيماء": "Shaima"}
+    for arabic, latin in pairs.items():
+        assert same(arabic, f"{latin} Haddad"), latin
+        assert same(latin, f"{arabic} حداد"), latin
+        others = [n for n in ("Adam", "Omar", "Lina") if n != latin]
+        assert not any(same(arabic, n) for n in others), latin
+    assert not same("عمر", "Amira") and not same("Adam", "Adam Haddad")
+
+
+async def test_renewals_asked_for_in_arabic_letters_find_the_person(client: AsyncClient) -> None:
+    token, key, device_id = await _setup(client, "home9@example.com")
+    _override_llm([LLMResponse(text=None, tool_calls=[ToolCall(call_id="p", name="prepare_renewal_pack", args={"member": "آدم"})])])
+    r = await _post_signed(client, "/api/v1/agent/message", key, device_id, token, {"text": "جهّز تجديدات آدم"})
+    assert r.json()["pending_action"]["args"]["member"] == "Adam Haddad"
