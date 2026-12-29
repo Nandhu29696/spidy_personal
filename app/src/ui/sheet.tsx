@@ -137,7 +137,7 @@ export function ApprovalSheet({ action, wide, decide, error, deviceNote, onClose
       {wide ? (
         <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)", alignItems: "center", justifyContent: "center", padding: 24 }}>
           <View accessibilityViewIsModal {...({ role: "dialog", "aria-modal": true } as any)}
-            style={{ width: 560, maxWidth: "100%", maxHeight: "92%", backgroundColor: t.bg, borderRadius: 24, borderWidth: 1, borderColor: t.lineStrong }}>
+            style={{ width: 560, maxWidth: "100%", maxHeight: "92%", ...t.pop, backgroundColor: t.bg, borderRadius: t.radius, borderWidth: 1, borderColor: t.lineStrong }}>
             <ScrollView contentContainerStyle={{ padding: 22 }}>{content}</ScrollView>
           </View>
         </View>

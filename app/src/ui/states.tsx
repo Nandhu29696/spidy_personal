@@ -76,7 +76,7 @@ export function Skeleton({ shape = "rows", count = 3, delay = 300 }: { shape?: S
     ));
   } else if (shape === "cards") {
     body = items.map((i) => (
-      <View key={i} style={{ backgroundColor: t.panel, borderColor: t.line, borderWidth: 1, borderRadius: 20, padding: 16, gap: 10 }}>
+      <View key={i} style={{ backgroundColor: t.panel, borderColor: t.line, borderWidth: 1, borderRadius: t.radius, padding: 16, gap: 10 }}>
         {block({ height: 16, width: "40%" })}
         {block({ height: 12, width: "85%" })}
         {block({ height: 12, width: "65%" })}

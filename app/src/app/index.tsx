@@ -323,7 +323,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
         // On phones the note runs full width (three lines) with Tour and Start over side by side under it;
         // wider, the buttons sit beside the note when there is room.
         <View style={[phone ? { gap: 10 } : [styles.row, { flexWrap: "wrap" }], { backgroundColor: t.dueTint, borderColor: "#5C4A1A",
-          borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, paddingVertical: phone ? 12 : 8 }]}>
+          borderWidth: 1, borderRadius: t.radiusInner, paddingHorizontal: 14, paddingVertical: phone ? 12 : 8 }]}>
           <View style={[styles.row, { flex: phone ? undefined : 1, minWidth: phone ? undefined : 220, alignItems: "flex-start" }]}>
             <Icon name="science" size={17} color={t.due} />
             <T size={width < 360 ? 12 : 13} style={{ flex: 1 }}>{tr(DEMO ? "demo.banner" : "home.synthetic")}</T>
@@ -341,7 +341,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
         </View>
       ) : null}
       {rtl ? (
-        <View style={[styles.row, { backgroundColor: t.violetTint, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 8 }]}>
+        <View style={[styles.row, { backgroundColor: t.violetTint, borderRadius: t.radiusInner, paddingHorizontal: 14, paddingVertical: 8 }]}>
           <Icon name="translate" size={17} color={t.violet} />
           <T size={13} style={{ flex: 1 }}>{tr("lang.arabicNote")}</T>
         </View>
@@ -351,7 +351,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
 
   const brief = (
     <View testID="brief" onLayout={(e) => setHeroSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
-      style={{ backgroundColor: t.hero, borderRadius: 28, borderWidth: 1, borderColor: "#1E6B60", padding: 22, gap: 14, overflow: "hidden" }}>
+      style={{ ...t.card, backgroundColor: t.hero, borderRadius: t.radius, borderWidth: 1, borderColor: "#1E6B60", padding: 22, gap: 14, overflow: "hidden" }}>
       {heroSize.w ? <StarPattern width={heroSize.w} height={heroSize.h} color={t.heroMuted} /> : null}
       <View style={[styles.row, { justifyContent: "space-between" }]}>
         <View style={[styles.row, { gap: 6 }]}>

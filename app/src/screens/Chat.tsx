@@ -501,7 +501,7 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
 
   const steps = (
     <View testID="chat-steps" style={beside ? { padding: 20, gap: 10 }
-      : { backgroundColor: t.panel, borderColor: t.line, borderWidth: 1, borderRadius: 20, padding: 16, gap: 10 }}>
+      : { backgroundColor: t.panel, borderColor: t.line, borderWidth: 1, borderRadius: t.radius, padding: 16, gap: 10, ...t.card }}>
       <View style={[styles.row, { gap: 8 }]}>
         <Icon name="timeline" size={19} color={t.accent} />
         <T w={800} size={15} style={{ flex: 1 }}>{tr("ask.how")}</T>
@@ -580,7 +580,7 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
         <View style={{ maxWidth: 860, width: "100%", alignSelf: "center", gap: 8 }}>
           {live.panel}
           {showAttach ? (
-            <View testID="attach-menu" style={{ gap: 10, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: t.line, backgroundColor: t.panel }}>
+            <View testID="attach-menu" style={{ gap: 10, padding: 12, borderRadius: t.radiusInner, borderWidth: 1, borderColor: t.line, backgroundColor: t.panel, ...t.pop }}>
               <View style={[styles.row, { gap: 8, flexWrap: "wrap" }]}>
                 <Button small kind="ghost" icon="photo" label={tr("chat.attach.photo")} onPress={() => void attach("photo")} />
                 {canAttachDocuments ? <Button small kind="ghost" icon="description" label={tr("chat.attach.document")} onPress={() => void attach("document")} /> : null}

@@ -32,8 +32,16 @@ export interface Theme {
   radius: number;
   radiusInner: number;
   radiusControl: number;
+  /** Depth: a soft shadow under it and a faint light along its top edge. `card` for cards, `pop` for what floats above them. */
+  card: { boxShadow: string };
+  pop: { boxShadow: string };
   dark: boolean;
 }
+
+const DEPTH = {
+  card: { boxShadow: "0px 8px 24px rgba(0,0,0,0.28), inset 0px 1px 0px rgba(255,255,255,0.05)" },
+  pop: { boxShadow: "0px 24px 64px rgba(0,0,0,0.55), inset 0px 1px 0px rgba(255,255,255,0.08)" },
+};
 
 // Business: the night-shift mission console (unchanged).
 export const businessTheme: Theme = {
@@ -42,7 +50,7 @@ export const businessTheme: Theme = {
   gold: "#F5C451", violet: "#9B6BFF", focus: "#7CC4FF", hero: "#1A2142", hero2: "#141A33", heroMuted: "#C9D2F5",
   ok: "#2FD39A", due: "#F5C451", urgent: "#FF8A4C", expired: "#FF4F6D",
   okTint: "#10302A", dueTint: "#33290F", urgentTint: "#3A2414", expiredTint: "#3A1820", accentTint: "#17224A", violetTint: "#1E1F3D",
-  radius: 14, radiusInner: 12, radiusControl: 10, dark: true,
+  radius: 14, radiusInner: 12, radiusControl: 10, dark: true, ...DEPTH,
 };
 
 // Personal: SPIDY Night, the approved brand theme (design/tokens.json set "brand",
@@ -53,7 +61,7 @@ export const personalTheme: Theme = {
   gold: "#F2C26B", violet: "#A99BFF", focus: "#7CC4FF", hero: "#0C4B45", hero2: "#0B3340", heroMuted: "#CFE5DF",
   ok: "#4ADE9B", due: "#F7C548", urgent: "#FF9A5A", expired: "#FF6B81",
   okTint: "#12302A", dueTint: "#33290F", urgentTint: "#3A2414", expiredTint: "#3A1820", accentTint: "#0F3A33", violetTint: "#1E1F3D",
-  radius: 24, radiusInner: 16, radiusControl: 14, dark: true,
+  radius: 24, radiusInner: 16, radiusControl: 14, dark: true, ...DEPTH,
 };
 
 const ThemeContext = createContext<Theme>(personalTheme);

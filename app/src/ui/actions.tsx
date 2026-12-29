@@ -119,7 +119,7 @@ function PackSummary({ args }: { args: Record<string, any> }) {
 function Guarantee({ icon, label }: { icon: IconName; label: string }) {
   const t = useTheme();
   return (
-    <View style={[styles.row, { flexBasis: "47%", flexGrow: 1, backgroundColor: t.panel2, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 10 }]}>
+    <View style={[styles.row, { flexBasis: "47%", flexGrow: 1, backgroundColor: t.panel2, borderRadius: t.radiusInner, paddingVertical: 8, paddingHorizontal: 10 }]}>
       <Icon name={icon} size={18} color={t.accent} />
       <T size={13} style={{ flex: 1 }}>{label}</T>
     </View>
@@ -214,7 +214,7 @@ function OneTapCard({ action, onApprove, onDecline, busy }: {
   const online = useOnline();
   const press = useOneDecision(onApprove, onDecline);
   return (
-    <View style={{ backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.violet, padding: 16, gap: 10 }}>
+    <View style={{ ...t.card, backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.violet, padding: 16, gap: 10 }}>
       <View style={[styles.row, { justifyContent: "space-between", flexWrap: "wrap" }]}>
         <Tag label={tr("approval.oneTapTag")} color={t.violet} tint={t.violetTint} icon="touch-app" />
         <T size={12} muted>{tr(action.tool_id === "email_draft" ? "approval.oneTapWhyDraft" : "approval.oneTapWhy")}</T>
@@ -248,7 +248,7 @@ function TechnicalDetails({ hash, note }: { hash?: string; note?: string }) {
         <Icon name={open ? "expand-less" : "expand-more"} size={18} color={t.muted} />
       </Pressable>
       {open ? (
-        <View style={{ backgroundColor: t.panel2, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, gap: 4 }}>
+        <View style={{ backgroundColor: t.panel2, borderRadius: t.radiusInner, paddingVertical: 10, paddingHorizontal: 12, gap: 4 }}>
           {hash ? <T size={11} muted>{tr("approval.fingerprint")}</T> : null}
           {hash ? <T mono selectable size={12} style={{ writingDirection: "ltr", textAlign: "left" }}>{hash}</T> : null}
           {note ? <T size={12} muted>{note}</T> : null}
@@ -274,7 +274,7 @@ export function ApprovalCard({ action, onApprove, onDecline, busy, deviceNote, e
   const stepUp = action.level >= 4;
   const expires = expiryTime(action);
   return (
-    <View style={bare ? { gap: 12 } : { backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.accent, padding: 18, gap: 12 }}>
+    <View style={bare ? { gap: 12 } : { ...t.card, backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.accent, padding: 18, gap: 12 }}>
       <View style={[styles.row, { justifyContent: "space-between", flexWrap: "wrap" }]}>
         <Tag label={tr("approval.tag")} color={t.accent} tint={t.accentTint} icon="verified-user" />
         <View style={[styles.row, { gap: 4 }]}>
@@ -318,12 +318,12 @@ export function ResultCard({ action, onCalendar, onCopy, onWhatsApp, onMail }: {
     const d = r.draft;
     const masked = action.args.email_to?.masked;
     return (
-      <View style={{ backgroundColor: t.panel, borderRadius: t.radiusInner, borderWidth: 1, borderColor: t.ok, padding: 16, gap: 8 }}>
+      <View style={{ ...t.card, backgroundColor: t.panel, borderRadius: t.radiusInner, borderWidth: 1, borderColor: t.ok, padding: 16, gap: 8 }}>
         <View style={styles.row}>
           <Icon name="mail-outline" size={20} color={t.ok} />
           <T w={800} size={16} style={{ flex: 1 }}>{tr("result.emailDraft", { to: d.to })}</T>
         </View>
-        <View style={{ backgroundColor: t.panel2, padding: 10, borderRadius: 12, gap: 4 }}>
+        <View style={{ backgroundColor: t.panel2, padding: 10, borderRadius: t.radiusInner, gap: 4 }}>
           <T w={700} size={14}>{d.subject}</T>
           <T size={14} selectable>{d.body}</T>
         </View>
@@ -349,7 +349,7 @@ export function ResultCard({ action, onCalendar, onCopy, onWhatsApp, onMail }: {
     </View>
   );
   return (
-    <View style={{ backgroundColor: t.panel, borderRadius: t.radiusInner, borderWidth: 1, borderColor: t.ok, padding: 16, gap: 8 }}>
+    <View style={{ ...t.card, backgroundColor: t.panel, borderRadius: t.radiusInner, borderWidth: 1, borderColor: t.ok, padding: 16, gap: 8 }}>
       <View style={styles.row}>
         <Icon name="check-circle" size={20} color={t.ok} />
         <T w={800} size={16} style={{ flex: 1 }}>{tr("result.title", { name: actionSubject(action) ?? action.tool_id })}</T>
@@ -357,7 +357,7 @@ export function ResultCard({ action, onCalendar, onCopy, onWhatsApp, onMail }: {
       {line("alarm", tr("result.reminders", { n: (r.reminder_ids ?? []).length }))}
       {line("event", tr("result.calendar"))}
       {draft ? line("edit-note", tr("result.draft")) : null}
-      {draft ? <T size={14} style={{ backgroundColor: t.panel2, padding: 10, borderRadius: 12 }}>{draft.text}</T> : null}
+      {draft ? <T size={14} style={{ backgroundColor: t.panel2, padding: 10, borderRadius: t.radiusInner }}>{draft.text}</T> : null}
       <View style={styles.wrap}>
         {onCalendar ? <Button small kind="ghost" icon="event" label={tr("result.ics")} onPress={onCalendar} /> : null}
         {draft && onWhatsApp ? <Button small kind="ghost" icon="chat" label={tr("result.whatsapp")} onPress={() => onWhatsApp(draft.text)} /> : null}

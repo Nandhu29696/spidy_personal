@@ -144,7 +144,7 @@ export function Tour({ step, setStep, close, pending, made, onAsk, muted = false
   // Part of the page's column, not an overlay: Home gets shorter, so nothing on it is ever behind the panel.
   return (
     <View testID="tour" style={{ backgroundColor: t.bg, alignItems: "center", paddingHorizontal: small ? 8 : 12, paddingTop: 8, paddingBottom: small ? 8 : 12 }}>
-      <View style={{ width: "100%", maxWidth: wide ? 1080 : 600, backgroundColor: t.raised, borderRadius: 20, borderWidth: 1,
+      <View style={{ width: "100%", maxWidth: wide ? 1080 : 600, ...t.pop, backgroundColor: t.raised, borderRadius: t.radius, borderWidth: 1,
         borderColor: t.accent, padding: small ? 12 : 16, gap: small ? 8 : 10 }}>
         <View style={[styles.row, { gap: 8 }]}>
           <Icon name={stop.icon} size={18} color={t.accent} />
@@ -180,7 +180,7 @@ export function Tour({ step, setStep, close, pending, made, onAsk, muted = false
                     </View>
                   ) : null}
                   {tryIt ? (
-                    <View style={[styles.row, { gap: 8, alignItems: "flex-start", backgroundColor: t.accentTint, borderRadius: 12, paddingHorizontal: 10, paddingVertical: small ? 7 : 9 }]}>
+                    <View style={[styles.row, { gap: 8, alignItems: "flex-start", backgroundColor: t.accentTint, borderRadius: t.radiusInner, paddingHorizontal: 10, paddingVertical: small ? 7 : 9 }]}>
                       <Icon name="touch-app" size={16} color={t.accent} />
                       <T w={700} size={13} style={{ flex: 1, lineHeight: 18 }}>{tryIt}</T>
                     </View>

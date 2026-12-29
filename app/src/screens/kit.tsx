@@ -72,7 +72,7 @@ export function ToastHost({ children }: { children: React.ReactNode }) {
       {toast ? (
         <View pointerEvents="box-none" style={{ position: "absolute", start: 0, end: 0, bottom: 86, alignItems: "center", paddingHorizontal: 16 }}>
           <View accessibilityLiveRegion="polite" style={[styles.row, {
-            backgroundColor: t.raised, borderColor: t.lineStrong, borderWidth: 1, borderRadius: 16, paddingVertical: 10,
+            ...t.pop, backgroundColor: t.raised, borderColor: t.lineStrong, borderWidth: 1, borderRadius: t.radiusInner, paddingVertical: 10,
             paddingHorizontal: 14, maxWidth: 560, width: "100%", gap: 12,
           }]}>
             <Icon name={toast.failed ? "error-outline" : "check-circle"} size={19} color={toast.failed ? t.expired : t.ok} />

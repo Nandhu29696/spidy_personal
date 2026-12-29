@@ -57,7 +57,7 @@ export function FamilyWallet({ people, onPlan, onPrepare, stateOf, busy }: {
               ))}
             </View>
             {next ? (
-              <View style={{ backgroundColor: t.panel, borderRadius: 14, padding: 12, gap: 4, borderWidth: 1, borderColor: t.line }}>
+              <View style={{ backgroundColor: t.panel, borderRadius: t.radiusInner, padding: 12, gap: 4, borderWidth: 1, borderColor: t.line }}>
                 <View style={[styles.row, { gap: 6 }]}>
                   <Icon name="flag" size={16} color={t.gold} />
                   <T w={800} size={14} style={{ flex: 1 }}>

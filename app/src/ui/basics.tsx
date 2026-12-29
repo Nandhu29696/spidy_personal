@@ -12,7 +12,7 @@ export function Card({ children, style, title, icon, right }: {
 }) {
   const t = useTheme();
   return (
-    <View style={[{ backgroundColor: t.panel, borderColor: t.line, borderWidth: 1, borderRadius: t.radius, padding: 18, gap: 12 }, style]}>
+    <View style={[{ backgroundColor: t.panel, borderColor: t.line, borderWidth: 1, borderRadius: t.radius, padding: 18, gap: 12 }, t.card, style]}>
       {title ? (
         <View style={styles.row}>
           {icon ? (

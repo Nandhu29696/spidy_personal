@@ -35,7 +35,7 @@ export function AiNote({ client }: { client: SpidyClient }) {
     void client.markNoteSeen("ai-agent");
   };
   return (
-    <View testID="ai-note" style={[styles.row, { alignItems: "flex-start", gap: 10, backgroundColor: t.violetTint, borderRadius: 14, padding: 12 }]}>
+    <View testID="ai-note" style={[styles.row, { alignItems: "flex-start", gap: 10, backgroundColor: t.violetTint, borderRadius: t.radiusInner, padding: 12 }]}>
       <Icon name="smart-toy" size={18} color={t.violet} />
       <T size={13} style={{ flex: 1, lineHeight: 20 }}>{tr("trust.firstRun")}</T>
       <Pressable ref={hoverTitle(tr("trust.gotIt"))} onPress={close} accessibilityRole="button" accessibilityLabel={tr("trust.gotIt")} hitSlop={8} style={tap(18)}>
