@@ -1159,6 +1159,8 @@
     "step": "Step {n} of {of}",
     "start": "Start",
     "skip": "Skip tour",
+    "fold": "Make the tour smaller",
+    "unfold": "Show the tour step",
     "next": "Next",
     "back": "Back",
     "finish": "Finish",

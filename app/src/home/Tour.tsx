@@ -2,12 +2,12 @@
  * The guided tour of the judge demo (ADR 0048, ADR 0050): every part of Home,
  * what it is, how it works and what to try, read aloud by the device's own
  * text-to-speech voice (no recording, no cloned voice; it can be turned off).
- * A panel at the bottom of Home scrolls each part into view on the web and
- * rings it. It opens once per device in the demo build, and again from the
+ * A panel docked under Home (beside nothing, over nothing) scrolls each part
+ * into view on the web and rings it; it folds to one line when a question is asked. It opens once per device in the demo build, and again from the
  * demo banner. It only points and explains: every action is the person's tap.
  */
 import React, { useEffect, useState } from "react";
-import { Platform, Pressable, View } from "react-native";
+import { Platform, Pressable, useWindowDimensions, View } from "react-native";
 
 import { useI18n } from "../i18n";
 import type { SpidyClient } from "../lib";
@@ -33,11 +33,22 @@ function element(testId: string): HTMLElement | null {
   return document.querySelector(`[data-testid="${testId}"]`);
 }
 
+/** Scrolls a part of Home into view: centred when it fits, from its top when it is taller than the space. */
+export function showPart(testId: string): void {
+  const el = element(testId);
+  if (!el) return;
+  let box = el.parentElement;
+  while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+  const fits = el.offsetHeight + 24 <= (box?.clientHeight ?? window.innerHeight);
+  el.style.scrollMarginTop = "12px";
+  el.scrollIntoView({ behavior: "smooth", block: testId === "nav" ? "nearest" : fits ? "center" : "start" });
+}
+
 /** Scrolls a part into view and rings it until the next stop. */
 function pointAt(testId: string | null, ring: string): () => void {
   const el = testId ? element(testId) : null;
   if (!el) return () => {};
-  el.scrollIntoView({ behavior: "smooth", block: testId === "nav" ? "nearest" : "center" });
+  showPart(testId!);
   const before = { shadow: el.style.boxShadow, radius: el.style.borderRadius, transition: el.style.transition };
   el.style.transition = "box-shadow 0.3s ease";
   el.style.boxShadow = `0 0 0 3px ${ring}, 0 0 24px ${ring}66`;
@@ -75,7 +86,15 @@ export function Tour({ step, setStep, close, pending, made, onAsk, muted = false
 }) {
   const t = useTheme();
   const { t: tr, lang } = useI18n();
+  const { width } = useWindowDimensions();
+  const wide = width >= 900;
+  const small = width < 480;
   const [voice, setVoice] = useState(!muted);
+  /** The stop that was folded to one line, so an answer has the room. The next stop is open from its first
+   *  drawing, so scrolling to its part already knows how much room there is. */
+  const [foldedAt, setFoldedAt] = useState<number | null>(null);
+  const folded = step !== null && foldedAt === step;
+  const setFolded = (on: boolean) => setFoldedAt(on ? step : null);
   useEffect(() => {
     if (muted) stopSpeaking();
     setVoice(!muted);
@@ -116,15 +135,27 @@ export function Tour({ step, setStep, close, pending, made, onAsk, muted = false
     setVoice(!voice);
   };
 
+  const next = step < LAST
+    ? <Button small label={step === 0 ? tr("tour.start") : tr("tour.next")} onPress={() => setStep(step + 1)} />
+    : <Button small label={tr("tour.finish")} onPress={close} />;
+  const foldLabel = tr(folded ? "tour.unfold" : "tour.fold");
+  const words = { size: small ? 14 : 15, lineHeight: small ? 20 : 22 };
+
+  // Part of the page's column, not an overlay: Home gets shorter, so nothing on it is ever behind the panel.
   return (
-    <View testID="tour" pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, bottom: 16, alignItems: "center", paddingHorizontal: 12 }}>
-      <View style={{ width: "100%", maxWidth: 600, backgroundColor: t.raised, borderRadius: 20, borderWidth: 1,
-        borderColor: t.accent, padding: 16, gap: 10, shadowColor: "#000", shadowOpacity: 0.45, shadowRadius: 18, shadowOffset: { width: 0, height: 6 } }}>
+    <View testID="tour" style={{ backgroundColor: t.bg, alignItems: "center", paddingHorizontal: small ? 8 : 12, paddingTop: 8, paddingBottom: small ? 8 : 12 }}>
+      <View style={{ width: "100%", maxWidth: wide ? 1080 : 600, backgroundColor: t.raised, borderRadius: 20, borderWidth: 1,
+        borderColor: t.accent, padding: small ? 12 : 16, gap: small ? 8 : 10 }}>
         <View style={[styles.row, { gap: 8 }]}>
           <Icon name={stop.icon} size={18} color={t.accent} />
-          <T w={700} size={12} color={t.accent} label style={{ flex: 1 }}>
-            {step === 0 ? tr("tour.label") : tr("tour.step", { n: step, of: LAST })}
+          <T w={700} size={12} color={t.accent} label numberOfLines={1} style={{ flex: 1 }}>
+            {step === 0 ? tr("tour.label") : folded ? `${step}/${LAST} · ${title}` : tr("tour.step", { n: step, of: LAST })}
           </T>
+          {folded ? next : null}
+          <Pressable ref={hoverTitle(foldLabel)} onPress={() => setFolded(!folded)} accessibilityRole="button" aria-expanded={!folded}
+            accessibilityLabel={foldLabel} hitSlop={8} style={tap(20)}>
+            <Icon name={folded ? "expand-less" : "expand-more"} size={20} color={t.muted} />
+          </Pressable>
           <Pressable ref={hoverTitle(voice ? tr("tour.voiceOff") : tr("tour.voiceOn"))} onPress={toggleVoice} accessibilityRole="switch" aria-checked={voice}
             accessibilityLabel={voice ? tr("tour.voiceOff") : tr("tour.voiceOn")} hitSlop={8} style={tap(19)}>
             <Icon name={voice ? "volume-up" : "volume-off"} size={19} color={voice ? t.accent : t.muted} />
@@ -133,35 +164,46 @@ export function Tour({ step, setStep, close, pending, made, onAsk, muted = false
             <Icon name="close" size={18} color={t.muted} />
           </Pressable>
         </View>
-        <T w={800} size={18} accessibilityRole="header">{title}</T>
-        <T size={15} style={{ lineHeight: 23 }} accessibilityLiveRegion="polite">{what}</T>
-        {how ? (
-          <View style={[styles.row, { gap: 8, alignItems: "flex-start" }]}>
-            <Icon name="settings-suggest" size={16} color={t.muted} />
-            <T size={13} muted style={{ flex: 1, lineHeight: 20 }}>{how}</T>
-          </View>
-        ) : null}
-        {tryIt ? (
-          <View style={[styles.row, { gap: 8, alignItems: "flex-start", backgroundColor: t.accentTint, borderRadius: 12, padding: 10 }]}>
-            <Icon name="touch-app" size={16} color={t.accent} />
-            <T w={700} size={13} style={{ flex: 1, lineHeight: 20 }}>{tryIt}</T>
-          </View>
-        ) : null}
-        {stop.key === "ask" ? (
-          <Button small kind="ghost" icon="chat-bubble-outline" label={tr("tour.question")} onPress={() => onAsk(tr("tour.question"))} />
-        ) : null}
-        <View style={[styles.row, { gap: 6, justifyContent: "center" }]}>
-          {STOPS.map((s, k) => (
-            <View key={s.key} style={{ width: k === step ? 18 : 6, height: 6, borderRadius: 3, backgroundColor: k === step ? t.accent : t.lineStrong }} />
-          ))}
-        </View>
-        <View style={[styles.row, { gap: 8, justifyContent: "flex-end" }]}>
-          {step === 0 ? <Button small kind="quiet" label={tr("tour.skip")} onPress={close} /> : null}
-          {step > 0 ? <Button small kind="quiet" label={tr("tour.back")} onPress={() => setStep(step - 1)} /> : null}
-          {step < LAST
-            ? <Button small label={step === 0 ? tr("tour.start") : tr("tour.next")} onPress={() => setStep(step + 1)} />
-            : <Button small label={tr("tour.finish")} onPress={close} />}
-        </View>
+        {folded ? null : (
+          <>
+            <View style={{ flexDirection: wide ? "row" : "column", gap: wide ? 24 : small ? 8 : 10 }}>
+              <View style={{ flex: wide ? 1 : undefined, gap: 4 }}>
+                <T w={800} size={small ? 16 : 18} accessibilityRole="header">{title}</T>
+                <T size={words.size} style={{ lineHeight: words.lineHeight }} accessibilityLiveRegion="polite">{what}</T>
+              </View>
+              {how || tryIt ? (
+                <View style={{ flex: wide ? 1 : undefined, gap: small ? 6 : 8 }}>
+                  {how ? (
+                    <View style={[styles.row, { gap: 8, alignItems: "flex-start" }]}>
+                      <Icon name="settings-suggest" size={16} color={t.muted} />
+                      <T size={small ? 12 : 13} muted style={{ flex: 1, lineHeight: small ? 17 : 19 }}>{how}</T>
+                    </View>
+                  ) : null}
+                  {tryIt ? (
+                    <View style={[styles.row, { gap: 8, alignItems: "flex-start", backgroundColor: t.accentTint, borderRadius: 12, paddingHorizontal: 10, paddingVertical: small ? 7 : 9 }]}>
+                      <Icon name="touch-app" size={16} color={t.accent} />
+                      <T w={700} size={13} style={{ flex: 1, lineHeight: 18 }}>{tryIt}</T>
+                    </View>
+                  ) : null}
+                </View>
+              ) : null}
+            </View>
+            {stop.key === "ask" ? (
+              <Button small kind="ghost" icon="chat-bubble-outline" label={tr("tour.question")}
+                onPress={() => { setFolded(true); onAsk(tr("tour.question")); }} />
+            ) : null}
+            <View style={[styles.row, { gap: 8 }]}>
+              <View style={[styles.row, { gap: 6, flex: 1 }]}>
+                {STOPS.map((s, k) => (
+                  <View key={s.key} style={{ width: k === step ? 18 : 6, height: 6, borderRadius: 3, backgroundColor: k === step ? t.accent : t.lineStrong }} />
+                ))}
+              </View>
+              {step === 0 ? <Button small kind="quiet" label={tr("tour.skip")} onPress={close} /> : null}
+              {step > 0 ? <Button small kind="quiet" label={tr("tour.back")} onPress={() => setStep(step - 1)} /> : null}
+              {next}
+            </View>
+          </>
+        )}
       </View>
     </View>
   );

@@ -15,7 +15,7 @@ import { AgentsSheet } from "../home/Agents";
 import { Caught } from "../home/Caught";
 import { FamilyWallet, sortMembers } from "../home/Family";
 import { ReadAloudButton } from "../home/ReadAloud";
-import { Tour, useTour } from "../home/Tour";
+import { showPart, Tour, useTour } from "../home/Tour";
 import { canListen, listenOnce, speak, speakReply } from "../home/voice";
 import { ChatScreen } from "../screens/Chat";
 import { Bell, BellProvider, Empty, money, Row, ToastHost, TopBar, useLoad, useWide } from "../screens/kit";
@@ -216,6 +216,12 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
     const last = desk.messages[desk.messages.length - 1];  // SPIDY's stored reply: the natural voice can read it
     if (last?.role === "spidy" && last.id && last.text === desk.reply) speakReply(client, last.id, last.text);
     else speak(desk.reply);
+  }, [desk.reply]); // eslint-disable-line react-hooks/exhaustive-deps
+  // On the tour, an answer to a question asked here comes into view by itself.
+  useEffect(() => {
+    if (tour.step === null || !desk.reply || !fromAsk) return undefined;
+    const timer = setTimeout(() => showPart("answer"), 400);
+    return () => clearTimeout(timer);
   }, [desk.reply]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const online = useOnline();
@@ -422,7 +428,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
       <CommandBar onSubmit={askSpidy} busy={desk.runState === "running"} suggestions={withTrip(i18n.list("ask.suggestions"), tripIdea)} onMic={mic} listening={listening}
         disabledNote={online ? undefined : tr("chat.needsConnection")} />
       {desk.reply ? (
-        <View style={{ backgroundColor: t.panel2, borderRadius: 18, borderTopStartRadius: 6, padding: 14, gap: 6, borderWidth: 1, borderColor: t.line }}>
+        <View testID="answer" style={{ backgroundColor: t.panel2, borderRadius: 18, borderTopStartRadius: 6, padding: 14, gap: 6, borderWidth: 1, borderColor: t.line }}>
           <View style={[styles.row, { gap: 6 }]}>
             <Logo size={24} />
             <T w={800} size={12} color={t.accent} label>SPIDY</T>
@@ -510,7 +516,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
   return (
     <View style={{ flex: 1 }}>
     <ScrollView ref={scroller} style={{ flex: 1, backgroundColor: t.bg }}
-      contentContainerStyle={{ padding: wide ? 32 : 16, paddingTop: wide ? 28 : 20, paddingBottom: tour.step !== null ? 280 : wide ? 32 : 16,
+      contentContainerStyle={{ padding: wide ? 32 : 16, paddingTop: wide ? 28 : 20, paddingBottom: wide ? 32 : 16,
         gap: 16, maxWidth: 1240, width: "100%", alignSelf: "center" }}>
       {header}
       {shared ? (
@@ -557,7 +563,7 @@ function HomeScreen({ desk, go }: { desk: Desk; go: (tab: Tab) => void }) {
       )}
     </ScrollView>
     <Tour step={tour.step} setStep={tour.setStep} close={tour.close} pending={desk.pending.length} made={desk.done.length}
-      onAsk={(q) => desk.run(q)} muted={!readAloud} />
+      onAsk={(q) => { askSpidy(q); scrollToAsk(); }} muted={!readAloud} />
     {agentsOpen ? <AgentsSheet wide={width >= 700} today={today} onTry={tryAgent} onClose={() => setAgentsOpen(false)} /> : null}
     </View>
   );
