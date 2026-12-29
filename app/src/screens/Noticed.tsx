@@ -10,8 +10,9 @@ import { View } from "react-native";
 
 import { useI18n } from "../i18n";
 import type { HouseholdTask, SpidyClient } from "../lib";
-import { Button, Card, Icon, Skeleton, styles, T, Tag, useTheme } from "../ui";
+import { Button, Card, Icon, Skeleton, styles, T, useTheme } from "../ui";
 import { ConfirmInline, ErrorLine, money, useLoad, useUndo } from "./kit";
+import { AiTag } from "./Trust";
 
 export interface Insight {
   id: string;
@@ -75,7 +76,7 @@ export function Noticed({ client, hid, changes, onChanged }: {
 
   if (!found.data.enabled) {
     return (
-      <Card title={tr("learn.title")} icon="auto-awesome" right={<Tag label={tr("trust.aiAgent")} color={t.violet} />}>
+      <Card title={tr("learn.title")} icon="auto-awesome" right={<AiTag small />}>
         <T w={700} size={15}>{tr("learn.inviteTitle")}</T>
         <T size={14} muted style={{ lineHeight: 21 }}>{tr("learn.inviteBody")}</T>
         <View style={styles.wrap}>
@@ -89,7 +90,7 @@ export function Noticed({ client, hid, changes, onChanged }: {
 
   const items = found.data.items;
   return (
-    <Card title={tr("learn.title")} icon="auto-awesome" right={<Tag label={tr("trust.aiAgent")} color={t.violet} />}>
+    <Card title={tr("learn.title")} icon="auto-awesome" right={<AiTag small />}>
       {!items.length ? <T size={14} muted>{tr("learn.none")}</T> : null}
       {items.map((item, k) => (
         <Suggestion key={item.id} item={item} first={k === 0} busy={busy === item.id}

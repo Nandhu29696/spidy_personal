@@ -36,7 +36,7 @@ export function sampleSvg(fields: { title: string; holder: string; number: strin
     + `<rect width="${W}" height="${H}" rx="18" fill="#F4F8F7"/>`
     + `<rect width="${W}" height="72" rx="18" fill="#0F3A33"/><rect y="54" width="${W}" height="18" fill="#0F3A33"/>`
     + `<text x="40" y="45" font-size="21" font-weight="700" fill="#FFFFFF">SPIDY · Sample document record</text>`
-    + `<text x="${W - 40}" y="45" font-size="13" font-weight="700" fill="#3EE6C1" text-anchor="end">SYNTHETIC SAMPLE</text>`
+    + `<text x="${W - 40}" y="45" font-size="13" font-weight="700" fill="#4FC3A1" text-anchor="end">SYNTHETIC SAMPLE</text>`
     + `<text x="${W / 2}" y="330" font-size="58" font-weight="700" fill="#0F3A33" fill-opacity="0.07" text-anchor="middle" transform="rotate(-16 ${W / 2} 300)">SYNTHETIC · NOT OFFICIAL</text>`
     + `<text x="40" y="124" font-size="28" font-weight="700" fill="#0B1514">${esc(fields.title)}</text>`
     + body

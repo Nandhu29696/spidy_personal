@@ -186,7 +186,7 @@ export function TitleRow({ title, subtitle, right }: { title: string; subtitle?:
   return (
     <View style={[styles.row, { flexWrap: "wrap", gap: 12 }]}>
       <View style={{ flex: 1, minWidth: 200, gap: 2 }}>
-        <T w={800} size={wide ? 30 : 26} accessibilityRole="header">{title}</T>
+        <T w={800} size={wide ? 32 : 28} accessibilityRole="header">{title}</T>
         {subtitle ? <T size={14} muted>{subtitle}</T> : null}
       </View>
       {right}
