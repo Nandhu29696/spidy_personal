@@ -1,8 +1,8 @@
 /**
- * The guided tour of the judge demo (ADR 0048, ADR 0050): every part of Home,
- * what it is, how it works and what to try, read aloud by the device's own
+ * The guided tour of the judge demo (ADR 0048, ADR 0050): every part of Home, then
+ * each other screen (the tour opens it), and back to Home: what it is, how it works and what to try, read aloud by the device's own
  * text-to-speech voice (no recording, no cloned voice; it can be turned off).
- * A panel docked under Home (beside nothing, over nothing) scrolls each part
+ * A panel docked under the screen (beside nothing, over nothing) scrolls each part
  * into view on the web and rings it; it folds to one line when a question is asked. It opens once per device in the demo build, and again from the
  * demo banner. It only points and explains: every action is the person's tap.
  */
@@ -14,16 +14,22 @@ import type { SpidyClient } from "../lib";
 import { Button, hoverTitle, Icon, IconName, styles, T, tap, personalTheme, useTheme } from "../ui";
 import { speak, stopSpeaking } from "./voice";
 
-/** One stop of the tour: the part of Home it points at (a testID) and its icon. */
-const STOPS: { key: string; target: string | null; icon: IconName }[] = [
+export type TourTab = "home" | "chat" | "docs" | "plan" | "money" | "more";
+
+/** One stop of the tour: the screen it opens (Home unless named), the part it points at (a testID) and its icon. */
+export const STOPS: { key: string; target: string | null; icon: IconName; tab?: TourTab }[] = [
   { key: "welcome", target: null, icon: "waving-hand" },
   { key: "brief", target: "brief", icon: "wb-sunny" },
   { key: "caught", target: "caught", icon: "account-tree" },
   { key: "approve", target: "caught-actions", icon: "verified-user" },
   { key: "learn", target: "noticed", icon: "auto-awesome" },
   { key: "ask", target: "ask", icon: "chat-bubble-outline" },
-  { key: "documents", target: "documents", icon: "folder-shared" },
-  { key: "rest", target: "nav", icon: "apps" },
+  { key: "documents", target: "documents", icon: "health-and-safety" },
+  { key: "chat", target: "chat-box", icon: "forum", tab: "chat" },
+  { key: "vault", target: "vault", icon: "folder-shared", tab: "docs" },
+  { key: "plan", target: "plan", icon: "checklist", tab: "plan" },
+  { key: "money", target: "budgets", icon: "savings", tab: "money" },
+  { key: "more", target: "members", icon: "tune", tab: "more" },
   { key: "safe", target: "trust", icon: "shield" },
 ];
 const LAST = STOPS.length - 1;
@@ -33,22 +39,61 @@ function element(testId: string): HTMLElement | null {
   return document.querySelector(`[data-testid="${testId}"]`);
 }
 
-/** Scrolls a part of Home into view: centred when it fits, from its top when it is taller than the space. */
+/** The box that scrolls this part. */
+function scroller(el: HTMLElement): HTMLElement | null {
+  let box = el.parentElement;
+  while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+  return box;
+}
+
+/** Scrolls a part of the screen into view: centred when it fits, from its top when it is taller than the space. */
 export function showPart(testId: string): void {
   const el = element(testId);
   if (!el) return;
-  let box = el.parentElement;
-  while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+  const box = scroller(el);
   const fits = el.offsetHeight + 24 <= (box?.clientHeight ?? window.innerHeight);
   el.style.scrollMarginTop = "12px";
-  el.scrollIntoView({ behavior: "smooth", block: testId === "nav" ? "nearest" : fits ? "center" : "start" });
+  el.scrollIntoView({ behavior: "smooth", block: testId === "chat-box" ? "nearest" : fits ? "center" : "start" });
 }
 
-/** Scrolls a part into view and draws a clean 2px line round it until the next stop. */
+/** Points at a part, waiting for it if its screen is only just opening or still loading. */
 function pointAt(testId: string | null, ring: string): () => void {
-  const el = testId ? element(testId) : null;
-  if (!el) return () => {};
-  showPart(testId!);
+  if (!testId || Platform.OS !== "web") return () => {};
+  let undo: (() => void) | null = null;
+  let place: number[] = [];
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const until = Date.now() + 6000;
+  // Where the part is, its size, and the room round it. Scrolling changes none of these; data arriving does.
+  const where = () => {
+    const el = element(testId);
+    if (!el) return place;
+    const box = scroller(el);
+    let top = 0;
+    for (let at: HTMLElement | null = el; at; at = at.offsetParent as HTMLElement | null) top += at.offsetTop;
+    return [top, el.offsetHeight, box?.scrollHeight ?? 0, box?.clientHeight ?? 0];
+  };
+  const look = () => {
+    if (!undo) {
+      undo = ringRound(testId, ring);
+      place = where();
+    } else if (where().some((n, i) => Math.abs(n - (place[i] ?? n)) > 8)) {
+      showPart(testId);
+      place = where();
+    }
+    if (Date.now() < until) timer = setTimeout(look, 150);
+  };
+  look();
+  return () => {
+    clearTimeout(timer);
+    undo?.();
+  };
+}
+
+/** Scrolls a part into view and draws a clean 2px line round it. Null when it is not on the screen yet. */
+function ringRound(testId: string, ring: string): (() => void) | null {
+  const el = element(testId);
+  if (!el) return null;
+  showPart(testId);
   const before = { outline: el.style.outline, offset: el.style.outlineOffset, radius: el.style.borderRadius };
   el.style.outline = `2px solid ${ring}`;
   el.style.outlineOffset = "2px";
@@ -77,10 +122,12 @@ export function useTour(client: SpidyClient, enabled: boolean) {
   return { step, setStep, open: () => setStep(0), close };
 }
 
-export function Tour({ step, setStep, close, pending, made, onAsk, muted = false }: {
+export function Tour({ step, setStep, close, pending, made, onAsk, onTab, muted = false }: {
   step: number | null; setStep: (n: number) => void; close: () => void;
   /** Approvals waiting, and renewal packs made: the approval stop follows them. */
   pending: number; made: number; onAsk: (question: string) => void;
+  /** Opens the screen a stop is about. */
+  onTab: (tab: TourTab) => void;
   /** Home's Read aloud is off: the tour is silent too, until its own speaker is turned on. */
   muted?: boolean;
 }) {
@@ -110,6 +157,7 @@ export function Tour({ step, setStep, close, pending, made, onAsk, muted = false
 
   useEffect(() => {
     if (approving) setMadeAtStart(made);
+    if (stop) onTab(stop.tab ?? "home");
     return stop ? pointAt(stop.target, t.accent) : undefined;
   }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -141,7 +189,7 @@ export function Tour({ step, setStep, close, pending, made, onAsk, muted = false
   const foldLabel = tr(folded ? "tour.unfold" : "tour.fold");
   const words = { size: small ? 14 : 15, lineHeight: small ? 20 : 22 };
 
-  // Part of the page's column, not an overlay: Home gets shorter, so nothing on it is ever behind the panel.
+  // Part of the page's column, not an overlay: the screen gets shorter, so nothing on it is ever behind the panel.
   return (
     <View testID="tour" style={{ backgroundColor: t.bg, alignItems: "center", paddingHorizontal: small ? 8 : 12, paddingTop: 8, paddingBottom: small ? 8 : 12 }}>
       <View style={{ width: "100%", maxWidth: wide ? 1080 : 600, ...t.card, backgroundColor: t.raised, borderRadius: t.radius, borderWidth: 1,
@@ -193,7 +241,7 @@ export function Tour({ step, setStep, close, pending, made, onAsk, muted = false
                 onPress={() => { setFolded(true); onAsk(tr("tour.question")); }} />
             ) : null}
             <View style={[styles.row, { gap: 8 }]}>
-              <View style={[styles.row, { gap: 8, flex: 1 }]}>
+              <View style={[styles.row, { gap: small ? 4 : 8, flex: 1 }]}>
                 {STOPS.map((s, k) => (
                   <View key={s.key} style={{ width: k === step ? 18 : 6, height: 6, borderRadius: 3, backgroundColor: k === step ? t.accent : t.lineStrong }} />
                 ))}

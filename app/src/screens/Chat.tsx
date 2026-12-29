@@ -577,7 +577,7 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
         )}
       </ScrollView>
       <View style={{ paddingHorizontal: wide ? 24 : 12, paddingTop: 8, paddingBottom: 8 }}>
-        <View style={{ maxWidth: 860, width: "100%", alignSelf: "center", gap: 8 }}>
+        <View testID="chat-box" style={{ maxWidth: 860, width: "100%", alignSelf: "center", gap: 8 }}>
           {live.panel}
           {showAttach ? (
             <View testID="attach-menu" style={{ gap: 8, padding: 12, borderRadius: t.radiusInner, borderWidth: 1, borderColor: t.line, backgroundColor: t.panel, ...t.card }}>

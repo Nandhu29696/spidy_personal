@@ -353,7 +353,7 @@ export function PlanScreen({ client, desk, deviceNote }: { client: SpidyClient; 
       <Approvals desk={desk} deviceNote={deviceNote} />
       <Segments<Seg> value={seg ?? "tasks"} onChange={setSeg} options={segs} />
       {!hid ? <Empty icon="family-restroom" text={tr("family.empty")} /> : (
-        <View style={{ maxWidth: wide ? undefined : 860, gap: 16 }}>
+        <View testID="plan" style={{ maxWidth: wide ? undefined : 860, gap: 16 }}>
           {seg === "tasks" ? <TaskList client={client} hid={hid} kinds={TASK_KINDS} members={people} changes={desk.changes} can={can} /> : null}
           {seg === "bills" ? <TaskList client={client} hid={hid} kinds={["bill", "subscription"]} members={people} changes={desk.changes} bills can={can} /> : null}
           {seg === "shopping" ? <Shopping client={client} hid={hid} changes={desk.changes} can={can} /> : null}

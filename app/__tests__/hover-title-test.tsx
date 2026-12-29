@@ -63,7 +63,7 @@ describe("icon buttons show their name on hover", () => {
   });
 
   it("the tour's speaker and close buttons", async () => {
-    await render(<Tour step={0} setStep={jest.fn()} close={jest.fn()} pending={0} made={0} onAsk={jest.fn()} muted />);
+    await render(<Tour step={0} setStep={jest.fn()} close={jest.fn()} pending={0} made={0} onAsk={jest.fn()} onTab={jest.fn()} muted />);
     expect(labels()).toEqual(expect.arrayContaining([tr("tour.voiceOn"), tr("tour.skip")]));
   });
 });

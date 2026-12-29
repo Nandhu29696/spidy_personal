@@ -126,6 +126,7 @@ export function MoneyScreen({ client, desk, deviceNote }: { client: SpidyClient;
   );
 
   const budgets = (
+    <View testID="budgets">
     <Card title={tr("money.budgets")} icon="savings"
       right={<Button small kind="ghost" icon="tune" label={tr("money.setBudget")} onPress={() => setOpen("budget")} />}>
       {s && !s.budgets.length ? <Empty icon="savings" text={tr("money.noBudgets")} /> : null}
@@ -143,6 +144,7 @@ export function MoneyScreen({ client, desk, deviceNote }: { client: SpidyClient;
         );
       })}
     </Card>
+    </View>
   );
 
   const categories = (
