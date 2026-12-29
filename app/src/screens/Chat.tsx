@@ -8,7 +8,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { Image, Linking, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
 
 import { useI18n } from "../i18n";
-import { agentColor, ApprovalSheet, Button, CommandBar, hoverTitle, Icon, IconButton, IconName, Logo, Skeleton, styles, T, Tag, TraceTimeline, useTheme, WorkflowGraph } from "../ui";
+import { agentColor, ApprovalSheet, Button, CommandBar, hoverTitle, Icon, IconButton, IconName, Logo, Reply, Skeleton, styles, T, Tag, TraceTimeline, useTheme, WorkflowGraph } from "../ui";
+import { plainReply } from "../lib/reply";
 import { AttachError, canAttachDocuments, pick, splitFiles, tripDates, useOnline, useSession, withTrip, type Attachment, type PendingAction, type Picture,
   type Source } from "../lib";
 import { canListen, listenOnce, speak, speakReply, stopSpeaking } from "../home/voice";
@@ -174,13 +175,14 @@ function Bubble({ m, waiting, onReview, onSend, reading, onRead }: {
   const asked = mine ? splitFiles(m.text) : { text: m.text, files: [] };
   const [value, setValue] = useState(asked.text);
   const [busy, setBusy] = useState(false);
+  const words = mine ? m.text : plainReply(m.text);
   const copy = async () => {
     try {
-      await Clipboard.setStringAsync(m.text);
+      await Clipboard.setStringAsync(words);
     } catch {
       // Some browsers refuse the clipboard API; a hidden text area still copies.
       if (typeof document === "undefined") return toast({ text: tr("chat.copyFailed"), failed: true });
-      const area = Object.assign(document.createElement("textarea"), { value: m.text });
+      const area = Object.assign(document.createElement("textarea"), { value: words });
       document.body.appendChild(area);
       area.select();
       const ok = document.execCommand("copy");
@@ -229,7 +231,7 @@ function Bubble({ m, waiting, onReview, onSend, reading, onRead }: {
           borderWidth: mine ? 0 : 1, borderColor: m.failed ? t.expired : t.line,
           borderBottomEndRadius: mine ? 6 : 18, borderTopStartRadius: mine ? 18 : 6,
         }}>
-          <T size={15} style={{ lineHeight: 23 }}>{asked.text}</T>
+          {mine ? <T size={15} style={{ lineHeight: 23 }}>{asked.text}</T> : <Reply text={m.text} />}
           {asked.files.map((name, k) => (
             <View key={k} style={[styles.row, { gap: 6 }]}>
               <Icon name="attach-file" size={14} color={t.heroMuted} />
@@ -346,8 +348,8 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
     }
     setReading(k);
     const done = () => setReading((r) => (r === k ? null : r));
-    if (!m.id) return speak(m.text, done);  // not stored on the server: the device voice
-    const voice = await speakReply(client, m.id, m.text, 1.0, done);
+    if (!m.id) return speak(plainReply(m.text), done);  // not stored on the server: the device voice
+    const voice = await speakReply(client, m.id, plainReply(m.text), 1.0, done);
     if (voice === "personal") toast({ text: tr("chat.readInPersonalVoice") });
     else if (voice === "natural") toast({ text: tr("chat.readInNaturalVoice") });
   };

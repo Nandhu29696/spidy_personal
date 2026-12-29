@@ -3,6 +3,7 @@ import { useI18n } from "../i18n";
 import React, { useState } from "react";
 import { Pressable, View } from "react-native";
 
+import { plainReply } from "../lib/reply";
 import { T } from "./text";
 import { agentColor, useTheme } from "./theme";
 
@@ -37,7 +38,10 @@ function Step({ step, last }: { step: TraceStep; last: boolean }) {
       </View>
       <View style={{ flex: 1, gap: 2, paddingBottom: last ? 0 : 12 }}>
         <T w={800} size={11} color={bad ? t.expired : c} label>{agentName.startsWith("agent.") ? step.agent : agentName}</T>
-        <T size={14}>{stepTitle(step, tn, tr)}</T>
+        {/* The whole answer is in the chat; here two lines of it are enough. */}
+        {step.agent === "spidy" && step.kind === "replied"
+          ? <T size={14} numberOfLines={2}>{plainReply(step.title).replace(/\s+/g, " ")}</T>
+          : <T size={14}>{stepTitle(step, tn, tr)}</T>}
         {meta ? <T mono size={11} muted>{meta}</T> : null}
         {open ? (
           <T mono selectable size={11} muted style={{ backgroundColor: t.panel2, padding: 8, borderRadius: 10, writingDirection: "ltr", textAlign: "left" }}>
