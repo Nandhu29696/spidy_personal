@@ -150,24 +150,6 @@ export function Timeline90({ days }: { days: { days_left: number; status: string
   );
 }
 
-/** Colour strip from a SHA-256 hex string, so two people can compare a payload
- * hash at a glance. Decorative only: the hex is always shown beside it. */
-export function VisualHash({ hash }: { hash: string }) {
-  const blocks = [];
-  for (let i = 0; i < 8; i++) {
-    const n = parseInt(hash.slice(i * 8, i * 8 + 8), 16);
-    if (Number.isNaN(n)) break;
-    blocks.push(`hsl(${n % 360}, 72%, ${52 + ((n >>> 9) % 14)}%)`);
-  }
-  return (
-    <View style={{ flexDirection: "row", gap: 4, direction: "ltr" }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {blocks.map((c, i) => (
-        <View key={i} style={{ flex: 1, height: 10, borderRadius: 3, backgroundColor: c }} />
-      ))}
-    </View>
-  );
-}
-
 /** Thin 8-point-star (mashrabiya) line pattern for hero cards. */
 export function StarPattern({ width, height, color = "#CFE5DF" }: { width: number; height: number; color?: string }) {
   const cell = 44;

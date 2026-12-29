@@ -85,6 +85,8 @@ export function ApprovalSheet({ action, wide, decide, error, deviceNote, onClose
 
   const working = phase === "busy" || phase === "stepUp";
   const finished = phase === "done" || phase === "declined";
+  const heading = phase === "done" ? "sheet.titleDone" : phase === "declined" ? "sheet.titleDeclined"
+    : expired ? "sheet.titleExpired" : phase === "failed" ? "sheet.titleFailed" : "sheet.title";
   let status: React.ReactNode = null;
   if (phase === "stepUp") {
     status = <Banner icon="fingerprint" color={t.accent} tint={t.accentTint} title={tr("sheet.stepUp")} body={tr("sheet.stepUpBody")} />;
@@ -103,7 +105,7 @@ export function ApprovalSheet({ action, wide, decide, error, deviceNote, onClose
     <View style={{ gap: 14 }}>
       <View style={[styles.row, { gap: 10 }]}>
         <View ref={title} accessibilityRole="header" {...({ tabIndex: -1 } as any)} style={{ flex: 1 }}>
-          <T w={800} size={wide ? 22 : 24}>{tr("sheet.title")}</T>
+          <T w={800} size={wide ? 22 : 24}>{tr(heading)}</T>
         </View>
         <IconButton icon="close" label={tr("sheet.close")} onPress={working ? () => {} : onClose} />
       </View>

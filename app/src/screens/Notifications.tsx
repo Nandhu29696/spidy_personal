@@ -267,7 +267,7 @@ function ApprovalRow({ action, onOpen }: { action: PendingAction; onOpen: () => 
       style={({ pressed }) => ({ borderRadius: 16, borderWidth: 1, borderColor: t.accent, backgroundColor: t.panel, padding: 14, gap: 6,
         opacity: pressed ? 0.85 : 1 })}>
       <View style={[styles.row, { gap: 8, flexWrap: "wrap" }]}>
-        <Tag label={tr("approval.tag", { level: action.level })} color={t.accent} tint={t.accentTint} icon="verified-user" />
+        <Tag label={tr("approval.tag")} color={t.accent} tint={t.accentTint} icon="verified-user" />
         <View style={{ flex: 1 }} />
         <Icon name="timer" size={16} />
         <T size={13} muted>{tr("approval.expires", { time: expires })}</T>

@@ -1,14 +1,13 @@
 import { parseTime, PendingAction, uaeClock } from "../lib";
 import { useOnline } from "../lib/network";
 import { useI18n } from "../i18n";
-import React, { useCallback, useRef } from "react";
-import { View } from "react-native";
+import React, { useCallback, useRef, useState } from "react";
+import { Pressable, View } from "react-native";
 
 import { Button, styles, Tag } from "./basics";
 import { Icon, IconName } from "./icon";
 import { T } from "./text";
 import { useTheme } from "./theme";
-import { VisualHash } from "./visual";
 
 /** Who a pack is for. Current payloads use `member`; older ones used other keys. */
 export function actionSubject(action: PendingAction): string | undefined {
@@ -235,6 +234,30 @@ function OneTapCard({ action, onApprove, onDecline, busy }: {
   );
 }
 
+/** The content's fingerprint and the key note, folded away: for whoever wants to check them. */
+function TechnicalDetails({ hash, note }: { hash?: string; note?: string }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const [open, setOpen] = useState(false);
+  if (!hash && !note) return null;
+  return (
+    <View style={{ gap: 6 }}>
+      <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityLabel={tr("approval.technical")}
+        aria-expanded={open} style={[styles.row, { gap: 4, minHeight: 32, alignSelf: "flex-start" }]}>
+        <T w={700} size={13} muted>{tr("approval.technical")}</T>
+        <Icon name={open ? "expand-less" : "expand-more"} size={18} color={t.muted} />
+      </Pressable>
+      {open ? (
+        <View style={{ backgroundColor: t.panel2, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, gap: 4 }}>
+          {hash ? <T size={11} muted>{tr("approval.fingerprint")}</T> : null}
+          {hash ? <T mono selectable size={12} style={{ writingDirection: "ltr", textAlign: "left" }}>{hash}</T> : null}
+          {note ? <T size={12} muted>{note}</T> : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 /** An action SPIDY prepared and is holding until this device signs the approval. */
 export function ApprovalCard({ action, onApprove, onDecline, busy, deviceNote, error, bare }: {
   action: PendingAction; onApprove: () => unknown; onDecline: () => unknown; busy?: boolean; deviceNote?: string; error?: string;
@@ -253,7 +276,7 @@ export function ApprovalCard({ action, onApprove, onDecline, busy, deviceNote, e
   return (
     <View style={bare ? { gap: 12 } : { backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.accent, padding: 18, gap: 12 }}>
       <View style={[styles.row, { justifyContent: "space-between", flexWrap: "wrap" }]}>
-        <Tag label={tr("approval.tag", { level: action.level })} color={t.accent} tint={t.accentTint} icon="verified-user" />
+        <Tag label={tr("approval.tag")} color={t.accent} tint={t.accentTint} icon="verified-user" />
         <View style={[styles.row, { gap: 4 }]}>
           <Icon name="timer" size={16} />
           <T size={13} muted>{tr("approval.expires", { time: expires })}</T>
@@ -263,15 +286,6 @@ export function ApprovalCard({ action, onApprove, onDecline, busy, deviceNote, e
       <T size={14} muted>{action.spoken_summary}</T>
       {action.args.reminders ? <PackSummary args={action.args} /> : <PayloadLines action={action} />}
       <Facts action={action} />
-      {action.payload_hash ? (
-        <View style={{ gap: 8 }}>
-          <VisualHash hash={action.payload_hash} />
-          <View style={{ backgroundColor: t.panel2, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12 }}>
-            <T size={11} muted>{tr("approval.fingerprint")}</T>
-            <T mono selectable size={12} style={{ writingDirection: "ltr", textAlign: "left" }}>{action.payload_hash}</T>
-          </View>
-        </View>
-      ) : null}
       <View style={[styles.wrap]}>
         <Guarantee icon="tag" label={tr("approval.bound")} />
         <Guarantee icon="timer" label={tr("approval.expires", { time: expires })} />
@@ -279,7 +293,7 @@ export function ApprovalCard({ action, onApprove, onDecline, busy, deviceNote, e
         <Guarantee icon="vpn-key" label={tr("approval.deviceKey")} />
         {stepUp ? <Guarantee icon="fingerprint" label={tr("approval.passkeyCheck")} /> : null}
       </View>
-      {deviceNote ? <T size={12} muted>{deviceNote}</T> : null}
+      <TechnicalDetails hash={action.payload_hash ?? undefined} note={deviceNote} />
       <View style={[styles.row, { flexWrap: "wrap" }]}>
         <View style={{ flexGrow: 1 }}>
           <Button label={stepUp ? tr("approval.approvePasskey") : tr("approval.approve")} icon="fingerprint" onPress={press.approve} busy={busy}
