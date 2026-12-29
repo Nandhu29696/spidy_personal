@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.conversations import open_conversation
+from app.agent.files import check_length, read_files
 from app.agent.service import CANCEL_KIND, run_agent_turn
 from app.auth.deps import get_current_user
 from app.core.rate_limit import ai_rate_limit
@@ -23,6 +24,7 @@ from app.providers.gemini import GeminiProvider, get_llm_provider
 from app.schemas.agent import AgentMessageRequest, AgentMessageResponse, PendingActionOut, TraceStepOut
 from app.security.signing import verify_device_signature
 from app.tools import ToolContext, ToolRegistry, build_default_registry
+from app.tools.picture import pictures_on
 
 router = APIRouter(prefix="/agent", tags=["agent"])
 
@@ -51,6 +53,7 @@ async def send_message(
         if used is not None:
             raise HTTPException(status.HTTP_409_CONFLICT, "run_id is already in use")
 
+    files = read_files(payload.attachments)
     await require_ai_consent(db, user.id)  # before anything leaves for a model: 403 ai_consent_off (audit F4)
     await check_allowance(db, user.id)  # the monthly AI allowance (ADR 0030): 429 quota_exceeded
     run_id = payload.run_id or uuid.uuid4()
@@ -58,12 +61,13 @@ async def send_message(
     embeddings = get_embedding_provider()  # None when off: recall by keywords (ADR 0036)
     embedder = (Metered(embeddings, db, user_id=user.id, kind="embedding", execution_id=run_id)
                 if embeddings is not None else None)
-    context = ToolContext(user_id=user.id, device_id=signed_device.id, llm=metered)
+    await check_length(metered, files)
+    context = ToolContext(user_id=user.id, device_id=signed_device.id, llm=metered, pictures=[])
     conversation = await open_conversation(db, user.id, payload.text, conversation_id=payload.conversation_id,
                                            new=payload.new_conversation)
     result = await run_agent_turn(
         user_text=payload.text, context=context, llm=metered, tools=_registry, db=db, run_id=run_id,
-        conversation=conversation, embedder=embedder,
+        conversation=conversation, embedder=embedder, files=files,
     )
     return AgentMessageResponse(
         reply=result.reply,
@@ -74,7 +78,14 @@ async def send_message(
         conversation_id=result.conversation_id,
         reply_message_id=result.reply_message_id,
         pending_actions=[PendingActionOut.model_validate(p) for p in result.pending_actions],
+        pictures=context.pictures,
     )
+
+
+@router.get("/options")
+async def chat_options(user: User = Depends(get_current_user)) -> dict:
+    """What the chat's + menu may offer on this server."""
+    return {"pictures": pictures_on()}
 
 
 @router.post("/runs/{run_id}/cancel", status_code=status.HTTP_202_ACCEPTED)

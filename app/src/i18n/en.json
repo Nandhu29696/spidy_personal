@@ -269,6 +269,7 @@
     "saveFailed": "Saving failed"
   },
   "agent": {
+    "artist": "Artist",
     "listener": "Listener",
     "guardian": "Guardian",
     "spidy": "Brain",
@@ -435,6 +436,26 @@
     }
   },
   "chat": {
+    "attach": {
+      "open": "Attach a file",
+      "photo": "Photo",
+      "document": "Document",
+      "note": "A photo, PDF, Word or text file, up to 3. It goes to Google with your question and is not kept. In this demo, use samples, not real IDs.",
+      "remove": "Remove {name}",
+      "ask": "What does this file say?",
+      "tooLarge": "{name} is larger than 5 MB.",
+      "wrongType": "SPIDY can't read {name}. Use a photo, PDF, Word (.docx) or text file.",
+      "tooMany": "Attach up to 3 files.",
+      "unreadable": "That file could not be opened.",
+      "tooLong": "That document is too long. Send the pages you need, up to about 100."
+    },
+    "picture": {
+      "create": "Create a picture",
+      "draft": "Create a picture of ",
+      "alt": "Picture made by SPIDY",
+      "note": "AI-made picture. It isn't kept here, so save it if you want it.",
+      "save": "Save picture"
+    },
     "askAnything": "Ask SPIDY anything",
     "askShort": "Ask SPIDY",
     "menu": "Open the chat menu",
@@ -995,6 +1016,7 @@
     "tryAgain": "Try again"
   },
   "trace": {
+    "attached": "Files attached: {n}",
     "allowed": "Request is within SPIDY's allowed actions",
     "toolFailed": "{tool} didn't work; SPIDY was told and nothing was changed by it",
     "retrying": "{tool}: trying once more",

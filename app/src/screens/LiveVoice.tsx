@@ -3,7 +3,7 @@
 // server has live voice off. The person's own "Live voice" consent is asked for, with what it means,
 // before the first call.
 import React, { useEffect, useRef, useState } from "react";
-import { View } from "react-native";
+import { ScrollView, useWindowDimensions, View } from "react-native";
 
 import { useI18n } from "../i18n";
 import { Button, Icon, styles, T, Tag, useTheme } from "../ui";
@@ -38,6 +38,8 @@ export function useLiveVoice(desk: Desk): { talk?: () => void; panel: React.Reac
   const [error, setError] = useState<string | null>(null);
   const call = useRef<LiveCall | null>(null);
   const able = canTalkLive();
+  const { height } = useWindowDimensions();
+  const words = useRef<any>(null);
   const problem = (code?: string, message?: string) =>
     code && KNOWN.has(code) ? tr(`live.error.${code}`) : message || tr("live.error.connect_failed");
 
@@ -153,14 +155,16 @@ export function useLiveVoice(desk: Desk): { talk?: () => void; panel: React.Reac
         <Button small kind="danger" icon="call-end" label={tr("live.end")} onPress={() => call.current?.end()} />
       </View>
       {lines.length ? (
-        <View style={{ gap: 6 }}>
+        // The newest words stay in view; a long call scrolls inside the panel instead of pushing the page.
+        <ScrollView ref={words} showsVerticalScrollIndicator={false} style={{ maxHeight: Math.max(120, height * 0.45) }}
+          contentContainerStyle={{ gap: 6 }} onContentSizeChange={() => words.current?.scrollToEnd({ animated: false })}>
           {lines.map((l, k) => (
             <T key={k} size={14} muted={l.who === "you"}>
               <T w={700} size={14}>{l.who === "you" ? tr("live.you") : "SPIDY"}: </T>
               {l.text.trim()}
             </T>
           ))}
-        </View>
+        </ScrollView>
       ) : (
         <T size={13} muted>{tr("live.hint")}</T>
       )}

@@ -97,6 +97,10 @@ class Settings(BaseSettings):
     agent_turn_budget_seconds: float = 90.0
     speech_voice: str = "Kore"
 
+    # Pictures SPIDY draws on request (ADR 0070), e.g. "gemini-3.1-flash-lite-image". Empty = off.
+    # Google has no free use of these models: the key needs billing (about USD 0.034 a picture).
+    image_model: str = ""
+
     # Live two-way voice (ADR 0056): the person's microphone audio is relayed through
     # this server to Gemini Live and its spoken answer back. The person's voice goes
     # to Google, so it also needs their own "voice" consent; no audio is stored.

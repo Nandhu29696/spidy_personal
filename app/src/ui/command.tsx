@@ -1,5 +1,5 @@
 import { useI18n } from "../i18n";
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, TextInput, View } from "react-native";
 
 import { Chip, styles } from "./basics";
@@ -8,7 +8,7 @@ import { Icon } from "./icon";
 import { T, useFont } from "./text";
 import { useTheme } from "./theme";
 
-export function CommandBar({ onSubmit, busy, suggestions = [], placeholder, onMic, listening, disabledNote, talk, send: sendLook }: {
+export function CommandBar({ onSubmit, busy, suggestions = [], placeholder, onMic, listening, disabledNote, talk, send: sendLook, leading, emptyText, draft }: {
   onSubmit: (text: string) => void; busy?: boolean; suggestions?: string[]; placeholder?: string;
   onMic?: () => void; listening?: boolean;
   /** When set, the bar cannot send and says why (offline: "Chat needs a connection."). */
@@ -17,21 +17,36 @@ export function CommandBar({ onSubmit, busy, suggestions = [], placeholder, onMi
   talk?: { label: string; onPress: () => void };
   /** Chat's Send button in place of "Run"; `compact` (phones) shows icons only. */
   send?: { label: string; compact?: boolean };
+  /** Before the text, e.g. Chat's + button. */
+  leading?: React.ReactNode;
+  /** Sent when the box is empty, e.g. a question about the attached files. */
+  emptyText?: string;
+  /** Puts these words in the box and the cursor after them; a new object does it again. */
+  draft?: { text: string } | null;
 }) {
   const t = useTheme();
   const font = useFont();
   const { t: tr, rtl } = useI18n();
   const [text, setText] = useState("");
   const off = !!disabledNote;
-  const send = (value: string) => {
-    if (!value.trim() || busy || off) return;
-    onSubmit(value.trim());
+  const input = useRef<any>(null);
+  useEffect(() => {
+    if (!draft) return;
+    setText(draft.text);
+    input.current?.focus();
+  }, [draft]);
+  const send = (typed: string) => {
+    const value = typed.trim() || emptyText || "";
+    if (!value || busy || off) return;
+    onSubmit(value);
     setText("");
   };
   return (
     <View style={{ gap: 12 }}>
-      <View style={[styles.row, { backgroundColor: t.panel2, borderColor: t.lineStrong, borderWidth: 1, borderRadius: 18, paddingStart: 16, paddingEnd: 6, paddingVertical: 6 }]}>
+      <View style={[styles.row, { backgroundColor: t.panel2, borderColor: t.lineStrong, borderWidth: 1, borderRadius: 18, paddingStart: leading ? 6 : 16, paddingEnd: 6, paddingVertical: 6 }]}>
+        {leading}
         <TextInput
+          ref={input}
           // An empty box follows the app's language, so a hint with "SPIDY" in it reads in the right order.
           {...({ dir: text ? "auto" : rtl ? "rtl" : "ltr" } as object)}
           value={text}

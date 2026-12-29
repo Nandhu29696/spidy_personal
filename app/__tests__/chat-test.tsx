@@ -4,14 +4,19 @@ import { Dimensions } from "react-native";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 
 import { makeI18n } from "../src/i18n";
+import { AttachError, splitFiles, withFiles } from "../src/lib/attach";
 import { ChatScreen } from "../src/screens/Chat";
+import { ToastHost } from "../src/screens/kit";
 import { CommandBar } from "../src/ui";
 
+const mockClient = { chatOptions: jest.fn(async () => ({ pictures: false })) };
+const mockPick = jest.fn();
+jest.mock("../src/lib/attach", () => ({ ...jest.requireActual("../src/lib/attach"), canAttachDocuments: true, pick: (...a: unknown[]) => mockPick(...a) }));
 jest.mock("../src/home/voice", () => ({ canListen: () => false, listenOnce: jest.fn(), speak: jest.fn(), speakReply: jest.fn(), stopSpeaking: jest.fn() }));
 jest.mock("../src/lib", () => ({
   ...jest.requireActual("../src/lib"),
   useOnline: () => true,
-  useSession: () => ({ client: {}, signOut: jest.fn() }),
+  useSession: () => ({ client: mockClient, signOut: jest.fn() }),
 }));
 
 const { t: tr, list } = makeI18n("en", () => {});
@@ -70,7 +75,52 @@ describe("Chat", () => {
     await render(<ChatScreen desk={d} />);
     const idea = list("chat.suggestions")[0];
     await fireEvent.press(screen.getByText(idea));
-    expect(d.run).toHaveBeenCalledWith(idea);
+    expect(d.run).toHaveBeenCalledWith(idea, []);
+  });
+});
+
+describe("Files and pictures in Chat", () => {
+  const letter = { name: "letter.pdf", base64: "JVBERi0=", bytes: 6, image: false };
+
+  it("sends an attached file with the question, and keeps it for a follow-up until removed", async () => {
+    await size(1440);
+    mockPick.mockResolvedValueOnce([letter]);
+    const d = desk();
+    await render(<ChatScreen desk={d} />);
+    await fireEvent.press(button("chat.attach.open")!);
+    expect(screen.getByText(tr("chat.attach.note"))).toBeOnTheScreen();
+    await fireEvent.press(button("chat.attach.document")!);
+    await fireEvent.press(button("chat.send")!); // an empty box asks what the file says
+    expect(d.run).toHaveBeenCalledWith(tr("chat.attach.ask"), [letter]);
+    await fireEvent.press(screen.getByRole("button", { name: tr("chat.attach.remove", { name: "letter.pdf" }) }));
+    await fireEvent.press(button("chat.send")!);
+    expect(d.run).toHaveBeenCalledTimes(1);
+  });
+
+  it("says why a file can't be used", async () => {
+    mockPick.mockRejectedValueOnce(new AttachError("tooLarge", "big.pdf"));
+    await render(<ToastHost><ChatScreen desk={desk()} /></ToastHost>);
+    await fireEvent.press(button("chat.attach.open")!);
+    await fireEvent.press(button("chat.attach.document")!);
+    expect(await screen.findByText(tr("chat.attach.tooLarge", { name: "big.pdf" }))).toBeOnTheScreen();
+  });
+
+  it("offers a picture only when the server can draw one", async () => {
+    const view = await render(<ChatScreen desk={desk()} />);
+    await fireEvent.press(button("chat.attach.open")!);
+    expect(button("chat.picture.create")).toBeNull();
+    await view.unmount();
+    mockClient.chatOptions.mockResolvedValueOnce({ pictures: true });
+    await render(<ChatScreen desk={desk({ messages: [{ role: "spidy", text: "Here it is.", pictures: [{ mime_type: "image/png", base64: "aGk=" }] }] })} />);
+    expect(screen.getByLabelText(tr("chat.picture.alt"))).toBeOnTheScreen();
+    await fireEvent.press(button("chat.attach.open")!);
+    await fireEvent.press(button("chat.picture.create")!);
+    expect(screen.getByDisplayValue(tr("chat.picture.draft"))).toBeOnTheScreen();
+  });
+
+  it("keeps file names apart from the question", () => {
+    expect(splitFiles(withFiles("What is due?", [letter]))).toEqual({ text: "What is due?", files: ["letter.pdf"] });
+    expect(splitFiles("Line one\nLine two")).toEqual({ text: "Line one\nLine two", files: [] });
   });
 });
 

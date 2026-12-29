@@ -5,11 +5,12 @@
 // menu button when compact. The steps open by themselves while SPIDY works.
 import * as Clipboard from "expo-clipboard";
 import React, { useEffect, useRef, useState } from "react";
-import { Linking, Pressable, ScrollView, TextInput, View } from "react-native";
+import { Image, Linking, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
 
 import { useI18n } from "../i18n";
 import { agentColor, ApprovalSheet, Button, CommandBar, hoverTitle, Icon, IconButton, IconName, Logo, Skeleton, styles, T, Tag, TraceTimeline, useTheme, WorkflowGraph } from "../ui";
-import { tripDates, useOnline, useSession, withTrip, type PendingAction, type Source } from "../lib";
+import { AttachError, canAttachDocuments, pick, splitFiles, tripDates, useOnline, useSession, withTrip, type Attachment, type PendingAction, type Picture,
+  type Source } from "../lib";
 import { canListen, listenOnce, speak, speakReply, stopSpeaking } from "../home/voice";
 import { Bell, ConfirmInline, ErrorLine, useToast, useWide } from "./kit";
 import { Desk } from "./Shell";
@@ -157,7 +158,7 @@ function MessageAction({ icon, label, onPress }: { icon: IconName; label: string
  * Edit turns the person's message into a box in its place; Send asks it again
  * and SPIDY's answers after it are replaced, as in other chat apps. */
 function Bubble({ m, waiting, onReview, onSend, reading, onRead }: {
-  m: { role: string; text: string; failed?: boolean; sources?: Source[] }; waiting: boolean; onReview: () => void;
+  m: { role: string; text: string; failed?: boolean; sources?: Source[]; pictures?: Picture[] }; waiting: boolean; onReview: () => void;
   /** This reply is being read aloud now. */
   reading?: boolean;
   /** Reads this reply aloud, or stops it; absent for the person's own messages. */
@@ -170,7 +171,8 @@ function Bubble({ m, waiting, onReview, onSend, reading, onRead }: {
   const toast = useToast();
   const mine = m.role === "user";
   const [editing, setEditing] = useState(false);
-  const [value, setValue] = useState(m.text);
+  const asked = mine ? splitFiles(m.text) : { text: m.text, files: [] };
+  const [value, setValue] = useState(asked.text);
   const [busy, setBusy] = useState(false);
   const copy = async () => {
     try {
@@ -208,8 +210,8 @@ function Bubble({ m, waiting, onReview, onSend, reading, onRead }: {
           editable={!busy}
           style={{ color: t.text, fontSize: 15, lineHeight: 22, minHeight: 66, textAlign: rtl ? "right" : "left", outlineStyle: "none" } as any} />
         <View style={[styles.row, { gap: 8, justifyContent: "flex-end" }]}>
-          <Button small kind="ghost" label={tr("chat.cancel")} disabled={busy} onPress={() => { setValue(m.text); setEditing(false); }} />
-          <Button small label={tr("chat.send")} icon="send" busy={busy} disabled={!value.trim() || value.trim() === m.text}
+          <Button small kind="ghost" label={tr("chat.cancel")} disabled={busy} onPress={() => { setValue(asked.text); setEditing(false); }} />
+          <Button small label={tr("chat.send")} icon="send" busy={busy} disabled={!value.trim() || value.trim() === asked.text}
             onPress={() => void send()} />
         </View>
       </View>
@@ -227,7 +229,14 @@ function Bubble({ m, waiting, onReview, onSend, reading, onRead }: {
           borderWidth: mine ? 0 : 1, borderColor: m.failed ? t.expired : t.line,
           borderBottomEndRadius: mine ? 6 : 18, borderTopStartRadius: mine ? 18 : 6,
         }}>
-          <T size={15} style={{ lineHeight: 23 }}>{m.text}</T>
+          <T size={15} style={{ lineHeight: 23 }}>{asked.text}</T>
+          {asked.files.map((name, k) => (
+            <View key={k} style={[styles.row, { gap: 6 }]}>
+              <Icon name="attach-file" size={14} color={t.heroMuted} />
+              <T size={13} color={t.heroMuted} numberOfLines={1} style={{ flexShrink: 1 }}>{name}</T>
+            </View>
+          ))}
+          {m.pictures?.map((p, k) => <Drawn key={k} picture={p} />)}
           {!mine && m.sources?.length ? <Sources sources={m.sources} /> : null}
           {waiting ? (
             <Pressable onPress={onReview} accessibilityRole="button" style={{ alignSelf: "flex-start" }}>
@@ -240,9 +249,30 @@ function Bubble({ m, waiting, onReview, onSend, reading, onRead }: {
         <MessageAction icon="content-copy" label={tr("chat.copy")} onPress={() => void copy()} />
         {onRead ? <MessageAction icon={reading ? "stop" : "volume-up"} label={reading ? tr("chat.stopReading") : tr("chat.readAloud")}
           onPress={onRead} /> : null}
-        {mine && onSend ? <MessageAction icon="edit" label={tr("chat.edit")} onPress={() => { setValue(m.text); setEditing(true); }} /> : null}
+        {mine && onSend ? <MessageAction icon="edit" label={tr("chat.edit")} onPress={() => { setValue(asked.text); setEditing(true); }} /> : null}
         {!mine ? <AiTag small /> : null}
       </View>
+    </View>
+  );
+}
+
+/** A picture SPIDY drew. The server keeps no copy, so it can be saved from here. */
+function Drawn({ picture }: { picture: Picture }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const uri = `data:${picture.mime_type};base64,${picture.base64}`;
+  const save = () => {
+    const a = Object.assign(document.createElement("a"), { href: uri, download: `spidy-picture.${picture.mime_type.split("/")[1]}` });
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  };
+  return (
+    <View style={{ gap: 8, paddingTop: 4 }}>
+      <Image source={{ uri }} accessibilityLabel={tr("chat.picture.alt")} resizeMode="contain"
+        style={{ width: 360, maxWidth: "100%", aspectRatio: 1, borderRadius: 12, backgroundColor: t.panel }} />
+      <T size={12} muted>{tr("chat.picture.note")}</T>
+      {Platform.OS === "web" ? <Button small kind="quiet" icon="download" label={tr("chat.picture.save")} onPress={save} /> : null}
     </View>
   );
 }
@@ -281,6 +311,14 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
   const [showGraph, setShowGraph] = useState(false);
   const [showList, setShowList] = useState(false);
   const [showSteps, setShowSteps] = useState(false);
+  /** Files for the next questions of this chat; they stay until removed, so a follow-up can use them. */
+  const [files, setFiles] = useState<Attachment[]>([]);
+  const [showAttach, setShowAttach] = useState(false);
+  const [pictures, setPictures] = useState(false);
+  const [draft, setDraft] = useState<{ text: string } | null>(null);
+  useEffect(() => {
+    client.chatOptions().then((o) => setPictures(o.pictures)).catch(() => {});
+  }, [client]);
   /** The reply being read aloud, by its place in the chat. */
   const [reading, setReading] = useState<number | null>(null);
   const toast = useToast();
@@ -348,7 +386,7 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
   const mic = canListen()
     ? () => {
         setListening(true);
-        listenOnce((text) => desk.run(text), () => setListening(false), i18n.lang);
+        listenOnce((text) => ask(text), () => setListening(false), i18n.lang);
       }
     : undefined;
 
@@ -359,7 +397,23 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
   const live = useLiveVoice(desk);
   const ask = (text: string) => {
     setShowList(false);
-    void desk.run(text);
+    setShowAttach(false);
+    void desk.run(text, files);
+  };
+  /** Another chat: the files belonged to the old one. */
+  const opened = () => {
+    setShowList(false);
+    setFiles([]);
+  };
+  const attach = async (kind: "photo" | "document") => {
+    try {
+      const more = await pick(kind, files.length);
+      if (!more.length) return;
+      setFiles((f) => [...f, ...more]);
+      setShowAttach(false);
+    } catch (e) {
+      toast({ text: tr(`chat.attach.${e instanceof AttachError ? e.problem : "unreadable"}`, { name: e instanceof AttachError ? e.file : "" }), failed: true });
+    }
   };
   const conversation = (
     <View style={{ gap: 14 }}>
@@ -370,9 +424,10 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
               <T w={800} size={wide ? 28 : 25} style={{ textAlign: "center" }}>{tr("chat.helloTitle")}</T>
               <T size={14} muted style={{ textAlign: "center", maxWidth: 460 }}>{tr("chat.hello")}</T>
             </View>
+            {/* A call or its question needs the room: the ideas come back when it ends. */}
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-              {ideas.map((idea) => (
-                <Pressable key={idea} onPress={() => desk.run(idea)} disabled={running || !online} accessibilityRole="button"
+              {(live.panel ? [] : ideas).map((idea) => (
+                <Pressable key={idea} onPress={() => ask(idea)} disabled={running || !online} accessibilityRole="button"
                   style={({ pressed, hovered }: any) => ({ flexGrow: 1, flexBasis: wide ? "45%" : "100%", borderRadius: 14,
                     borderWidth: 1, borderColor: hovered ? t.accent : t.line, backgroundColor: t.panel2, padding: 12,
                     opacity: pressed ? 0.8 : 1, flexDirection: "row", alignItems: "center", gap: 10 })}>
@@ -386,7 +441,7 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
         {desk.messages.map((m, k) => (
           <Bubble key={k} m={m} waiting={desk.pending.some((p) => (m.actionIds ?? [m.actionId]).includes(p.id))}
             onReview={() => review(desk.pending.find((p) => (m.actionIds ?? [m.actionId]).includes(p.id))?.id)}
-            onSend={running || !online ? undefined : (text) => desk.editAndRun(k, text)}
+            onSend={running || !online ? undefined : (text) => desk.editAndRun(k, text, files)}
             reading={reading === k} onRead={m.role === "user" || m.failed ? undefined : () => void readAloud(k, m)} />
         ))}
         {running ? (
@@ -456,7 +511,7 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
 
   const thread = (
     <View style={{ flex: 1, minWidth: 0 }}>
-      <ScrollView ref={scroller} style={{ flex: 1 }}
+      <ScrollView ref={scroller} style={{ flex: 1 }} showsVerticalScrollIndicator={false}
         contentContainerStyle={{ flexGrow: 1, justifyContent: desk.messages.length || desk.threadLoading ? "flex-start" : "center",
           padding: wide ? 24 : 14, gap: 16, maxWidth: 860 + (wide ? 48 : 28), width: "100%", alignSelf: "center" }}>
         {waitingCount && !sheet ? (
@@ -469,7 +524,7 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
         ) : null}
         {!wide && showList ? (
           <View style={{ flexGrow: 1, gap: 20 }}>
-            <ChatList desk={desk} onOpened={() => setShowList(false)} />
+            <ChatList desk={desk} onOpened={opened} />
             <View style={{ flexGrow: 1 }} />
             <View style={[styles.row, { gap: 12, justifyContent: "space-between", borderTopWidth: 1, borderTopColor: t.line, paddingTop: 14 }]}>
               {languageButton}
@@ -486,7 +541,40 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
       <View style={{ paddingHorizontal: wide ? 24 : 12, paddingTop: 6, paddingBottom: 10 }}>
         <View style={{ maxWidth: 860, width: "100%", alignSelf: "center", gap: 8 }}>
           {live.panel}
-          <CommandBar onSubmit={ask} busy={running} onMic={mic} listening={listening}
+          {showAttach ? (
+            <View testID="attach-menu" style={{ gap: 10, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: t.line, backgroundColor: t.panel }}>
+              <View style={[styles.row, { gap: 8, flexWrap: "wrap" }]}>
+                <Button small kind="ghost" icon="photo" label={tr("chat.attach.photo")} onPress={() => void attach("photo")} />
+                {canAttachDocuments ? <Button small kind="ghost" icon="description" label={tr("chat.attach.document")} onPress={() => void attach("document")} /> : null}
+                {pictures ? <Button small kind="ghost" icon="brush" label={tr("chat.picture.create")}
+                  onPress={() => { setShowAttach(false); setDraft({ text: tr("chat.picture.draft") }); }} /> : null}
+              </View>
+              <T size={12} muted>{tr("chat.attach.note")}</T>
+            </View>
+          ) : null}
+          {files.length ? (
+            <View style={[styles.row, { gap: 8, flexWrap: "wrap" }]}>
+              {files.map((f, k) => (
+                <View key={k} style={[styles.row, { gap: 8, maxWidth: 260, paddingStart: 8, borderRadius: 12, borderWidth: 1, borderColor: t.line, backgroundColor: t.panel2 }]}>
+                  {f.uri ? <Image source={{ uri: f.uri }} style={{ width: 28, height: 28, borderRadius: 6 }} /> : <Icon name="description" size={20} color={t.accent} />}
+                  <T size={13} numberOfLines={1} style={{ flexShrink: 1 }}>{f.name}</T>
+                  <Pressable onPress={() => setFiles(files.filter((_, i) => i !== k))} accessibilityRole="button"
+                    accessibilityLabel={tr("chat.attach.remove", { name: f.name })} style={{ width: 40, height: 44, alignItems: "center", justifyContent: "center" }}>
+                    <Icon name="close" size={16} color={t.muted} />
+                  </Pressable>
+                </View>
+              ))}
+            </View>
+          ) : null}
+          <CommandBar onSubmit={ask} busy={running} onMic={mic} listening={listening} draft={draft}
+            emptyText={files.length ? tr("chat.attach.ask") : undefined}
+            leading={online ? (
+              <Pressable ref={hoverTitle(tr("chat.attach.open"))} onPress={() => setShowAttach(!showAttach)} disabled={running} accessibilityRole="button"
+                accessibilityLabel={tr("chat.attach.open")} aria-expanded={showAttach}
+                style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: showAttach ? t.accentTint : "transparent" }}>
+                <Icon name="add" size={24} color={showAttach ? t.accent : t.text} />
+              </Pressable>
+            ) : undefined}
             talk={live.talk ? { label: tr("live.talk"), onPress: live.talk } : undefined}
             send={{ label: tr("chat.send"), compact: !wide }}
             placeholder={tr(wide ? "chat.askAnything" : "chat.askShort")} disabledNote={online ? undefined : tr("chat.needsConnection")} />
@@ -500,8 +588,8 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
     // `dir` makes the web build mirror start and end spacing in Arabic.
     <View {...({ dir: i18n.rtl ? "rtl" : "ltr" } as object)} style={{ flex: 1, flexDirection: "row" }}>
       {wide ? (
-        <ScrollView style={{ width: 250, flexGrow: 0, flexShrink: 0, borderEndWidth: 1, borderEndColor: t.line }} contentContainerStyle={{ padding: 14, paddingTop: 20 }}>
-          <ChatList desk={desk} />
+        <ScrollView showsVerticalScrollIndicator={false} style={{ width: 250, flexGrow: 0, flexShrink: 0, borderEndWidth: 1, borderEndColor: t.line }} contentContainerStyle={{ padding: 14, paddingTop: 20 }}>
+          <ChatList desk={desk} onOpened={opened} />
         </ScrollView>
       ) : null}
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -509,7 +597,7 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
         <View style={{ flex: 1, flexDirection: "row" }}>
           {thread}
           {showSteps && beside ? (
-            <ScrollView style={{ width: 310, flexGrow: 0, flexShrink: 0, borderStartWidth: 1, borderStartColor: t.line, backgroundColor: t.panel }}>
+            <ScrollView showsVerticalScrollIndicator={false} style={{ width: 310, flexGrow: 0, flexShrink: 0, borderStartWidth: 1, borderStartColor: t.line, backgroundColor: t.panel }}>
               {steps}
             </ScrollView>
           ) : null}

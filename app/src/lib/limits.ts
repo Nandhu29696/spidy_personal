@@ -11,6 +11,7 @@ type DateFmt = (iso: string, withWeekday?: boolean) => string;
 export const DEMO = process.env.EXPO_PUBLIC_SPIDY_DEMO === "1";
 
 export function limitMessage(e: any, tr: Tr, date: DateFmt, demo: boolean = DEMO): string | null {
+  if (e?.code === "file_too_long") return tr("chat.attach.tooLong");
   if (e?.code === "daily_budget_reached") return tr("ask.dailyReached");
   if (e?.code === "quota_exceeded") {
     if (demo) return tr("ask.quotaReachedDemo");

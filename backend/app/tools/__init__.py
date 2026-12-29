@@ -9,6 +9,7 @@ from app.tools.household import AGENT_TOOLS, APP_ONLY_TOOLS
 from app.tools.email import EMAIL_DRAFT_TOOL
 from app.tools.news import NEWS_BRIEF_TOOL
 from app.tools.notices import NOTIFICATIONS_LIST_TOOL
+from app.tools.picture import PICTURE_CREATE_TOOL
 from app.tools.reminders import REMINDER_CREATE_TOOL, REMINDER_DELETE_TOOL
 from app.tools.research import WEB_RESEARCH_TOOL
 from app.tools.travel import TRIP_CHECK_TOOL
@@ -38,6 +39,8 @@ def build_default_registry() -> ToolRegistry:
         # Notification agent: the person's own feed, read-only (ADR 0064).
         NOTIFICATIONS_LIST_TOOL,
         EMAIL_DRAFT_TOOL,
+        # Draws a picture; offered only when SPIDY_IMAGE_MODEL is set (ADR 0070).
+        PICTURE_CREATE_TOOL,
     ):
         registry.register(tool)
     return registry
