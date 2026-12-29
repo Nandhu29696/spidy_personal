@@ -253,6 +253,12 @@ _SYNTHETIC_FAMILY = (
 _RELATION_LABEL = {"self": "You (visa sponsor)", "spouse": "Spouse", "child": "Son", "parent": "Parent"}
 
 
+def demo_number(name: str, doc_type: str) -> str:
+    """An invented document number: its own for every document, the same in every demo family."""
+    digits = int(hashlib.sha256(f"{name}:{doc_type}".encode()).hexdigest(), 16) % 900_000 + 100_000
+    return f"DEMO-{doc_type[:2].upper()}-{digits}"
+
+
 async def _seed_household(db: AsyncSession, user_id: uuid.UUID, today: date) -> FamilyGroup:
     home = FamilyGroup(owner_user_id=user_id, name=SYNTHETIC_HOUSEHOLD, emirate="Dubai", synthetic=True)
     db.add(home)
@@ -260,7 +266,7 @@ async def _seed_household(db: AsyncSession, user_id: uuid.UUID, today: date) -> 
     await set_context(db, user_id, home.id)  # the new household is now this session's RLS tenant
     await ensure_household_schedules(db, home.id, user_id)  # daily expiry scan (ADR 0012)
     ids: dict[str, uuid.UUID] = {}
-    for i, (name, relation, sponsor, offsets) in enumerate(_SYNTHETIC_FAMILY):
+    for name, relation, sponsor, offsets in _SYNTHETIC_FAMILY:
         member = FamilyMember(
             tenant_id=home.id, full_name=name, role=_RELATION_LABEL.get(relation), relationship=relation,
             sponsor_id=ids.get(sponsor) if sponsor else None,
@@ -271,7 +277,7 @@ async def _seed_household(db: AsyncSession, user_id: uuid.UUID, today: date) -> 
         for doc_type, offset in offsets.items():
             doc = Document(tenant_id=home.id, member_id=member.id, doc_type=doc_type,
                            expiry_date=today + timedelta(days=offset), source="synthetic")
-            await set_document_number(db, doc, home.id, f"DEMO-{doc_type[:2].upper()}-{2000 + i}")
+            await set_document_number(db, doc, home.id, demo_number(name, doc_type))
             db.add(doc)
     db.add(owner_membership(home, member_id=ids.get(_SYNTHETIC_FAMILY[0][0])))  # the owner is the "self" member
     await db.commit()
