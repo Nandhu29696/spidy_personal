@@ -16,6 +16,7 @@ from app.auth.deps import get_current_user
 from app.compliance import service
 from app.compliance.reader import read_document
 from app.compliance.rules import PERSONAL_DOC_TYPES, RULES
+from app.core.config import get_settings
 from app.core.outbox import emit
 from app.core.rate_limit import ai_rate_limit
 from app.db.models.compliance import AgentEvent, FamilyMember, Document
@@ -52,6 +53,11 @@ async def seed_demo(
     company, created = await service.seed_demo(db, user.id, service.uae_today())
     # Phase 2: synthetic tasks, lists, money and events, added once (ADR 0007).
     await seed_personal_extras(db, company, user.id, service.uae_today())
+    if created and get_settings().demo_mode:
+        # A judge's bell fills within a minute; otherwise it stays empty until the next 07:00 check.
+        emit(db, tenant_id=company.id, user_id=user.id, aggregate="household", aggregate_id=company.id,
+             type="demo.seeded", payload={})
+        await db.commit()
     return {"household_id": str(company.id), "name": company.name, "synthetic": company.synthetic, "created": created}
 
 

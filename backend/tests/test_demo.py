@@ -75,6 +75,13 @@ async def test_a_demo_opens_the_synthetic_family_with_no_sign_in(client: AsyncCl
     assert unsigned.status_code in (400, 401, 403)
 
 
+async def test_a_new_demo_gets_its_first_notifications_at_once(client: AsyncClient, demo_on, maker) -> None:
+    me = await _start(client)
+    await Worker(maker).run_once()
+    feed = (await me.get(me.h("/notifications"))).json()
+    assert any("passport expired 3 days ago" in n["body"] for n in feed["items"]), feed
+
+
 async def test_a_demo_account_cannot_be_signed_into_with_a_password(client: AsyncClient, demo_on, maker) -> None:
     me = await _start(client)
     async with maker() as db:

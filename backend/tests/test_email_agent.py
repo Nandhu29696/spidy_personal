@@ -143,3 +143,9 @@ async def test_card_numbers_are_masked_in_the_draft(client: AsyncClient) -> None
     action = (await _draft(me, {**DRAFT, "to_address": "", "body": "Please charge card 4111 1111 1111 1111 for the trip."}))["pending_action"]
     assert "4111 1111 1111 1111" not in action["args"]["body"] and "1111" in action["args"]["body"]
     assert "to_address" not in action["args"]
+
+
+async def test_line_breaks_written_as_text_become_real_ones(client: AsyncClient) -> None:
+    me = await _owner(client, "draft7@example.com")
+    action = (await _draft(me, {**DRAFT, "body": DRAFT["body"].replace("\n", "\\n")}))["pending_action"]
+    assert action["args"]["body"] == DRAFT["body"]

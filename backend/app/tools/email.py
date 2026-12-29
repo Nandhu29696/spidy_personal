@@ -32,8 +32,8 @@ def _line(value) -> str:
 
 
 def _text(value) -> str:
-    """The body keeps its line breaks; card numbers masked."""
-    return mask_card_numbers(str(value or "").strip())
+    """The body keeps its line breaks, also when the model wrote them as the two characters "\\n"; card numbers masked."""
+    return mask_card_numbers(re.sub(r"(?:\\r)?\\n", "\n", str(value or "")).strip())
 
 
 def _summary(args: dict) -> str:
