@@ -1,4 +1,4 @@
-import { parseTime, PendingAction } from "../lib";
+import { parseTime, PendingAction, uaeClock } from "../lib";
 import { useOnline } from "../lib/network";
 import { useI18n } from "../i18n";
 import React, { useCallback, useRef } from "react";
@@ -75,7 +75,7 @@ function useOneDecision(onApprove: () => unknown, onDecline: () => unknown) {
 }
 
 function expiryTime(action: PendingAction): string {
-  return parseTime(action.expires_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+  return uaeClock(parseTime(action.expires_at)).slice(11);
 }
 
 function PackSummary({ args }: { args: Record<string, any> }) {

@@ -5,7 +5,7 @@ import React, { useMemo } from "react";
 import { Pressable, View } from "react-native";
 
 import { useI18n } from "../i18n";
-import { groupRuns, parseTime, type PendingAction, type RunStatus, type RunSummary, type TraceStep } from "../lib";
+import { groupRuns, parseTime, uaeClock, type PendingAction, type RunStatus, type RunSummary, type TraceStep } from "../lib";
 import { styles } from "./basics";
 import { Icon, IconName } from "./icon";
 import { T } from "./text";
@@ -30,8 +30,8 @@ function RunRow({ run, first, onOpen }: { run: RunSummary; first: boolean; onOpe
   const { t: tr, tn, date, rtl } = useI18n();
   const l = look(t, run.status);
   const status = tr(`runs.status.${run.status}`);
-  const when = run.startedAt ? parseTime(run.startedAt) : null;
-  const time = when ? `${date(run.startedAt!.slice(0, 10), false)} ${when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })}` : "";
+  const when = run.startedAt ? uaeClock(parseTime(run.startedAt)) : null;
+  const time = when ? `${date(when.slice(0, 10), false)} ${when.slice(11)}` : "";
   const facts = [time, tn("runs.steps", run.steps), run.approvals ? tn("runs.approvals", run.approvals) : ""].filter(Boolean).join(" · ");
   return (
     <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={tr("runs.open", { asked: run.asked, status })}

@@ -160,6 +160,12 @@ export function parseTime(value: string): Date {
   return new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(value) ? value : `${value}Z`);
 }
 
+/** A moment on the UAE's clock (UTC+4, no daylight saving), wherever this device is: "2027-01-02T17:00".
+ *  Every date and time shown comes from here or from the server, which also answers in UAE time. */
+export function uaeClock(when: Date = new Date()): string {
+  return new Date(when.getTime() + 4 * 3600_000).toISOString().slice(0, 16);
+}
+
 // ---------------------------------------------------------------- Phase 2 household records
 
 export interface FamilyMember {

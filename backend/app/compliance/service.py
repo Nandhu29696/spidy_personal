@@ -29,6 +29,14 @@ def uae_today() -> date:
     return datetime.now(UAE_TZ).date()
 
 
+def uae_now_words(now: datetime | None = None) -> str:
+    """Today for the model: weekday, date, time and the dates of the coming week. Given only a date, it
+    turned "on Saturday" into a Saturday of another year (29 Dec 2026)."""
+    now = (now or datetime.now(UAE_TZ)).astimezone(UAE_TZ)
+    week = ", ".join(f"{day:%A} {day.date().isoformat()}" for day in (now + timedelta(days=n) for n in range(1, 8)))
+    return f"{now:%A} {now.date().isoformat()} and the time is {now:%H:%M} (UTC+4). The coming days are {week}"
+
+
 def payload_hash(tool_id: str, args: dict) -> str:
     canonical = json.dumps({"tool_id": tool_id, "args": args}, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()

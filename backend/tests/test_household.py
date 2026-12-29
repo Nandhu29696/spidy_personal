@@ -3,9 +3,10 @@ memory, consent, undo and export. Synthetic data only (ADR 0007)."""
 
 import json
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 from httpx import AsyncClient
+import pytest
 from sqlalchemy import select
 
 from app.agent.router import get_tool_registry
@@ -255,9 +256,11 @@ async def _agent(me: Owner, db_session, calls: list[ToolCall], final: str = "Don
         def __init__(self):
             self.responses = [LLMResponse(text="", tool_calls=[c]) for c in calls] + [LLMResponse(text=final, tool_calls=[])]
             self.declared: list[str] = []
+            self.calls: list = []
 
         async def complete(self, *, system_prompt, history, tools):
             self.declared = [t.name for t in tools]
+            self.calls.append(list(history))
             return self.responses.pop(0)
 
     llm = Scripted()
@@ -354,6 +357,44 @@ async def test_card_number_in_chat_is_masked_before_the_model_and_storage(client
         assert "4111" not in text.replace("ending 1111", "")
         assert not contains_card_number(text)
     assert "[card ending 1111]" in sent
+
+
+@pytest.mark.parametrize("said", ["{day}T17:00:00", "{day}T17:00", "{day}T17:00:00+04:00", "{day}T13:00:00Z"])
+async def test_a_reminder_at_5pm_is_5pm_in_dubai_everywhere(client: AsyncClient, db_session, said: str) -> None:
+    """29 Dec 2026: "Saturday at 5pm" was answered as 5pm but shown on Home as 21:00, because a time
+    without an offset was read as UTC. The stored moment, Plan, Home's calendar and the alarm must agree."""
+    from app.core.time import as_aware_utc
+    from app.db.models.reminder import Reminder
+
+    me = await _owner(client, "hhtz@example.com")
+    day = (uae_today() + timedelta(days=3)).isoformat()
+    result, _ = await _agent(me, db_session, [ToolCall(call_id="1", name="reminder_create", args={
+        "title": "Book Adam's dentist", "due_at": said.format(day=day)})])
+    assert result.pending_action is None
+    wanted = f"{day}T17:00:00+04:00"
+    alarm = (await db_session.scalars(select(Reminder))).one()
+    assert as_aware_utc(alarm.due_at).isoformat() == f"{day}T13:00:00+00:00"
+    task = next(t for t in (await me.get(me.h("/tasks"))).json() if t["title"] == "Book Adam's dentist")
+    assert task["due_at"] == wanted
+    listed = (await me.get("/api/v1/me/reminders")).json()
+    assert [r["due_at"] for r in listed] == [wanted]
+    week = (await me.get(me.h(f"/calendar?to={(uae_today() + timedelta(days=7)).isoformat()}"))).json()["items"]
+    assert next(i for i in week if i["title"] == "Book Adam's dentist")["at"] == wanted
+
+
+async def test_a_reminder_in_the_past_is_not_saved_and_the_model_is_told_today(client: AsyncClient, db_session) -> None:
+    """The model once placed "Saturday" in a year that had passed. It now knows the weekday and the coming
+    dates, and a past date comes back to it to correct instead of being saved."""
+    from app.compliance.service import UAE_TZ, uae_now_words
+
+    me = await _owner(client, "hhpast@example.com")
+    past = (uae_today() - timedelta(days=3)).isoformat()
+    _, llm = await _agent(me, db_session, [ToolCall(call_id="1", name="reminder_create", args={
+        "title": "Book Adam's dentist", "due_at": f"{past}T17:00:00+04:00"})])
+    assert not [t for t in (await me.get(me.h("/tasks"))).json() if t["title"] == "Book Adam's dentist"]
+    assert "date_in_past" in str(llm.calls[1][-1])
+    words = uae_now_words(datetime(2026, 12, 29, 20, 30, tzinfo=timezone.utc).astimezone(UAE_TZ))
+    assert words.startswith("Wednesday 2026-12-30 and the time is 00:30") and "Saturday 2027-01-02" in words
 
 
 async def test_reminder_is_a_task_in_plan_and_its_alarm_follows(client: AsyncClient, db_session) -> None:

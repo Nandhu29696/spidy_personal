@@ -11,7 +11,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { Pressable, ScrollView, View } from "react-native";
 
 import { I18n, useI18n } from "../i18n";
-import { parseTime, SpidyError, type AppNotification, type MemberOverview, type PendingAction, type SpidyClient } from "../lib";
+import { parseTime, SpidyError, uaeClock, type AppNotification, type MemberOverview, type PendingAction, type SpidyClient } from "../lib";
 import { actionSubject, ApprovalCard, ApprovalSheet, Button, Icon, IconButton, IconName, RecentRuns, Skeleton, styles, T, Tag, useTheme } from "../ui";
 import { Empty, ErrorLine, Segments, useToast, useWide } from "./kit";
 import type { Desk, Tab } from "./Shell";
@@ -184,8 +184,7 @@ function daysUntil(iso: string, today: string): number {
 }
 
 function localToday(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return uaeClock().slice(0, 10);
 }
 
 /** Title and body in the UI language. A document reminder and an accepted
@@ -262,7 +261,7 @@ function ApprovalRow({ action, onOpen }: { action: PendingAction; onOpen: () => 
   const { t: tr, rtl } = useI18n();
   const subject = action.tool_id === "prepare_renewal_pack" ? actionSubject(action) : undefined;
   const title = subject ? tr("approval.packFor", { name: subject }) : tr(`approval.tool.${action.tool_id}`);
-  const expires = parseTime(action.expires_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+  const expires = uaeClock(parseTime(action.expires_at)).slice(11);
   return (
     <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={tr("sheet.open", { title })}
       style={({ pressed }) => ({ borderRadius: 16, borderWidth: 1, borderColor: t.accent, backgroundColor: t.panel, padding: 14, gap: 6,

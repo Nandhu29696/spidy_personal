@@ -70,3 +70,13 @@ def test_a_step_lists_everything_it_waits_for():
     assert "Needs the passport step first." in visa.reason and "Omar's residence visa is renewed first" in visa.reason
     assert next(s for s in adam.steps if s.doc_type == "emirates_id").after == ["residence_visa"]
     assert next(s for s in adam.steps if s.doc_type == "passport").after == []
+
+
+def test_the_calendar_file_keeps_the_day_in_every_time_zone():
+    """Renewal steps are all-day entries: a date with no clock or zone, so a phone in London or Delhi shows
+    the same day as Plan (29 Dec 2026)."""
+    from app.compliance.ics import build_calendar
+
+    text = build_calendar([(date(2027, 1, 2), "SPIDY: Renew passport", "Check the portal")])
+    assert "DTSTART;VALUE=DATE:20270102\r\n" in text and "DTEND;VALUE=DATE:20270103\r\n" in text
+    assert "DTSTART:" not in text and "TZID" not in text

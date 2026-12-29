@@ -4,7 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { Pressable, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
 
 import { useI18n } from "../i18n";
-import { useSession, type SpidyClient, type UndoRef } from "../lib";
+import { uaeClock, useSession, type SpidyClient, type UndoRef } from "../lib";
 import { Button, Icon, IconButton, IconName, Logo, styles, T, useFont, useTheme, Wordmark } from "../ui";
 
 // ---------------------------------------------------------------- data
@@ -42,13 +42,11 @@ export const money = (n: number | null | undefined) =>
   n == null ? "" : `AED ${n.toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
 
 export function thisMonth(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  return uaeClock().slice(0, 7);
 }
 
 export function todayIso(offsetDays = 0): string {
-  const d = new Date(Date.now() + offsetDays * 86400000);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return uaeClock(new Date(Date.now() + offsetDays * 86400000)).slice(0, 10);
 }
 
 // ---------------------------------------------------------------- undo toast

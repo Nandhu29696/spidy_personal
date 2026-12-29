@@ -37,7 +37,7 @@ from app.agent.service import _SYSTEM_PROMPT, _brief, _remember, create_proposal
 from app.auth.demo import demo_over
 from app.auth.deps import get_current_user
 from app.compliance.guard import GuardDecision, check_request
-from app.compliance.service import Trace, uae_today
+from app.compliance.service import Trace, uae_now_words
 from app.core.config import get_settings
 from app.core.problems import ProblemException
 from app.core.rate_limit import ai_rate_limit
@@ -217,7 +217,7 @@ def setup_message(tools: ToolRegistry) -> dict:
         "model": f"models/{s.live_model}",
         "generationConfig": {"responseModalities": ["AUDIO"],
                              "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": s.live_voice_name}}}},
-        "systemInstruction": {"parts": [{"text": _SYSTEM_PROMPT.format(today=uae_today().isoformat()) + _LIVE_RULES}]},
+        "systemInstruction": {"parts": [{"text": _SYSTEM_PROMPT.format(today=uae_now_words()) + _LIVE_RULES}]},
         "tools": [{"functionDeclarations": [
             {"name": spec.tool_id, "description": spec.description, "parameters": spec.input_schema}
             for spec in tools.model_tools()]}],

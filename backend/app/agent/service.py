@@ -29,7 +29,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.compliance.guard import check_request
-from app.compliance.service import Trace, payload_hash, uae_today
+from app.compliance.service import Trace, payload_hash, uae_now_words, uae_today
 from app.core.config import get_settings
 from app.core.outbox import emit
 from app.core.time import is_past, utcnow
@@ -112,7 +112,8 @@ _SYSTEM_PROMPT = (
     "rules for UAE residents, without names or numbers. trip_check books nothing and its rules are SPIDY's "
     "planning policy: say so, and offer reminders to renew anything blocked. "
     "Reply in the language the user writes in, Arabic or English; keep names and document numbers as the tools "
-    "give them. Today's date in the UAE is {today}."
+    "give them. Today in the UAE is {today}. A time the user gives is UAE time: pass it to a tool as "
+    "they said it, with +04:00, and take a weekday's date from the list above."
 )
 
 # Any letter that is neither Latin nor Arabic, such as Tamil, Hindi or Bengali.
@@ -469,7 +470,7 @@ async def run_agent_turn(
                   {"types": [f.mime_type for f in files], "bytes": sum(len(f.data) for f in files)})
     memories = await _memory_block(db, context.user_id, user_text, trace, embedder)
     memories += await _records_block(db, context.user_id, user_text, trace, embedder)
-    system_prompt = _SYSTEM_PROMPT.format(today=uae_today().isoformat()) + (FILES_NOTE if files else "") + memories
+    system_prompt = _SYSTEM_PROMPT.format(today=uae_now_words()) + (FILES_NOTE if files else "") + memories
     if not files and any(t.role == "user" and "📎 " in (t.text or "") for t in history):
         system_prompt += _EARLIER_FILES
     system_prompt += language_rule(user_text)

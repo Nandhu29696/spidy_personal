@@ -1,5 +1,5 @@
 import {
-  Briefing, CalendarItem, cityKey, MemberOverview, skyOf, SpidyClient, TodayWeather, tripDates, useDesk, useOnline, useSession,
+  Briefing, CalendarItem, cityKey, MemberOverview, skyOf, SpidyClient, TodayWeather, tripDates, uaeClock, useDesk, useOnline, useSession,
   withTrip,
 } from "../lib";
 import { I18n, useI18n } from "../i18n";
@@ -141,7 +141,7 @@ const UP_ICON: Record<string, any> = { event: "event", bill: "receipt-long", sub
 function UpNext({ client, hid, changes, onOpen }: { client: SpidyClient; hid: string; changes: number; onOpen: () => void }) {
   const t = useTheme();
   const { t: tr, date } = useI18n();
-  const to = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+  const to = uaeClock(new Date(Date.now() + 7 * 86400000)).slice(0, 10);
   const cal = useLoad(() => client.get<{ items: CalendarItem[] }>(`/households/${hid}/calendar?to=${to}`), [client, hid, changes]);
   const items = (cal.data?.items ?? []).slice(0, 6);
   return (
@@ -160,7 +160,7 @@ function UpNext({ client, hid, changes, onOpen }: { client: SpidyClient; hid: st
 }
 
 function greeting(i: I18n): string {
-  const h = new Date().getHours();
+  const h = Number(uaeClock().slice(11, 13));
   return i.t(h < 12 ? "home.morning" : h < 18 ? "home.afternoon" : "home.evening");
 }
 
