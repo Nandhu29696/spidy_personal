@@ -38,19 +38,21 @@ from app.agent.files import NOTE as FILES_NOTE
 from app.agent.files import ChatFile, stored_text
 from app.agent.grounding import Claim, PackCheck, check_packs
 from app.agent.grounding import check as check_grounding
-from app.agent import lists
+from app.agent.grounding import without_facts
+from app.agent import lists, pack_state
 from app.agent.trip import NOTE as TRIP_NOTE
 from app.agent.trip import entry_rules
 from app.agent.trip import findings as trip_findings
 from app.agent.trip import flagged as trip_flagged
-from app.agent.trip import with_findings
+from app.agent.trip import no_forecast, with_findings, without_origin
 from app.agent.recall import recall
 from app.db.membership import first_household_id
 from app.db.models.compliance import AgentEvent, Conversation, ConversationMessage, FamilyMember
 from app.db.models.pending_action import PendingAction
 from app.db.models.reminder import Reminder
 from app.household.service import mask_card_numbers
-from app.providers.llm import ConversationTurn, LLMProvider, ToolCall, ToolDeclaration
+from app.compliance.service import find_employee
+from app.providers.llm import MADE_BY_CODE, ConversationTurn, LLMProvider, LLMResponse, ToolCall, ToolDeclaration
 from app.tools import ToolContext, ToolRegistry, ToolResult
 from app.tools import nationality
 from app.tools.weather import EMIRATES
@@ -98,8 +100,8 @@ _SYSTEM_PROMPT = (
     "For weather call weather_forecast (Dubai unless the user names a city) and give the temperature in °C and "
     "the chance of rain. For public information outside SPIDY's records, such as another country's entry or visa "
     "rules, official procedures or holidays, call web_research with a general question that leaves out "
-    "names, document numbers and other personal details; say the answer comes from the web, name its main "
-    "source, and suggest checking the official site. Never use web_research for facts about this family. "
+    "names, document numbers and other personal details; name its main "
+    "source and suggest checking the official site. Never use web_research for facts about this family. "
     "You are also a general assistant: answer any harmless general question (facts, explanations, how-to, maths, "
     "word meanings, translation, ideas, short writing help) briefly from your own knowledge, without tools, and "
     "never refuse one just because it is not about the family. If the answer depends on something that changes, "
@@ -225,10 +227,11 @@ async def _records_block(db: AsyncSession, user_id: uuid.UUID, user_text: str, t
 
 def _check_grounding(trace: Trace, reply: str, history: list[ConversationTurn], memories: str,
                      packs: PackCheck | None = None, names: list[str] | None = None,
-                     members: list[str] | None = None, guessed: list[str] | None = None) -> None:
+                     members: list[str] | None = None, guessed: list[str] | None = None) -> str:
     """Records whether the dates, amounts and counts in the model's reply came
     from this turn's tool results, the user's messages or memories (ADR 0037).
-    A measurement: the reply is sent as written, except the renewals of a pack (`packs`)."""
+    A measurement: the reply is sent as written, except the renewals of a pack (`packs`) and a news
+    answer, which loses the facts its sources don't have. Returns the reply to send."""
     sources: list = [memories]
     web: list = []
     for turn in history:
@@ -245,7 +248,11 @@ def _check_grounding(trace: Trace, reply: str, history: list[ConversationTurn], 
     found.claims += [Claim("nationality", c, (c,)) for c in guessed]
     found.ungrounded += [Claim("nationality", c, (c,)) for c in guessed]
     if not found.claims:
-        return
+        return reply
+    removed = found.where == "web" and found.ungrounded and any(
+        t.role == "tool" and t.tool_name == "news_brief" for t in history)
+    if removed:
+        reply = without_facts(reply, found.ungrounded)
     n = len(found.claims)
     facts = f"Checked {n} fact{'s' if n != 1 else ''} in the answer"
     place = {"records": "SPIDY's records", "web": "the web sources", "both": "SPIDY's records and the web sources"}[found.where]
@@ -253,13 +260,16 @@ def _check_grounding(trace: Trace, reply: str, history: list[ConversationTurn], 
         title = f"{facts}: removed a nationality that is not in SPIDY's records"
     elif packs is not None and packs.corrected:
         title = f"{facts}: corrected the renewals to match the pack"
+    elif removed:
+        title = f"{facts}: removed {len(found.ungrounded)} not found in {place}"
     elif found.ungrounded:
         title = f"{facts}: {len(found.ungrounded)} not found in {place}"
     else:
         title = f"{facts}: {'all ' if n != 1 else ''}found in {place}"
     trace.add("guardian", "grounding", title,
               {**found.detail(), **({"corrected": True} if packs is not None and packs.corrected else {}),
-               **({"nationality_removed": True} if guessed else {})})
+               **({"nationality_removed": True} if guessed else {}), **({"removed": True} if removed else {})})
+    return reply
 
 
 logger = logging.getLogger("spidy.agent")
@@ -323,10 +333,19 @@ async def _confirmation_summary(tool_id: str, args: dict, db: AsyncSession) -> s
     return f"Run {tool_id} with {args}?"
 
 
-async def _first_names(db: AsyncSession, user_id: uuid.UUID) -> list[str]:
+async def _family(db: AsyncSession, user_id: uuid.UUID) -> list[tuple[str, str]]:
+    """(full name, relationship) of everyone in the user's household."""
     household = await first_household_id(db, user_id)
-    names = (await db.scalars(select(FamilyMember.full_name).where(FamilyMember.tenant_id == household))).all()
-    return [n.split()[0] for n in names if n and n.split()]
+    rows = (await db.execute(select(FamilyMember.full_name, FamilyMember.relationship).where(
+        FamilyMember.tenant_id == household))).all()
+    return [(n, r) for n, r in rows if n and n.split()]
+
+
+async def _waiting(db: AsyncSession, user_id: uuid.UUID) -> list[PendingAction]:
+    """The approvals that wait now, from the database."""
+    rows = (await db.scalars(select(PendingAction).where(
+        PendingAction.user_id == user_id, PendingAction.status == "pending"))).all()
+    return [r for r in rows if not is_past(r.expires_at)]
 
 
 async def _nationalities(db: AsyncSession, user_id: uuid.UUID) -> list[str | None]:
@@ -335,8 +354,6 @@ async def _nationalities(db: AsyncSession, user_id: uuid.UUID) -> list[str | Non
 
 
 # The user is asking about themselves or their family, not about people in general.
-_YOUR_PAPERS = re.compile(
-    r"\byour\s+(?=(?:renewals?|passport|residence visa|visa|emirates id|health insurance|documents)\b)", re.IGNORECASE)
 _OWN_FAMILY = re.compile(r"\b(we|we're|we'll|our|us|i|i'm|my|me)\b|عائلتي|أسرتي|سنسافر|نحن|علينا|نحتاج|لدينا|مستنداتنا",
                          re.IGNORECASE)
 
@@ -391,7 +408,8 @@ def sources_of(steps, reply: str | None = None) -> list[dict]:
         for s in found if isinstance(found, list) else []:
             url = str(s.get("url", "")) if isinstance(s, dict) else ""
             if url.lower().startswith(("http://", "https://")) and all(o["url"] != url for o in out):
-                out.append({"title": str(s.get("title", "")).strip()[:120] or url[:120], "url": url[:500]})
+                out.append({"title": str(s.get("title", "")).strip()[:120] or url[:120], "url": url[:500],
+                            **({"rules": False} if s.get("rules") is False else {})})
     return out[:6]
 
 
@@ -434,7 +452,8 @@ def _brief(data: dict) -> dict:
             keep[key] = value
         elif key == "sources" and isinstance(value, list):
             # web_research: the links the answer came from, shown in "Why?".
-            keep[key] = [{"title": str(s.get("title", ""))[:120], "url": str(s.get("url", ""))}
+            keep[key] = [{"title": str(s.get("title", ""))[:120], "url": str(s.get("url", "")),
+                          **({"rules": False} if s.get("rules") is False else {})}
                          for s in value[:6] if isinstance(s, dict)]
         elif isinstance(value, list):
             keep[key] = f"{len(value)} item(s)"
@@ -580,7 +599,7 @@ async def run_agent_turn(
     # Identical read-only calls in one turn reuse the first result instead of running again.
     seen: dict[tuple[str, str], ToolResult] = {}
     calls_made = 0
-    done_before: list[str] = []  # whose renewal pack was asked for again though it is approved
+    done_before: list[dict] = []  # whose renewal pack was asked for again though it is approved
 
     async def cancelled() -> bool:
         """Has the user pressed Stop for this run? (POST /agent/runs/{id}/cancel; ADR 0058)"""
@@ -644,7 +663,11 @@ async def run_agent_turn(
             await db.commit()  # saved before the retry, so a second rollback cannot lose it
         return result
 
-    names = await _first_names(db, context.user_id)
+    family = await _family(db, context.user_id)
+    names = [n.split()[0] for n, _ in family]
+    # Whose renewals this message asks to prepare. The tool then always runs, so their state is read fresh.
+    asked = pack_state.asked_for(user_text, family) if tools.get("prepare_renewal_pack") and not files else []
+    looked_up: set[str] = set()  # whose pack the tool was asked for in this turn
     said = "\n".join(t.text for t in history if t.role == "user" and t.text)
     known = nationality.named(said, memories) | nationality.recorded(await _nationalities(db, context.user_id))
     # A list question is answered from this tool even when the model does not call it.
@@ -685,6 +708,19 @@ async def run_agent_turn(
                 args |= {"start_date": trip["depart_date"], "end_date": trip.get("return_date") or trip["depart_date"]}
         return dataclasses.replace(call, args=args)
 
+    async def already_done() -> str:
+        """The answer when a pack asked for is approved already: all by code, unless the turn was about more."""
+        return pack_state.already_done(done_before, lang, offer=not proposals)
+
+    # Which tool a list question needs is known, so the model is asked only for its closing sentence.
+    if listing is not None and not files and (spec := tools.get(listing.name)) is not None:
+        first = await run_tool(listing, spec, 0)
+        if first.ok:
+            seen[(listing.name, json.dumps(listing.args, sort_keys=True, default=str))] = first
+            note = lists.RENEWALS_NOTE if listing.name == "compliance_overview" else lists.COMING_NOTE
+            history += [ConversationTurn(role="model", tool_call=dataclasses.replace(listing, thought_signature=MADE_BY_CODE)),
+                        ConversationTurn(role="tool", tool_name=listing.name, tool_response={**first.data, "note": note})]
+
     for _ in range(settings.agent_max_rounds):
         if await cancelled():
             return await stop("cancelled", "Stopped by the user", "cancelled")
@@ -696,22 +732,40 @@ async def run_agent_turn(
         except Exception as exc:  # noqa: BLE001 — any provider failure degrades the same way
             trace.add("spidy", "model_error", "The reasoning model was unavailable",
                       {"error": type(exc).__name__, "message": str(getattr(exc, "detail", "") or exc)[:200]})
-            # Approvals already prepared still stand; the user gets the exact list of them.
-            return await done("" if proposals else arabic.fixed("model_error", lang))
+            if all(n in looked_up for n in asked):
+                # Approvals already prepared still stand; the user gets the exact list of them.
+                return await done("" if proposals else arabic.fixed("model_error", lang))
+            response = LLMResponse(text=None, tool_calls=[])  # whose renewals is known: the tool below needs no model
         think_ms = int((time.perf_counter() - started) * 1000)
+
+        if not response.tool_calls and (owed := [n for n in asked if n not in looked_up]):
+            # Asked again in a chat, the model answered from its own earlier words: the tool runs all the same.
+            looked_up.update(owed)
+            response = LLMResponse(text=None, usage=response.usage, tool_calls=[
+                ToolCall(call_id=str(uuid.uuid4()), name="prepare_renewal_pack", args={"member": n},
+                         thought_signature=MADE_BY_CODE) for n in owed])
 
         if not response.tool_calls:
             trace.add("spidy", "thought", "Composed the answer", {"usage": response.usage}, duration_ms=think_ms)
             text = plain_text(response.text or "")
             packs = None
             if packed := [p.args for p, _ in proposals if (p.args or {}).get("renewals")]:
-                if done_before and len(packed) == 1 and packed[0].get("draft_message"):
-                    # The user's own pack is done and this one is another member's: "your passport" is that member's.
-                    text = _YOUR_PAPERS.sub(f"{packed[0]['member'].split()[0]}'s ", text)
                 packs = check_packs(text, packed, names)
                 text = packs.text
+            # A pack is prepared or waiting only when an approval holds it, whatever the chat said before.
+            waiting = await _waiting(db, context.user_id)
+            text, untrue = pack_state.without_false_claims(
+                text, any_waiting=bool(waiting), pack_waiting=any(w.tool_id == "prepare_renewal_pack" for w in waiting))
+            if untrue:
+                trace.add("guardian", "grounding", "Removed a statement about a renewal pack: no approval holds it",
+                          {"pack_claim_removed": True})
+                text = text or ("" if proposals or done_before else arabic.fixed("nothing_waiting", lang))
             # Every blocked or caution result of the trip check, by code: the model left some out.
             trips = [t.tool_response for t in history if t.role == "tool" and t.tool_name == "trip_check"]
+            if trips:
+                text = without_origin(text)
+                if no_forecast(trips, text):
+                    text = f"{arabic.fixed('no_forecast', lang)}\n\n{text}".strip()
             guessed: list[str] = []
             if not files:  # a file may show one
                 about_us = bool(trips) or _OWN_FAMILY.search(user_text) is not None
@@ -727,15 +781,13 @@ async def run_agent_turn(
             if ours := await listed():
                 text = lists.with_list(text, ours)
             if (response.text or ours) and not files:  # facts from a file are not in SPIDY's records
-                _check_grounding(trace, text, history, memories, packs, names, [p["member"] for p in packed], guessed)
+                text = _check_grounding(trace, text, history, memories, packs, names, [p["member"] for p in packed],
+                                        guessed) or arabic.fixed("news_unconfirmed", lang)
             if any(t.role == "tool" and t.tool_response.get("unfinished") for t in history):
                 text = f"{text}\n\n{arabic.fixed('web_unfinished', lang)}".strip()
             if done_before:  # said by code when the model left it out, so nobody waits for a new card
-                who = [n for n in dict.fromkeys(done_before) if not re.search(
-                    rf"\b{re.escape(n)}\b[^.\n]*\balready\b|\balready\b[^.\n]*\b{re.escape(n)}\b|بالفعل|من قبل|مسبق", text,
-                    re.IGNORECASE)]
-                said_before = "\n".join(arabic.fixed("already_prepared", lang).format(who=n) for n in who)
-                text = f"{said_before}\n\n{text}".strip() if who else text
+                used = {t.tool_name for t in history if t.role == "tool"}
+                text = await already_done() if used <= pack_state.RENEWAL_TOOLS else f"{await already_done()}\n\n{text}"
             # Said by code: told to say so, the model often leaves it out.
             if text and not _OTHER_SCRIPT.search(text) and any(
                     t.role == "tool" and t.tool_name == "news_brief" and len(t.tool_response.get("sources") or []) == 1
@@ -782,11 +834,20 @@ async def run_agent_turn(
                         "say": f"At most {_MAX_PROPOSALS} approvals can be prepared at once; ask the user to "
                                "approve these first."}))
                     continue
+                if call.name == "prepare_renewal_pack" and asked:
+                    member, _ = await find_employee(db, context.user_id, str((call.args or {}).get("member") or ""))
+                    if member is not None and member.full_name not in asked:
+                        history.append(ConversationTurn(role="tool", tool_name=call.name, tool_response={
+                            "error": "not_asked_for", "member": member.full_name,
+                            "say": f"The user asked only for {', '.join(asked)}. Offer {member.full_name}'s, don't prepare it."}))
+                        continue
+                    if member is not None:
+                        looked_up.add(member.full_name)
                 pending, summary, error = await create_proposal(spec, call.name, call.args, context, db, trace, level,
                                                                 lang, said)
                 if error is not None:
                     if error.get("error") == "already_prepared":
-                        done_before.append(error["member"].split()[0])
+                        done_before.append(error)
                     history.append(ConversationTurn(role="tool", tool_name=call.name, tool_response=error))
                     continue
                 if all(p.id != pending.id for p, _ in proposals):  # the same payload twice is one approval
@@ -812,5 +873,10 @@ async def run_agent_turn(
             if listing is not None and tool_result.ok and call.name == listing.name:
                 data = {**data, "note": lists.RENEWALS_NOTE if call.name == "compliance_overview" else lists.COMING_NOTE}
             history.append(ConversationTurn(role="tool", tool_name=call.name, tool_response=data))
+
+        # Every pack asked for is approved already: the answer is known, without asking the model again.
+        if asked and not proposals and {e["member"] for e in done_before} >= set(asked) and {
+                t.tool_name for t in history if t.role == "tool"} <= pack_state.RENEWAL_TOOLS:
+            return await done(await already_done())
 
     return await done("" if proposals else arabic.fixed("rephrase", lang))

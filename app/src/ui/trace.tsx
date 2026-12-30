@@ -105,9 +105,11 @@ export function stepTitle(step: TraceStep, tn: (key: string, n: number, vars?: R
   if (step.agent === "memory" && step.kind === "retrieved" && typeof d.records === "number") {
     return tn("trace.retrieved", d.records);  // ADR 0046: household records found for this message
   }
+  if (step.agent === "guardian" && step.kind === "grounding" && d.pack_claim_removed) return tr("grounding.pack");
   if (step.agent === "guardian" && step.kind === "grounding" && typeof d.claims === "number") {
     const missing = Array.isArray(d.ungrounded) ? d.ungrounded.length : 0;
     if (d.nationality_removed) return tn("grounding.nationality", d.claims);
+    if (d.removed) return tn("grounding.removed", d.claims, { m: Array.isArray(d.ungrounded) ? d.ungrounded.length : 1, place: tr("grounding.where.web") });
     if (d.corrected) return tn("grounding.corrected", d.claims);
     const place = tr(`grounding.where.${d.where === "web" || d.where === "both" ? d.where : "records"}`);
     return tn(missing ? "grounding.missing" : "grounding.all", d.claims, { m: missing, place });

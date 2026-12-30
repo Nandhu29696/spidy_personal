@@ -31,6 +31,11 @@ class ToolCall:
     thought_signature: str | None = None
 
 
+# For a call made by SPIDY's code and not by a model: Google's documented placeholder, since Gemini 3 refuses an
+# unsigned one.
+MADE_BY_CODE = "skip_thought_signature_validator"
+
+
 @dataclasses.dataclass
 class ConversationTurn:
     role: Literal["user", "model", "tool"]

@@ -69,6 +69,23 @@ _COUNTRIES: dict[str, tuple[str, str, str, str]] = {
 }
 
 
+# The countries' names in Arabic, without "ال": "مواطنو الإمارات", "حاملو جواز سفر الهند".
+_NAMES_AR: dict[str, str] = {
+    "India": "هند", "Pakistan": "باكستان", "Bangladesh": "بنغلاديش", "Sri Lanka": "سريلانكا", "Nepal": "نيبال",
+    "Philippines": "فلبين", "Jordan": "أردن|اردن", "Egypt": "مصر", "Syria": "سوريا", "Lebanon": "لبنان",
+    "Palestine": "فلسطين", "Iraq": "عراق", "Iran": "إيران", "Yemen": "يمن", "Saudi Arabia": "سعودية",
+    "Oman": "عمان|عُمان", "Kuwait": "كويت", "Qatar": "قطر", "Bahrain": "بحرين", "UAE": "إمارات|امارات",
+    "Morocco": "مغرب", "Tunisia": "تونس", "Algeria": "جزائر", "Sudan": "سودان", "Ethiopia": "إثيوبيا",
+    "Kenya": "كينيا", "Uganda": "أوغندا", "Nigeria": "نيجيريا", "Ghana": "غانا", "South Africa": "جنوب أفريقيا",
+    "UK": "مملكة المتحدة|بريطانيا", "Ireland": "أيرلندا", "France": "فرنسا", "Germany": "ألمانيا",
+    "Italy": "إيطاليا", "Spain": "إسبانيا", "Portugal": "برتغال", "Netherlands": "هولندا", "Russia": "روسيا",
+    "Ukraine": "أوكرانيا", "Turkey": "تركيا", "China": "صين", "Japan": "يابان", "South Korea": "كوريا الجنوبية",
+    "Indonesia": "إندونيسيا", "Malaysia": "ماليزيا", "Thailand": "تايلاند", "Vietnam": "فيتنام",
+    "Afghanistan": "أفغانستان", "US": "ولايات المتحدة|أمريكا", "Canada": "كندا", "Australia": "أستراليا",
+    "New Zealand": "نيوزيلندا", "Brazil": "برازيل",
+}
+
+
 def _words(row: tuple, column: int) -> list[str]:
     """One column's words; an Arabic plural in both its forms ("إماراتيين" and "إماراتيون")."""
     words = [w for w in row[column].split("|") if w]
@@ -82,7 +99,9 @@ def _any(column: int) -> str:
 
 _OF = {w.replace("\\", ""): country for country, row in _COUNTRIES.items()
        for column in range(len(row)) for w in _words(row, column)}
+_OF |= {w: country for country, words in _NAMES_AR.items() for w in words.split("|")}
 _NAMES, _ADJ, _PLURAL, _AR = (_any(n) for n in range(4))
+_AR_NAMES = "|".join(sorted((w for words in _NAMES_AR.values() for w in words.split("|")), key=len, reverse=True))
 _HOLDS = r"passports?|nationals?|citizens?|citizenship|nationality|nationalities"
 _PEOPLE = rf"{_HOLDS}|expats?|expatriates?|residents?|famil(?:y|ies)|travell?ers?|visitors?|applicants?|parents?|people"
 _LIST = r"(?:\s*(?:,|/|and|or)\s*(?:and\s+|or\s+)?)"
@@ -97,10 +116,12 @@ _PATTERNS = [re.compile(p, re.IGNORECASE) for p in (
     rf"\b(?:i'm|i am|we're|we are|you're|you are|is|are|as)\s+(?:all\s+|both\s+|an?\s+)?(?P<who>{_ADJ})\b(?!\s+(?!and\b|or\b|so\b|but\b)\w)",
     rf"\b(?:i'm|i am|we're|we are|you're|you are|family is|come)\s+(?:all\s+|both\s+)?from\s+(?P<who>{_NAMES})\b",
     rf"(?:جواز|جوازات|مواطن\w*|مواطني|رعايا|جنسي\w*|حامل\w*|حملة|الجنسية)\s+(?:\w+\s+)?(?P<who>(?:ال)?(?:{_AR}))(?!\w)",
+    rf"(?:مواطن(?:و|ي|ين|ون)?|رعايا|جواز(?:ات)?\s+سفر|جنسية)\s+(?:من\s+)?(?:دولة\s+|جمهورية\s+)?"
+    rf"(?P<who>(?:ال)?(?:{_AR_NAMES}))(?!\w)",
     r"(?<!\w)(?P<who>(?:ال|لل|وال)(?:هنود|باكستانيين|فلبينيين|أردنيين|مصريين|سوريين|لبنانيين|بريطانيين))(?!\w)",
     rf"(?:نحن|أنا|أنتم|أنت|عائلتك|عائلتي)\s+(?P<who>{_AR})(?!\w)",
 )]
-_WORD = re.compile(rf"(?<!\w)(?:ال|لل|وال)?({_PLURAL}|{_ADJ}|{_NAMES}|{_AR})(?!\w)", re.IGNORECASE)
+_WORD = re.compile(rf"(?<!\w)(?:ال|لل|وال)?({_PLURAL}|{_ADJ}|{_NAMES}|{_AR}|{_AR_NAMES})(?!\w)", re.IGNORECASE)
 
 
 def _countries(phrase: str) -> set[str]:

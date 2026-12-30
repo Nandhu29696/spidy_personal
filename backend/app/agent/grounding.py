@@ -153,6 +153,33 @@ def check(reply: str, sources: list, today: date, web: list | None = None, read_
     return result
 
 
+_REPLY_PART = re.compile(r"[^\n]*?(?:[^\d\s][.!?؟](?=\s|$)|\d[.!?؟](?=\s+[^\W\d_]|$))\s*|[^\n]+|\n+")
+_NUMBERED = re.compile(r"^(\s*)\d+([.)]\s)", re.MULTILINE)
+
+
+def without_facts(reply: str, wrong: list[Claim]) -> str:
+    """The reply without the facts that were not found: a numbered or bulleted item goes whole, elsewhere the
+    sentence goes. The items left are numbered again."""
+    bad = {(c.kind, c.value) for c in wrong}
+
+    def says(text: str) -> bool:
+        return any((c.kind, c.value) in bad for c in claims(text))
+
+    lines, removed_item = [], False
+    for line in reply.split("\n"):
+        if not says(line):
+            lines.append(line)
+        elif re.match(r"\s*(?:[•*-]|\d+[.)])\s", line):
+            removed_item = True
+        else:
+            lines.append("".join(p for p in _REPLY_PART.findall(line) if not says(p)).strip())
+    text = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+    if removed_item:
+        count = iter(range(1, 100))
+        text = _NUMBERED.sub(lambda m: f"{m[1]}{next(count)}{m[2]}", text)
+    return text
+
+
 def _check(reply: str, sources: list, today: date, names: list[str] | None = None,
            members: list[str] | None = None) -> Grounding:
     text = " ".join(s if isinstance(s, str) else json.dumps(s, ensure_ascii=False, default=str).replace("\\n", " ")
@@ -269,11 +296,12 @@ def _found(claim: Claim, days: set, numbers: set) -> bool:
 
 # --- the renewals named beside a renewal pack --------------------------------------------
 
+# In Arabic the owner's name may stand inside a document's: "تأمين عمر الصحي".
 _RENEWALS = {
     "passport": r"\bpassports?\b|جواز",
-    "residence visa": r"\bvisas?\b|\bresidency\b|تأشيرة|الإقامة",
-    "Emirates ID": r"\bemirates ids?\b|الهوية",
-    "health insurance": r"\b(?:health|medical) insurance\b|التأمين الصحي|تأمينه الصحي|تأمينها الصحي",
+    "residence visa": r"\bvisas?\b|\bresidency\b|تأشيرة|(?<!مدة )إقامة",
+    "Emirates ID": r"\bemirates ids?\b|الهوية|هوية(?:\s+\w+)?\s+الإماراتية",
+    "health insurance": r"\b(?:health|medical) insurance\b|التأمين الصحي|تأمين(?:ه|ها|\s+\w+)\s+الصحي",
     "driving licence": r"\bdriving licen[cs]es?\b|رخصة القيادة",
     "car insurance": r"\b(?:car|vehicle|motor) insurance\b|تأمين السيارة",
     "car registration": r"\b(?:car|vehicle) registration\b|\bmulkiya\b|تسجيل السيارة",

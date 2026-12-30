@@ -17,6 +17,7 @@ from tests.test_weather_research import USAGE, _Researcher
 
 NEWS = "2026-12-20: Dubai schools start the winter break on 22 December (Khaleej Times)."
 SOURCE = [{"title": "gov.uk", "url": "https://example.test/gov-uk-eta"}]
+NOT_RULES = [{**s, "rules": False} for s in SOURCE]  # no "Rules change" note under news
 
 
 def _ctx(llm=None) -> ToolContext:
@@ -41,7 +42,7 @@ async def test_news_on_a_topic_with_dates_and_sources(db_session) -> None:
     assert result.ok, result.data
     today = uae_today()
     since = (today - timedelta(days=7)).isoformat()
-    assert result.data["answer"] == NEWS and result.data["sources"] == SOURCE and result.data["grounded"] is True
+    assert result.data["answer"] == NEWS and result.data["sources"] == NOT_RULES and result.data["grounded"] is True
     assert (result.data["topic"], result.data["place"]) == ("school holidays", "the UAE")
     assert (result.data["from"], result.data["to"]) == (since, today.isoformat())
     assert inner.questions == [f"News about school holidays in the UAE, published from {since} to {today.isoformat()}"]
@@ -112,4 +113,4 @@ async def test_an_agent_turn_runs_the_news_agent_and_keeps_the_sources(client: A
     assert steps[0]["agent"] == "news" and steps[0]["title"] == "news_brief: ok"
     convo = (await me.get("/api/v1/me/conversations")).json()[0]["id"]
     said = (await me.get(f"/api/v1/me/conversations/{convo}/messages")).json()["messages"]
-    assert said[-1]["role"] == "spidy" and said[-1]["sources"] == SOURCE
+    assert said[-1]["role"] == "spidy" and said[-1]["sources"] == NOT_RULES

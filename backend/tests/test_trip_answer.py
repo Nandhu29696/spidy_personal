@@ -91,7 +91,7 @@ def test_every_rule_that_can_flag_has_a_sentence_in_both_languages() -> None:
     day = timedelta(days=1)
     cases = [
         _result({"passport": TODAY - day, "residence_visa": BACK - day, "emirates_id": BACK - day}),
-        _result({"passport": DEPART - day, "residence_visa": BACK}),
+        _result({"passport": DEPART - day, "residence_visa": BACK, "emirates_id": BACK}),
         _result({"passport": BACK - day, "residence_visa": BACK + 2 * day}),
         _result({"passport": BACK + day, "residence_visa": BACK + 400 * day}, back=DEPART + 200 * day),
         _result({"passport": BACK + 100 * day}),

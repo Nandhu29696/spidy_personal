@@ -19,7 +19,7 @@ FLAGGED = ("blocked", "caution")  # in the order they are listed
 NOTE = ("SPIDY writes the blocked and caution results above your answer, complete and in order. Do not repeat or "
         "summarise them and do not say whether the documents are ready; write only what else helps, such as documents "
         "that are not recorded, entry rules, weather, or an offer to set reminders, in at most three plain sentences and no "
-        "list.")
+        "list. Do not say where any of it came from: the app lists the sources.")
 
 _EN = {
     "passport_expired": "expired on {expiry}. Renew it through the embassy before booking.",
@@ -33,6 +33,7 @@ _EN = {
     "long_absence": "the trip is {trip} long. Residents who stay outside the UAE for more than six months can lose "
                     "their residence: check ICP before you go.",
     "emirates_id_before_return": "expires on {expiry}, before you are back. It is renewed with the residence visa.",
+    "emirates_id_margin": "expires on {expiry}, {after}. It is renewed with the residence visa.",
 }
 _AR = {
     "passport_expired": "انتهى في {expiry}. جدّده عن طريق السفارة قبل الحجز.",
@@ -44,6 +45,7 @@ _AR = {
     "long_absence": "مدة الرحلة {trip}. قد يفقد المقيم إقامته إذا بقي خارج الإمارات أكثر من ستة أشهر: راجع الهيئة "
                     "الاتحادية للهوية والجنسية قبل السفر.",
     "emirates_id_before_return": "تنتهي في {expiry}، قبل العودة. تُجدَّد مع تأشيرة الإقامة.",
+    "emirates_id_margin": "تنتهي في {expiry}، {after}. تُجدَّد مع تأشيرة الإقامة.",
 }
 _LEVEL = {"en": {"blocked": "blocked", "caution": "caution"}, "ar": {"blocked": "يمنع السفر", "caution": "تنبيه"}}
 _MONTHS_AR = ("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر",
@@ -132,6 +134,31 @@ def entry_rules(results: list[dict], text: str, lang: str, looked_up: bool) -> s
         return f"تعتمد شروط الدخول على جواز السفر الذي يحمله كل شخص: تحقّق منها على {where} قبل الحجز."
     where = "GOV.UK (gov.uk/check-uk-visa)" if uk else "the destination's official immigration site or embassy"
     return f"Entry rules depend on the passport each person holds: check {where} before you book."
+
+
+_ORIGIN = re.compile(r"\b(web|internet|online|search results?|planning policy)\b|الويب|الإنترنت|الانترنت|نتائج البحث|سياسة التخطيط", re.IGNORECASE)
+_ORIGIN_FIRST = re.compile(
+    r"^(\s*)(?:(?:according to|based on|from)\s[^,\n]{0,45}\b(?:web|internet|online|search)\b[^,\n]{0,20},\s*"
+    r"|(?:وفق|بحسب|حسب|بناء|استناد)[^،,\n]{0,45}(?:الويب|الإنترنت|الانترنت|البحث)[^،,\n]{0,20}[،,]\s*(?:فإن\s+)?)",
+    re.IGNORECASE)
+_SENTENCE = re.compile(r"[^\n]*?[^\d\s][.!?؟](?=\s|$)\s*|[^\n]+|\n+")
+_FORECAST = re.compile(r"\b(forecasts?|weather)\b|طقس|توقعات", re.IGNORECASE)
+
+
+def without_origin(text: str) -> str:
+    """A trip's closing words without saying that they come from the web: the documents' dates are the family's own
+    records, and the sources are listed under the answer. What the sentence tells besides that is kept."""
+    kept = []
+    for m in _SENTENCE.finditer(text):
+        said = _ORIGIN_FIRST.sub(r"\1", m.group(0))
+        if not _ORIGIN.search(said):
+            kept.append(said[:1].upper() + said[1:] if said != m.group(0) else said)
+    return re.sub(r"\n{3,}", "\n\n", "".join(kept)).strip()
+
+
+def no_forecast(results: list[dict], text: str) -> bool:
+    """Whether the answer beside a list of findings must still say that no weather forecast reaches the trip yet."""
+    return any(r.get("travellers") and r.get("forecast_available") is False and flagged(r) for r in results) and not _FORECAST.search(text)
 
 
 def with_findings(text: str, listed: str) -> str:
