@@ -216,7 +216,8 @@ async def _records_block(db: AsyncSession, user_id: uuid.UUID, user_text: str, t
 
 
 def _check_grounding(trace: Trace, reply: str, history: list[ConversationTurn], memories: str,
-                     packs: PackCheck | None = None) -> None:
+                     packs: PackCheck | None = None, names: list[str] | None = None,
+                     members: list[str] | None = None) -> None:
     """Records whether the dates, amounts and counts in the model's reply came
     from this turn's tool results, the user's messages or memories (ADR 0037).
     A measurement: the reply is sent as written, except the renewals of a pack (`packs`)."""
@@ -228,7 +229,7 @@ def _check_grounding(trace: Trace, reply: str, history: list[ConversationTurn], 
         elif turn.role == "tool" and turn.tool_response is not None:
             (web if turn.tool_name in _WEB_TOOLS else sources).append(turn.tool_response)
     found = check_grounding(reply, sources, uae_today(), web, any(
-        t.role == "tool" and t.tool_name not in _WEB_TOOLS for t in history))
+        t.role == "tool" and t.tool_name not in _WEB_TOOLS for t in history), names, members)
     if packs is not None:
         found.claims += packs.claims
         found.ungrounded += packs.wrong
@@ -628,14 +629,15 @@ async def run_agent_turn(
             trace.add("spidy", "thought", "Composed the answer", {"usage": response.usage}, duration_ms=think_ms)
             text = plain_text(response.text or "")
             packs = None
+            names = await _first_names(db, context.user_id)
             if packed := [p.args for p, _ in proposals if (p.args or {}).get("renewals")]:
-                packs = check_packs(text, packed, await _first_names(db, context.user_id))
+                packs = check_packs(text, packed, names)
                 text = packs.text
             # Every blocked or caution result of the trip check, by code: the model left some out.
             text = with_findings(text, trip_findings(
                 [t.tool_response for t in history if t.role == "tool" and t.tool_name == "trip_check"], lang))
             if response.text and not files:  # facts from a file are not in SPIDY's records
-                _check_grounding(trace, text, history, memories, packs)
+                _check_grounding(trace, text, history, memories, packs, names, [p["member"] for p in packed])
             # Said by code: told to say so, the model often leaves it out.
             if text and not _OTHER_SCRIPT.search(text) and any(
                     t.role == "tool" and t.tool_name == "news_brief" and len(t.tool_response.get("sources") or []) == 1
