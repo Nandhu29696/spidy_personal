@@ -42,10 +42,15 @@ class Check:
     status: str  # ready | check | caution | blocked
     reason: str
     expiry_date: str | None = None
+    code: str | None = None  # which rule spoke; app/agent/trip.py has a sentence for each blocked or caution one
 
 
 def _span(days: int) -> str:
     return f"{days} day{'s' if days != 1 else ''}"
+
+
+def _after(days: int) -> str:
+    return "the day you return" if days == 0 else f"{_span(days)} after you return"
 
 
 def check_documents(expiries: dict[str, date], depart: date, back: date, today: date) -> list[Check]:
@@ -61,15 +66,17 @@ def check_documents(expiries: dict[str, date], depart: date, back: date, today: 
         checks.append(Check("passport", DOC_LABELS["passport"], "blocked",
                             ("It has already expired. " if passport < today else
                              f"It expires on {passport.isoformat()}, before you leave. ")
-                            + "Renew it through the embassy before booking.", passport.isoformat()))
+                            + "Renew it through the embassy before booking.", passport.isoformat(),
+                            "passport_expired" if passport < today else "passport_before_departure"))
     elif passport < back:
         checks.append(Check("passport", DOC_LABELS["passport"], "blocked",
                             f"It expires on {passport.isoformat()}, during the trip. Renew it before you travel.",
-                            passport.isoformat()))
+                            passport.isoformat(), "passport_during_trip"))
     elif (passport - back).days < MIN_PASSPORT_DAYS_FOR_VISA:
         checks.append(Check("passport", DOC_LABELS["passport"], "caution",
-                            f"Only {_span((passport - back).days)} left after you return. Many countries ask for "
-                            "six months of validity: check the destination's entry rules.", passport.isoformat()))
+                            f"It expires on {passport.isoformat()}, {_after((passport - back).days)}. Many countries "
+                            "ask for six months of validity: check the destination's entry rules.",
+                            passport.isoformat(), "passport_six_months"))
     else:
         checks.append(Check("passport", DOC_LABELS["passport"], "ready",
                             f"Valid until {passport.isoformat()}, more than six months after you return.",
@@ -82,18 +89,18 @@ def check_documents(expiries: dict[str, date], depart: date, back: date, today: 
     elif visa < back:
         checks.append(Check("residence_visa", DOC_LABELS["residence_visa"], "blocked",
                             f"It expires on {visa.isoformat()}, before you are back. Renew it before you travel, "
-                            "or you may not be able to re-enter on it.", visa.isoformat()))
+                            "or you may not be able to re-enter on it.", visa.isoformat(), "visa_before_return"))
     elif (visa - back).days < VISA_MARGIN_DAYS:
         checks.append(Check("residence_visa", DOC_LABELS["residence_visa"], "caution",
-                            f"Only {_span((visa - back).days)} left when you are back. Consider renewing first.",
-                            visa.isoformat()))
+                            f"It expires on {visa.isoformat()}, {_after((visa - back).days)}. Consider renewing first.",
+                            visa.isoformat(), "visa_margin"))
     else:
         checks.append(Check("residence_visa", DOC_LABELS["residence_visa"], "ready",
                             f"Valid until {visa.isoformat()}, after you return.", visa.isoformat()))
     if visa is not None and trip_days > LONG_ABSENCE_DAYS:
         checks.append(Check("residence_visa", DOC_LABELS["residence_visa"], "caution",
                             f"The trip is {_span(trip_days)} long. Residents who stay outside the UAE for more "
-                            "than six months can lose their residence: check ICP before you go."))
+                            "than six months can lose their residence: check ICP before you go.", code="long_absence"))
 
     eid = expiries.get("emirates_id")
     if eid is None:
@@ -102,7 +109,7 @@ def check_documents(expiries: dict[str, date], depart: date, back: date, today: 
     elif eid < back:
         checks.append(Check("emirates_id", DOC_LABELS["emirates_id"], "caution",
                             f"It expires on {eid.isoformat()}, before you are back. It is renewed with the "
-                            "residence visa.", eid.isoformat()))
+                            "residence visa.", eid.isoformat(), "emirates_id_before_return"))
     else:
         checks.append(Check("emirates_id", DOC_LABELS["emirates_id"], "ready",
                             f"Valid until {eid.isoformat()}.", eid.isoformat()))
