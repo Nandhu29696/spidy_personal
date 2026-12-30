@@ -71,7 +71,7 @@
     "readAloudOff": "Read aloud: off",
     "signOut": "Sign out",
     "synthetic": "Synthetic demo family: invented names and dates.",
-    "trust": "SPIDY never pays, submits or sends anything on its own. Rules are SPIDY's planning policy, each with a link to the official source to check.",
+    "trust": "SPIDY never pays or submits. It emails only your own verified address, and only what you have approved or switched on. Rules are SPIDY's planning policy, each with a link to the official source to check.",
     "upNext": "Coming up this week",
     "openPlan": "Open plan",
     "signOutEverywhere": "Sign out everywhere"
@@ -306,13 +306,13 @@
     "coreTitle": "The core team, on every request",
     "specialistsTitle": "The specialists",
     "tryIt": "Try it",
-    "footnote": "SPIDY never pays, submits or sends on its own. Try it runs the question in Ask SPIDY on Home.",
+    "footnote": "SPIDY never pays or submits. It emails only your own verified address, and only what you have approved or switched on. Try it runs the question in Ask SPIDY on Home.",
     "list": {
       "listener": {
         "what": "Reads what you ask, typed or spoken, in English or Arabic."
       },
       "guardian": {
-        "what": "Checks that every request is allowed. Refuses to pay, submit or send anything on its own."
+        "what": "Checks that every request is allowed. Refuses to pay or submit anything, or to email anyone else."
       },
       "memory": {
         "what": "Finds only your family's records, and remembers things only when you ask it to."
@@ -474,7 +474,7 @@
     "closeMenu": "Close the chat menu",
     "showSteps": "Show steps",
     "hideSteps": "Hide steps",
-    "note": "SPIDY is an AI agent and can make mistakes. It never pays, sends or submits without your approval.",
+    "note": "SPIDY is an AI agent and can make mistakes. It never pays or submits, and emails only you, only what you approved or switched on.",
     "sources": "Sources from the web",
     "openSource": "Open {site}",
     "sourcesNote": "Found on the web. Rules change: check the official site.",
@@ -1242,7 +1242,7 @@
     "question": "What does Adam need before his visa can be renewed?",
     "welcome": {
       "title": "Welcome to SPIDY",
-      "what": "SPIDY is an AI agent for families in Dubai. It keeps track of the family's documents, bills and plans, works out what needs doing and in what order, and gets it ready. It never pays, submits or sends anything without your approval.",
+      "what": "SPIDY is an AI agent for families in Dubai. It keeps track of the family's documents, bills and plans, works out what needs doing and in what order, and gets it ready. It never pays or submits. It emails only your own verified address, and only what you have approved or switched on.",
       "how": "The Haddad family here is invented, so you can try anything. This tour opens each screen and reads it aloud. The speaker button turns the voice off.",
       "try": "Press Start."
     },
@@ -1316,7 +1316,7 @@
     },
     "safe": {
       "title": "Safe by design",
-      "what": "Everything SPIDY says is labelled as coming from an AI agent. It never pays, submits or sends anything on its own.",
+      "what": "Everything SPIDY says is labelled as coming from an AI agent. It never pays or submits. It emails only your own verified address, and only what you have approved or switched on.",
       "how": "This demo uses invented data only. Real families come after hosting in the UAE. “Start over” at the top gives you a fresh family, and “Tour” plays this again.",
       "try": "Press Finish and explore."
     }
@@ -1377,7 +1377,7 @@
   },
   "trust": {
     "aiAgent": "AI agent",
-    "firstRun": "You're talking to SPIDY, an AI agent. It can make mistakes, and it never pays, sends or submits anything without your approval.",
+    "firstRun": "You're talking to SPIDY, an AI agent. It can make mistakes. It never pays or submits, and emails only you, only what you approved or switched on.",
     "gotIt": "Got it"
   },
   "delivery": {
