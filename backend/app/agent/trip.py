@@ -1,0 +1,122 @@
+"""The trip check's findings as SPIDY writes them: every blocked or caution result, from the tool's result.
+
+The model used to write this part and could leave one out: for a trip from 19 to
+29 January it did not say that a residence visa runs out on 29 January, the day
+the family is back. So code writes the list, and the model writes the rest
+(entry rules, weather, offers). The rules stay in app/tools/travel.py.
+
+The Arabic is a DRAFT, written by Claude; not reviewed by a native speaker (W53).
+"""
+
+from datetime import date
+
+from app.agent.arabic import DOC_AR, _count
+
+FLAGGED = ("blocked", "caution")  # in the order they are listed
+
+# For the model, beside the tool's result.
+NOTE = ("SPIDY writes the blocked and caution results above your answer, complete and in order. Do not repeat or "
+        "summarise them and do not say whether the documents are ready; write only what else helps, such as documents "
+        "that are not recorded, entry rules, weather, or an offer to set reminders.")
+
+_EN = {
+    "passport_expired": "expired on {expiry}. Renew it through the embassy before booking.",
+    "passport_before_departure": "expires on {expiry}, before you leave. Renew it through the embassy before booking.",
+    "passport_during_trip": "expires on {expiry}, during the trip. Renew it before you travel.",
+    "passport_six_months": "expires on {expiry}, {after}. Many countries ask for six months of validity: check the "
+                           "destination's entry rules.",
+    "visa_before_return": "expires on {expiry}, before you are back. Renew it before you travel, or you may not be "
+                          "able to re-enter on it.",
+    "visa_margin": "expires on {expiry}, {after}. Consider renewing it first.",
+    "long_absence": "the trip is {trip} long. Residents who stay outside the UAE for more than six months can lose "
+                    "their residence: check ICP before you go.",
+    "emirates_id_before_return": "expires on {expiry}, before you are back. It is renewed with the residence visa.",
+}
+_AR = {
+    "passport_expired": "انتهى في {expiry}. جدّده عن طريق السفارة قبل الحجز.",
+    "passport_before_departure": "ينتهي في {expiry}، قبل المغادرة. جدّده عن طريق السفارة قبل الحجز.",
+    "passport_during_trip": "ينتهي في {expiry}، أثناء الرحلة. جدّده قبل السفر.",
+    "passport_six_months": "ينتهي في {expiry}، {after}. تطلب دول كثيرة صلاحية ستة أشهر: راجع شروط الدخول إلى الوجهة.",
+    "visa_before_return": "تنتهي في {expiry}، قبل العودة. جدّدها قبل السفر، وإلا فقد لا تتمكن من الدخول بها.",
+    "visa_margin": "تنتهي في {expiry}، {after}. يُفضَّل تجديدها أولاً.",
+    "long_absence": "مدة الرحلة {trip}. قد يفقد المقيم إقامته إذا بقي خارج الإمارات أكثر من ستة أشهر: راجع الهيئة "
+                    "الاتحادية للهوية والجنسية قبل السفر.",
+    "emirates_id_before_return": "تنتهي في {expiry}، قبل العودة. تُجدَّد مع تأشيرة الإقامة.",
+}
+_LEVEL = {"en": {"blocked": "blocked", "caution": "caution"}, "ar": {"blocked": "يمنع السفر", "caution": "تنبيه"}}
+_MONTHS_AR = ("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر",
+              "ديسمبر")
+
+
+def _day(iso: str, lang: str) -> str:
+    d = date.fromisoformat(iso)
+    return f"{d.day} {_MONTHS_AR[d.month - 1] if lang == 'ar' else d.strftime('%B')} {d.year}"
+
+
+def _days(n: int, lang: str) -> str:
+    if lang == "ar":
+        return _count(n, "يوم واحد", "يومان", "أيام", "يومًا")
+    return f"{n} day{'s' if n != 1 else ''}"
+
+
+def _after(n: int, lang: str) -> str:
+    if n == 0:
+        return "في يوم العودة نفسه" if lang == "ar" else "the day you return"
+    if lang == "ar":
+        return f"بعد العودة بـ{'يومين' if n == 2 else _days(n, lang)}"
+    return f"{_days(n, lang)} after you return"
+
+
+def _line(who: str, check: dict, depart: str, back: str, lang: str) -> str:
+    said = (_AR if lang == "ar" else _EN).get(check.get("code") or "")
+    expiry = check.get("expiry_date")
+    if said is None or ("{expiry}" in said and not expiry):
+        said = check["reason"]  # a rule without a sentence here is still told, in the tool's own words
+    else:
+        left = (date.fromisoformat(expiry) - date.fromisoformat(back)).days if expiry else 0
+        said = said.format(expiry=_day(expiry, lang) if expiry else "", after=_after(left, lang),
+                           trip=_days((date.fromisoformat(back) - date.fromisoformat(depart)).days, lang))
+    level = _LEVEL[lang][check["status"]]
+    if lang == "ar":
+        return f"• {DOC_AR.get(check['label'], check['label'])}، {who} ({level}): {said}"
+    return f"• {who}'s {check['label']} ({level}): {said}"
+
+
+def flagged(result: dict) -> list[tuple[str, dict]]:
+    """(traveller, check) for each blocked or caution result: blocked first, else in the tool's order."""
+    found = [(t["name"], c) for t in result.get("travellers") or [] for c in t["checks"] if c["status"] in FLAGGED]
+    return sorted(found, key=lambda f: FLAGGED.index(f[1]["status"]))
+
+
+def findings(results: list[dict], lang: str = "en") -> str:
+    """The list for the answer, one part per trip checked in the turn; "" when nothing is blocked or a caution."""
+    trips: dict[tuple, dict[str, dict]] = {}
+    for r in results:  # the same trip checked again, person by person, is one list
+        if r.get("travellers"):
+            key = (r["destination"].casefold(), r["depart_date"], r["return_date"])
+            trips.setdefault(key, {"destination": r["destination"], "people": {}})["people"].update(
+                {t["name"]: t for t in r["travellers"]})
+    parts = []
+    for (_, depart, back), trip in trips.items():
+        found = flagged({"travellers": list(trip["people"].values())})
+        if not found:
+            continue
+        firsts = [n.split()[0] for n in trip["people"]]
+        lines = [_line(n if firsts.count(n.split()[0]) > 1 else n.split()[0], c, depart, back, lang) for n, c in found]
+        blocked = found[0][1]["status"] == "blocked"
+        where, leave, home = trip["destination"], _day(depart, lang), _day(back, lang)
+        if lang == "ar":
+            head = f"{'المستندات غير جاهزة بعد' if blocked else 'المستندات شبه جاهزة، مع تنبيهات'} لرحلة {where}، من {leave} إلى {home}:"
+        else:
+            head = f"{'Not ready yet' if blocked else 'Nearly ready, with cautions'} for {where}, {leave} to {home}:"
+        parts.append("\n".join([head, *dict.fromkeys(lines)]))
+    return "\n\n".join(parts)
+
+
+def with_findings(text: str, listed: str) -> str:
+    """The list, then the model's own words, without any line of the list it copied."""
+    if not listed:
+        return text
+    ours = set(listed.split("\n"))
+    rest = "\n".join(line for line in text.split("\n") if line.strip() not in ours).strip()
+    return f"{listed}\n\n{rest}" if rest else listed

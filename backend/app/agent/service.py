@@ -38,6 +38,10 @@ from app.agent.files import NOTE as FILES_NOTE
 from app.agent.files import ChatFile, stored_text
 from app.agent.grounding import PackCheck, check_packs
 from app.agent.grounding import check as check_grounding
+from app.agent.trip import NOTE as TRIP_NOTE
+from app.agent.trip import findings as trip_findings
+from app.agent.trip import flagged as trip_flagged
+from app.agent.trip import with_findings
 from app.agent.recall import recall
 from app.db.membership import first_household_id
 from app.db.models.compliance import AgentEvent, Conversation, ConversationMessage, FamilyMember
@@ -107,8 +111,8 @@ _SYSTEM_PROMPT = (
     "returned, and leave a clear [placeholder] for anything missing. It waits for approval like any proposal; "
     "you never send email to anyone, and you cannot read the inbox. "
     "When the user plans or asks about a trip abroad, call trip_check with the destination and the dates "
-    "(ask for the dates if they did not give them; leave travellers empty for the whole family). Say who is "
-    "blocked and why first, then the cautions. If forecast_available is true, also call weather_forecast for "
+    "(ask for the dates if they did not give them; leave travellers empty for the whole family). SPIDY itself "
+    "writes every blocked and caution result above your answer: do not repeat them. If forecast_available is true, also call weather_forecast for "
     "the destination; for entry rules call web_research with a general question about the destination's entry "
     "rules for UAE residents, without names or numbers. trip_check books nothing and its rules are SPIDY's "
     "planning policy: say so, and offer reminders to renew anything blocked. "
@@ -627,6 +631,9 @@ async def run_agent_turn(
             if packed := [p.args for p, _ in proposals if (p.args or {}).get("renewals")]:
                 packs = check_packs(text, packed, await _first_names(db, context.user_id))
                 text = packs.text
+            # Every blocked or caution result of the trip check, by code: the model left some out.
+            text = with_findings(text, trip_findings(
+                [t.tool_response for t in history if t.role == "tool" and t.tool_name == "trip_check"], lang))
             if response.text and not files:  # facts from a file are not in SPIDY's records
                 _check_grounding(trace, text, history, memories, packs)
             # Said by code: told to say so, the model often leaves it out.
@@ -696,6 +703,9 @@ async def run_agent_turn(
                 tool_result = await run_tool(call, spec, level)
                 if level == 0 and tool_result.ok:
                     seen[key] = tool_result
-            history.append(ConversationTurn(role="tool", tool_name=call.name, tool_response=tool_result.data))
+            data = tool_result.data
+            if call.name == "trip_check" and trip_flagged(data):
+                data = {**data, "note": TRIP_NOTE}
+            history.append(ConversationTurn(role="tool", tool_name=call.name, tool_response=data))
 
     return await done("" if proposals else arabic.fixed("rephrase", lang))
