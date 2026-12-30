@@ -17,6 +17,14 @@ describe("Agent steps", () => {
     expect(toolName("some_new_tool", tr)).toBe("some new tool");
   });
 
+  it("says where a fact was checked", () => {
+    const checked = (detail: object) => stepTitle(step({ agent: "guardian", kind: "grounding", detail: { claims: 1, ungrounded: [], ...detail } }), tn, tr);
+    expect(checked({ where: "web" })).toBe("Checked 1 fact in the answer: found in the web sources");
+    expect(checked({ where: "records" })).toBe("Checked 1 fact in the answer: found in SPIDY's records");
+    expect(checked({})).toBe("Checked 1 fact in the answer: found in SPIDY's records"); // steps from before
+    expect(checked({ claims: 4, ungrounded: [{}], corrected: true })).toMatch(/corrected the renewals to match the pack$/);
+  });
+
   it("has every tool name in both languages", () => {
     expect(Object.keys(ar.toolName).sort()).toEqual(Object.keys(en.toolName).sort());
   });

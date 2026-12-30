@@ -107,7 +107,9 @@ export function stepTitle(step: TraceStep, tn: (key: string, n: number, vars?: R
   }
   if (step.agent === "guardian" && step.kind === "grounding" && typeof d.claims === "number") {
     const missing = Array.isArray(d.ungrounded) ? d.ungrounded.length : 0;
-    return tn(missing ? "grounding.missing" : "grounding.all", d.claims, { m: missing });
+    if (d.corrected) return tn("grounding.corrected", d.claims);
+    const place = tr(`grounding.where.${d.where === "web" || d.where === "both" ? d.where : "records"}`);
+    return tn(missing ? "grounding.missing" : "grounding.all", d.claims, { m: missing, place });
   }
   return step.title;
 }

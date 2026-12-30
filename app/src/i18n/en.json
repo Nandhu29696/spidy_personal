@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "SPIDY Personal",
+    "name": "SPIDY Personal AI Agent",
     "wordmark": "SPIDY"
   },
   "lang": {
@@ -150,7 +150,8 @@
       "task_create": "It goes on the shared list. You can change or delete it later.",
       "shopping_add": "Everyone in the family sees these on the shared list. You can remove them later.",
       "calendar_add": "It goes on the family calendar. You can change or delete it later.",
-      "prepare_renewal_pack": "SPIDY adds the reminders and makes the calendar file. Nothing is paid or submitted, and the draft message is not sent.",
+      "prepare_renewal_pack": "SPIDY adds the reminders and makes the calendar file. Nothing is paid or submitted.",
+      "prepare_renewal_pack_draft": "SPIDY adds the reminders and makes the calendar file. Nothing is paid or submitted, and the draft message is not sent.",
       "document_delete": "The record leaves SPIDY. The real document is not affected.",
       "reminder_delete": "The reminder is deleted and its alarm stops.",
       "memory_forget_all": "Everything SPIDY remembers for you is erased now. This can't be undone.",
@@ -372,12 +373,21 @@
   },
   "grounding": {
     "all": {
-      "one": "Checked 1 fact in the answer: found in SPIDY's records",
-      "other": "Checked {n} facts in the answer: all found in SPIDY's records"
+      "one": "Checked 1 fact in the answer: found in {place}",
+      "other": "Checked {n} facts in the answer: all found in {place}"
     },
     "missing": {
-      "one": "Checked 1 fact in the answer: not found in SPIDY's records",
-      "other": "Checked {n} facts in the answer: {m} not found in SPIDY's records"
+      "one": "Checked 1 fact in the answer: not found in {place}",
+      "other": "Checked {n} facts in the answer: {m} not found in {place}"
+    },
+    "where": {
+      "records": "SPIDY's records",
+      "web": "the web sources",
+      "both": "SPIDY's records and the web sources"
+    },
+    "corrected": {
+      "one": "Checked 1 fact in the answer: corrected the renewals to match the pack",
+      "other": "Checked {n} facts in the answer: corrected the renewals to match the pack"
     }
   },
   "nav": {
@@ -546,7 +556,14 @@
     "editLabel": "Edit your message",
     "cancel": "Cancel",
     "send": "Send",
-    "editFailed": "That edit could not be sent. Try again."
+    "editFailed": "That edit could not be sent. Try again.",
+    "approvalState": {
+      "waiting": "Waiting for your approval. Nothing has been done yet.",
+      "approved": "Approved",
+      "declined": "Declined. Nothing was done.",
+      "expired": "Expired. Nothing was done.",
+      "failed": "Approved, but it didn't finish"
+    }
   },
   "person": {
     "open": "{name}'s details",

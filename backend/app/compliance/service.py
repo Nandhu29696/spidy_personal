@@ -359,6 +359,7 @@ def build_renewal_pack(employee: FamilyMember, plan: MemberPlan, company_name: s
     return {
         "member_id": str(employee.id),
         "member": employee.full_name,
+        "renewals": [DOC_LABELS[step.doc_type] for step in plan.steps],
         "reminders": reminders,
         "calendar_events": events,
         "draft_message": {"to": to, "text": draft, "channel": "share_sheet"} if draft else None,
@@ -368,6 +369,8 @@ def build_renewal_pack(employee: FamilyMember, plan: MemberPlan, company_name: s
 def pack_summary(pack: dict) -> str:
     n = len(pack["reminders"])
     items = f"{n} reminder{'s' if n != 1 else ''}"
+    if pack.get("renewals"):  # the renewals on the card, in its order
+        items = f"{_and(pack['renewals'])}{', in that order' if n > 1 else ''}, with {items}"
     draft = pack.get("draft_message")
     items += f", a calendar file and a draft message to {draft['to'].split()[0]}" if draft else " and a calendar file"
     email, google = pack.get("email_to"), pack.get("calendar_to")
@@ -377,7 +380,7 @@ def pack_summary(pack: dict) -> str:
         items += f", the dates added to your Google Calendar ({google['account']})"
     safety = ("Nothing is paid or submitted, and nothing goes to anyone else." if email or google
               else "Nothing is sent or paid.")
-    return f"I've prepared a renewal pack for {pack['member']}: {items}. {safety} Approve it on your phone?"
+    return f"I've prepared a renewal pack for {pack['member']}: {items}. {safety} Approve it on this device?"
 
 
 async def execute_pack(db: AsyncSession, user_id: uuid.UUID, pack: dict) -> dict:

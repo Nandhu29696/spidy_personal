@@ -10,7 +10,7 @@ import { Image, Linking, Platform, Pressable, ScrollView, TextInput, View } from
 import { useI18n } from "../i18n";
 import { agentColor, ApprovalSheet, Button, CommandBar, hoverTitle, Icon, IconButton, IconName, Logo, Reply, Skeleton, styles, T, Tag, TraceTimeline, useTheme, WorkflowGraph } from "../ui";
 import { plainReply } from "../lib/reply";
-import { AttachError, canAttachDocuments, pick, splitFiles, tripDates, useOnline, useSession, withTrip, type Attachment, type PendingAction, type Picture,
+import { approvalState, AttachError, canAttachDocuments, pick, splitFiles, tripDates, useOnline, useSession, withTrip, type Attachment, type ApprovalState, type PendingAction, type Picture, type ReplyApproval,
   type Source } from "../lib";
 import { canListen, listenOnce, speak, speakReply, stopSpeaking } from "../home/voice";
 import { Bell, ConfirmInline, ErrorLine, useToast, useWide } from "./kit";
@@ -158,8 +158,10 @@ function MessageAction({ icon, label, onPress }: { icon: IconName; label: string
 /** One message: SPIDY's on the left with its logo, the person's on the right.
  * Edit turns the person's message into a box in its place; Send asks it again
  * and SPIDY's answers after it are replaced, as in other chat apps. */
-function Bubble({ m, waiting, onReview, onSend, reading, onRead }: {
-  m: { role: string; text: string; failed?: boolean; sources?: Source[]; pictures?: Picture[] }; waiting: boolean; onReview: () => void;
+function Bubble({ m, actions, onReview, onSend, reading, onRead }: {
+  m: { role: string; text: string; failed?: boolean; sources?: Source[]; pictures?: Picture[]; approvals?: ReplyApproval[] };
+  /** The latest approvals, for each one's state now. */
+  actions: PendingAction[]; onReview: () => void;
   /** This reply is being read aloud now. */
   reading?: boolean;
   /** Reads this reply aloud, or stops it; absent for the person's own messages. */
@@ -171,6 +173,8 @@ function Bubble({ m, waiting, onReview, onSend, reading, onRead }: {
   const { t: tr, rtl } = useI18n();
   const toast = useToast();
   const mine = m.role === "user";
+  const approvals = (m.approvals ?? []).map((a) => ({ ...a, state: approvalState(a, actions) }));
+  const waiting = approvals.some((a) => a.state === "waiting");
   const [editing, setEditing] = useState(false);
   const asked = mine ? splitFiles(m.text) : { text: m.text, files: [] };
   const [value, setValue] = useState(asked.text);
@@ -231,7 +235,7 @@ function Bubble({ m, waiting, onReview, onSend, reading, onRead }: {
           borderWidth: mine ? 0 : 1, borderColor: m.failed ? t.expired : t.line,
           borderBottomEndRadius: mine ? 6 : 18, borderTopStartRadius: mine ? 18 : 6,
         }}>
-          {mine ? <T size={15} style={{ lineHeight: 23 }}>{asked.text}</T> : <Reply text={m.text} />}
+          {mine ? <T size={15} style={{ lineHeight: 23 }}>{asked.text}</T> : m.text ? <Reply text={m.text} /> : null}
           {asked.files.map((name, k) => (
             <View key={k} style={[styles.row, { gap: 8 }]}>
               <Icon name="attach-file" size={14} color={t.heroMuted} />
@@ -240,6 +244,7 @@ function Bubble({ m, waiting, onReview, onSend, reading, onRead }: {
           ))}
           {m.pictures?.map((p, k) => <Drawn key={k} picture={p} />)}
           {!mine && m.sources?.length ? <Sources sources={m.sources} /> : null}
+          {approvals.map((a) => <Asked key={a.id} approval={a} state={a.state} first={!m.text} />)}
           {waiting ? (
             <Pressable onPress={onReview} accessibilityRole="button" style={{ alignSelf: "flex-start" }}>
               <Tag label={tr("chat.reviewApproval")} color={t.text} tint={t.raised} icon="touch-app" />
@@ -254,6 +259,25 @@ function Bubble({ m, waiting, onReview, onSend, reading, onRead }: {
         {mine && onSend ? <MessageAction icon="edit" label={tr("chat.edit")} onPress={() => { setValue(asked.text); setEditing(true); }} /> : null}
         {!mine ? <AiTag small /> : null}
       </View>
+    </View>
+  );
+}
+
+const STATE_ICON = { waiting: "hourglass-empty", approved: "check-circle", declined: "block", expired: "timer-off", failed: "error-outline" } as const;
+
+/** An approval this reply asked for, with its state now. The question goes once it is answered. */
+function Asked({ approval, state, first }: { approval: ReplyApproval; state: ApprovalState; first?: boolean }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const summary = state === "waiting" ? approval.spoken_summary
+    : approval.spoken_summary.replace(/([.!؟?])\s+[^.!?؟]*[?؟]$/, "$1");
+  return (
+    <View testID={`approval-${state}`} style={{ gap: 4, ...(first ? {} : { paddingTop: 8, borderTopWidth: 1, borderTopColor: t.line }) }}>
+      <View style={[styles.row, { gap: 8 }]}>
+        <Icon name={STATE_ICON[state]} size={15} color={state === "approved" ? t.ok : t.muted} />
+        <T size={13} w={700}>{tr(`chat.approvalState.${state}`)}</T>
+      </View>
+      <T size={14} muted={state !== "waiting"}>{summary}</T>
     </View>
   );
 }
@@ -366,7 +390,7 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
   // A request in this chat that needs an OK opens it in a pop-up straight away.
   useEffect(() => {
     if (sheet) return;
-    const ids = desk.messages.flatMap((m) => m.actionIds ?? (m.actionId ? [m.actionId] : [])).reverse();
+    const ids = desk.messages.flatMap((m) => (m.runId ? m.approvals ?? [] : []).map((a) => a.id)).reverse();
     const next = desk.pending.find((p) => ids.includes(p.id) && !dismissed.includes(p.id));
     if (next) setSheet(next);
   }, [desk.pending, desk.messages, dismissed, sheet]);
@@ -476,8 +500,8 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
         {desk.messages.map((m, k) => (
           <View key={k} ref={k === latestAt ? latest : undefined}
             onLayout={k === latestAt ? (e) => { latestY.current = e.nativeEvent.layout.y; } : undefined}>
-          <Bubble m={m} waiting={desk.pending.some((p) => (m.actionIds ?? [m.actionId]).includes(p.id))}
-            onReview={() => review(desk.pending.find((p) => (m.actionIds ?? [m.actionId]).includes(p.id))?.id)}
+          <Bubble m={m} actions={desk.actions ?? desk.pending}
+            onReview={() => review(desk.pending.find((p) => m.approvals?.some((a) => a.id === p.id))?.id)}
             onSend={running || !online ? undefined : (text) => resend(k, m.text, text)}
             reading={reading === k} onRead={m.role === "user" || m.failed ? undefined : () => void readAloud(k, m)} />
           </View>

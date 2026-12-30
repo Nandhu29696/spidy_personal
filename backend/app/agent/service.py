@@ -36,10 +36,11 @@ from app.core.time import is_past, utcnow
 from app.agent import arabic, conversations
 from app.agent.files import NOTE as FILES_NOTE
 from app.agent.files import ChatFile, stored_text
+from app.agent.grounding import PackCheck, check_packs
 from app.agent.grounding import check as check_grounding
 from app.agent.recall import recall
 from app.db.membership import first_household_id
-from app.db.models.compliance import AgentEvent, Conversation, ConversationMessage
+from app.db.models.compliance import AgentEvent, Conversation, ConversationMessage, FamilyMember
 from app.db.models.pending_action import PendingAction
 from app.db.models.reminder import Reminder
 from app.household.service import mask_card_numbers
@@ -210,22 +211,36 @@ async def _records_block(db: AsyncSession, user_id: uuid.UUID, user_text: str, t
     return _RECORDS_HEADER + "\n".join(f"- [{i.kind}] {i.content}" for i in found.items)
 
 
-def _check_grounding(trace: Trace, reply: str, history: list[ConversationTurn], memories: str) -> None:
+def _check_grounding(trace: Trace, reply: str, history: list[ConversationTurn], memories: str,
+                     packs: PackCheck | None = None) -> None:
     """Records whether the dates, amounts and counts in the model's reply came
     from this turn's tool results, the user's messages or memories (ADR 0037).
-    A measurement: the reply is sent as written."""
+    A measurement: the reply is sent as written, except the renewals of a pack (`packs`)."""
     sources: list = [memories]
+    web: list = []
     for turn in history:
         if turn.role == "user" and turn.text:
             sources.append(turn.text)
         elif turn.role == "tool" and turn.tool_response is not None:
-            sources.append(turn.tool_response)
-    found = check_grounding(reply, sources, uae_today())
+            (web if turn.tool_name in _WEB_TOOLS else sources).append(turn.tool_response)
+    found = check_grounding(reply, sources, uae_today(), web, any(
+        t.role == "tool" and t.tool_name not in _WEB_TOOLS for t in history))
+    if packs is not None:
+        found.claims += packs.claims
+        found.ungrounded += packs.wrong
     if not found.claims:
         return
-    title = (f"Checked {len(found.claims)} facts in the answer: all found in SPIDY's records" if not found.ungrounded
-             else f"Checked {len(found.claims)} facts in the answer: {len(found.ungrounded)} not found in SPIDY's records")
-    trace.add("guardian", "grounding", title, found.detail())
+    n = len(found.claims)
+    facts = f"Checked {n} fact{'s' if n != 1 else ''} in the answer"
+    place = {"records": "SPIDY's records", "web": "the web sources", "both": "SPIDY's records and the web sources"}[found.where]
+    if packs is not None and packs.corrected:
+        title = f"{facts}: corrected the renewals to match the pack"
+    elif found.ungrounded:
+        title = f"{facts}: {len(found.ungrounded)} not found in {place}"
+    else:
+        title = f"{facts}: {'all ' if n != 1 else ''}found in {place}"
+    trace.add("guardian", "grounding", title,
+              {**found.detail(), **({"corrected": True} if packs is not None and packs.corrected else {})})
 
 
 logger = logging.getLogger("spidy.agent")
@@ -244,6 +259,7 @@ def plain_text(reply: str) -> str:
 # Read-only tools that are still not tried twice: each web_research or news_brief call is a paid Google Search,
 # and each picture_create call a paid picture.
 _NO_RETRY = {"web_research", "news_brief", "picture_create"}
+_WEB_TOOLS = {"web_research", "news_brief"}
 CANCEL_KIND = "cancel_requested"
 # Approvals one turn may create (e.g. one renewal pack per family member); more are refused to the model.
 _MAX_PROPOSALS = 5
@@ -268,6 +284,8 @@ class AgentTurnResult:
     pending_action: PendingAction | None = None
     conversation_id: uuid.UUID | None = None
     reply_message_id: uuid.UUID | None = None  # the stored reply, so the app can read it aloud (ADR 0051)
+    answer: str = ""  # the reply without the waiting list, as the chat keeps it
+    sources: list = dataclasses.field(default_factory=list)
     # Every approval this turn created, in order; `pending_action` is the first, for older clients.
     pending_actions: list = dataclasses.field(default_factory=list)
 
@@ -284,6 +302,12 @@ async def _confirmation_summary(tool_id: str, args: dict, db: AsyncSession) -> s
     return f"Run {tool_id} with {args}?"
 
 
+async def _first_names(db: AsyncSession, user_id: uuid.UUID) -> list[str]:
+    household = await first_household_id(db, user_id)
+    names = (await db.scalars(select(FamilyMember.full_name).where(FamilyMember.tenant_id == household))).all()
+    return [n.split()[0] for n in names if n and n.split()]
+
+
 async def _load_memory(db: AsyncSession, conversation: Conversation) -> list[ConversationTurn]:
     rows = (
         await db.scalars(
@@ -293,13 +317,42 @@ async def _load_memory(db: AsyncSession, conversation: Conversation) -> list[Con
             .limit(_MEMORY_TURNS)
         )
     ).all()
-    return [ConversationTurn(role=r.role, text=r.text) for r in reversed(rows)]
+    return [ConversationTurn(role=r.role, text=r.text if r.role == "user" else
+                             arabic.without_waiting_list(r.text) or "I prepared what you asked for.")
+            for r in reversed(rows)]
 
 
-def sources_of(steps) -> list[dict]:
+async def _approvals_block(db: AsyncSession, user_id: uuid.UUID) -> str:
+    """What waits for approval now, for the system prompt: from the database, never from the chat."""
+    rows = (await db.scalars(select(PendingAction).where(
+        PendingAction.user_id == user_id, PendingAction.status == "pending")
+        .order_by(PendingAction.created_at.desc()).limit(_MAX_PROPOSALS * 2))).all()
+    waiting = [r.spoken_summary for r in rows if not is_past(r.expires_at)]
+    return ("\n\nApprovals waiting now: " + ("".join(f"\n- {s}" for s in waiting) if waiting else "none") +
+            "\nAnything else prepared earlier in this chat is already approved, declined or expired: never say it is "
+            "waiting. The app shows what waits; don't list it yourself.")
+
+
+# Words that show an answer used the weather, in the languages SPIDY's screens have.
+_WEATHER_WORDS = re.compile(
+    r"°|\b(weather|forecast|temperatures?|degrees|rain\w*|sun(ny|shine)|cloud\w*|wind(y|s)?|humid\w*|storms?|snow\w*|"
+    r"showers?|drizzle|fog(gy)?|cold|chilly|cool|warm|hot|mild)\b|طقس|حرارة|درجة مئوية|مطر|ممطر|أمطار|مشمس|غائم|رياح|ثلج|"
+    r"بارد|حار|دافئ", re.IGNORECASE)
+
+
+def _used_weather(reply: str) -> bool:
+    """In a language not checked here the credit stays: Open-Meteo's licence needs it."""
+    return bool(_WEATHER_WORDS.search(reply) or _OTHER_SCRIPT.search(re.sub(r"[^\w]", "", reply)))
+
+
+def sources_of(steps, reply: str | None = None) -> list[dict]:
     """The web pages in a turn's trace (web_research results): http(s) links only, each
-    once, at most 6. Kept with SPIDY's reply, so the sources outlive a reload."""
+    once, at most 6. Kept with SPIDY's reply, so the sources outlive a reload. With `reply`, the
+    weather's credit comes last, and only when the reply uses the weather."""
     out: list[dict] = []
+    if reply is not None:
+        weather = [s for s in steps if s.kind == "tool_result" and s.title.startswith("weather_forecast")]
+        steps = [s for s in steps if s not in weather] + (weather if _used_weather(reply) else [])
     for step in steps:
         found = (step.detail or {}).get("sources") if step.kind == "tool_result" else None
         for s in found if isinstance(found, list) else []:
@@ -310,7 +363,7 @@ def sources_of(steps) -> list[dict]:
 
 
 def _remember(db: AsyncSession, conversation: Conversation, user_text: str, reply: str,
-              sources: list[dict] | None = None) -> uuid.UUID:
+              sources: list[dict] | None = None, action_ids: list[str] | None = None) -> uuid.UUID:
     # Explicit, strictly increasing timestamps: both rows are written in the
     # same instant, and memory is read back in created_at order.
     now = utcnow()
@@ -318,6 +371,7 @@ def _remember(db: AsyncSession, conversation: Conversation, user_text: str, repl
     db.add(ConversationMessage(**common, role="user", text=user_text[:4000], created_at=now))
     reply_id = uuid.uuid4()
     db.add(ConversationMessage(**common, id=reply_id, role="model", text=reply[:4000], sources=sources or None,
+                               action_ids=action_ids or None,
                                created_at=now + timedelta(milliseconds=1)))
     conversation.last_message_at = now + timedelta(milliseconds=1)
     return reply_id
@@ -428,11 +482,17 @@ async def run_agent_turn(
     proposals: list[tuple[PendingAction, str]] = []
 
     async def done(reply: str) -> AgentTurnResult:
+        answer = arabic.without_waiting_list(reply)
+        if not answer and not proposals:
+            answer = arabic.fixed("no_response", lang)
+        reply = answer
         if proposals:
             reply = _with_waiting_list(reply, [s for _, s in proposals], lang)
-        trace.add("spidy", "replied", reply[:300], {"total_ms": trace.elapsed_ms(),
+        trace.add("spidy", "replied", (answer or "Prepared what you asked for")[:300], {"total_ms": trace.elapsed_ms(),
                                                     **({"approvals": len(proposals)} if proposals else {})})
-        reply_id = _remember(db, conversation, stored_text(user_text, files), reply, sources_of(trace.steps))
+        sources = sources_of(trace.steps, answer)
+        reply_id = _remember(db, conversation, stored_text(user_text, files), answer, sources,
+                             [str(p.id) for p, _ in proposals])
         await db.commit()
         pendings = [p for p, _ in proposals]
         for pending in pendings:
@@ -440,6 +500,8 @@ async def run_agent_turn(
         first = pendings[0] if pendings else None
         return AgentTurnResult(
             reply=reply,
+            answer=answer,
+            sources=sources,
             pending_action_id=first.id if first else None,
             run_id=trace.run_id,
             trace=trace.steps,
@@ -473,6 +535,7 @@ async def run_agent_turn(
     system_prompt = _SYSTEM_PROMPT.format(today=uae_now_words()) + (FILES_NOTE if files else "") + memories
     if not files and any(t.role == "user" and "📎 " in (t.text or "") for t in history):
         system_prompt += _EARLIER_FILES
+    system_prompt += await _approvals_block(db, context.user_id)
     system_prompt += language_rule(user_text)
 
     settings = get_settings()
@@ -559,9 +622,20 @@ async def run_agent_turn(
 
         if not response.tool_calls:
             trace.add("spidy", "thought", "Composed the answer", {"usage": response.usage}, duration_ms=think_ms)
+            text = plain_text(response.text or "")
+            packs = None
+            if packed := [p.args for p, _ in proposals if (p.args or {}).get("renewals")]:
+                packs = check_packs(text, packed, await _first_names(db, context.user_id))
+                text = packs.text
             if response.text and not files:  # facts from a file are not in SPIDY's records
-                _check_grounding(trace, response.text, history, memories)
-            return await done(plain_text(response.text or "") or ("" if proposals else arabic.fixed("no_response", lang)))
+                _check_grounding(trace, text, history, memories, packs)
+            # Said by code: told to say so, the model often leaves it out.
+            if text and not _OTHER_SCRIPT.search(text) and any(
+                    t.role == "tool" and t.tool_name == "news_brief" and len(t.tool_response.get("sources") or []) == 1
+                    for t in history):
+                one = arabic.fixed("one_news", arabic.language_of(text))
+                text = text if re.search(r"\bonly one\b|سوى خبر واحد", text, re.IGNORECASE) else f"{text}\n\n{one}"
+            return await done(text or ("" if proposals else arabic.fixed("no_response", lang)))
 
         trace.add(
             "spidy",
@@ -573,10 +647,12 @@ async def run_agent_turn(
         )
         await db.commit()
 
+        # All the calls of a round, then all their results. Gemini signs only the first of several calls: one sent
+        # back on its own, after a result, is refused (HTTP 400) and the slower fallback model answers instead.
+        history += [ConversationTurn(role="model", tool_call=call) for call in response.tool_calls]
         for call in response.tool_calls:
             if await cancelled():  # Stop is honoured before each tool, never in the middle of one
                 return await stop("cancelled", "Stopped by the user", "cancelled")
-            history.append(ConversationTurn(role="model", tool_call=call))
             calls_made += 1
             if calls_made > settings.agent_max_tool_calls:
                 history.append(ConversationTurn(role="tool", tool_name=call.name, tool_response={

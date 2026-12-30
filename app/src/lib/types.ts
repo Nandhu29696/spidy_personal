@@ -23,8 +23,15 @@ export interface PendingAction {
   result?: Record<string, any> | null;
 }
 
+/** An approval a reply asked for, with its state when it was read. */
+export type ReplyApproval = Pick<PendingAction, "id" | "tool_id" | "spoken_summary" | "status" | "expires_at">;
+
 export interface AgentReply {
   reply: string;
+  /** The reply without its list of waiting approvals: the chat shows each one's live state instead. */
+  answer?: string | null;
+  /** The web pages the answer came from. */
+  sources?: { title: string; url: string }[];
   pending_action_id?: string | null;
   run_id?: string | null;
   trace: TraceStep[];
@@ -58,7 +65,7 @@ export interface ConversationThread {
   title: string;
   /** `sources`: on SPIDY's reply, the web pages a web_research answer came from. */
   messages: { id: string; role: "you" | "spidy"; text: string; created_at: string;
-    sources?: { title: string; url: string }[] }[];
+    sources?: { title: string; url: string }[]; approvals?: ReplyApproval[] }[];
 }
 
 export interface ActionResult {

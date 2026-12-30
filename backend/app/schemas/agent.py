@@ -57,6 +57,9 @@ class PendingActionOut(BaseModel):
 
 class AgentMessageResponse(BaseModel):
     reply: str
+    # The reply without its list of waiting approvals, as the chat keeps it: the app shows each approval's live state.
+    answer: str | None = None
+    sources: list[dict] = []  # the web pages the answer came from
     pending_action_id: uuid.UUID | None = None
     run_id: uuid.UUID | None = None
     trace: list[TraceStepOut] = []

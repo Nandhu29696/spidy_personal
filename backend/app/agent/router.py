@@ -71,6 +71,8 @@ async def send_message(
     )
     return AgentMessageResponse(
         reply=result.reply,
+        answer=result.answer,
+        sources=result.sources,
         pending_action_id=result.pending_action_id,
         run_id=result.run_id,
         trace=[TraceStepOut.model_validate(step) for step in result.trace],
