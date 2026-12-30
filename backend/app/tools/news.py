@@ -75,6 +75,8 @@ async def _handle(args: dict, context: ToolContext, db: AsyncSession) -> ToolRes
     instruction = NEWS_INSTRUCTION.format(today=today.isoformat(), since=since.isoformat())
     query, sites = _search_words(topic, place)
     found = await ask(question, instruction, context, query=query, since=since, until=today, sites=sites)
+    if isinstance(found, ToolResult) and found.data.get("unfinished"):
+        return found
     if isinstance(found, ToolResult):
         found.data["note"] = ("News search is not available right now. Do not call news_brief or web_research again "
                               "for this message; say you couldn't get the news and suggest a news site such as WAM.")

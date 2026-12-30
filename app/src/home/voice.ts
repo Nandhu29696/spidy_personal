@@ -10,6 +10,8 @@ let generation = 0;
  * time, a moment after the previous speech is stopped. */
 export function speak(text: string, onDone?: () => void) {
   if (!text) return onDone?.();
+  // A browser refuses speech before the first click or key press, and logs a warning for trying.
+  if (Platform.OS === "web" && (globalThis.navigator as any)?.userActivation?.hasBeenActive === false) return onDone?.();
   const mine = ++generation;
   stopNow();
   const arabic = /[\u0600-\u06FF]/.test(text);

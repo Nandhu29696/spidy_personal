@@ -1,5 +1,5 @@
 import { useI18n } from "../i18n";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { Pressable, ScrollView, TextInput, View } from "react-native";
 
 import { Chip, styles } from "./basics";
@@ -24,6 +24,7 @@ export function CommandBar({ onSubmit, busy, suggestions = [], placeholder, onMi
   /** Puts these words in the box and the cursor after them; a new object does it again. */
   draft?: { text: string } | null;
 }) {
+  const id = useId();
   const t = useTheme();
   const font = useFont();
   const { t: tr, rtl } = useI18n();
@@ -47,6 +48,7 @@ export function CommandBar({ onSubmit, busy, suggestions = [], placeholder, onMi
         {leading}
         <TextInput
           ref={input}
+          id={id}
           // An empty box follows the app's language, so a hint with "SPIDY" in it reads in the right order.
           {...({ dir: text ? "auto" : rtl ? "rtl" : "ltr" } as object)}
           value={text}

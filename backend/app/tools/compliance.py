@@ -93,6 +93,14 @@ async def _plan_handler(args: dict, context: ToolContext, db: AsyncSession) -> T
     return ToolResult(ok=True, data=plan.as_dict(), spoken_hint=f"Plan ready for {employee.full_name}.")
 
 
+async def _still_to_prepare(db: AsyncSession, context: ToolContext, household: str) -> list[str]:
+    """The family members with renewals due whose pack was not approved yet."""
+    _, plans = await service.company_plans(db, context.user_id, service.uae_today())
+    return [m.full_name for m, plan in plans
+            if (pack := service.build_renewal_pack(m, plan, household)) is not None
+            and not await service.already_prepared(db, context.user_id, pack)]
+
+
 async def _prepare_pack(args: dict, context: ToolContext, db: AsyncSession) -> Proposal:
     employee, plan, error = await _resolve(args, context, db)
     if error:
@@ -112,6 +120,15 @@ async def _prepare_pack(args: dict, context: ToolContext, db: AsyncSession) -> P
         pack["calendar_to"] = {"connection_id": str(connected.id),
                                "account": delivery.mask(connected.account_email) if connected.account_email
                                else "your Google Calendar"}
+    if (await service.already_prepared(db, context.user_id, pack)
+            and not await service.sending_changed(db, context.user_id, pack)):
+        left = await _still_to_prepare(db, context, company.name)
+        offer = (f"Offer to prepare the renewals that are left, and nothing else: {', '.join(left)}'s. Prepare them only if the user asked for it too."
+                 if left else "Nothing is left to prepare for the family.")
+        return Proposal(args=None, error={
+            "error": "already_prepared", "member": employee.full_name, "left_to_prepare": left,
+            "say": f"{employee.full_name}'s renewal pack is already approved and its reminders are in Plan; nothing "
+                   f"has changed since. Say that; don't prepare it again. {offer}"})
     return Proposal(args=pack, summary=service.pack_summary(pack))
 
 

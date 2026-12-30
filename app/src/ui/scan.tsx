@@ -110,16 +110,16 @@ export function ScanPanel({ client, members, onRun, onSaved, docTypes = IDENTITY
           <T size={14}>{tr("scan.check", { c: String(result.confidence) })}</T>
           {/* Only what the document says: no list of family names to choose from. */}
           <T w={700} size={12} muted>{tr("scan.nameOnDoc")}</T>
-          <TextInput style={input} value={form.name} onChangeText={(v) => setForm({ ...form, name: v })} placeholder={tr("scan.nameOnDoc")} placeholderTextColor={t.muted} accessibilityLabel={tr("scan.nameOnDoc")} />
+          <TextInput id="scan-name" style={input} value={form.name} onChangeText={(v) => setForm({ ...form, name: v })} placeholder={tr("scan.nameOnDoc")} placeholderTextColor={t.muted} accessibilityLabel={tr("scan.nameOnDoc")} />
           {form.name.trim() ? <T size={12} muted>{owner ? tr("scan.savedWith", { name: owner.name }) : tr("scan.willAdd", { name: form.name.trim() })}</T> : null}
           <View style={styles.wrap}>
             {docTypes.map((k) => (
               <Chip key={k} label={docLabel(k)} selected={form.docType === k} onPress={() => setForm({ ...form, docType: k })} />
             ))}
           </View>
-          <TextInput style={input} value={form.number} onChangeText={(v) => setForm({ ...form, number: v })} placeholder={tr("scan.number")} placeholderTextColor={t.muted} accessibilityLabel={tr("scan.number")} />
-          <TextInput style={dateInput} value={form.issue} onChangeText={(v) => setForm({ ...form, issue: v })} placeholder={tr("scan.issue")} placeholderTextColor={t.muted} accessibilityLabel={tr("scan.issue")} />
-          <TextInput style={dateInput} value={form.expiry} onChangeText={(v) => setForm({ ...form, expiry: v })} placeholder={tr("scan.expiry")} placeholderTextColor={t.muted} accessibilityLabel={tr("scan.expiry")} />
+          <TextInput id="scan-number" style={input} value={form.number} onChangeText={(v) => setForm({ ...form, number: v })} placeholder={tr("scan.number")} placeholderTextColor={t.muted} accessibilityLabel={tr("scan.number")} />
+          <TextInput id="scan-issue" style={dateInput} value={form.issue} onChangeText={(v) => setForm({ ...form, issue: v })} placeholder={tr("scan.issue")} placeholderTextColor={t.muted} accessibilityLabel={tr("scan.issue")} />
+          <TextInput id="scan-expiry" style={dateInput} value={form.expiry} onChangeText={(v) => setForm({ ...form, expiry: v })} placeholder={tr("scan.expiry")} placeholderTextColor={t.muted} accessibilityLabel={tr("scan.expiry")} />
           <View style={[styles.row, { flexWrap: "wrap" }]}>
             <Button label={tr("scan.save")} icon="check" onPress={save} busy={busy} disabled={!form.name.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(form.expiry)} />
             <Button label={tr("scan.discard")} kind="ghost" onPress={() => { setResult(null); setUri(null); }} />

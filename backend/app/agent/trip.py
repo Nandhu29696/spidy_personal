@@ -8,6 +8,7 @@ the family is back. So code writes the list, and the model writes the rest
 The Arabic is a DRAFT, written by Claude; not reviewed by a native speaker (W53).
 """
 
+import re
 from datetime import date
 
 from app.agent.arabic import DOC_AR, _count
@@ -17,7 +18,8 @@ FLAGGED = ("blocked", "caution")  # in the order they are listed
 # For the model, beside the tool's result.
 NOTE = ("SPIDY writes the blocked and caution results above your answer, complete and in order. Do not repeat or "
         "summarise them and do not say whether the documents are ready; write only what else helps, such as documents "
-        "that are not recorded, entry rules, weather, or an offer to set reminders.")
+        "that are not recorded, entry rules, weather, or an offer to set reminders, in at most three plain sentences and no "
+        "list.")
 
 _EN = {
     "passport_expired": "expired on {expiry}. Renew it through the embassy before booking.",
@@ -111,6 +113,25 @@ def findings(results: list[dict], lang: str = "en") -> str:
             head = f"{'Not ready yet' if blocked else 'Nearly ready, with cautions'} for {where}, {leave} to {home}:"
         parts.append("\n".join([head, *dict.fromkeys(lines)]))
     return "\n\n".join(parts)
+
+
+_UK = re.compile(r"\b(uk|u\.k\.|united kingdom|(?:great )?britain|england|scotland|wales|london|manchester|birmingham|"
+                 r"liverpool|leeds|glasgow|edinburgh|bristol|belfast|cardiff)\b|لندن|بريطانيا|المملكة المتحدة", re.IGNORECASE)
+_ABOUT_ENTRY = re.compile(r"\b(visas?|entry|eta|immigration|passport holders?)\b|تأشير|الدخول", re.IGNORECASE)
+
+
+def entry_rules(results: list[dict], text: str, lang: str, looked_up: bool) -> str:
+    """For a trip when nobody's nationality is known: entry rules depend on each passport, and where to check them.
+    "" when the answer says nothing about the trip's documents or entry."""
+    trips = [r for r in results if r.get("travellers")]
+    if not trips or not (looked_up or _ABOUT_ENTRY.search(text) or any(flagged(r) for r in trips)):
+        return ""
+    uk = any(_UK.search(r["destination"]) for r in trips)
+    if lang == "ar":
+        where = "GOV.UK (gov.uk/check-uk-visa)" if uk else "الموقع الرسمي للهجرة في بلد الوجهة أو سفارته"
+        return f"تعتمد شروط الدخول على جواز السفر الذي يحمله كل شخص: تحقّق منها على {where} قبل الحجز."
+    where = "GOV.UK (gov.uk/check-uk-visa)" if uk else "the destination's official immigration site or embassy"
+    return f"Entry rules depend on the passport each person holds: check {where} before you book."
 
 
 def with_findings(text: str, listed: str) -> str:

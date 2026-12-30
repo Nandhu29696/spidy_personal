@@ -28,7 +28,7 @@ const NOT_BUILT = new Set(["scan_storage", "calendar_sync"]);
 
 function Members({ client, hid, desk, form }: { client: SpidyClient; hid: string; desk: Desk; form: boolean }) {
   const t = useTheme();
-  const { t: tr, date, rtl } = useI18n();
+  const { t: tr, dateYear, rtl } = useI18n();
   const toast = useToast();
   const members = useLoad(() => client.get<FamilyMember[]>(`/households/${hid}/members`), [client, hid, desk.changes]);
   const [name, setName] = useState("");
@@ -84,7 +84,7 @@ function Members({ client, hid, desk, form }: { client: SpidyClient; hid: string
           <View style={{ flex: 1 }}>
           <Row first onPress={() => setOpen(m.id)} testId={tr("person.open", { name: m.full_name.split(" ")[0] })}
             lead={<Avatar name={m.full_name} size={34} />} title={m.full_name}
-            sub={[tr(`members.rel.${m.relationship ?? "other"}`), m.birth_date ? tr("members.born", { date: date(m.birth_date) }) : null,
+            sub={[tr(`members.rel.${m.relationship ?? "other"}`), m.birth_date ? tr("members.born", { date: dateYear(m.birth_date) }) : null,
                   m.phone].filter(Boolean).join(" · ")}
             trail={
               <View style={[styles.row, { gap: 8 }]}>

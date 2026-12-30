@@ -76,7 +76,7 @@ function DocumentDetail({ client, hid, doc, onClose, onChanged, desk }: {
       <View style={{ gap: 8 }}>
         <T size={13} muted>{tr("vault.number")}</T>
         <T mono selectable size={15} style={{ writingDirection: "ltr", textAlign: "left" }}>{full.data?.number ?? "…"}</T>
-        <T size={13} muted>{tr("vault.expiry")} · {date(doc.expiry_date, true)}{doc.issue_date ? ` · ${tr("vault.issued")} ${date(doc.issue_date)}` : ""}</T>
+        <T size={13} muted>{tr("vault.expiry")} · {date(doc.expiry_date, true)} {doc.expiry_date.slice(0, 4)}{doc.issue_date ? ` · ${tr("vault.issued")} ${date(doc.issue_date)} ${doc.issue_date.slice(0, 4)}` : ""}</T>
       </View>
       {desk.overview?.household?.synthetic ? <SampleFile doc={doc} number={full.data?.number} /> : null}
       {manage ? (

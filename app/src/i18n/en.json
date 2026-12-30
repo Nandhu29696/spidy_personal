@@ -372,6 +372,10 @@
     }
   },
   "grounding": {
+    "nationality": {
+      "one": "Checked 1 fact in the answer: removed a nationality that is not in SPIDY's records",
+      "other": "Checked {n} facts in the answer: removed a nationality that is not in SPIDY's records"
+    },
     "all": {
       "one": "Checked 1 fact in the answer: found in {place}",
       "other": "Checked {n} facts in the answer: all found in {place}"
@@ -484,6 +488,7 @@
     "helloTitle": "What can I take off your plate?",
     "hello": "Ask about your family, or anything else.",
     "thinking": "SPIDY is working…",
+    "thinkingFor": "SPIDY is working… {n} s",
     "stop": "Stop",
     "stopping": "Stopping…",
     "stopFailed": "Couldn't stop it. It will finish on its own.",

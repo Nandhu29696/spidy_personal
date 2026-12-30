@@ -15,6 +15,11 @@ from app.compliance.names import same_in_other_script
 from app.compliance.planner import SEVERITY_RANK, DocInput, MemberPlan, PlanStep, SponsorInfo, plan_for_person
 from app.compliance.rules import DOC_LABELS
 from app.db.models.compliance import AgentEvent, FamilyGroup, FamilyMember, Document
+from app.core.time import as_aware_utc
+from app.db.models.delivery import Delivery
+from app.db.models.household import Task
+from app.db.models.pending_action import PendingAction
+from app.db.models.reminder import Reminder
 from app.household.alarms import create_reminder_task
 from app.db.membership import first_household, owner_membership
 from app.db.tenancy import set_context
@@ -383,10 +388,58 @@ def pack_summary(pack: dict) -> str:
     return f"I've prepared a renewal pack for {pack['member']}: {items}. {safety} Approve it on this device?"
 
 
+async def pack_reminders(db: AsyncSession, user_id: uuid.UUID, pack: dict) -> list[Reminder | None]:
+    """For each reminder of a pack, the one already saved for the same document, person and date, or None. Two dates
+    that have both come are the same: "start now" is dated today, whenever the pack is made."""
+    titles = [item["title"] for item in pack["reminders"]]
+    rows = (await db.scalars(select(Reminder).where(
+        Reminder.user_id == user_id, Reminder.title.in_(titles), Reminder.status.in_(("active", "done")))
+        .order_by(Reminder.created_at.desc()))).all()
+    today = uae_today()
+
+    def day(when: datetime) -> date:
+        return max(as_aware_utc(when).astimezone(UAE_TZ).date(), today)
+
+    # An open one before a finished one, else the newest.
+    rows = sorted(rows, key=lambda r: r.status != "active")
+    return [next((r for r in rows if r.title == item["title"]
+                  and day(r.due_at) == day(datetime.fromisoformat(item["due_at"]))), None) for item in pack["reminders"]]
+
+
+async def already_prepared(db: AsyncSession, user_id: uuid.UUID, pack: dict) -> bool:
+    """This pack was approved before and nothing has changed: every reminder in it is saved, and one is still open."""
+    saved = await pack_reminders(db, user_id, pack)
+    return bool(saved) and all(saved) and any(r.status == "active" for r in saved)
+
+
+async def sending_changed(db: AsyncSession, user_id: uuid.UUID, pack: dict) -> bool:
+    """Whether the pack would be sent somewhere else than when it was last approved (the person's own e-mail or Google
+    Calendar), or did not arrive there: then it is worth approving again, though its reminders are saved."""
+    rows = (await db.scalars(select(PendingAction).where(
+        PendingAction.user_id == user_id, PendingAction.tool_id == "prepare_renewal_pack",
+        PendingAction.status == "executed").order_by(PendingAction.created_at.desc()))).all()
+    last = next((a for a in rows if a.args.get("member_id") == pack["member_id"]), None)
+    if last is None:
+        return False
+    if any(last.args.get(k) != pack.get(k) for k in ("email_to", "calendar_to")):
+        return True
+    return await db.scalar(select(Delivery.id).where(
+        Delivery.action_id == last.id, Delivery.status == "failed").limit(1)) is not None
+
+
 async def execute_pack(db: AsyncSession, user_id: uuid.UUID, pack: dict) -> dict:
     created: list[str] = []
-    for item in pack["reminders"]:
+    if pack.get("member_id"):  # two approvals at the same moment take turns, so the second finds the first's reminders
+        await db.scalar(select(FamilyMember.id).where(FamilyMember.id == uuid.UUID(pack["member_id"])).with_for_update())
+    saved = await pack_reminders(db, user_id, pack)
+    for item, old in zip(pack["reminders"], saved, strict=True):
         due_at = datetime.fromisoformat(item["due_at"]).astimezone(timezone.utc)
+        if old is not None and old.status == "active":  # never a second open reminder; its date is the approved one
+            old.due_at = due_at
+            if old.task_id is not None and (task := await db.get(Task, old.task_id)) is not None:
+                task.due_at = due_at
+            created.append(str(old.id))
+            continue
         # ADR 0008: each pack reminder is a task in Plan with this row as its alarm.
         reminder = await create_reminder_task(db, user_id, item["title"], due_at)
         created.append(str(reminder.id))

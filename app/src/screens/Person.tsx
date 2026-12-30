@@ -14,8 +14,8 @@ export function PersonPopup({ client, hid, desk, id, onClose }: {
   client: SpidyClient; hid: string; desk: Desk; id: string; onClose: () => void;
 }) {
   const t = useTheme();
-  const { t: tr, lang, docLabel, when, date } = useI18n();
-  // Birth and expiry dates can be years away, so they show the year.
+  const { t: tr, lang, docLabel, when, date, dateYear } = useI18n();
+  // Expiry dates can be years away, so they show the year.
   const full = (day: string) => `${date(day)} ${day.slice(0, 4)}`;
   const canRead = desk.can("members.read");
   const members = useLoad(async () => (canRead ? client.get<FamilyMember[]>(`/households/${hid}/members`) : []), [client, hid, canRead, desk.changes]);
@@ -34,7 +34,7 @@ export function PersonPopup({ client, hid, desk, id, onClose }: {
   const soon = (calendar.data?.items ?? []).filter((i) => i.type !== "renewal" && i.members.includes(name)).slice(0, 5);
   const about = [
     tr(`members.rel.${person?.relationship ?? more?.relationship ?? "other"}`),
-    more?.birth_date ? tr("members.born", { date: full(more.birth_date) }) : null,
+    more?.birth_date ? tr("members.born", { date: dateYear(more.birth_date) }) : null,
     sponsor ? tr("family.sponsoredBy", { name: sponsor.split(" ")[0] }) : null,
   ].filter(Boolean).join(" · ");
   const heading = (text: string) => <T w={700} size={12} muted label style={{ marginTop: 8 }}>{text}</T>;
