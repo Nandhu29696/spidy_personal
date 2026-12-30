@@ -16,11 +16,13 @@ class ScriptedLLM:
     def __init__(self, responses: list[LLMResponse]) -> None:
         self._responses = responses
         self.calls: list[list[ConversationTurn]] = []
+        self.system_prompts: list[str] = []
 
     async def complete(
         self, *, system_prompt: str, history: list[ConversationTurn], tools: list[ToolDeclaration]
     ) -> LLMResponse:
         self.calls.append(history)
+        self.system_prompts.append(system_prompt)
         return self._responses[len(self.calls) - 1]
 
 

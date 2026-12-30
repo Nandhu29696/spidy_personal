@@ -36,6 +36,14 @@ describe("ApprovalCard", () => {
     expect(screen.getByRole("button", { name: tr("approval.approve") })).toBeEnabled();
   });
 
+  it("mentions a draft message only when the pack has one", async () => {
+    const view = await render(<ApprovalCard action={pack()} onApprove={jest.fn()} onDecline={jest.fn()} />);
+    expect(screen.queryByText(/draft message/)).toBeNull();
+    const args = { ...pack().args, draft_message: { to: "Lina Haddad", text: "Hi Lina" } };
+    await view.rerender(<ApprovalCard action={pack({ args })} onApprove={jest.fn()} onDecline={jest.fn()} />);
+    expect(screen.getByText(/the draft message is not sent/)).toBeOnTheScreen();
+  });
+
   it("sends one approval however often it is tapped while the first is running", async () => {
     let finish!: () => void;
     const onApprove = jest.fn(() => new Promise<void>((done) => { finish = done; }));

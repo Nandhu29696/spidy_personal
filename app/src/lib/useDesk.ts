@@ -2,7 +2,7 @@ import { SpidyError, uuid4, type SpidyClient } from "./client";
 import { withFiles, type Attachment } from "./attach";
 import { limitMessage } from "./limits";
 import { isPasskeyCancel, passkeysAvailable } from "./passkey";
-import { Briefing, ConversationSummary, HouseholdSummary, Overview, parseTime, PendingAction, Picture, TraceStep } from "./types";
+import { Briefing, ConversationSummary, HouseholdSummary, Overview, parseTime, PendingAction, Picture, ReplyApproval, TraceStep } from "./types";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useI18n } from "../i18n";
@@ -25,9 +25,8 @@ export interface ChatMessage {
   /** The stored message's id, when the server has one (to read a reply in the personal voice). */
   id?: string | null;
   runId?: string;
-  actionId?: string | null;
-  /** Every approval the reply created (actionId is the first), e.g. one renewal pack per family member. */
-  actionIds?: string[];
+  /** Every approval the reply asked for, e.g. one renewal pack per family member. */
+  approvals?: ReplyApproval[];
   failed?: boolean;
   /** Web pages a web_research answer came from (from the run's trace, and stored with the reply). */
   sources?: Source[];
@@ -53,6 +52,17 @@ export function sourcesOf(trace: TraceStep[]): Source[] {
     }
   }
   return out.slice(0, 6);
+}
+
+export type ApprovalState = "waiting" | "approved" | "declined" | "expired" | "failed";
+
+/** An approval's state now: from the latest list of approvals, else as it was stored with the chat. */
+export function approvalState(asked: ReplyApproval, actions: PendingAction[], now = new Date()): ApprovalState {
+  const { status, expires_at } = actions.find((a) => a.id === asked.id) ?? asked;
+  if (status === "pending") return parseTime(expires_at) > now ? "waiting" : "expired";
+  if (status === "cancelled") return "declined";
+  if (status === "expired" || status === "failed") return status;
+  return "approved";
 }
 
 /** How an approval ended (the ApprovalSheet shows each). */
@@ -189,11 +199,10 @@ export function useDesk(client: SpidyClient) {
       if (res.conversation_id) setThread(res.conversation_id);
       setSteps((cur) => merge(cur, res.trace));
       setReply(res.reply);
-      const actionIds = (res.pending_actions?.length ? res.pending_actions : res.pending_action ? [res.pending_action] : [])
-        .map((p) => p.id);
-      setMessages((m) => [...m, { role: "spidy", text: res.reply, id: res.reply_message_id ?? null, runId,
-        actionId: actionIds[0] ?? null, actionIds, sources: sourcesOf(res.trace ?? []), pictures: res.pictures?.length ? res.pictures : undefined }]);
-      setRunState(actionIds.length ? "waiting" : "done");
+      const approvals = res.pending_actions?.length ? res.pending_actions : res.pending_action ? [res.pending_action] : [];
+      setMessages((m) => [...m, { role: "spidy", text: res.answer ?? res.reply, id: res.reply_message_id ?? null, runId,
+        approvals, sources: res.sources ?? sourcesOf(res.trace ?? []), pictures: res.pictures?.length ? res.pictures : undefined }]);
+      setRunState(approvals.length ? "waiting" : "done");
       setMeta(`${Date.now() - t0} ms end to end · run ${String(res.run_id).slice(0, 8)}`);
       return true;
     } catch (e: any) {
@@ -288,7 +297,7 @@ export function useDesk(client: SpidyClient) {
     }
     setThread(found.id);
     setMessages(found.messages.map((m) => ({ role: m.role === "you" ? "user" : "spidy", text: m.text, id: m.id,
-      sources: m.role === "spidy" && m.sources?.length ? m.sources : undefined })));
+      sources: m.role === "spidy" && m.sources?.length ? m.sources : undefined, approvals: m.approvals })));
     setSteps([]);
     setReply("");
     setMeta("");
@@ -375,7 +384,7 @@ export function useDesk(client: SpidyClient) {
   const can = useCallback((permission: string) => !household || household.permissions.includes(permission), [household]);
 
   return {
-    overview, briefing, household, households, can, loaded, pending, expired, done, audit, steps, runState, setRunState, reply, meta, busyAction, metrics,
+    overview, briefing, household, households, can, loaded, actions, pending, expired, done, audit, steps, runState, setRunState, reply, meta, busyAction, metrics,
     conversations, thread, chatsFailed, threadLoading: opening || (conversations === null && !chatsFailed && thread === null), startChat, openThread, newThread, removeThread, editAndRun, stopRun, loadConversations,
     run, decide, seed, errorFor: (id: string) => (approvalError?.id === id ? approvalError.text : undefined), refreshAll, showRun, setReply, messages, transport, loadActions, changes, bump: () => setChanges((n) => n + 1),
   };

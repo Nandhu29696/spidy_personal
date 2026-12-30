@@ -18,6 +18,7 @@ in this file has been run against the live Gemini API.
 
 import asyncio
 import base64
+import logging
 import re
 import uuid
 
@@ -58,6 +59,7 @@ def _turn_to_gemini_content(turn: ConversationTurn) -> dict:
 
 
 _MAX_RETRY_WAIT_SECONDS = 8.0
+logger = logging.getLogger("spidy.gemini")
 
 
 class ProviderUnavailable(HTTPException):
@@ -150,9 +152,12 @@ class GeminiProvider:
         documented placeholder."""
         try:
             return await self._complete_with(self._model, system_prompt, history, tools)
-        except (httpx.TimeoutException, httpx.TransportError, HTTPException):
+        except (httpx.TimeoutException, httpx.TransportError, HTTPException) as exc:
             if self._fallback_model is None:
                 raise
+            # Why a reply was slow: the error's kind and Google's status only, never its message.
+            logger.warning("%s failed (%s %s); asking %s", self._model, type(exc).__name__,
+                           getattr(exc, "upstream_status", ""), self._fallback_model)
             return await self._complete_with(self._fallback_model, system_prompt, history, tools)
 
     async def _complete_with(
@@ -211,7 +216,10 @@ class GeminiProvider:
             response = await client.post(url, headers={"x-goog-api-key": self._api_key}, json=body)
             if retry and response.status_code in (429, 503):
                 # Quota / overload: wait what Google suggests (capped), retry once.
-                await asyncio.sleep(_retry_delay_seconds(response))
+                wait = _retry_delay_seconds(response)
+                logger.warning("Gemini answered %s %s; trying again in %.1f s", response.status_code,
+                               _error_reason(response), wait)
+                await asyncio.sleep(wait)
                 response = await client.post(url, headers={"x-goog-api-key": self._api_key}, json=body)
         if response.status_code != 200:
             raise ProviderUnavailable(response.status_code, _error_reason(response))

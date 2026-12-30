@@ -156,7 +156,7 @@ def pack_email(to: str, pack: dict, calendar_ics: str | None) -> Email:
             lines.append(f"   {event['description']}")
     lines += ["", "The calendar file is attached: open it to add these dates to your calendar." if calendar_ics
               else "", "SPIDY never pays fees or submits applications. Check the current requirements on the "
-              "official sites before you go.", "", "— SPIDY. Sent because you approved it on your phone."]
+              "official sites before you go.", "", "— SPIDY. Sent because you approved it on your device."]
     attachments = [Attachment("spidy-renewals.ics", "text/calendar", calendar_ics.encode())] if calendar_ics else []
     return Email(to=to, subject=f"SPIDY renewal checklist: {member}", text="\n".join(lines), attachments=attachments)
 
@@ -168,7 +168,7 @@ def draft_email(to: str, draft: dict) -> Email:
         recipient += f" ({draft['to_address']})"
     lines = [f"Here is the email you approved in SPIDY, for you to send to {recipient}.",
              "SPIDY has not sent it to them.", "", "-----", f"Subject: {draft.get('subject', '')}", "",
-             str(draft.get("body", "")), "-----", "", "— SPIDY. Sent to you because you approved it on your phone."]
+             str(draft.get("body", "")), "-----", "", "— SPIDY. Sent to you because you approved it on your device."]
     return Email(to=to, subject=f"SPIDY draft: {draft.get('subject', '')}"[:200], text="\n".join(lines))
 
 

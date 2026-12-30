@@ -36,9 +36,22 @@ FIXED = {
                   "توقفت. لم أفعل أي شيء آخر بعد أن ضغطت على إيقاف."),
     "too_long": ("That was taking too long, so I stopped. Nothing more was changed; please try a simpler request.",
                  "استغرق ذلك وقتاً طويلاً فتوقفت. لم يتغيّر شيء آخر؛ جرّب طلباً أبسط من فضلك."),
+    "one_news": ("I found only one report that matches.", "لم أجد سوى خبر واحد مطابق."),
     "waiting_list": ("Waiting for your approval in the SPIDY app (nothing has been done yet):",
                      "بانتظار موافقتك في تطبيق SPIDY (لم يُنفَّذ شيء بعد):"),
 }
+
+
+# The waiting list as SPIDY writes it, in either language: its first line and the bullets under it.
+_WAITING_LIST = re.compile(
+    r"^[^\n]*(?:Waiting for your approval in the SPIDY app|بانتظار موافقتك في تطبيق SPIDY)[^\n]*(?:\n[ \t]*[•*-][^\n]*)*",
+    re.MULTILINE)
+
+
+def without_waiting_list(text: str) -> str:
+    """A reply without its list of waiting approvals. Only code may add that list, from the approvals in the
+    database: one kept in a chat, or copied by the model from the chat, says "waiting" after it was decided."""
+    return re.sub(r"\n{3,}", "\n\n", _WAITING_LIST.sub("", text)).strip()
 
 
 def fixed(key: str, lang: str) -> str:
@@ -48,6 +61,11 @@ def fixed(key: str, lang: str) -> str:
 
 KIND_AR = {"task": "المهمة", "note": "الملاحظة", "chore": "العمل المنزلي", "bill": "الفاتورة",
            "subscription": "الاشتراك", "birthday": "عيد الميلاد", "routine": "الروتين", "school": "مهمة المدرسة"}
+
+
+DOC_AR = {"passport": "جواز السفر", "residence visa": "تأشيرة الإقامة", "Emirates ID": "الهوية الإماراتية",
+          "health insurance": "التأمين الصحي", "driving licence": "رخصة القيادة", "car insurance": "تأمين السيارة",
+          "car registration": "تسجيل السيارة", "tenancy contract": "عقد الإيجار"}
 
 
 def _first(name: str | None) -> str:
@@ -93,6 +111,8 @@ async def proposal_summary(tool_id: str, args: dict, db: AsyncSession) -> str | 
     if tool_id == "prepare_renewal_pack":
         n = len(args.get("reminders") or [])
         items = _count(n, "تذكير واحد", "تذكيران", "تذكيرات", "تذكيرًا")
+        if args.get("renewals"):  # the renewals on the card, in its order
+            items = " ثم ".join(DOC_AR.get(r, r) for r in args["renewals"]) + "، مع " + items
         items += f"، وملف تقويم، ومسودة رسالة إلى {_first(args['draft_message']['to'])}" if args.get("draft_message") else " وملف تقويم"
         email, google = args.get("email_to"), args.get("calendar_to")
         if email:
@@ -101,9 +121,9 @@ async def proposal_summary(tool_id: str, args: dict, db: AsyncSession) -> str | 
             items += f"، وإضافة المواعيد إلى تقويم Google الخاص بك ({google['account']})"
         if email or google:
             return (f"جهّزت حزمة تجديد لـ{args['member']}: {items}. "
-                    "لا يُدفع أي شيء ولا يُقدَّم، ولا يُرسَل شيء لأي شخص آخر. هل توافق عليها من هاتفك؟")
+                    "لا يُدفع أي شيء ولا يُقدَّم، ولا يُرسَل شيء لأي شخص آخر. هل توافق عليها من هذا الجهاز؟")
         return (f"جهّزت حزمة تجديد لـ{args['member']}: {items}. "
-                "لا يُرسَل أي شيء ولا يُدفع. هل توافق عليها من هاتفك؟")
+                "لا يُرسَل أي شيء ولا يُدفع. هل توافق عليها من هذا الجهاز؟")
     if tool_id == "reminder_delete":
         try:
             reminder = await db.get(Reminder, uuid.UUID(str(args.get("reminder_id"))))

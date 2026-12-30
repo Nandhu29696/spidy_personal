@@ -30,13 +30,15 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.agent import arabic
 from app.auth.deps import get_current_user
 from app.core.problems import ProblemException
 from app.compliance.service import UAE_TZ
-from app.core.time import as_aware_utc, utcnow
+from app.core.time import as_aware_utc, is_past, utcnow
 from app.db.membership import first_household_id
 from app.db.models.compliance import Conversation, ConversationMessage, FamilyGroup
 from app.db.models.device import Device
+from app.db.models.pending_action import PendingAction
 from app.db.models.user import User
 from app.db.session import get_db
 from app.household.access import need
@@ -120,6 +122,19 @@ async def _list(db: AsyncSession, user_id: uuid.UUID, limit: int, tenant_id: uui
     ]
 
 
+async def _approvals(db: AsyncSession, user_id: uuid.UUID, turns) -> dict[str, dict]:
+    """The approvals these replies asked for, each with its state now."""
+    ids = [uuid.UUID(i) for m in turns for i in m.action_ids or []]
+    if not ids:
+        return {}
+    rows = (await db.scalars(select(PendingAction).where(PendingAction.user_id == user_id,
+                                                         PendingAction.id.in_(ids)))).all()
+    return {str(a.id): {"id": str(a.id), "tool_id": a.tool_id, "spoken_summary": a.spoken_summary,
+                        "status": "expired" if a.status == "pending" and is_past(a.expires_at) else a.status,
+                        "expires_at": _iso(a.expires_at)}
+            for a in rows}
+
+
 async def _messages(db: AsyncSession, row: Conversation, limit: int) -> dict:
     turns = (
         await db.scalars(
@@ -127,10 +142,17 @@ async def _messages(db: AsyncSession, row: Conversation, limit: int) -> dict:
             .order_by(ConversationMessage.created_at.desc()).limit(limit)
         )
     ).all()
+    approvals = await _approvals(db, row.user_id, turns)
+
+    def extras(m: ConversationMessage) -> dict:
+        found = [approvals[i] for i in m.action_ids or [] if i in approvals]
+        return {**({"sources": m.sources} if m.sources else {}), **({"approvals": found} if found else {})}
+
     return {
         "id": str(row.id), "title": row.title,
-        "messages": [{"id": str(m.id), "role": "spidy" if m.role == "model" else "you", "text": m.text,
-                      "created_at": _iso(m.created_at), **({"sources": m.sources} if m.sources else {})}
+        "messages": [{"id": str(m.id), "role": "spidy" if m.role == "model" else "you",
+                      "text": arabic.without_waiting_list(m.text) if m.role == "model" else m.text,
+                      "created_at": _iso(m.created_at), **extras(m)}
                      for m in reversed(turns)],
     }
 

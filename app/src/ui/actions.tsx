@@ -44,7 +44,9 @@ function Facts({ action, expires }: { action: PendingAction; expires?: string })
   if (who) rows.push({ icon: "group", text: tr("sheet.who", { who }) });
   if (AFTER.has(action.tool_id)) {
     const eraseOn = action.args.erase_on ? date(String(action.args.erase_on).slice(0, 10), false) : "";
-    rows.push({ icon: "arrow-forward", text: tr(`approval.after.${action.tool_id}`, { date: eraseOn }), strong: true });
+    // Only a pack with a message in it says what happens to that message.
+    const after = action.tool_id === "prepare_renewal_pack" && action.args.draft_message ? "prepare_renewal_pack_draft" : action.tool_id;
+    rows.push({ icon: "arrow-forward", text: tr(`approval.after.${after}`, { date: eraseOn }), strong: true });
   }
   const levelKey = action.tool_id === "email_draft" ? "draft" : String(level);
   rows.push({ icon: level >= 4 ? "fingerprint" : level === 3 ? "vpn-key" : "touch-app", text: tr(`approval.level.${levelKey}`) });

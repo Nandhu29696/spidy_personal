@@ -148,3 +148,27 @@ describe("The message box", () => {
     expect(onPress).toHaveBeenCalled();
   });
 });
+
+describe("An approval in the chat", () => {
+  const soon = () => new Date(Date.now() + 600_000).toISOString();
+  const asked = (over: object = {}) => ({ id: "a1", tool_id: "prepare_renewal_pack", status: "pending", expires_at: soon(),
+    spoken_summary: "I've prepared a renewal pack for Omar. Nothing is sent or paid. Approve it on this device?", ...over });
+  const messages = [{ role: "spidy", text: "Your pack is ready.", approvals: [asked()] }];
+
+  it.each([
+    ["waiting", {}], ["declined", { status: "cancelled" }], ["approved", { status: "executed" }],
+    ["expired", { expires_at: new Date(Date.now() - 1000).toISOString() }], ["failed", { status: "failed" }],
+  ])("is shown as %s", async (state, over) => {
+    await size(1440);
+    await render(<ChatScreen desk={desk({ messages, actions: [asked(over)] })} />);
+    expect(screen.getByText(tr(`chat.approvalState.${state}`))).toBeOnTheScreen();
+    // The question, and "Waiting", only while it waits.
+    expect(screen.queryAllByText(/Approve it on this device/)).toHaveLength(state === "waiting" ? 1 : 0);
+    expect(screen.queryAllByText(tr("chat.approvalState.waiting"))).toHaveLength(state === "waiting" ? 1 : 0);
+  });
+
+  it("uses the state stored with the chat when the approval is no longer in the list", async () => {
+    await render(<ChatScreen desk={desk({ messages: [{ role: "spidy", text: "", approvals: [asked({ status: "cancelled" })] }], actions: [] })} />);
+    expect(screen.getByText(tr("chat.approvalState.declined"))).toBeOnTheScreen();
+  });
+});

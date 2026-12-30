@@ -546,7 +546,7 @@ class LiveBridge:
             self.conversation = await conversations.open_conversation(self.db, self.user_id, heard or said, new=True)
             self.conversation.channel = VOICE_CHANNEL
         reply_id = _remember(self.db, self.conversation, heard or "(speech)", said or "(no words)",
-                             sources_of(turn.trace.steps))
+                             sources_of(turn.trace.steps, said))
         await self.db.commit()
         await self._send({"type": "turn_done", "run_id": str(turn.run_id), "conversation_id": str(self.conversation.id),
                           "reply_message_id": str(reply_id), "at": utcnow().isoformat()})

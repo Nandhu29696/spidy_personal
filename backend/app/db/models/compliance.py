@@ -147,4 +147,6 @@ class ConversationMessage(Base):
     # SPIDY's reply only: the public web pages a web_research answer came from ([{title, url}], at most 6),
     # so "Sources from the web" still shows after a reload. NULL when the reply used no web research.
     sources: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    # SPIDY's reply only: the approvals it asked for. Their state is read from pending_actions, never kept as text.
+    action_ids: Mapped[list | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
