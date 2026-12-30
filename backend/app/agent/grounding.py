@@ -42,7 +42,7 @@ _MONTHS = {
 _MONTH = "|".join(sorted((re.escape(m) for m in _MONTHS), key=len, reverse=True))
 _NUM = r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?"
 
-_ISO = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
+_ISO = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})(?=T\d|\b)")  # also the date of 2027-01-04T16:00
 _DMY = re.compile(r"\b(\d{1,2})/(\d{1,2})/(\d{4})\b")  # the UAE writes day first
 _D_MONTH = re.compile(rf"\b(\d{{1,2}})(?:st|nd|rd|th)?\s+(?:of\s+)?({_MONTH})\b\.?,?(?:\s+(\d{{4}}))?", re.IGNORECASE)
 _MONTH_D = re.compile(rf"\b({_MONTH})\.?\s+(\d{{1,2}})(?:st|nd|rd|th)?\b,?(?:\s+(\d{{4}}))?", re.IGNORECASE)
@@ -155,8 +155,8 @@ def check(reply: str, sources: list, today: date, web: list | None = None, read_
 
 def _check(reply: str, sources: list, today: date, names: list[str] | None = None,
            members: list[str] | None = None) -> Grounding:
-    text = " ".join(s if isinstance(s, str) else json.dumps(s, ensure_ascii=False, default=str)
-                    for s in sources).translate(_DIGITS)
+    text = " ".join(s if isinstance(s, str) else json.dumps(s, ensure_ascii=False, default=str).replace("\\n", " ")
+                    for s in sources).translate(_DIGITS)  # a line break written as \\n would stick to a date after it
     days = {value for _, value, _ in _dates(text)} | {(today.year, today.month, today.day)}
     numbers = set()
     for raw in _SOURCE_NUMBER.findall(text.replace(",", "")):

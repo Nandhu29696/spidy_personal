@@ -5,13 +5,12 @@
 // menu button when compact. The steps open by themselves while SPIDY works, and stay.
 import * as Clipboard from "expo-clipboard";
 import React, { useEffect, useRef, useState } from "react";
-import { Image, Linking, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
+import { Image, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
 
 import { useI18n } from "../i18n";
-import { agentColor, ApprovalSheet, Button, CommandBar, hoverTitle, Icon, IconButton, IconName, Logo, Reply, Skeleton, styles, T, Tag, TraceTimeline, useTheme, WorkflowGraph } from "../ui";
+import { agentColor, ApprovalSheet, Button, CommandBar, hoverTitle, Icon, IconButton, IconName, Logo, Reply, Skeleton, Sources, styles, T, Tag, TraceTimeline, useTheme, WorkflowGraph, Working } from "../ui";
 import { plainReply } from "../lib/reply";
-import { approvalState, AttachError, canAttachDocuments, pick, splitFiles, tripDates, useOnline, useSession, withTrip, type Attachment, type ApprovalState, type PendingAction, type Picture, type ReplyApproval,
-  type Source } from "../lib";
+import { approvalState, AttachError, canAttachDocuments, pick, splitFiles, tripDates, useOnline, useSession, withTrip, type Attachment, type ApprovalState, type PendingAction, type Picture, type ReplyApproval, type Source } from "../lib";
 import { canListen, listenOnce, speak, speakReply, stopSpeaking } from "../home/voice";
 import { Bell, ConfirmInline, ErrorLine, useToast, useWide } from "./kit";
 import { Desk } from "./Shell";
@@ -212,7 +211,7 @@ function Bubble({ m, actions, onReview, onSend, reading, onRead }: {
     return (
       <View style={{ alignSelf: "stretch", marginStart: "12%", gap: 8, backgroundColor: t.panel2, borderColor: t.accent, borderWidth: 1,
         borderRadius: t.radiusInner, padding: 12 }}>
-        <TextInput value={value} onChangeText={setValue} multiline autoFocus accessibilityLabel={tr("chat.editLabel")}
+        <TextInput id="chat-edit" value={value} onChangeText={setValue} multiline autoFocus accessibilityLabel={tr("chat.editLabel")}
           editable={!busy}
           style={{ color: t.text, fontSize: 15, lineHeight: 22, minHeight: 66, textAlign: rtl ? "right" : "left", outlineStyle: "none" } as any} />
         <View style={[styles.row, { gap: 8, justifyContent: "flex-end" }]}>
@@ -299,28 +298,6 @@ function Drawn({ picture }: { picture: Picture }) {
         style={{ width: 360, maxWidth: "100%", aspectRatio: 1, borderRadius: t.radiusInner, backgroundColor: t.panel }} />
       <T size={12} muted>{tr("chat.picture.note")}</T>
       {Platform.OS === "web" ? <Button small kind="quiet" icon="download" label={tr("chat.picture.save")} onPress={save} /> : null}
-    </View>
-  );
-}
-
-/** The web pages a researched answer came from; each opens in the browser. */
-function Sources({ sources }: { sources: Source[] }) {
-  const t = useTheme();
-  const { t: tr } = useI18n();
-  return (
-    <View style={{ gap: 4, paddingTop: 8, borderTopWidth: 1, borderTopColor: t.line }}>
-      <View style={[styles.row, { gap: 8 }]}>
-        <Icon name="public" size={13} color={t.muted} />
-        <T size={12} w={700} muted>{tr("chat.sources")}</T>
-      </View>
-      {sources.map((s, k) => (
-        <Pressable key={s.url} onPress={() => void Linking.openURL(s.url)} accessibilityRole="link"
-          accessibilityLabel={tr("chat.openSource", { site: s.title })} ref={hoverTitle(s.url)}
-          style={({ hovered }: any) => ({ alignSelf: "flex-start", opacity: hovered ? 0.75 : 1 })}>
-          <T size={13} style={{ textDecorationLine: "underline" }}>{`${k + 1}. ${s.title}`}</T>
-        </Pressable>
-      ))}
-      <T size={11} muted>{tr("chat.sourcesNote")}</T>
     </View>
   );
 }
@@ -511,7 +488,7 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
             <Logo size={40} />
             <View style={{ borderRadius: t.radiusInner, borderTopStartRadius: 6, paddingVertical: 8, paddingHorizontal: 16, flexShrink: 1,
               backgroundColor: t.panel2, borderWidth: 1, borderColor: t.line }}>
-              <T size={13} muted>{tr("chat.thinking")}</T>
+              <Working />
             </View>
             <Button small kind="quiet" label={stopping ? tr("chat.stopping") : tr("chat.stop")} disabled={stopping}
               onPress={() => {

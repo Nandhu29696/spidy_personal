@@ -6,7 +6,7 @@ import {
 import { I18n, useI18n } from "../i18n";
 import {
   ApprovalCard, Avatar, Button, Card, CommandBar, Icon, Logo, PeopleOrder, readiness, ReadinessRing, Reply, ResultCard, ScanPanel,
-  SignInCard, Skeleton, StarPattern, Status, styles, T, Timeline90, TraceTimeline, useTheme, Wordmark, WorkflowGraph,
+  SignInCard, Skeleton, Sources, StarPattern, Status, styles, T, Timeline90, TraceTimeline, useTheme, Wordmark, WorkflowGraph, Working,
 } from "../ui";
 import * as Clipboard from "expo-clipboard";
 import React, { useEffect, useRef, useState } from "react";
@@ -462,6 +462,10 @@ function HomeScreen({ desk, go, tour, readAloud, setReadAloud, askFromTour }: {
     scrollToAsk();
   };
 
+  // The links under the answer on screen: the same ones Chat shows for it.
+  const last = desk.messages[desk.messages.length - 1];
+  const answerSources = last?.role === "spidy" ? last.sources : undefined;
+
   const ask = (
     <View testID="ask" ref={askRef} onLayout={(e) => { askY.current = e.nativeEvent.layout.y; }}>
     <Card>
@@ -480,8 +484,9 @@ function HomeScreen({ desk, go, tour, readAloud, setReadAloud, askFromTour }: {
             <AiTag small />
           </View>
           <View accessibilityLiveRegion="polite"><Reply text={desk.reply} size={16} /></View>
+          {answerSources?.length ? <Sources sources={answerSources} /> : null}
         </View>
-      ) : null}
+      ) : desk.runState === "running" ? <Working /> : null}
       {desk.steps.length ? (
         <View style={{ gap: 8 }}>
           <View style={[styles.row, { flexWrap: "wrap" }]}>

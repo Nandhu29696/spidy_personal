@@ -11,12 +11,15 @@ the person's own mail app.
 
 import re
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.membership import first_household_id
+from app.db.membership import access_for, first_household_id
+from app.db.models.compliance import FamilyMember
 from app.delivery import service as delivery
 from app.household.service import mask_card_numbers
 from app.tools.base import Proposal, SimpleToolSpec, ToolContext, ToolResult
+from app.tools.placeholders import left_in, refusal, sign
 
 MAX_SUBJECT = 150
 MAX_BODY = 3000
@@ -45,11 +48,29 @@ def _summary(args: dict) -> str:
             "SPIDY doesn't send it.")
 
 
+async def _sender(context: ToolContext, db: AsyncSession) -> str | None:
+    """The user's own name, from their person in the household."""
+    household = await first_household_id(db, context.user_id)
+    if household is None:
+        return None
+    access = await access_for(db, context.user_id, household)
+    if access is not None and access.member_id is not None:
+        me = await db.get(FamilyMember, access.member_id)
+        return me.full_name if me is not None else None
+    if access is not None and access.role != "owner":
+        return None
+    return await db.scalar(select(FamilyMember.full_name).where(
+        FamilyMember.tenant_id == household, FamilyMember.relationship == "self").limit(1))
+
+
 async def _prepare_draft(args: dict, context: ToolContext, db: AsyncSession) -> Proposal:
     to, subject, body = _line(args.get("to")), _line(args.get("subject")), _text(args.get("body"))
     if not to or not subject or not body:
         return Proposal(args=None, error={"error": "missing_fields",
                                           "say": "Ask who the email is for and what it should say."})
+    body = sign(body, await _sender(context, db))
+    if found := left_in([to, subject, body]):
+        return Proposal(args=None, error=refusal(found))
     if len(to) > MAX_TO or len(subject) > MAX_SUBJECT or len(body) > MAX_BODY:
         return Proposal(args=None, error={"error": "too_long", "limits": {"to": MAX_TO, "subject": MAX_SUBJECT,
                                                                            "body": MAX_BODY}})
@@ -82,7 +103,8 @@ EMAIL_DRAFT_TOOL = SimpleToolSpec(
     description=(
         "Draft an email the user will send themselves, for example to their child's school, their landlord or "
         "a typing centre. You write the subject and body; keep it short and polite, in the user's language, and do not "
-        "invent facts, dates or reference numbers the user did not give. The user approves the draft, then copies "
+        "invent facts, dates or reference numbers the user did not give, and never leave a square-bracket placeholder. "
+        "End with a closing line such as 'Kind regards,': SPIDY signs it with the user's name. The user approves the draft, then copies "
         "it or opens it in their own mail app; if they have a verified address, SPIDY also emails the draft to "
         "them. SPIDY never sends it to the recipient."
     ),

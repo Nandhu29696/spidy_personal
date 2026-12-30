@@ -11,10 +11,12 @@ supplies its own.
 """
 
 import time
+from datetime import date, timedelta
 
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.compliance.service import uae_today
 from app.tools.base import SimpleToolSpec, ToolContext, ToolResult
 
 _GEOCODE_URL = "https://geocoding-api.open-meteo.com/v1/search"
@@ -153,6 +155,22 @@ async def today_in(city: str) -> dict | None:
     }
 
 
+def _date(value) -> date | None:
+    try:
+        return date.fromisoformat(str(value or "")[:10])
+    except ValueError:
+        return None
+
+
+def _no_forecast(city: str, start: date, end: date, last: date) -> ToolResult:
+    return ToolResult(ok=False, data={
+        "error": "no_forecast_yet", "city": city, "start_date": start.isoformat(), "end_date": end.isoformat(),
+        "forecast_until": last.isoformat(),
+        "note": "No forecast yet for these dates. Say that in a few words or leave the weather out; give no "
+                "temperature and no chance of rain for the trip."},
+        spoken_hint="There is no forecast yet for these dates.")
+
+
 async def _handle(args: dict, context: ToolContext, db: AsyncSession) -> ToolResult:
     city = " ".join(str(args.get("city") or "Dubai").split())[:80] or "Dubai"
     try:
@@ -160,7 +178,25 @@ async def _handle(args: dict, context: ToolContext, db: AsyncSession) -> ToolRes
     except (TypeError, ValueError):
         days = 3
 
+    # For given dates, only those dates: today's weather is not the weather on a trip in three weeks.
+    today, start, end = uae_today(), _date(args.get("start_date")), _date(args.get("end_date"))
+    start = start or end
+    if start is not None:
+        end = max(end or start, start)
+        last = today + timedelta(days=_MAX_DAYS - 1)
+        if start > last or end < today:
+            return _no_forecast(city, start, end, last)
+        days = (min(end, last) - today).days + 1
+
     data = await forecast(city, days)
+    if start is not None and isinstance(data, dict):
+        daily = [d for d in data["daily"] if start.isoformat() <= d["date"] <= end.isoformat()]
+        if not daily:
+            return _no_forecast(city, start, end, last)
+        data = {**{k: v for k, v in data.items() if k != "current"}, "daily": daily}
+        if end > last:
+            data["note"] = f"The forecast ends on {last.isoformat()}: there is none yet for the days after it."
+        return ToolResult(ok=True, data=data, spoken_hint=f"The forecast for {data['city']} on those dates is ready.")
     if data == "network_error":
         failed = _unavailable("weather_unavailable")
         failed.data["retryable"] = True  # a network hiccup: the agent may try once more (ADR 0058)
@@ -181,6 +217,7 @@ WEATHER_FORECAST_TOOL = SimpleToolSpec(
     description=(
         "Current weather and a daily forecast (high, low, chance of rain, conditions) for a city. "
         "Defaults to Dubai. Use it for weather questions and when planning travel or outdoor plans. "
+        "For a trip or any later day, give start_date and end_date: the result then covers only those dates. "
         "Forecasts go up to 14 days ahead; for later dates say the forecast isn't out yet."
     ),
     input_schema={
@@ -188,6 +225,8 @@ WEATHER_FORECAST_TOOL = SimpleToolSpec(
         "properties": {
             "city": {"type": "string", "description": "City name in English, e.g. 'London'. Default Dubai."},
             "days": {"type": "integer", "description": "Days of forecast, 1 to 14. Default 3."},
+            "start_date": {"type": "string", "description": "First day wanted, YYYY-MM-DD, for a trip or a later day."},
+            "end_date": {"type": "string", "description": "Last day wanted, YYYY-MM-DD."},
         },
     },
     risk_level=0,

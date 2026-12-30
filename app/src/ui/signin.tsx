@@ -70,9 +70,9 @@ export function SignInCard({ title, subtitle, onSignIn, onPasskey, footnote, not
             <T size={14}>{notice}</T>
           </View>
         ) : null}
-        <TextInput style={input} placeholder={tr("signin.email")} placeholderTextColor={t.muted} autoCapitalize="none" keyboardType="email-address"
+        <TextInput id="email" style={input} placeholder={tr("signin.email")} placeholderTextColor={t.muted} autoCapitalize="none" keyboardType="email-address"
           value={email} onChangeText={setEmail} accessibilityLabel={tr("signin.email")} />
-        <TextInput style={input} placeholder={tr("signin.password")} placeholderTextColor={t.muted} secureTextEntry value={password}
+        <TextInput id="password" style={input} placeholder={tr("signin.password")} placeholderTextColor={t.muted} secureTextEntry value={password}
           onChangeText={setPassword} onSubmitEditing={() => go(false)} accessibilityLabel={tr("signin.password")} />
         {error ? <T size={14} color={t.expired} accessibilityLiveRegion="polite">{error}</T> : null}
         <View style={[styles.row, { flexWrap: "wrap" }]}>

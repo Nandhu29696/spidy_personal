@@ -147,3 +147,10 @@ async def test_the_live_answer_is_all_found_and_a_wrong_one_is_not(client: Async
         turn = await _ask(client, auth, "Prepare Omar's renewals first")
         [step] = [s for s in turn["trace"] if s["kind"] == "grounding"]
         assert said in step["title"], (reply, step)
+
+
+def test_the_date_of_a_time_is_read() -> None:
+    """A calendar item's "2027-01-04T16:00" proves "4 Jan", and nothing about another day."""
+    sources = [{"items": [{"title": "Parent-teacher meeting", "at": "2027-01-04T16:00:00+04:00"}]}]
+    assert check("The meeting is on Mon 4 Jan.", sources, date(2026, 12, 30)).ungrounded == []
+    assert len(check("The meeting is on Tue 5 Jan.", sources, date(2026, 12, 30)).ungrounded) == 1

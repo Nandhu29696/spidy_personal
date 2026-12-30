@@ -1,6 +1,6 @@
 // Shared pieces for the Phase 2 screens: data loading, the undo toast, text
 // fields, segment tabs, the inline one-tap confirm and money formatting.
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import { Modal, Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
 
 import { useI18n } from "../i18n";
@@ -291,10 +291,11 @@ export function Field({ label, value, onChange, placeholder, keyboard, multiline
   const t = useTheme();
   const font = useFont();
   const { rtl } = useI18n();
+  const id = useId();
   return (
     <View style={{ gap: 4, flexGrow: 1, minWidth: 160 }}>
       <T w={700} size={12} muted>{label}</T>
-      <TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={t.muted}
+      <TextInput id={id} value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={t.muted}
         keyboardType={keyboard ?? "default"} multiline={multiline} accessibilityLabel={label} onSubmitEditing={onSubmit}
         style={{
           backgroundColor: t.panel2, borderColor: t.lineStrong, borderWidth: 1, borderRadius: t.radiusControl, color: t.text, fontSize: 15,

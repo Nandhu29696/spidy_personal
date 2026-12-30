@@ -516,7 +516,8 @@ class LiveBridge:
         level = spec.effective_level(args)
         if level >= 2:  # never runs in the call: a PendingAction for the device-signed tap
             lang = arabic.language_of(turn.heard_text)
-            pending, summary, error = await create_proposal(spec, name, args, context, self.db, turn.trace, level, lang)
+            pending, summary, error = await create_proposal(spec, name, args, context, self.db, turn.trace, level, lang,
+                                                              turn.heard_text or "")
             if error is not None:
                 return error
             await self.db.commit()

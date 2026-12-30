@@ -478,8 +478,9 @@ async def _calendar_list(args: dict, context: ToolContext, db: AsyncSession) -> 
     except (TypeError, ValueError):
         days = 7
     today = uae_today()
-    items = await hs.calendar_view(db, household, context.user_id, today, today + timedelta(days=days))
-    return ToolResult(ok=True, data={"from": today.isoformat(), "days": days, "items": [
+    access = await access_for(db, context.user_id, household.id)  # as Plan shows it to this person
+    items = await hs.calendar_view(db, household, context.user_id, today, today + timedelta(days=days), access=access)
+    return ToolResult(ok=True, data={"from": today.isoformat(), "to": (today + timedelta(days=days)).isoformat(), "days": days, "total": len(items), "items": [
         {k: v for k, v in i.items() if k in ("type", "title", "at", "members", "location", "amount")} for i in items[:30]
     ]}, spoken_hint=f"{len(items)} item(s) coming up.")
 

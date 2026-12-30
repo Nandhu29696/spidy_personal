@@ -58,6 +58,12 @@ def _turn_to_gemini_content(turn: ConversationTurn) -> dict:
     raise ValueError(f"Malformed conversation turn: {turn}")
 
 
+def join_parts(parts: list[str]) -> str:
+    """The pieces of one answer, exactly as sent: Gemini cuts an answer anywhere, also inside a word, and keeps the
+    spaces itself. A space added here once broke an Arabic word in two ("ينته يان")."""
+    return "".join(parts)
+
+
 _MAX_RETRY_WAIT_SECONDS = 8.0
 logger = logging.getLogger("spidy.gemini")
 
@@ -67,11 +73,12 @@ class ProviderUnavailable(HTTPException):
     so a caller can tell a refusal (429 quota, 503 overload) from other failures.
     `reason` is Google's own code for it (such as RESOURCE_EXHAUSTED), never its message."""
 
-    def __init__(self, upstream_status: int, reason: str = "") -> None:
+    def __init__(self, upstream_status: int, reason: str = "", wait: float | None = None) -> None:
         super().__init__(status.HTTP_503_SERVICE_UNAVAILABLE,
                          f"The AI provider is unavailable right now ({upstream_status}). Nothing was changed.")
         self.upstream_status = upstream_status
         self.reason = reason
+        self.wait = wait  # seconds Google asks to wait, uncapped; None when it did not say
 
 
 def _error_reason(response: httpx.Response) -> str:
@@ -83,10 +90,9 @@ def _error_reason(response: httpx.Response) -> str:
     return reason if isinstance(reason, str) and re.fullmatch(r"[A-Z_]{3,40}", reason) else ""
 
 
-def _retry_delay_seconds(response: httpx.Response) -> float:
-    """Reads Google's RetryInfo ("retryDelay": "17s") or Retry-After; capped
-    so a voice turn never stalls for long. Defaults to 2 s."""
-    delay = 2.0
+def _asked_wait(response: httpx.Response) -> float | None:
+    """Google's RetryInfo ("retryDelay": "17s") or Retry-After, as it is."""
+    delay = None
     header = response.headers.get("retry-after")
     if header and header.replace(".", "", 1).isdigit():
         delay = float(header)
@@ -94,7 +100,16 @@ def _retry_delay_seconds(response: httpx.Response) -> float:
         match = re.search(r'"retryDelay"\s*:\s*"([\d.]+)s"', response.text)
         if match:
             delay = float(match.group(1))
-    return max(0.5, min(delay, _MAX_RETRY_WAIT_SECONDS))
+    return delay
+
+
+def _retry_delay_seconds(response: httpx.Response) -> float:
+    """What Google asks to wait, capped so a voice turn never stalls for long. Defaults to 2 s."""
+    return _capped(_asked_wait(response))
+
+
+def _capped(delay: float | None) -> float:
+    return max(0.5, min(2.0 if delay is None else delay, _MAX_RETRY_WAIT_SECONDS))
 
 
 # Google's documented placeholder for function calls whose signature came from
@@ -135,33 +150,54 @@ class GeminiProvider:
         fallback_model: str | None = None,
         thinking_level: str | None = None,
         timeout_seconds: float = 45.0,
+        first_try_seconds: float | None = None,
     ) -> None:
         self._api_key = api_key
         self._model = model
         self._fallback_model = fallback_model if fallback_model and fallback_model != model else None
         self._thinking_level = thinking_level
         self._timeout = timeout_seconds
+        self._first_try = min(first_try_seconds or timeout_seconds, timeout_seconds)
 
     async def complete(
         self, *, system_prompt: str, history: list[ConversationTurn], tools: list[ToolDeclaration]
     ) -> LLMResponse:
-        """Primary model first; on timeout or a provider error, the fallback
-        model once. The model that answered is reported in `usage["model"]`.
+        """Primary model first; on timeout or a provider error, one retry: the fallback
+        model at once, or the same model when there is none. Each try has its own time limit,
+        the first a short one, since a slow answer is usually quicker asked again; a turn
+        with files gets the long limit. When the fallback is refused outright (its quota is used up, or it is
+        overloaded), no answer was tried yet: the first model is asked again after the wait Google gives. The model that answered is reported in `usage["model"]`.
         Thought signatures are model-specific, so a fallback call that
         continues a primary model's tool round replaces them with Google's
         documented placeholder."""
+        first = self._timeout if any(t.files for t in history) else self._first_try
         try:
-            return await self._complete_with(self._model, system_prompt, history, tools)
+            return await self._complete_with(self._model, system_prompt, history, tools, first,
+                                             retry=self._fallback_model is None)
         except (httpx.TimeoutException, httpx.TransportError, HTTPException) as exc:
             if self._fallback_model is None:
-                raise
+                if isinstance(exc, HTTPException):
+                    raise  # _post has already tried a refusal twice
+                return await self._complete_with(self._model, system_prompt, history, tools, self._timeout, retry=False)
             # Why a reply was slow: the error's kind and Google's status only, never its message.
             logger.warning("%s failed (%s %s); asking %s", self._model, type(exc).__name__,
                            getattr(exc, "upstream_status", ""), self._fallback_model)
-            return await self._complete_with(self._fallback_model, system_prompt, history, tools)
+            try:
+                return await self._complete_with(self._fallback_model, system_prompt, history, tools, self._timeout,
+                                                 retry=False)
+            except ProviderUnavailable as refused:
+                wait = getattr(exc, "wait", None)
+                if refused.upstream_status not in (429, 503) or (wait or 0) > 60:  # a day's quota: waiting is no use
+                    raise
+                if isinstance(exc, ProviderUnavailable):
+                    await asyncio.sleep(_capped(wait))
+                logger.warning("%s refused (%s); asking %s again", self._fallback_model, refused.upstream_status,
+                               self._model)
+                return await self._complete_with(self._model, system_prompt, history, tools, self._timeout, retry=False)
 
     async def _complete_with(
-        self, model: str, system_prompt: str, history: list[ConversationTurn], tools: list[ToolDeclaration]
+        self, model: str, system_prompt: str, history: list[ConversationTurn], tools: list[ToolDeclaration],
+        seconds: float, *, retry: bool,
     ) -> LLMResponse:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
@@ -169,8 +205,8 @@ class GeminiProvider:
             "system_instruction": {"parts": [{"text": system_prompt}]},
             "contents": _contents(history) if model == self._model else _contents(_without_signatures(history)),
         }
-        if self._thinking_level and model == self._model:
-            body["generationConfig"] = {"thinkingConfig": {"thinkingLevel": self._thinking_level}}
+        if level := self._thinking_for(model, deciding=bool(tools) and history[-1].role == "user"):
+            body["generationConfig"] = {"thinkingConfig": {"thinkingLevel": level}}
         if tools:
             body["tools"] = [
                 {
@@ -180,7 +216,11 @@ class GeminiProvider:
                 }
             ]
 
-        response = await self._post(url, body)
+        try:
+            async with asyncio.timeout(seconds):  # the whole try; httpx's own limit is per read
+                response = await self._post(url, body, retry=retry)
+        except TimeoutError as exc:
+            raise httpx.ReadTimeout(f"no answer within {seconds:g} s") from exc
 
         payload = response.json()
         meta = payload.get("usageMetadata") or {}
@@ -195,7 +235,7 @@ class GeminiProvider:
             return LLMResponse(text=None, tool_calls=[], usage=usage)
 
         parts = candidates[0].get("content", {}).get("parts", [])
-        text_parts = [p["text"] for p in parts if "text" in p]
+        text_parts = [p["text"] for p in parts if "text" in p and not p.get("thought")]
         tool_calls = [
             ToolCall(
                 call_id=str(uuid.uuid4()),
@@ -207,7 +247,17 @@ class GeminiProvider:
             if "functionCall" in p
         ]
 
-        return LLMResponse(text=" ".join(text_parts) if text_parts else None, tool_calls=tool_calls, usage=usage)
+        return LLMResponse(text=join_parts(text_parts) if text_parts else None, tool_calls=tool_calls, usage=usage)
+
+    def _thinking_for(self, model: str, *, deciding: bool) -> str | None:
+        """How much a model thinks first. Choosing the tool needs little: on 30 December 2026 "minimal" chose the same
+        tools as the default for every demo question, and faster. The fallback thinks a lot by default, and
+        answers when the first model was already slow, so it always gets "minimal". Only Gemini 3 has levels."""
+        if model == self._model and self._thinking_level:
+            return self._thinking_level
+        if not model.startswith("gemini-3"):
+            return None
+        return "minimal" if deciding or model != self._model else None
 
     async def _post(self, url: str, body: dict, *, retry: bool = True) -> httpx.Response:
         # API key in a header, not the query string, so it never lands in URL logs.
@@ -222,7 +272,7 @@ class GeminiProvider:
                 await asyncio.sleep(wait)
                 response = await client.post(url, headers={"x-goog-api-key": self._api_key}, json=body)
         if response.status_code != 200:
-            raise ProviderUnavailable(response.status_code, _error_reason(response))
+            raise ProviderUnavailable(response.status_code, _error_reason(response), _asked_wait(response))
         return response
 
     async def count_file_tokens(self, files: list) -> int | None:
@@ -286,7 +336,7 @@ class GeminiProvider:
             return None, [], usage
         candidate = candidates[0]
         parts = candidate.get("content", {}).get("parts", [])
-        text = " ".join(p["text"] for p in parts if p.get("text")).strip() or None
+        text = join_parts([p["text"] for p in parts if p.get("text") and not p.get("thought")]).strip() or None
         sources: list[dict] = []
         seen: set[str] = set()
         for chunk in (candidate.get("groundingMetadata") or {}).get("groundingChunks") or []:
@@ -395,4 +445,5 @@ def get_llm_provider() -> GeminiProvider:
         fallback_model=settings.gemini_fallback_model,
         thinking_level=settings.gemini_thinking_level,
         timeout_seconds=settings.gemini_timeout_seconds,
+        first_try_seconds=settings.gemini_first_try_seconds,
     )

@@ -55,6 +55,8 @@ export interface I18n {
   when: (daysLeft: number, short?: boolean) => string;
   /** 2026-12-27 -> "Sun 27 Dec" (en) or "الأحد 27 ديسمبر" (ar), Western digits. */
   date: (iso: string, withWeekday?: boolean) => string;
+  /** 2015-01-05 -> "5 Jan 2015": for a date that can be years away, such as a birth date. */
+  dateYear: (iso: string) => string;
 }
 
 const MONTHS: Record<Lang, string[]> = {
@@ -85,6 +87,13 @@ export function makeI18n(lang: Lang, setLang: (l: Lang) => void): I18n {
     if (abs < 730) return tn("unit.months", Math.round(abs / 30));
     return tn("unit.years", Math.round(abs / 365));
   };
+  const date = (iso: string, withWeekday = true) => {
+    const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
+    if (!y || !m || !d) return iso;
+    const day = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+    const core = `${d} ${MONTHS[lang][m - 1]}`;
+    return withWeekday ? `${WEEKDAYS[lang][day]} ${core}` : core;
+  };
   return {
     lang,
     rtl: lang === "ar",
@@ -107,13 +116,8 @@ export function makeI18n(lang: Lang, setLang: (l: Lang) => void): I18n {
       if (!short && days >= 730) return t("when.validFor", { d: span(days) });
       return t(`${p}in`, { d: span(days) });
     },
-    date: (iso, withWeekday = true) => {
-      const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
-      if (!y || !m || !d) return iso;
-      const day = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
-      const core = `${d} ${MONTHS[lang][m - 1]}`;
-      return withWeekday ? `${WEEKDAYS[lang][day]} ${core}` : core;
-    },
+    date,
+    dateYear: (iso) => `${date(iso, false)} ${iso.slice(0, 4)}`,
   };
 }
 

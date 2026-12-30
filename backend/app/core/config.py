@@ -280,6 +280,8 @@ class Settings(BaseSettings):
     tavily_api_key: str | None = Field(default=None, validation_alias="TAVILY_API_KEY")
     # Tavily searches this server may make in one Dubai day; the free plan is 1,000 a month. 0 = no limit.
     search_daily_limit: int = Field(default=30, ge=0)
+    # The first try of a chat answer: past this, the retry (GEMINI_FALLBACK_MODEL) is asked instead.
+    gemini_first_try_seconds: float = Field(default=5.0, validation_alias="GEMINI_FIRST_TRY_SECONDS")
     gemini_timeout_seconds: float = Field(default=20.0, validation_alias="GEMINI_TIMEOUT_SECONDS")
 
     # Google Sign-In (§11.2 SPIDY Account — "social login" auth method). This is
