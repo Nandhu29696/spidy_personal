@@ -12,8 +12,8 @@ import { useTheme } from "./theme";
 
 const isWeather = (s: Source) => /^https?:\/\/([a-z0-9-]+\.)*open-meteo\.com(\/|$)/i.test(s.url);
 
-/** The web pages an answer came from; each opens in the browser. A weather answer gets only Open-Meteo's credit:
- *  "Rules change" is about rules. */
+/** The web pages an answer came from; each opens in the browser. A weather answer gets only Open-Meteo's credit,
+ *  and "Rules change" stands only under an answer about rules. */
 export function Sources({ sources }: { sources: Source[] }) {
   const t = useTheme();
   const { t: tr } = useI18n();
@@ -33,7 +33,7 @@ export function Sources({ sources }: { sources: Source[] }) {
           <T size={13} style={{ textDecorationLine: "underline" }}>{weatherOnly ? s.title : `${k + 1}. ${s.title}`}</T>
         </Pressable>
       ))}
-      {weatherOnly ? null : <T size={11} muted>{tr("chat.sourcesNote")}</T>}
+      {sources.some((s) => !isWeather(s) && s.rules !== false) ? <T size={11} muted>{tr("chat.sourcesNote")}</T> : null}
     </View>
   );
 }

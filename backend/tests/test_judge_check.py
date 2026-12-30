@@ -172,10 +172,10 @@ async def test_an_approved_pack_is_not_prepared_again(client: AsyncClient, db_se
     fake = _override_llm([_calls(("prepare_renewal_pack", {"member": "me"})), _says("Shall I prepare Adam's?")])
     body = await _ask(client, auth, "Sort out my renewals")
     assert body["pending_actions"] == [] and await _open(db_session) == before
-    told = next(t.tool_response for t in fake.calls[1] if t.role == "tool")
-    assert told["error"] == "already_prepared" and told["left_to_prepare"] == ["Adam Haddad"]
-    assert body["reply"] == ("Omar's renewal pack is already approved, and its reminders are in Plan.\n\n"
-                             "Shall I prepare Adam's?")
+    # All of it by code (second check of 30 December): the model is not asked again, so it can add nothing untrue.
+    assert len(fake.calls) == 1
+    assert body["reply"] == ("Omar's renewal pack is already approved, and its reminders are in Plan. "
+                             "Would you like me to prepare Adam's renewals?")
     # Once a date changes it is prepared again.
     reminder = await db_session.scalar(select(Reminder).where(Reminder.title.like("%residence visa%")))
     reminder.due_at = reminder.due_at + timedelta(days=2)
@@ -196,17 +196,6 @@ async def test_running_a_pack_twice_never_adds_a_second_open_reminder(client: As
     again = await service.execute_pack(db_session, user_id, action["args"])
     assert len(again["reminder_ids"]) == len(action["args"]["reminders"])
     assert await _open(db_session) == before and len((await db_session.scalars(select(Task))).all()) == tasks
-
-
-async def test_after_the_users_pack_the_next_one_is_named_for_its_member(client: AsyncClient) -> None:
-    auth = await _setup(client, "jc9c@example.com")
-    _override_llm([LLMResponse(text=None, tool_calls=[_pack("me", "a")]), _says("Ready.")])
-    action = (await _ask(client, auth, "Sort out my renewals"))["pending_action"]
-    assert (await _approve(client, auth, action)).status_code == 200
-    _override_llm([_calls(("prepare_renewal_pack", {"member": "me"})), _calls(("prepare_renewal_pack", {"member": "Adam"})),
-                   _says("I've prepared your renewal pack, starting with your passport.")])
-    reply = (await _ask(client, auth, "Sort out my renewals"))["reply"]
-    assert "I've prepared Adam's renewal pack, starting with Adam's passport." in reply
 
 
 async def test_a_pack_is_prepared_again_when_it_would_go_to_another_address(client: AsyncClient, db_session) -> None:

@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.compliance.service import uae_today
 from app.tools.base import SimpleToolSpec, ToolContext, ToolResult
-from app.tools.research import ask, clean_question
+from app.tools.research import ask, clean_question, not_rules
 
 _MAX_TOPIC = 120
 _MAX_PLACE = 60
@@ -76,6 +76,8 @@ async def _handle(args: dict, context: ToolContext, db: AsyncSession) -> ToolRes
     query, sites = _search_words(topic, place)
     found = await ask(question, instruction, context, query=query, since=since, until=today, sites=sites)
     if isinstance(found, ToolResult) and found.data.get("unfinished"):
+        if found.data.get("sources"):
+            found.data["sources"] = not_rules(found.data["sources"])
         return found
     if isinstance(found, ToolResult):
         found.data["note"] = ("News search is not available right now. Do not call news_brief or web_research again "
@@ -92,7 +94,7 @@ async def _handle(args: dict, context: ToolContext, db: AsyncSession) -> ToolRes
         "from": since.isoformat(),
         "to": today.isoformat(),
         "answer": answer[:_MAX_ANSWER],
-        "sources": sources[:_MAX_SOURCES],
+        "sources": not_rules(sources[:_MAX_SOURCES]),
         "grounded": bool(sources),
         "note": ("Give up to three items that match the question; the same story twice is one item. If that leaves "
                  "only one, say so. From a web search. Give the dates and outlets as found; say the news may "

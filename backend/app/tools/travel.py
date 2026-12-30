@@ -110,6 +110,10 @@ def check_documents(expiries: dict[str, date], depart: date, back: date, today: 
         checks.append(Check("emirates_id", DOC_LABELS["emirates_id"], "caution",
                             f"It expires on {eid.isoformat()}, before you are back. It is renewed with the "
                             "residence visa.", eid.isoformat(), "emirates_id_before_return"))
+    elif (eid - back).days < VISA_MARGIN_DAYS:  # the same margin as the visa it is renewed with
+        checks.append(Check("emirates_id", DOC_LABELS["emirates_id"], "caution",
+                            f"It expires on {eid.isoformat()}, {_after((eid - back).days)}. It is renewed with the "
+                            "residence visa.", eid.isoformat(), "emirates_id_margin"))
     else:
         checks.append(Check("emirates_id", DOC_LABELS["emirates_id"], "ready",
                             f"Valid until {eid.isoformat()}.", eid.isoformat()))

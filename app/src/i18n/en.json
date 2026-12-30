@@ -389,6 +389,11 @@
       "web": "the web sources",
       "both": "SPIDY's records and the web sources"
     },
+    "pack": "Removed a statement about a renewal pack: no approval holds it",
+    "removed": {
+      "one": "Checked 1 fact in the answer: removed it, not found in {place}",
+      "other": "Checked {n} facts in the answer: removed {m} not found in {place}"
+    },
     "corrected": {
       "one": "Checked 1 fact in the answer: corrected the renewals to match the pack",
       "other": "Checked {n} facts in the answer: corrected the renewals to match the pack"

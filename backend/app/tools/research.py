@@ -171,12 +171,29 @@ async def ask(question: str, instruction: str, context: ToolContext, *, query: s
     return answer, sources
 
 
+# The app adds "Rules change: check the official site" under web sources, but not under those marked rules=False.
+_ABOUT_RULES = re.compile(
+    r"\b(rules?|laws?|legal|visas?|entry|permits?|licen[cs]es?|licen[cs]ing|requirements?|required|regulations?|fines?|"
+    r"fees?|sponsor\w*|passports?|renew\w*|immigration|customs|residen\w*|eligib\w*|allowed|polic(?:y|ies)|procedures?)\b"
+    r"|قانون|قوانين|قواعد|شروط|تأشير|تصريح|رخص|غرام|رسوم|كفال|كفيل|جواز|تجديد|إقام|إجراء", re.IGNORECASE)
+
+
+def _marked(question: str, sources: list[dict]) -> list[dict]:
+    return sources if _ABOUT_RULES.search(question) else not_rules(sources)
+
+
+def not_rules(sources: list[dict]) -> list[dict]:
+    return [{**s, "rules": False} for s in sources]
+
+
 async def _handle(args: dict, context: ToolContext, db: AsyncSession) -> ToolResult:
     question = clean_question(args.get("question", ""))
     if not question:
         return ToolResult(ok=False, data={"error": "empty_question"}, spoken_hint="What should I look up?")
     found = await ask(question, RESEARCH_INSTRUCTION, context)
     if isinstance(found, ToolResult):
+        if found.data.get("sources"):
+            found.data["sources"] = _marked(question, found.data["sources"])
         return found
     answer, sources = found
     if not answer:
@@ -185,7 +202,7 @@ async def _handle(args: dict, context: ToolContext, db: AsyncSession) -> ToolRes
     data = {
         "question": question,
         "answer": answer[:_MAX_ANSWER],
-        "sources": sources[:_MAX_SOURCES],
+        "sources": _marked(question, sources[:_MAX_SOURCES]),
         "grounded": bool(sources),
         "note": "From a web search; facts can change, so check the official source.",
     }

@@ -37,6 +37,7 @@ export interface ChatMessage {
 export interface Source {
   title: string;
   url: string;
+  rules?: boolean; // false: news and other answers that are not about rules
 }
 
 /** The web sources in a run's trace: http(s) links only, each once. */
@@ -48,7 +49,7 @@ export function sourcesOf(trace: TraceStep[]): Source[] {
     for (const x of list) {
       const url = typeof x?.url === "string" ? x.url : "";
       if (!/^https?:\/\//i.test(url) || out.some((o) => o.url === url)) continue;
-      out.push({ title: typeof x.title === "string" && x.title.trim() ? x.title.trim() : url, url });
+      out.push({ title: typeof x.title === "string" && x.title.trim() ? x.title.trim() : url, url, ...(x.rules === false ? { rules: false } : {}) });
     }
   }
   return out.slice(0, 6);

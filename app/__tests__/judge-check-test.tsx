@@ -33,6 +33,19 @@ describe("The judge check's small fixes", () => {
     expect(screen.getByText(en.t("chat.sourcesNote"))).toBeOnTheScreen();
   });
 
+  it("keeps the rules note for answers about rules: news gets none", async () => {
+    await render(<Sources sources={[{ ...PAGE, rules: false }]} />);
+    expect(screen.getByText(en.t("chat.sources"))).toBeOnTheScreen();
+    expect(screen.queryByText(en.t("chat.sourcesNote"))).toBeNull();
+  });
+
+  it("names what the Guardian removed", () => {
+    const step = (detail: object) => ({ agent: "guardian", kind: "grounding", title: "", detail }) as any;
+    expect(stepTitle(step({ pack_claim_removed: true }), en.tn, en.t)).toBe(en.t("grounding.pack"));
+    expect(stepTitle(step({ claims: 4, removed: true, ungrounded: [{}] }), en.tn, en.t))
+      .toBe("Checked 4 facts in the answer: removed 1 not found in the web sources");
+  });
+
   it("keeps counting while SPIDY works", async () => {
     jest.useFakeTimers();
     try {
