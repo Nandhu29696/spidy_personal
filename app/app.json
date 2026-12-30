@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "SPIDY Personal",
+    "name": "SPIDY Personal AI Agent",
     "slug": "spidy-personal",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -23,7 +23,7 @@
     "web": {
       "favicon": "./assets/favicon.png",
       "output": "single",
-      "name": "SPIDY Personal"
+      "name": "SPIDY Personal AI Agent"
     },
     "scheme": "spidypersonal",
     "plugins": [
