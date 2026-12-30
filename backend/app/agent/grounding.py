@@ -14,6 +14,10 @@ Sources are the tool results of the turn, the user's own messages, the
 memories given to the model, and today's date. A date without a year
 matches any source date on the same day and month; a percentage matches a
 source number that rounds to it. Arabic-Indic digits are read as digits.
+A day count is never matched with a part of a date ("12 days" is not the 12 in
+2026-12-30). Beside a document it is worked out from that document's expiry
+date, for the person named, so "expires in 26 days" is right when the date is
+26 days away and wrong for another document or person.
 
 It is a **measurement**, not a filter: the reply is sent as written and the
 result goes into the trace as a Guardian step. Names, weekdays and free text
@@ -24,7 +28,7 @@ that the answer is right.
 import json
 import re
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
 _DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
@@ -54,6 +58,7 @@ class Claim:
     kind: str  # date | amount | days | percent
     text: str
     value: tuple
+    at: int = field(default=0, compare=False)  # where it starts in the reply
 
 
 @dataclass
@@ -86,15 +91,15 @@ def _valid(y: int | None, m: int, d: int) -> bool:
         return False
 
 
-def _dates(text: str) -> list[tuple[str, tuple]]:
-    found: list[tuple[str, tuple]] = []
+def _dates(text: str) -> list[tuple[str, tuple, int]]:
+    found: list[tuple[str, tuple, int]] = []
     taken: list[tuple[int, int]] = []
 
     def add(match: re.Match, y: int | None, m: int, d: int) -> None:
         if any(match.start() < end and start < match.end() for start, end in taken) or not _valid(y, m, d):
             return
         taken.append(match.span())
-        found.append((match.group(0).strip(" ,."), (y, m, d)))
+        found.append((match.group(0).strip(" ,."), (y, m, d), match.start()))
 
     for match in _ISO.finditer(text):
         add(match, int(match[1]), int(match[2]), int(match[3]))
@@ -110,7 +115,7 @@ def _dates(text: str) -> list[tuple[str, tuple]]:
 def claims(reply: str) -> list[Claim]:
     """The checkable facts in a reply, in order of kind."""
     text = (reply or "").translate(_DIGITS)
-    out = [Claim("date", t, v) for t, v in _dates(text)]
+    out = [Claim("date", t, v, at) for t, v, at in _dates(text)]
     for match in _AMOUNT.finditer(text):
         value = _number(match[1] or match[2])
         if value is not None:
@@ -118,7 +123,7 @@ def claims(reply: str) -> list[Claim]:
     for match in _DAYS.finditer(text):
         value = _number(match[1])
         if value is not None:
-            out.append(Claim("days", match.group(0).strip(), (value,)))
+            out.append(Claim("days", match.group(0).strip(), (value,), match.start()))
     for match in _PERCENT.finditer(text):
         value = _number(match[1])
         if value is not None:
@@ -126,11 +131,13 @@ def claims(reply: str) -> list[Claim]:
     return out
 
 
-def check(reply: str, sources: list, today: date, web: list | None = None, read_records: bool = True) -> Grounding:
+def check(reply: str, sources: list, today: date, web: list | None = None, read_records: bool = True,
+          names: list[str] | None = None, members: list[str] | None = None) -> Grounding:
     """Each claim in the reply, and those not found in the sources. `web`: what a web search gave, kept apart so
     the step can say where a fact was found. `read_records`: a tool read SPIDY's records in this turn; if not, a
-    fact found on the web is the web's, even when a memory happens to hold the same number."""
-    result = _check(reply, sources, today)
+    fact found on the web is the web's, even when a memory happens to hold the same number. `names`: the
+    family's first names. `members`: whose renewal pack goes with the reply, meant where a line names nobody."""
+    result = _check(reply, sources, today, names, members)
     if not web:
         return result
     on_web = _check(reply, web, today).ungrounded
@@ -146,20 +153,107 @@ def check(reply: str, sources: list, today: date, web: list | None = None, read_
     return result
 
 
-def _check(reply: str, sources: list, today: date) -> Grounding:
+def _check(reply: str, sources: list, today: date, names: list[str] | None = None,
+           members: list[str] | None = None) -> Grounding:
     text = " ".join(s if isinstance(s, str) else json.dumps(s, ensure_ascii=False, default=str)
                     for s in sources).translate(_DIGITS)
-    days = {(y, m, d) for _, (y, m, d) in _dates(text)} | {(today.year, today.month, today.day)}
+    days = {value for _, value, _ in _dates(text)} | {(today.year, today.month, today.day)}
     numbers = set()
     for raw in _SOURCE_NUMBER.findall(text.replace(",", "")):
         value = _number(raw)
         if value is not None:
             numbers.update({value, abs(value)})
+    # Day counts: a number SPIDY gave as a number, never the month or day of a date.
+    undated = text
+    for written in (_ISO, _DMY, _D_MONTH, _MONTH_D):
+        undated = written.sub(" ", undated)
+    counts = {abs(Decimal(n)) for n in _SOURCE_NUMBER.findall(undated.replace(",", ""))}
+    expiries = _expiries(sources, today)
     result = Grounding(claims=claims(reply))
+    about = _about(reply, [c for c in result.claims if c.kind in ("date", "days")], names or [], members or [])
     for claim in result.claims:
-        if not _found(claim, days, numbers):
+        docs, people, says_expiry = [], set(), False
+        if claim.kind in ("date", "days"):
+            docs, people, says_expiry = about.get(claim.at, (docs, people, says_expiry))
+        known = {e for (who, doc), e in expiries.items() if doc in docs and (not people or who in people)}
+        pool, given = days, counts if claim.kind == "days" else numbers
+        if known and claim.kind == "days":
+            left = {Decimal(abs((e - today).days)) for e in known}
+            given = left if says_expiry else left | counts
+        elif known and says_expiry:
+            pool = {(e.year, e.month, e.day) for e in known}
+        elif docs and people and says_expiry:  # this person's document was not given: another's is no proof
+            others = {e for (_, doc), e in expiries.items() if doc in docs}
+            pool = days - {(e.year, e.month, e.day) for e in others}
+            given = given - {Decimal(abs((e - today).days)) for e in others}
+        if not _found(claim, pool, given):
             result.ungrounded.append(claim)
     return result
+
+
+_RECORD = re.compile(r"Document: (.+?)'s ([\w ]+), expires (\d{4}-\d{2}-\d{2})")  # a line of the records block
+_SAYS_EXPIRY = re.compile(r"(?:\bexpir\w*|[يت]نتهي|انتهت?)[^\d.,;\n]{0,25}$", re.IGNORECASE)
+_SENTENCE = re.compile(r"[^\n]*?[^\d\s][.!?؟](?=\s)|[^\n]+")
+_POSSESSIVE = re.compile(r"\b([A-Z][a-z]+(?: [A-Z][a-z]+)*)['’]s\b")
+
+
+def _expiries(sources: list, today: date) -> dict[tuple[str, str], date]:
+    """(first name, document) -> expiry date, from what the model was given: records and tool results."""
+    out: dict[tuple[str, str], date] = {}
+
+    def put(who: str, label, expiry: date) -> None:
+        if who and label in _RENEWALS:
+            out[(who.split()[0].casefold(), label)] = expiry
+
+    def walk(node, who: str) -> None:
+        if isinstance(node, list):
+            for item in node:
+                walk(item, who)
+        elif isinstance(node, dict):
+            who = node["name"] if isinstance(node.get("name"), str) else who
+            label = node.get("label") or node.get("type")
+            if isinstance(label, str):
+                if isinstance(node.get("expiry_date"), str) and _ISO.fullmatch(node["expiry_date"]):
+                    put(who, label, date.fromisoformat(node["expiry_date"]))
+                elif isinstance(node.get("days_left"), int):
+                    put(who, label, today + timedelta(days=node["days_left"]))
+            for value in node.values():
+                walk(value, who)
+
+    for source in sources:
+        if isinstance(source, str):
+            for who, label, expiry in _RECORD.findall(source):
+                put(who, label, date.fromisoformat(expiry))
+        else:
+            walk(source, "")
+    return out
+
+
+def _about(reply: str, found: list[Claim], names: list[str], members: list[str]) -> dict[int, tuple[list[str], set, bool]]:
+    """For each claim, by its place: the documents and people its sentence is about, and whether it says when a
+    document expires. A sentence that names no document or person goes on about the one before it in its line;
+    a list goes on about its heading."""
+    text = (reply or "").translate(_DIGITS)
+    out: dict[int, tuple[list[str], set, bool]] = {}
+    docs: list[str] = []
+    heading = {m.split()[0].casefold() for m in members if m.split()}
+    people, line = heading, -1
+    for sentence in _SENTENCE.finditer(text):
+        words, start = sentence.group(0), sentence.start()
+        if (at := text.rfind("\n", 0, start)) != line:
+            line, people = at, heading
+        named = {n.casefold() for n in names if re.search(rf"\b{re.escape(n)}\b", words, re.IGNORECASE)}
+        for whose in _POSSESSIVE.findall(words):  # someone who is not in the family
+            if not named & {w.casefold() for w in whose.split()}:
+                named.add(whose.split()[-1].casefold())
+        people = named or people
+        if named and words.rstrip().endswith(":"):
+            heading = named
+        docs = _named(words) or docs
+        for claim in found:
+            if start <= claim.at < sentence.end():
+                out[claim.at] = (docs, people, bool(_SAYS_EXPIRY.search(words[: claim.at - start])))
+    return out
 
 
 def _found(claim: Claim, days: set, numbers: set) -> bool:
