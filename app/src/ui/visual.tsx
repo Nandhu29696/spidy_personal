@@ -7,7 +7,7 @@ import Svg, { Path } from "react-native-svg";
 
 import type { DocStatus } from "../lib";
 import { T } from "./text";
-import { statusColor, useTheme } from "./theme";
+import { statusBlock, statusColor, useTheme } from "./theme";
 
 /** SPIDY's logo: the robot at its desk, in a circle. Decorative: the name is always beside it. */
 export function Logo({ size = 36 }: { size?: number }) {
@@ -78,7 +78,7 @@ export function StatusBlocks({ docs }: { docs: { status: string; days_left: numb
   // The counts under it say the same in words.
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: "row", gap: sorted.length > 40 ? 2 : 4 }}>
-      {sorted.map((d, k) => <View key={k} style={{ flex: 1, height: 14, backgroundColor: statusColor(t, d.status) }} />)}
+      {sorted.map((d, k) => <View key={k} style={{ flex: 1, height: 14, backgroundColor: statusBlock(t, d.status) }} />)}
     </View>
   );
 }

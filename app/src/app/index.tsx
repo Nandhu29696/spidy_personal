@@ -370,10 +370,10 @@ function HomeScreen({ desk, go, tour, readAloud, setReadAloud, askFromTour }: {
       style={{ backgroundColor: t.hero, borderRadius: t.radius, borderWidth: 1, borderColor: t.heroLine, paddingVertical: wide ? 22 : 18, paddingHorizontal: wide ? 24 : 16, gap: wide ? 14 : 16, overflow: "hidden", minHeight: wide ? 340 : undefined, flex: wide ? 1 : undefined }}>
       {heroSize.w ? <StarPattern width={heroSize.w} height={heroSize.h} color={t.heroMuted} /> : null}
       <View style={[styles.row, { gap: 8 }]}>
-        <T w={600} size={14}>{tr("brief.eyebrow")}</T>
+        <T w={600} size={14} color={t.onHero}>{tr("brief.eyebrow")}</T>
         <AiTag small color={t.heroMuted} />
       </View>
-      <T w={700} size={wide ? 25 : 21} accessibilityLiveRegion="polite" style={{ fontSize: wide ? 25 : 21, marginTop: wide ? 8 : 4, lineHeight: rtl ? undefined : wide ? 33.75 : 28 }}>{sentence ?? tr("brief.checking")}</T>
+      <T w={700} size={wide ? 25 : 21} color={t.onHero} accessibilityLiveRegion="polite" style={{ fontSize: wide ? 25 : 21, marginTop: wide ? 8 : 4, lineHeight: rtl ? undefined : wide ? 33.75 : 28 }}>{sentence ?? tr("brief.checking")}</T>
       {wide ? <View style={{ flex: 1 }} /> : null}
       {skyWords ? (
         <View testID="brief-weather" style={{ gap: 2 }}>
@@ -387,7 +387,7 @@ function HomeScreen({ desk, go, tour, readAloud, setReadAloud, askFromTour }: {
         </View>
       ) : null}
       <View style={styles.wrap}>
-        {sentence ? <Button small icon="play-arrow" label={tr("brief.read")}
+        {sentence ? <Button small kind="heroMain" icon="play-arrow" label={tr("brief.read")}
           onPress={() => speak(skyWords ? `${sentence} ${skyWords.spoken}` : sentence)} /> : null}
         {firstAlert ? (
           <Button small kind="hero" label={tr("brief.why")}

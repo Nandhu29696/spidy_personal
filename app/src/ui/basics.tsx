@@ -19,7 +19,7 @@ export function Card({ children, style, title, right }: {
   const t = useTheme();
   const pad = useCardPadding();
   return (
-    <View style={[{ backgroundColor: t.panel, borderColor: t.line, borderWidth: 1, borderRadius: t.radius, gap: 12 }, pad, style]}>
+    <View style={[{ backgroundColor: t.panel, borderColor: t.line, borderWidth: 1, borderRadius: t.radius, gap: 12, ...t.page }, pad, style]}>
       {title ? (
         <View style={styles.row}>
           <T w={700} size={18} style={{ flex: 1 }} accessibilityRole="header">{title}</T>
@@ -39,7 +39,7 @@ export function Body({ children, style, muted, size }: { children: React.ReactNo
   return <T size={size ?? 15} muted={muted} style={style}>{children}</T>;
 }
 
-export type ButtonKind = "primary" | "ghost" | "quiet" | "danger" | "hero";
+export type ButtonKind = "primary" | "ghost" | "quiet" | "danger" | "hero" | "heroMain";
 
 export function Button({ label, onPress, kind = "primary", busy, disabled, small, compact, icon, block, iconEnd }: {
   label: string; onPress: () => void; kind?: ButtonKind; busy?: boolean; disabled?: boolean; small?: boolean; icon?: IconName; block?: boolean;
@@ -55,7 +55,9 @@ export function Button({ label, onPress, kind = "primary", busy, disabled, small
     ghost: { bg: "transparent", fg: t.text, border: t.lineStrong },
     quiet: { bg: t.panel2, fg: t.text, border: t.panel2 },
     danger: { bg: "transparent", fg: t.expired, border: t.expired },
-    hero: { bg: "transparent", fg: t.text, border: t.heroMuted },
+    // The two on the brief card.
+    hero: { bg: "transparent", fg: t.onHero, border: t.heroMuted },
+    heroMain: { bg: t.heroButton, fg: t.onHeroButton, border: t.heroButton },
   }[kind];
   return (
     <Pressable
@@ -107,9 +109,9 @@ export function Toggle({ value, onValueChange, disabled, accessibilityLabel }: {
     <Pressable onPress={() => onValueChange(!value)} disabled={disabled} accessibilityRole="switch"
       aria-checked={value} aria-disabled={!!disabled} accessibilityLabel={accessibilityLabel}
       style={{ minWidth: 48, minHeight: 44, alignItems: "center", justifyContent: "center", opacity: disabled ? 0.45 : 1 }}>
-      <View style={{ width: 42, height: 24, borderRadius: 12, padding: 3, backgroundColor: value ? t.accent : t.panel2,
+      <View style={{ width: 42, height: 24, borderRadius: 12, padding: 3, backgroundColor: value ? t.accent : t.panel,
         borderWidth: 1, borderColor: value ? t.accent : t.lineStrong, alignItems: value ? "flex-end" : "flex-start" }}>
-        <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: value ? t.bg : t.muted }} />
+        <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: value ? t.onAccent : t.muted }} />
       </View>
     </Pressable>
   );
@@ -124,7 +126,7 @@ export function IconButton({ icon, label, onPress, active, badge }: { icon: Icon
       <Icon name={icon} size={20} color={active ? t.accent : t.text} />
       {badge ? (
         <View style={{ position: "absolute", top: -3, end: 0, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: t.expired, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 }}>
-          <T w={800} size={11} color={t.bg} style={{ lineHeight: 14 }}>{badge}</T>
+          <T w={800} size={11} color={t.onExpired} style={{ lineHeight: 14 }}>{badge}</T>
         </View>
       ) : null}
     </Pressable>

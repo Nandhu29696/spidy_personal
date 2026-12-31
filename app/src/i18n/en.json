@@ -3,6 +3,15 @@
     "name": "SPIDY Personal AI Agent",
     "wordmark": "SPIDY"
   },
+  "theme": {
+    "title": "Appearance",
+    "day": "Day",
+    "night": "Night",
+    "to": {
+      "day": "Switch to Day",
+      "night": "Switch to Night"
+    }
+  },
   "lang": {
     "other": "العربية",
     "switch": "Switch to Arabic",
@@ -182,6 +191,7 @@
     "of": "of {n}",
     "expired": "expired",
     "due": "due soon",
+    "urgent": "urgent",
     "ok": "valid",
     "next90": "Next 90 days",
     "today": "Today",
@@ -597,6 +607,12 @@
       "urgent": "Urgent",
       "due": "Due soon",
       "ok": "Valid"
+    },
+    "col": {
+      "person": "Person",
+      "doc": "Document",
+      "number": "Number",
+      "expiry": "Expiry"
     },
     "everyone": "Everyone",
     "none": "No documents match.",

@@ -13,7 +13,7 @@ import { AgentsCard, AgentsSheet } from "../home/Agents";
 import { useI18n } from "../i18n";
 import { COMMIT, isPasskeyCancel, passkeysAvailable, SIMPLE } from "../lib";
 import type { ConsentState, FamilyMember, HouseholdAccessRow, Invitation, InvitationPreview, Memory, PendingAction, SpidyClient } from "../lib";
-import { Avatar, Button, Card, Chip, hoverTitle, Icon, Skeleton, styles, T, Tag, tap, Toggle, useTheme } from "../ui";
+import { Avatar, Button, Card, Chip, hoverTitle, Icon, NIGHT_READY, Skeleton, styles, T, Tag, tap, Toggle, useAppearance, useTheme } from "../ui";
 import { ConfirmInline, Empty, ErrorLine, Field, Row, Screen, useLoad, useToast, useUndo, useWide } from "./kit";
 import { AiUsage } from "./AiUsage";
 import { NotificationSettings } from "./NotificationSettings";
@@ -801,6 +801,31 @@ function Passkeys({ client }: { client: SpidyClient }) {
   );
 }
 
+/** Day or Night, the same choice as the header's icon. */
+function AppearanceRow() {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const { mode, setMode } = useAppearance();
+  if (!NIGHT_READY) return null;
+  return (
+    <View testID="appearance" style={[styles.row, { flexWrap: "wrap", justifyContent: "space-between", paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: t.line }]}>
+      <T w={600} size={14}>{tr("theme.title")}</T>
+      <View accessibilityRole="radiogroup" accessibilityLabel={tr("theme.title")}
+        style={{ flexDirection: "row", gap: 2, borderWidth: 1, borderColor: t.lineStrong, borderRadius: t.radiusControl, paddingHorizontal: 2, backgroundColor: t.panel }}>
+        {(["day", "night"] as const).map((m) => (
+          <Pressable key={m} onPress={() => setMode(m)} accessibilityRole="radio" accessibilityLabel={tr(`theme.${m}`)} aria-checked={mode === m}
+            style={{ minHeight: 44, minWidth: 44, justifyContent: "center" }}>
+            <View style={[styles.row, { gap: 6, height: 38, paddingHorizontal: 11, borderRadius: 6, backgroundColor: mode === m ? t.accentTint : "transparent" }]}>
+              <Icon name={m === "day" ? "light-mode" : "dark-mode"} size={18} color={mode === m ? t.accent : t.muted} />
+              <T w={600} size={13} color={mode === m ? t.accent : t.muted}>{tr(`theme.${m}`)}</T>
+            </View>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 export function MoreScreen({ client, desk, deviceNote, onSignOut, onTryAgent }: {
   client: SpidyClient; desk: Desk; deviceNote?: string; onSignOut: () => void;
   /** Asks an agent's example question on Home (SPIDY's agents, "Try it"). */
@@ -827,6 +852,7 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut, onTryAgent }: 
   const settings = (
     <>
     <Card title={tr("more.settings")}>
+      <AppearanceRow />
       <View style={styles.wrap}>
         <Button small kind="ghost" icon="translate" label={tr("lang.other")} onPress={i18n.toggle} />
         <Button small kind="ghost" icon="logout" label={tr("home.signOut")} onPress={onSignOut} />

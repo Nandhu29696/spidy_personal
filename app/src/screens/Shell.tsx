@@ -38,7 +38,7 @@ function NavItem({ tab, icon, on, rail, badge, onPress }: {
         <Icon name={icon} size={22} color={on ? t.accent : t.muted} />
         {badge ? (
           <View style={{ position: "absolute", top: -4, end: -8, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: t.expired, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 }}>
-            <T w={800} size={10} color={t.bg} style={{ lineHeight: 13 }}>{badge}</T>
+            <T w={800} size={10} color={t.onExpired} style={{ lineHeight: 13 }}>{badge}</T>
           </View>
         ) : null}
       </View>

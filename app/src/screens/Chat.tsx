@@ -234,7 +234,7 @@ function Bubble({ m, actions, onReview, onSend, reading, onRead }: {
           borderWidth: mine ? 0 : 1, borderColor: m.failed ? t.expired : t.line,
           borderBottomEndRadius: mine ? 6 : 18, borderTopStartRadius: mine ? 18 : 6,
         }}>
-          {mine ? <T size={15} style={{ lineHeight: 23 }}>{asked.text}</T> : m.text ? <Reply text={m.text} /> : null}
+          {mine ? <T size={15} color={t.onHero} style={{ lineHeight: 23 }}>{asked.text}</T> : m.text ? <Reply text={m.text} /> : null}
           {asked.files.map((name, k) => (
             <View key={k} style={[styles.row, { gap: 8 }]}>
               <Icon name="attach-file" size={14} color={t.heroMuted} />

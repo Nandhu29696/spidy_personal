@@ -320,7 +320,7 @@ export function ResultCard({ action, onCalendar, onCopy, onWhatsApp, onMail }: {
     const d = r.draft;
     const masked = action.args.email_to?.masked;
     return (
-      <View style={{ ...t.card, backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.ok, padding: 16, gap: 8 }}>
+      <View style={{ backgroundColor: t.approved, borderRadius: t.radius, borderWidth: 1, borderColor: t.approvedLine, padding: 16, gap: 8 }}>
         <View style={styles.row}>
           <Icon name="mail-outline" size={20} color={t.ok} />
           <T w={800} size={16} style={{ flex: 1 }}>{tr("result.emailDraft", { to: d.to })}</T>
@@ -351,7 +351,7 @@ export function ResultCard({ action, onCalendar, onCopy, onWhatsApp, onMail }: {
     </View>
   );
   return (
-    <View style={{ ...t.card, backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.ok, padding: 16, gap: 8 }}>
+    <View style={{ backgroundColor: t.approved, borderRadius: t.radius, borderWidth: 1, borderColor: t.approvedLine, padding: 16, gap: 8 }}>
       <View style={styles.row}>
         <Icon name="check-circle" size={20} color={t.ok} />
         <T w={800} size={16} style={{ flex: 1 }}>{tr("result.title", { name: actionSubject(action) ?? action.tool_id })}</T>
