@@ -28,16 +28,36 @@ function Check({ done, onPress, label }: { done: boolean; onPress: () => void; l
   const t = useTheme();
   return (
     <Pressable onPress={onPress} accessibilityRole="checkbox" aria-checked={done} accessibilityLabel={label} hitSlop={6}
-      style={tap(26)}>
-      <View style={{ width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: done ? t.ok : t.lineStrong, backgroundColor: done ? t.ok : "transparent", alignItems: "center", justifyContent: "center" }}>
-        {done ? <Icon name="check" size={17} color={t.bg} /> : null}
+      style={tap(24)}>
+      <View style={{ width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: done ? t.ok : t.lineStrong, backgroundColor: done ? t.ok : "transparent", alignItems: "center", justifyContent: "center" }}>
+        {done ? <Icon name="check" size={17} color={t.onAccent} /> : null}
       </View>
     </Pressable>
   );
 }
 
-function dueText(iso: string | null, date: (s: string, w?: boolean) => string): string | undefined {
-  return iso ? `${date(iso.slice(0, 10), true)}${iso.slice(11, 16) && iso.slice(11, 16) !== "09:00" ? ` · ${iso.slice(11, 16)}` : ""}` : undefined;
+/** The time of day, when one was given (09:00 is what a date alone gets). The date itself heads the group. */
+function dueTime(iso: string | null): string | null {
+  const at = iso?.slice(11, 16);
+  return at && at !== "09:00" ? at : null;
+}
+
+/** One date with everything on it: the date once, at the start of the line, or above it on a phone. */
+function Day({ title, children }: { title: string; children: React.ReactNode }) {
+  const t = useTheme();
+  const { narrow } = useWide();
+  return (
+    <View testID="day" style={{ flexDirection: narrow ? "column" : "row", borderTopWidth: 1, borderTopColor: t.line, paddingTop: narrow ? 10 : 6, paddingBottom: narrow ? 2 : 6 }}>
+      <T w={700} size={narrow ? 13.5 : 15} muted={narrow} accessibilityRole="header" style={narrow ? undefined : { width: 130, paddingTop: 16 }}>{title}</T>
+      <View style={narrow ? undefined : { flex: 1, minWidth: 0 }}>{children}</View>
+    </View>
+  );
+}
+
+/** Items in their own order, one group for each date; those without a date last. */
+function byDay<X>(items: X[], at: (x: X) => string | null): { day: string | null; items: X[] }[] {
+  const days = Array.from(new Set(items.map((x) => at(x)?.slice(0, 10) ?? null)));
+  return days.map((day) => ({ day, items: items.filter((x) => (at(x)?.slice(0, 10) ?? null) === day) }));
 }
 
 // ---------------------------------------------------------------- tasks and bills
@@ -50,7 +70,6 @@ function TaskList({ client, hid, kinds, members, changes, bills, can }: {
 }) {
   const t = useTheme();
   const { t: tr, date } = useI18n();
-  const { wide } = useWide();
   const tasks = useLoad(() => client.get<HouseholdTask[]>(`/households/${hid}/tasks?kind=${kinds.join(",")}`), [client, hid, kinds.join(), changes]);
   const undo = useUndo(client, hid, tasks.reload);
   const [title, setTitle] = useState("");
@@ -100,32 +119,35 @@ function TaskList({ client, hid, kinds, members, changes, bills, can }: {
     undo(tr("plan.removed", { title: task.title }), { collection: "tasks", id: task.id, action: "deleted" });
   };
 
-  const rows = tasks.data ?? [];
+  const loaded = tasks.data ?? [];
+  const rows = [...loaded.filter((x) => x.due_at), ...loaded.filter((x) => !x.due_at)];
   const total = rows.reduce((s, x) => s + (x.amount ?? 0), 0);
   const paged = usePaged(rows, PAGE, [kinds.join()]);
   return (
     <>
-      <Card title={bills ? tr("plan.billsTitle") : tr("plan.tasksTitle")} icon={bills ? "receipt-long" : "checklist"}
+      <Card title={bills ? tr("plan.billsTitle") : tr("plan.tasksTitle")}
         right={
           <View style={[styles.row, { gap: 12 }]}>
             {bills && rows.length ? <T w={700} size={13} muted>{money(total)}</T> : null}
-            {can("tasks.write") ? <Button small icon="add" label={!wide ? tr("plan.add") : bills ? tr("plan.addBill") : tr("plan.addTask")} onPress={() => setAdding(true)} /> : null}
+            {can("tasks.write") ? <Button small icon="add" label={bills ? tr("plan.addBill") : tr("plan.addTask")} onPress={() => setAdding(true)} /> : null}
           </View>}>
         {bills ? <T size={13} muted>{tr("plan.billsNote")}</T> : null}
         <ErrorLine text={tasks.error} />
         {tasks.loading && !tasks.data ? <Skeleton shape="rows" count={4} /> : null}
         {!tasks.loading && !tasks.error && !rows.length ? <Empty icon="inbox" text={tr("plan.none")} /> : null}
         <View>
-          {paged.items.map((x, k) => (
-            <Row key={x.id} first={k === 0}
+          {byDay(paged.items, (x) => x.due_at).map((g) => (
+            <Day key={g.day ?? "none"} title={g.day ? date(g.day, true) : tr("plan.noDate")}>
+          {g.items.map((x, k) => (
+            <Row key={x.id} first={k === 0} near
               lead={bills ? <Icon name={KIND_ICON[x.kind] ?? "task-alt"} size={22} color={t.muted} />
                 : <Check done={x.status === "done"} onPress={() => toggle(x)} label={tr("plan.markDone", { title: x.title })} />}
               title={x.title}
-              sub={[tr(`kind.${x.kind}`), x.member ? x.member.split(" ")[0] : null, dueText(x.due_at, date),
+              sub={[tr(`kind.${x.kind}`), x.member ? x.member.split(" ")[0] : null, dueTime(x.due_at),
                     x.recurrence !== "none" ? tr(`plan.every.${x.recurrence}`) : null].filter(Boolean).join(" · ")}
               trail={
-                <View style={[styles.row, { gap: 8 }]}>
-                  {x.amount ? <T w={700} size={14}>{money(x.amount)}</T> : null}
+                <View style={[styles.row, { gap: 14 }]}>
+                  {x.amount ? <T w={600} size={15}>{money(x.amount)}</T> : null}
                   {x.visibility === "household" ? <Icon name="group" size={17} color={t.muted} /> : null}
                   {can("tasks.write") ? (
                     <Pressable ref={hoverTitle(tr("plan.remove", { title: x.title }))} onPress={() => remove(x)} accessibilityRole="button" accessibilityLabel={tr("plan.remove", { title: x.title })} hitSlop={6} style={tap(19)}>
@@ -134,6 +156,8 @@ function TaskList({ client, hid, kinds, members, changes, bills, can }: {
                   ) : null}
                 </View>
               } />
+          ))}
+            </Day>
           ))}
         </View>
         <Pager paged={paged} />
@@ -214,14 +238,14 @@ function Shopping({ client, hid, changes, can }: { client: SpidyClient; hid: str
   };
 
   return (
-    <Card title={list?.name ?? tr("plan.shoppingTitle")} icon="shopping-cart"
-      right={list ? <Tag label={tr("plan.sharedList")} color={t.muted} tint={t.panel2} icon="group" /> : undefined}>
+    <Card title={list?.name ?? tr("plan.shoppingTitle")}
+      right={list ? <Tag label={tr("plan.sharedList")} color={t.muted} icon="group" /> : undefined}>
       <ErrorLine text={lists.error ?? error} />
       {lists.loading && !lists.data ? <Skeleton shape="rows" count={4} /> : null}
       {!lists.loading && !lists.error && !list ? <Empty icon="shopping-cart" text={tr("plan.noList")} /> : null}
       <View>
         {paged.items.map((i, k) => (
-          <Row key={i.id} first={k === 0} lead={<Check done={i.done} onPress={() => toggle(i.id, i.done)} label={tr("plan.markDone", { title: i.title })} />}
+          <Row key={i.id} near lead={<Check done={i.done} onPress={() => toggle(i.id, i.done)} label={tr("plan.markDone", { title: i.title })} />}
             title={i.title} sub={i.quantity ?? undefined}
             trail={can("shopping.write") ? (
               <Pressable ref={hoverTitle(tr("plan.remove", { title: i.title }))} onPress={() => remove(i.id, i.title)} accessibilityRole="button" accessibilityLabel={tr("plan.remove", { title: i.title })} hitSlop={6} style={tap(19)}>
@@ -252,7 +276,6 @@ function Shopping({ client, hid, changes, can }: { client: SpidyClient; hid: str
 function Calendar({ client, hid, members, changes, can }: { client: SpidyClient; hid: string; members: FamilyMember[]; changes: number; can: Can }) {
   const t = useTheme();
   const { t: tr, date } = useI18n();
-  const { wide } = useWide();
   const cal = useLoad(() => client.get<{ items: CalendarItem[] }>(`/households/${hid}/calendar`), [client, hid, changes]);
   const undo = useUndo(client, hid, cal.reload);
   const [title, setTitle] = useState("");
@@ -265,7 +288,6 @@ function Calendar({ client, hid, members, changes, can }: { client: SpidyClient;
   const [error, setError] = useState<string | null>(null);
   const items = cal.data?.items ?? [];
   const paged = usePaged(items, PAGE);
-  const days = Array.from(new Set(paged.items.map((i) => i.at.slice(0, 10))));
 
   const add = async () => {
     setBusy(true);
@@ -288,25 +310,26 @@ function Calendar({ client, hid, members, changes, can }: { client: SpidyClient;
 
   return (
     <>
-      <Card title={tr("plan.calendarTitle")} icon="calendar-month"
-        right={can("calendar.write") ? <Button small icon="add" label={tr(wide ? "plan.addEvent" : "plan.add")} onPress={() => setAdding(true)} /> : undefined}>
+      <Card title={tr("plan.calendarTitle")}
+        right={can("calendar.write") ? <Button small icon="add" label={tr("plan.addEvent")} onPress={() => setAdding(true)} /> : undefined}>
         <T size={13} muted>{tr("plan.calendarNote")}</T>
         <ErrorLine text={cal.error} />
         {cal.loading && !cal.data ? <Skeleton shape="lines" count={5} /> : null}
         {!cal.loading && !cal.error && !items.length ? <Empty icon="event-available" text={tr("plan.noEvents")} /> : null}
-        {days.map((d) => (
-          <View key={d} style={{ gap: 2 }}>
-            <T w={800} size={12} color={t.muted} label style={{ marginTop: 8 }}>{date(d, true)}</T>
-            {paged.items.filter((i) => i.at.startsWith(d)).map((i, k) => (
-              <Row key={i.id} first={k === 0}
+        <View>
+        {byDay(paged.items, (i) => i.at).map((g) => (
+          <Day key={g.day} title={date(g.day!, true)}>
+            {g.items.map((i, k) => (
+              <Row key={i.id} first={k === 0} near
                 lead={<Icon name={KIND_ICON[i.type] ?? "event"} size={21} color={i.type === "renewal" ? t.due : t.muted} />}
                 title={i.title}
                 sub={[tr(`kind.${i.type}`), i.at.length > 10 ? i.at.slice(11, 16) : null, i.members.map((m) => m.split(" ")[0]).join(", ") || null,
                       i.location ?? null].filter(Boolean).join(" · ")}
-                trail={i.amount ? <T w={700} size={13}>{money(i.amount)}</T> : undefined} />
+                trail={i.amount ? <T w={600} size={15}>{money(i.amount)}</T> : undefined} />
             ))}
-          </View>
+          </Day>
         ))}
+        </View>
         <Pager paged={paged} />
       </Card>
       {adding ? <Popup title={tr("plan.addEvent")} icon="event" onClose={() => { setAdding(false); setConfirming(false); }}>

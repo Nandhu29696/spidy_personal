@@ -6,7 +6,7 @@ import { Pressable, View } from "react-native";
 
 import { useI18n } from "../i18n";
 import type { Expense, FinanceSummary, SpidyClient } from "../lib";
-import { Button, Card, Chip, hoverTitle, Icon, IconButton, Metric, Skeleton, statusColor, styles, T, Tag, tap, useTheme } from "../ui";
+import { Button, Card, Chip, hoverTitle, Icon, IconName, Metric, Skeleton, Status, statusBlock, styles, T, tap, useTheme } from "../ui";
 import { Empty, ErrorLine, Field, money, Popup, Row, Screen, thisMonth, todayIso, useLoad, useUndo, useWide } from "./kit";
 import { Approvals, Desk } from "./Shell";
 
@@ -22,9 +22,21 @@ function Bar({ value, max, color }: { value: number; max: number; color: string 
   const t = useTheme();
   const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
   return (
-    <View style={{ height: 8, borderRadius: 4, backgroundColor: t.panel2, overflow: "hidden" }}>
-      <View style={{ width: `${pct}%`, height: 8, borderRadius: 4, backgroundColor: color }} />
+    <View style={{ height: 8, backgroundColor: t.panel2 }}>
+      <View style={{ width: `${pct}%`, height: 8, backgroundColor: color }} />
     </View>
+  );
+}
+
+/** The month before or after, in its own box. */
+function Arrow({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+  const t = useTheme();
+  return (
+    <Pressable ref={hoverTitle(label)} onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={tap(38)}>
+      <View style={{ width: 38, height: 38, borderRadius: t.radiusControl, borderWidth: 1, borderColor: t.line, alignItems: "center", justifyContent: "center" }}>
+        <Icon name={icon} size={20} color={t.text} />
+      </View>
+    </Pressable>
   );
 }
 
@@ -92,34 +104,36 @@ export function MoneyScreen({ client, desk, deviceNote }: { client: SpidyClient;
 
   const change = s?.change_pct;
   const overview = (
-    <Card title={tr("money.month")} icon="insights" right={
-      <View style={[styles.row, { gap: 4 }]}>
-        <IconButton icon={rtl ? "chevron-right" : "chevron-left"} label={tr("money.prev")} onPress={() => setPeriod(shiftMonth(period, -1))} />
-        <T w={700} size={14} style={{ minWidth: 76, textAlign: "center" }}>{date(`${period}-01`).split(" ").slice(-1)[0]} {period.slice(0, 4)}</T>
-        <IconButton icon={rtl ? "chevron-left" : "chevron-right"} label={tr("money.next")} onPress={() => setPeriod(shiftMonth(period, 1))} />
+    <Card title={tr("money.month")} right={
+      <View style={styles.row}>
+        <Arrow icon={rtl ? "chevron-right" : "chevron-left"} label={tr("money.prev")} onPress={() => setPeriod(shiftMonth(period, -1))} />
+        <T w={600} size={15} style={{ minWidth: 70, textAlign: "center" }}>{date(`${period}-01`).split(" ").slice(-1)[0]} {period.slice(0, 4)}</T>
+        <Arrow icon={rtl ? "chevron-left" : "chevron-right"} label={tr("money.next")} onPress={() => setPeriod(shiftMonth(period, 1))} />
       </View>}>
       <ErrorLine text={summary.error} />
       {s ? (
         <>
-          <View style={styles.wrap}>
-            <Metric value={money(s.total)} label={tr("money.spent")} />
+          <View style={[styles.wrap, { gap: 10, marginTop: 4 }]}>
+            <Metric wide={1.2} value={money(s.total)} label={tr("money.spent")} />
             <Metric value={change == null ? "—" : `${change > 0 ? "+" : ""}${change}%`} label={tr("money.vsLast", { amount: money(s.previous_total) })} />
             <Metric value={money(s.subscriptions.monthly_total)} label={tr("money.subs", { n: s.subscriptions.count })} />
           </View>
-          <T w={700} size={12} muted label>{tr("money.byCategory")}</T>
+          <T w={600} size={14} muted style={{ marginTop: 4 }}>{tr("money.byCategory")}</T>
           {!s.by_category.length ? <Empty icon="savings" text={tr("money.noSpend")} /> : null}
+          <View style={{ marginTop: -10 }}>
           {s.by_category.map((c) => (
-            <View key={c.category} style={{ gap: 4 }}>
+            <View key={c.category} style={{ gap: 8, paddingVertical: 11 }}>
               <View style={styles.row}>
-                <T w={600} size={14} style={{ flex: 1 }}>{tr(`cat.${c.category}`)}</T>
-                <T w={700} size={14}>{money(c.total)}</T>
+                <T w={600} size={15} style={{ flex: 1 }}>{tr(`cat.${c.category}`)}</T>
+                <T w={600} size={15}>{money(c.total)}</T>
                 {c.change_pct != null ? (
-                  <T size={12} color={t.muted} style={{ minWidth: 54, textAlign: "right" }}>{`${c.change_pct > 0 ? "▲" : "▼"} ${Math.abs(c.change_pct)}%`}</T>
-                ) : <View style={{ minWidth: 54 }} />}
+                  <T w={500} size={13} muted style={{ minWidth: 66, textAlign: rtl ? "left" : "right" }}>{`${c.change_pct > 0 ? "▲" : "▼"} ${Math.abs(c.change_pct)}%`}</T>
+                ) : <View style={{ minWidth: 66 }} />}
               </View>
               <Bar value={c.total} max={max} color={t.muted} />
             </View>
           ))}
+          </View>
         </>
       ) : null}
     </Card>
@@ -127,19 +141,19 @@ export function MoneyScreen({ client, desk, deviceNote }: { client: SpidyClient;
 
   const budgets = (
     <View testID="budgets">
-    <Card title={tr("money.budgets")} icon="savings"
-      right={<Button small kind="ghost" icon="tune" label={tr("money.setBudget")} onPress={() => setOpen("budget")} />}>
+    <Card title={tr("money.budgets")}
+      right={<Button compact kind="ghost" label={tr("money.setBudget")} onPress={() => setOpen("budget")} />}>
       {s && !s.budgets.length ? <Empty icon="savings" text={tr("money.noBudgets")} /> : null}
       {(s?.budgets ?? []).map((b) => {
-        const c = b.status === "over" ? statusColor(t, "expired") : b.status === "near" ? statusColor(t, "due") : t.ok;
+        const status = b.status === "over" ? "expired" : b.status === "near" ? "due" : "ok";
         return (
-          <View key={b.id} style={{ gap: 4 }}>
+          <View key={b.id} style={{ gap: 6, paddingBottom: 12 }}>
             <View style={styles.row}>
-              <T w={600} size={14} style={{ flex: 1 }}>{tr(`cat.${b.category}`)}</T>
-              <T size={13} muted>{`${money(b.spent)} / ${money(b.limit)}`}</T>
-              <Tag label={tr(`money.budget.${b.status}`)} color={c} />
+              <T w={600} size={15} style={{ flex: 1 }}>{tr(`cat.${b.category}`)}</T>
+              <Status status={status} label={tr(`money.budget.${b.status}`)} />
             </View>
-            <Bar value={b.spent} max={b.limit} color={c} />
+            <Bar value={b.spent} max={b.limit} color={statusBlock(t, status)} />
+            <T size={13} muted>{`${money(b.spent)} / ${money(b.limit)}`}</T>
           </View>
         );
       })}
@@ -181,18 +195,18 @@ export function MoneyScreen({ client, desk, deviceNote }: { client: SpidyClient;
 
   const spending = expenses.data ?? [];
   const list = (
-    <Card title={tr("money.expenses")} icon="receipt-long"
+    <Card title={tr("money.expenses")}
       right={<Button small icon="add" label={tr("money.add")} onPress={() => setOpen("spend")} />}>
       <ErrorLine text={expenses.error} />
       {expenses.loading && !expenses.data ? <Skeleton shape="rows" count={4} /> : null}
       {!expenses.loading && !expenses.error && !(expenses.data ?? []).length ? <Empty icon="receipt-long" text={tr("money.noSpend")} /> : null}
       <View>
-        {(allSpending ? spending : spending.slice(0, 4)).map((e, k) => (
-          <Row key={e.id} first={k === 0} title={e.merchant ?? tr(`cat.${e.category}`)}
+        {(allSpending ? spending : spending.slice(0, 4)).map((e) => (
+          <Row key={e.id} title={e.merchant ?? tr(`cat.${e.category}`)}
             sub={`${tr(`cat.${e.category}`)} · ${date(e.spent_on)}${e.source === "synthetic" ? ` · ${tr("money.synthetic")}` : ""}`}
             trail={
-              <View style={[styles.row, { gap: 8 }]}>
-                <T w={700} size={14}>{money(e.amount)}</T>
+              <View style={[styles.row, { gap: 14 }]}>
+                <T w={600} size={15}>{money(e.amount)}</T>
                 <Pressable ref={hoverTitle(tr("money.remove"))} onPress={() => remove(e)} accessibilityRole="button" accessibilityLabel={tr("money.remove")} hitSlop={6} style={tap(19)}>
                   <Icon name="close" size={19} color={t.muted} />
                 </Pressable>
@@ -201,7 +215,9 @@ export function MoneyScreen({ client, desk, deviceNote }: { client: SpidyClient;
         ))}
       </View>
       {spending.length > 4 ? (
-        <Button small kind="quiet" icon={allSpending ? "expand-less" : "expand-more"} label={tr(allSpending ? "more.showLess" : "more.showAll")} onPress={() => setAllSpending(!allSpending)} />
+        <View style={{ borderTopWidth: 1, borderTopColor: t.line, paddingTop: 14, marginTop: -12 }}>
+          <Button compact kind="ghost" label={tr(allSpending ? "more.showLess" : "more.showAll")} onPress={() => setAllSpending(!allSpending)} />
+        </View>
       ) : null}
     </Card>
   );
@@ -211,7 +227,7 @@ export function MoneyScreen({ client, desk, deviceNote }: { client: SpidyClient;
       <Approvals desk={desk} deviceNote={deviceNote} />
       {!hid ? <Empty icon="family-restroom" text={tr("family.empty")} /> : wide ? (
         <View style={{ flexDirection: "row", gap: 16, alignItems: "flex-start" }}>
-          <View style={{ flex: 1.1, gap: 16 }}>{overview}</View>
+          <View style={{ flex: 1.2, gap: 16 }}>{overview}</View>
           <View style={{ flex: 1, gap: 16 }}>{budgets}{list}</View>
         </View>
       ) : (

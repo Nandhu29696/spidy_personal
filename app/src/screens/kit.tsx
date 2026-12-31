@@ -5,7 +5,7 @@ import { Modal, Platform, Pressable, ScrollView, TextInput, useWindowDimensions,
 
 import { useI18n } from "../i18n";
 import { uaeClock, useSession, type SpidyClient, type UndoRef } from "../lib";
-import { Button, Icon, IconButton, IconName, Logo, NIGHT_READY, styles, T, useAppearance, useFont, useTheme, Wordmark } from "../ui";
+import { Button, Icon, IconButton, IconName, Logo, mirrored, NIGHT_READY, PageCards, styles, T, useAppearance, useFont, useTheme } from "../ui";
 
 // ---------------------------------------------------------------- data
 
@@ -117,12 +117,11 @@ export const BellProvider = BellCtx.Provider;
  * notifications and approvals waiting, since both live on that screen. */
 export function Bell() {
   const bell = useContext(BellCtx);
-  const { wide } = useWide();
   const { t: tr } = useI18n();
   if (!bell) return null;
   const count = bell.unread + bell.pending;
   return (
-    <IconButton small={wide} icon={count ? "notifications-active" : "notifications-none"} badge={count || undefined} onPress={bell.open}
+    <IconButton icon={count ? "notifications-active" : "notifications-none"} badge={count || undefined} onPress={bell.open}
       label={count ? tr("notif.bellUnread", { n: count }) : tr("notif.bell")} />
   );
 }
@@ -133,32 +132,40 @@ export function Bell() {
 export function ThemeSwitch() {
   const { mode, setMode } = useAppearance();
   const { t: tr } = useI18n();
-  const { wide } = useWide();
   if (!NIGHT_READY) return null;
   const next = mode === "day" ? "night" : "day";
-  return <IconButton small={wide} icon={next === "night" ? "dark-mode" : "light-mode"} label={tr(`theme.to.${next}`)} onPress={() => setMode(next)} />;
+  return <IconButton icon={next === "night" ? "dark-mode" : "light-mode"} label={tr(`theme.to.${next}`)} onPress={() => setMode(next)} />;
 }
 
-/** The same bar on top of every screen: SPIDY on the start side; the bell, the
- * language and signing out on the end side. `extra` goes before the bell. */
-export function TopBar({ extra }: { extra?: React.ReactNode }) {
-  const t = useTheme();
+/** The top of every screen: its title (`children`) with the bell, the language and signing out on the same line.
+ * On a phone the logo stands beside them and the title is below. `extra` goes before the bell. */
+export function TopBar({ extra, children }: { extra?: React.ReactNode; children: React.ReactNode }) {
   const { t: tr, toggle } = useI18n();
   const { signOut } = useSession();
-  // Below 400 px (small phones) the controls sit closer, and with an extra button the logo stands in for the wordmark (audit U3).
-  const { wide, width } = useWide();
-  const tight = width < 400;
-  return (
-    <View style={[styles.row, { gap: 8, minHeight: wide ? 36 : 44, paddingBottom: wide ? 8 : 12, borderBottomWidth: 1, borderBottomColor: t.line }]}>
-      {/* On a wide screen the robot is already above the menu at the side. */}
-      {wide ? null : <Logo size={38} />}
-      {tight && extra ? null : <Wordmark />}
-      <View style={{ flex: 1 }} />
+  const { wide } = useWide();
+  const { width } = useWindowDimensions();
+  const controls = (
+    <View style={[styles.row, { gap: 8 }]}>
       {extra}
       <ThemeSwitch />
       <Bell />
-      <View><Button small kind="ghost" label={tr("lang.other")} onPress={toggle} /></View>
-      <IconButton small={wide} icon="logout" label={tr("home.signOut")} onPress={() => void signOut()} />
+      <Pressable onPress={toggle} accessibilityRole="button" accessibilityLabel={tr("lang.other")}
+        style={({ pressed }) => ({ minWidth: 44, height: 44, marginHorizontal: -3, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.8 : 1 })}>
+        <T w={600} size={13}>{tr("lang.other")}</T>
+      </Pressable>
+      <IconButton icon="logout" label={tr("home.signOut")} onPress={() => void signOut()} />
+    </View>
+  );
+  // On a wide screen the robot is already above the menu at the side, so the title has the line's start.
+  if (wide) return <View style={[styles.row, { gap: 16, alignItems: "flex-start" }]}><View style={{ flex: 1 }}>{children}</View>{controls}</View>;
+  return (
+    <View style={{ gap: 16 }}>
+      <View style={[styles.row, { gap: 10, minHeight: 44 }]}>
+        <Logo size={44} />
+        {width < 340 && extra ? null : <T w={700} size={15} style={{ flex: 1, letterSpacing: 0.5, writingDirection: "ltr" }}>SPIDY</T>}
+        <View style={{ marginStart: "auto" }}>{controls}</View>
+      </View>
+      <View>{children}</View>
     </View>
   );
 }
@@ -166,7 +173,7 @@ export function TopBar({ extra }: { extra?: React.ReactNode }) {
 /** A form in a pop-up: centred over the screen, closed with the X, Escape or a press outside. */
 export function Popup({ title, icon, onClose, children }: { title: string; icon?: IconName; onClose: () => void; children: React.ReactNode }) {
   const t = useTheme();
-  const { t: tr } = useI18n();
+  const { t: tr, rtl } = useI18n();
   useEffect(() => {
     if (Platform.OS !== "web" || typeof document === "undefined") return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
@@ -175,7 +182,7 @@ export function Popup({ title, icon, onClose, children }: { title: string; icon?
   }, [onClose]);
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 16 }}>
+      <View {...mirrored(rtl)} style={[mirrored(rtl).style, { flex: 1, alignItems: "center", justifyContent: "center", padding: 16 }]}>
         <Pressable onPress={onClose} accessible={false} {...({ tabIndex: -1, "aria-hidden": true } as any)}
           style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, backgroundColor: t.scrim }} />
         <View testID="popup" accessibilityViewIsModal {...({ role: "dialog", "aria-modal": true, "aria-label": title } as any)}
@@ -203,8 +210,8 @@ export function TitleRow({ title, subtitle, right }: { title: string; subtitle?:
   return (
     <View style={[styles.row, { flexWrap: "wrap", gap: 12 }]}>
       <View style={{ flex: 1, minWidth: 200, gap: 2 }}>
-        <T w={800} size={wide ? 32 : 28} accessibilityRole="header">{title}</T>
-        {subtitle ? <T size={14} muted>{subtitle}</T> : null}
+        <T w={700} size={32} style={{ lineHeight: wide ? 38 : 30, letterSpacing: -0.4 }} accessibilityRole="header">{title}</T>
+        {subtitle ? <T size={13} muted>{subtitle}</T> : null}
       </View>
       {right}
     </View>
@@ -220,30 +227,36 @@ export function usePaged<X>(items: X[], size: number, reset: unknown[] = []) {
   return { items: items.slice(at * size, at * size + size), at, pages, size, total: items.length, setPage };
 }
 
-/** Previous, the page numbers and Next, with "1–6 of 16" under them; nothing when one page is enough. */
+/** Previous, the page numbers, Next, and "1–6 of 16"; nothing when one page is enough. On a phone the two are arrows. */
 export function Pager({ paged }: { paged: { at: number; pages: number; size: number; total: number; items: unknown[]; setPage: (n: number) => void } }) {
   const t = useTheme();
   const { t: tr, rtl } = useI18n();
+  const { narrow } = useWide();
   const { at, pages, size, total, setPage } = paged;
   if (pages <= 1) return null;
+  const step = (to: number, label: string, icon: IconName) => {
+    const off = to < 0 || to >= pages;
+    return (
+      <Pressable onPress={() => setPage(to)} disabled={off} accessibilityRole="button" accessibilityLabel={label} aria-disabled={off}
+        style={{ minWidth: 44, height: 44, paddingHorizontal: narrow ? 0 : 12, alignItems: "center", justifyContent: "center", opacity: off ? 0.5 : 1 }}>
+        {narrow ? <Icon name={icon} size={20} color={t.text} /> : <T w={600} size={14} muted={off}>{label}</T>}
+      </Pressable>
+    );
+  };
   return (
-    <View style={[styles.row, { gap: 8, justifyContent: "space-between", flexWrap: "wrap" }]} accessibilityRole="toolbar"
-      accessibilityLabel={tr("vault.pages")}>
-      <Button small kind="ghost" icon={rtl ? "chevron-right" : "chevron-left"} label={tr("vault.prev")}
-        disabled={at === 0} onPress={() => setPage(at - 1)} />
-      <View style={[styles.row, { gap: 8 }]}>
-        {Array.from({ length: pages }, (_, k) => (
-          <Pressable key={k} onPress={() => setPage(k)} accessibilityRole="button"
-            accessibilityLabel={tr("vault.pageOf", { n: k + 1, of: pages })} {...({ "aria-current": k === at ? "page" : undefined } as object)}
-            style={{ minWidth: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center",
-              backgroundColor: k === at ? t.accent : "transparent", borderWidth: 1, borderColor: k === at ? t.accent : t.line }}>
-            <T w={800} size={13} color={k === at ? t.onAccent : undefined}>{k + 1}</T>
-          </Pressable>
-        ))}
-      </View>
-      <Button small kind="ghost" icon={rtl ? "chevron-left" : "chevron-right"} label={tr("vault.next")} iconEnd
-        disabled={at >= pages - 1} onPress={() => setPage(at + 1)} />
-      <T size={12} muted style={{ width: "100%", textAlign: "center" }}>
+    <View style={[styles.row, { gap: narrow ? 0 : 4, flexWrap: "wrap" }]} accessibilityRole="toolbar" accessibilityLabel={tr("vault.pages")}>
+      {step(at - 1, tr("vault.prev"), rtl ? "chevron-right" : "chevron-left")}
+      {Array.from({ length: pages }, (_, k) => (
+        <Pressable key={k} onPress={() => setPage(k)} accessibilityRole="button"
+          accessibilityLabel={tr("vault.pageOf", { n: k + 1, of: pages })} {...({ "aria-current": k === at ? "page" : undefined } as object)}
+          style={{ minWidth: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
+          <View style={{ minWidth: 38, height: 38, borderRadius: t.radiusControl, alignItems: "center", justifyContent: "center", backgroundColor: k === at ? t.accentTint : "transparent" }}>
+            <T w={600} size={14} color={k === at ? t.accent : undefined}>{k + 1}</T>
+          </View>
+        </Pressable>
+      ))}
+      {step(at + 1, tr("vault.next"), rtl ? "chevron-left" : "chevron-right")}
+      <T size={narrow ? 12 : 13} muted style={{ marginStart: "auto" }}>
         {tr("vault.range", { from: at * size + 1, to: at * size + paged.items.length, of: total })}
       </T>
     </View>
@@ -255,53 +268,63 @@ export function useWide() {
   return { width, wide: width >= 900, narrow: width < 640 };
 }
 
-export function Screen({ title, subtitle, right, children, hideBar, max = 1240 }: {
+/** The page's edges, the space between its cards, and how wide it grows. */
+export const pageStyle = (wide: boolean) => ({
+  paddingHorizontal: wide ? 48 : 16, paddingTop: wide ? 22 : 16, paddingBottom: wide ? 32 : 24, gap: wide ? 16 : 12,
+  maxWidth: 1344, width: "100%", alignSelf: "center",
+} as const);
+
+export function Screen({ title, subtitle, right, children, hideBar }: {
   title: string; subtitle?: string; right?: React.ReactNode; children: React.ReactNode;
   /** No scrollbar, for a page made to fit the window; a small window can still scroll it. */
   hideBar?: boolean;
-  /** How wide the page may grow. */
-  max?: number;
 }) {
   const t = useTheme();
   const { wide } = useWide();
   return (
     <ScrollView showsVerticalScrollIndicator={!hideBar} style={{ flex: 1, backgroundColor: t.bg }}
-      contentContainerStyle={{ padding: wide ? 32 : 16, paddingTop: 16, paddingBottom: wide ? 32 : 24, gap: 16, maxWidth: max, width: "100%", alignSelf: "center" }}>
-      <TopBar />
-      <TitleRow title={title} subtitle={subtitle} right={right} />
-      {children}
+      contentContainerStyle={pageStyle(wide)}>
+      <TopBar><TitleRow title={title} subtitle={subtitle} right={right} /></TopBar>
+      <PageCards.Provider value={true}>{children}</PageCards.Provider>
     </ScrollView>
   );
 }
 
-export function Segments<K extends string>({ value, options, onChange }: {
-  value: K; options: { key: K; label: string; icon?: IconName; count?: number }[]; onChange: (k: K) => void;
+/** Tabs: plain words with a 2 px green line under the chosen one. `filter` is the smaller kind above a list. */
+export function Segments<K extends string>({ value, options, onChange, filter }: {
+  value: K; options: { key: K; label: string; icon?: IconName; count?: number }[]; onChange: (k: K) => void; filter?: boolean;
 }) {
   const t = useTheme();
+  const { narrow } = useWide();
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+    <View accessibilityRole="tablist" style={{ flexDirection: "row", flexWrap: "wrap", columnGap: filter ? (narrow ? 18 : 24) : narrow ? 0 : 26,
+      ...(filter ? null : { borderBottomWidth: 1, borderBottomColor: t.line }) }}>
       {options.map((o) => {
         const on = o.key === value;
         return (
           <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="tab" aria-selected={on}
-            style={({ pressed }) => [styles.row, {
-              gap: 8, borderRadius: 999, paddingHorizontal: 16, minHeight: 44, borderWidth: 1,
-              borderColor: on ? t.accent : t.line, backgroundColor: on ? t.accentTint : pressed ? t.panel2 : t.panel,
-            }]}>
-            {o.icon ? <Icon name={o.icon} size={17} color={on ? t.accent : t.muted} /> : null}
-            <T w={700} size={13} color={on ? t.accent : t.text}>{o.label}</T>
-            {o.count != null ? <T w={700} size={12} muted>{o.count}</T> : null}
+            style={({ pressed }) => ({ minWidth: filter ? undefined : 44, minHeight: 44, flexGrow: !filter && narrow ? 1 : undefined, flexBasis: !filter && narrow ? 0 : undefined,
+              marginBottom: filter ? 0 : -1, justifyContent: "center", opacity: pressed ? 0.8 : 1 })}>
+            {/* A phone shares its width between the tabs, each with its icon above the word. */}
+            <View style={{ flexDirection: !filter && narrow ? "column" : "row", alignItems: "center", gap: narrow && !filter ? 4 : 8, minHeight: filter ? 34 : 44, justifyContent: "center",
+              paddingVertical: !filter && narrow ? 8 : 0, borderBottomWidth: 2, borderBottomColor: on ? t.accent : "transparent" }}>
+              {o.icon ? <Icon name={o.icon} size={19} color={on ? t.text : t.muted} /> : null}
+              <T w={600} size={filter ? 13.5 : narrow && options.length > 4 ? 12.5 : 15} numberOfLines={1} color={on ? t.text : t.muted}>{o.label}</T>
+              {o.count != null ? <T w={500} size={13.5} muted>{o.count}</T> : null}
+            </View>
           </Pressable>
         );
       })}
-    </ScrollView>
+    </View>
   );
 }
 
-export function Field({ label, value, onChange, placeholder, keyboard, multiline, ltr, testId, onSubmit }: {
+export function Field({ label, value, onChange, placeholder, keyboard, multiline, ltr, testId, onSubmit, icon }: {
   label: string; value: string; onChange: (v: string) => void; placeholder?: string;
   keyboard?: "default" | "decimal-pad" | "phone-pad" | "numbers-and-punctuation"; multiline?: boolean; ltr?: boolean; testId?: string;
   onSubmit?: () => void;
+  /** A search box: this icon inside it, and its label only read out. */
+  icon?: IconName;
 }) {
   const t = useTheme();
   const font = useFont();
@@ -309,12 +332,13 @@ export function Field({ label, value, onChange, placeholder, keyboard, multiline
   const id = useId();
   return (
     <View style={{ gap: 4, flexGrow: 1, minWidth: 160 }}>
-      <T w={700} size={12} muted>{label}</T>
+      {icon ? <View style={{ position: "absolute", start: 14, top: 0, bottom: 0, zIndex: 1, justifyContent: "center", pointerEvents: "none" }}><Icon name={icon} size={20} color={t.muted} /></View>
+        : <T w={600} size={13} muted>{label}</T>}
       <TextInput id={id} value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={t.muted}
         keyboardType={keyboard ?? "default"} multiline={multiline} accessibilityLabel={label} onSubmitEditing={onSubmit}
         style={{
-          backgroundColor: t.panel2, borderColor: t.lineStrong, borderWidth: 1, borderRadius: t.radiusControl, color: t.text, fontSize: 15,
-          paddingHorizontal: 16, paddingVertical: 8, minHeight: multiline ? 72 : 44, ...font(500), outlineStyle: "none",
+          backgroundColor: t.panel2, borderColor: t.lineStrong, borderWidth: 1, borderRadius: t.radiusControl, color: t.text, fontSize: icon ? 14.5 : 15,
+          paddingStart: icon ? 40 : 16, paddingEnd: icon ? 8 : 16, paddingVertical: 8, minHeight: multiline ? 72 : icon ? 48 : 44, ...font(500), outlineStyle: "none",
           textAlign: ltr ? "left" : rtl ? "right" : "left", writingDirection: ltr ? "ltr" : undefined,
         } as any} />
     </View>
@@ -366,15 +390,18 @@ export function ErrorLine({ text }: { text: string | null }) {
 }
 
 /** A row in a list: leading icon or avatar, text block, trailing content. */
-export function Row({ lead, title, sub, trail, onPress, first, testId }: {
+export function Row({ lead, title, sub, trail, onPress, first, testId, near }: {
   lead?: React.ReactNode; title: string; sub?: string; trail?: React.ReactNode; onPress?: () => void; first?: boolean; testId?: string;
+  /** The lead stands close to the words, as a tick box does. */
+  near?: boolean;
 }) {
   const t = useTheme();
+  const { rtl } = useI18n();
   const body = (
-    <View style={[styles.row, { gap: 12, paddingVertical: 12, borderTopWidth: first ? 0 : 1, borderTopColor: t.line }]}>
+    <View style={[styles.row, { gap: near ? 14 : 20, paddingVertical: near ? 12 : 13, borderTopWidth: first ? 0 : 1, borderTopColor: t.line }]}>
       {lead}
-      <View style={{ flex: 1, gap: 2 }}>
-        <T w={600} size={15}>{title}</T>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <T w={600} size={15} style={rtl ? undefined : { lineHeight: 20 }}>{title}</T>
         {sub ? <T size={13} muted>{sub}</T> : null}
       </View>
       {trail}

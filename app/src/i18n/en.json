@@ -186,10 +186,12 @@
   },
   "readiness": {
     "title": "Family documents",
+    "openAll": "Open all {n}",
     "toRenew": "to renew",
     "of": "of {n}",
     "expired": "expired",
     "due": "due soon",
+    "urgent": "urgent",
     "ok": "valid",
     "next90": "Next 90 days",
     "today": "Today",
@@ -197,10 +199,10 @@
     "empty": "Nothing in the next 90 days."
   },
   "ask": {
-    "ideaNext": "Next question",
-    "ideaBack": "Previous question",
     "title": "Ask SPIDY",
     "placeholder": "e.g. Sort out my renewals",
+    "more": "More questions",
+    "fewer": "Fewer questions",
     "label": "Task for SPIDY",
     "run": "Run",
     "working": "Working…",
@@ -212,9 +214,9 @@
     "trip": "We're going to London from {from} to {to}. Are our documents ready?",
     "suggestions": [
       "What does my family need to renew?",
+      "Why does Adam's visa have to wait?",
       "What's the weather in Dubai tomorrow?",
       "Sort out my renewals",
-      "Why does Adam's visa have to wait?",
       "Pay my car fine"
     ],
     "emptyTrace": "Each step SPIDY takes appears here, live.",
@@ -606,6 +608,12 @@
       "due": "Due soon",
       "ok": "Valid"
     },
+    "col": {
+      "person": "Person",
+      "doc": "Document",
+      "number": "Number",
+      "expiry": "Expiry"
+    },
     "everyone": "Everyone",
     "none": "No documents match.",
     "addBody": "Photograph any of the 8 document types: passport, residence visa, Emirates ID, health insurance, driving licence, car insurance, car registration or tenancy contract. You check the fields before saving; the photo isn't stored.",
@@ -646,6 +654,7 @@
     }
   },
   "plan": {
+    "noDate": "No date",
     "title": "Plan",
     "subtitle": "Tasks, bills, the shared list and the family calendar.",
     "seg": {
@@ -746,6 +755,7 @@
     "other": "Other"
   },
   "members": {
+    "addClose": "Close",
     "title": "Family members",
     "rel": {
       "self": "You",
@@ -758,7 +768,6 @@
     "born": "born {date}",
     "emergency": "Emergency contact",
     "add": "Add a person",
-    "addClose": "Close",
     "name": "Full name",
     "nameHint": "e.g. Sara Haddad",
     "birth": "Birth date",
@@ -908,6 +917,7 @@
   },
   "more": {
     "title": "More",
+    "build": "Build {id}",
     "subtitle": "Family, memory and privacy, settings.",
     "settings": "Settings",
     "showAll": "Show all",
@@ -1313,7 +1323,7 @@
       "title": "SPIDY caught this",
       "what": "This is where SPIDY thinks ahead. Some renewals depend on others: Adam's visa can't be renewed until his passport is, and until his father Omar's visa is. Omar's visa needs his health insurance first.",
       "how": "SPIDY works out the order with fixed rules from the family's documents, so every step can be checked. Steps that can happen at the same time share a number.",
-      "try": "Read the numbered steps from the top."
+      "try": "Follow each person's line from step 1."
     },
     "approve": {
       "title": "You approve, then it acts",
@@ -1337,9 +1347,9 @@
     },
     "documents": {
       "title": "Family documents",
-      "what": "How ready the family's documents are: how many are expired, due soon or valid, and the next 90 days on a timeline.",
+      "what": "How ready the family's documents are: one block for each document, how many are expired, due soon or valid, and the three that are due first.",
       "how": "SPIDY counts this from the family's own records every day, with fixed rules.",
-      "try": "See what is due in the next 90 days."
+      "try": "See which three are due first."
     },
     "chat": {
       "title": "Chat",
@@ -1391,7 +1401,15 @@
     "and": " and ",
     "after": "After {what}",
     "stageNow": "Start now",
-    "stageAfter": "Then, after step {n}",
+    "stageThen": "Then",
+    "stageLast": "Last",
+    "column": "{n}. {stage}",
+    "step": "Step {n}. {stage}",
+    "spoken": "Step {n}: {doc}, {when}",
+    "spokenAfter": "Step {n}: {doc}, {when}, after {what}",
+    "needs": "{name}'s visa needs {sponsor}'s first",
+    "upToDate": "Everything is up to date. No renewal is due.",
+    "map": "The safe order of the renewals",
     "prepare": "Prepare {name}'s renewals first",
     "preparing": "Preparing…",
     "review": "See the approval",
@@ -1513,6 +1531,7 @@
       "fog": "fog",
       "drizzle": "drizzle",
       "rain": "rain",
+      "rain_likely": "rain likely",
       "showers": "showers",
       "snow": "snow",
       "thunder": "thunderstorms",

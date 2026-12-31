@@ -82,7 +82,7 @@ export function SampleFile({ doc, number }: { doc: VaultDocument; number?: strin
       <T w={700} size={12} muted label>{tr("vault.file.title")}</T>
       <View testID="sample-file" style={[styles.row, { gap: 12, ...t.inner, backgroundColor: t.panel2, borderRadius: t.radiusInner, padding: 12, flexWrap: "wrap" }]}>
         <Pressable ref={hoverTitle(tr("vault.file.preview"))} onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={tr("vault.file.preview")}
-          style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: t.accentTint, alignItems: "center", justifyContent: "center" }}>
+          style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
           <Icon name="insert-drive-file" size={20} color={t.muted} />
         </Pressable>
         <View style={{ flex: 1, minWidth: 140, gap: 2 }}>

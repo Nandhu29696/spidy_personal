@@ -6,7 +6,7 @@ import { Pressable, View } from "react-native";
 
 import { useI18n } from "../i18n";
 import type { useDesk } from "../lib";
-import { ApprovalCard, Icon, IconName, OfflineBanner, Logo, styles, T, useTheme } from "../ui";
+import { ApprovalCard, Icon, IconName, OfflineBanner, Logo, mirrored, styles, T, useTheme } from "../ui";
 import { useWide } from "./kit";
 
 export type Tab = "home" | "chat" | "docs" | "plan" | "money" | "more";
@@ -30,20 +30,20 @@ function NavItem({ tab, icon, on, rail, badge, onPress }: {
   return (
     <Pressable onPress={onPress} accessibilityRole="tab" aria-selected={on} accessibilityLabel={tr(`nav.${tab}`)}
       style={({ pressed }) => ({
-        alignItems: "center", justifyContent: "center", gap: 4, borderRadius: 16, opacity: pressed ? 0.8 : 1,
-        paddingVertical: 8, width: rail ? 76 : undefined, flex: rail ? undefined : 1,
+        alignItems: "center", justifyContent: "center", gap: 4, borderRadius: t.radiusControl, opacity: pressed ? 0.8 : 1,
+        paddingVertical: rail ? 9 : 0, minWidth: 44, minHeight: 44, width: rail ? 76 : undefined,
         backgroundColor: on && rail ? t.accentTint : "transparent",
       })}>
       <View>
-        <Icon name={icon} size={23} color={on ? t.accent : t.muted} />
+        <Icon name={icon} size={22} color={on ? t.accent : t.muted} />
         {badge ? (
           <View style={{ position: "absolute", top: -4, end: -8, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: t.expired, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 }}>
-            <T w={800} size={10} color={t.bg} style={{ lineHeight: 13 }}>{badge}</T>
+            <T w={800} size={10} color={t.onExpired} style={{ lineHeight: 13 }}>{badge}</T>
           </View>
         ) : null}
       </View>
-      {/* Six tabs share a phone's width: below 400 px the labels are a point smaller, so "Documents" fits (audit U3). */}
-      <T w={on ? 800 : 600} size={!rail && width < 400 ? 10 : 11} color={on ? t.accent : t.muted} numberOfLines={1}>{tr(`nav.${tab}`)}</T>
+      {/* Six tabs share a phone's width: on the smallest the labels are a point smaller, so "Documents" fits (audit U3). */}
+      <T w={600} size={rail ? 12 : width < 360 ? 10 : 11.5} color={on ? t.accent : t.muted} numberOfLines={1}>{tr(`nav.${tab}`)}</T>
     </Pressable>
   );
 }
@@ -53,7 +53,7 @@ export function Approvals({ desk, deviceNote }: { desk: Desk; deviceNote?: strin
   if (!desk.pending.length) return null;
   return (
     <View style={{ gap: 12 }}>
-      <T w={800} size={12} muted label>{tr("approval.section")}</T>
+      <T w={700} size={15}>{tr("approval.section")}</T>
       {desk.pending.map((a) => (
         <ApprovalCard key={a.id} action={a} busy={desk.busyAction === a.id} error={desk.errorFor(a.id)} deviceNote={deviceNote}
           onApprove={() => desk.decide(a, true)} onDecline={() => desk.decide(a, false)} />
@@ -76,6 +76,7 @@ export function Shell({ tab, setTab, pendingCount, tabs, children }: {
 }) {
   const t = useTheme();
   const { wide } = useWide();
+  const side = mirrored(useI18n().rtl);
   // One tree for both layouts: the screen sits in the same slot whether the
   // rail or the bottom bar is shown, so crossing 900 px (resizing a window,
   // rotating a tablet) never remounts it or loses what the user typed.
@@ -84,10 +85,10 @@ export function Shell({ tab, setTab, pendingCount, tabs, children }: {
       badge={x.key === "home" ? pendingCount : undefined} />
   ));
   return (
-    <View style={{ flex: 1, flexDirection: wide ? "row" : "column", backgroundColor: t.bg }}>
+    <View {...side} style={[side.style, { flex: 1, flexDirection: wide ? "row" : "column", backgroundColor: t.bg }]}>
       {wide ? (
-        <View testID="nav" accessibilityRole="tablist" style={{ width: 96, alignItems: "center", paddingTop: 24, gap: 8, borderEndWidth: 1, borderEndColor: t.line, backgroundColor: t.panel }}>
-          <View style={{ marginBottom: 16 }}><Logo size={52} /></View>
+        <View testID="nav" accessibilityRole="tablist" style={{ width: 96, alignItems: "center", paddingTop: 22, gap: 6, borderEndWidth: 1, borderEndColor: t.line, backgroundColor: t.panel }}>
+          <View style={{ marginBottom: 14 }}><Logo size={52} /></View>
           {nav}
         </View>
       ) : null}
@@ -96,7 +97,7 @@ export function Shell({ tab, setTab, pendingCount, tabs, children }: {
         {children}
       </View>
       {wide ? null : (
-        <View testID="nav" accessibilityRole="tablist" style={[styles.row, { borderTopWidth: 1, borderTopColor: t.line, backgroundColor: t.panel, paddingHorizontal: 4, paddingTop: 8, paddingBottom: 8, gap: 0 }]}>
+        <View testID="nav" accessibilityRole="tablist" style={[styles.row, { borderTopWidth: 1, borderTopColor: t.line, backgroundColor: t.panel, paddingHorizontal: 4, paddingTop: 10, paddingBottom: 14, gap: 0, justifyContent: "space-around" }]}>
           {nav}
         </View>
       )}

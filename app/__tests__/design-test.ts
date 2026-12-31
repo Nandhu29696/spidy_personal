@@ -40,9 +40,9 @@ describe("The design rules", () => {
     const surfaces = [t.bg, t.panel, t.panel2, t.raised];
     const pairs: [string, string][] = [
       ...[t.text, t.muted, t.accent, t.due, t.expired, t.violet].flatMap((c) => surfaces.map((b) => [c, b] as [string, string])),
-      ...t.avatars.flatMap((c) => [[t.onAvatar, c]] as [string, string][]),
+      ...t.avatars.flatMap((c) => [[c, t.panel], [t.onAvatar, c]] as [string, string][]),
       [t.onAccent, t.accent], [t.accent, t.accentTint], [t.onHero, t.hero], [t.heroMuted, t.hero], [t.onHeroButton, t.heroButton],
-      [t.onExpired, t.expired], [t.text, t.expiredTint], [t.expired, t.expiredTint], [t.ok, t.okTint], [t.due, t.dueTint],
+      [t.onExpired, t.expired], [t.text, t.approved], [t.muted, t.approved], [t.ok, t.approved], [t.text, t.expiredTint], [t.expired, t.expiredTint],
     ];
     expect(pairs.map(([a, b]) => [a, b, +ratio(a, b).toFixed(2)]).filter(([, , n]) => +n < 4.5)).toEqual([]);
     expect(ratio(t.lineStrong, t.panel)).toBeGreaterThan(3);

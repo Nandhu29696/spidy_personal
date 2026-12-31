@@ -5,8 +5,8 @@
   try { night = localStorage.getItem("spidy.theme") === "night"; } catch (e) {}
   if (!night) return; // Day is already in the page
   var root = document.documentElement;
-  root.style.backgroundColor = "#0B1413";
+  root.style.backgroundColor = "#0B1311";
   root.style.colorScheme = "dark";
-  document.querySelector('meta[name="theme-color"]').setAttribute("content", "#0B1413");
+  document.querySelector('meta[name="theme-color"]').setAttribute("content", "#0B1311");
   document.querySelector('meta[name="color-scheme"]').setAttribute("content", "dark");
 })();
