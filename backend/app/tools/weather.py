@@ -44,9 +44,6 @@ _WMO = {
     95: "thunderstorm", 96: "thunderstorm with hail", 99: "thunderstorm with hail",
 }
 
-_DRY = {"clear sky", "mainly clear", "partly cloudy", "overcast"}
-RAIN_LIKELY_PCT = 50  # Home uses the same limit (app/src/lib/weather.ts)
-
 
 def set_transport(transport: httpx.AsyncBaseTransport | None) -> None:
     """For tests: route every weather request through `transport`."""
@@ -60,13 +57,6 @@ def _describe(code) -> str:
         return _WMO.get(int(code), "unknown")
     except (TypeError, ValueError):
         return "unknown"
-
-
-def _day_words(code, rain_chance) -> str:
-    """A day's conditions. The code can say "clear sky" for a day that will probably be wet: with a 50% chance of
-    rain or more, a dry sky is "rain likely"."""
-    words = _describe(code)
-    return "rain likely" if words in _DRY and (rain_chance or 0) >= RAIN_LIKELY_PCT else words
 
 
 def _unavailable(error: str) -> ToolResult:
@@ -120,7 +110,7 @@ async def _fetch(city: str, days: int) -> dict | str:
         },
         "daily": [
             {"date": day, "high_c": highs[i], "low_c": lows[i], "rain_chance_pct": rain[i],
-             "conditions": _day_words(codes[i], rain[i]), "weather_code": codes[i]}
+             "conditions": _describe(codes[i]), "weather_code": codes[i]}
             for i, day in enumerate(dates)
         ],
         "source": ATTRIBUTION,
@@ -158,7 +148,7 @@ _TOMORROW = re.compile(r"\btomorrow\b|(?<!\w)غد[اًا]*(?!\w)|بكرة", re.I
 _CITY_AR = {"Dubai": "دبي", "Abu Dhabi": "أبوظبي", "Sharjah": "الشارقة", "Ajman": "عجمان", "Umm Al Quwain": "أم القيوين",
             "Ras Al Khaimah": "رأس الخيمة", "Fujairah": "الفجيرة", "London": "لندن"}
 _WMO_AR = {
-    "rain likely": "مطر محتمل", "clear sky": "سماء صافية", "mainly clear": "صافٍ غالبًا", "partly cloudy": "غائم جزئيًا", "overcast": "غائم",
+    "clear sky": "سماء صافية", "mainly clear": "صافٍ غالبًا", "partly cloudy": "غائم جزئيًا", "overcast": "غائم",
     "fog": "ضباب", "freezing fog": "ضباب متجمد", "light drizzle": "رذاذ خفيف", "drizzle": "رذاذ",
     "heavy drizzle": "رذاذ كثيف", "freezing drizzle": "رذاذ متجمد", "light rain": "مطر خفيف", "rain": "مطر",
     "heavy rain": "مطر غزير", "freezing rain": "مطر متجمد", "light snow": "ثلج خفيف", "snow": "ثلج",

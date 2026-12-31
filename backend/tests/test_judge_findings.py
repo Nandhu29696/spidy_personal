@@ -19,8 +19,6 @@ from tests.test_agent import _override_llm, _post_signed
 from tests.test_agent_plan import WAITING, _approve, _ask, _pack
 from tests.test_compliance import _setup
 
-# A second question in the request: the model writes the answer, not code alone, so its words are what is checked.
-WHY = ", and tell me why it goes in that order"
 TRIP = "We're going to London from 19 Jan to 29 Jan. Are our documents ready?"
 
 
@@ -40,7 +38,7 @@ async def test_an_approved_pack_is_not_listed_as_waiting_later(client: AsyncClie
         LLMResponse(text=None, tool_calls=[_pack("me", "a")]), LLMResponse(text="Your pack is ready.", tool_calls=[]),
         LLMResponse(text=copied, tool_calls=[]),  # the model copies the old list from the chat
     ])
-    first = await _ask(client, auth, "Prepare my renewals first" + WHY)
+    first = await _ask(client, auth, "Prepare my renewals first")
     assert WAITING in first["reply"]
     assert (await _approve(client, auth, first["pending_action"])).status_code == 200
 
@@ -94,7 +92,7 @@ async def test_the_text_names_the_packs_renewals_in_their_order(client: AsyncCli
     wrong = ("I've prepared Adam's renewals. We start with his passport first, then health insurance, and finally his "
              "residence visa and Emirates ID.")
     _override_llm([LLMResponse(text=None, tool_calls=[_pack("Adam", "a")]), LLMResponse(text=wrong, tool_calls=[])])
-    body = await _ask(client, auth, "Now prepare Adam's renewals" + WHY)
+    body = await _ask(client, auth, "Now prepare Adam's renewals")
     titles = [r["title"] for r in body["pending_action"]["args"]["reminders"]]
     assert ["passport" in titles[0], "residence visa" in titles[1], "Emirates ID" in titles[2]] == [True] * 3
     assert "health insurance" not in body["reply"]
@@ -108,7 +106,7 @@ async def test_a_right_order_is_left_as_written(client: AsyncClient) -> None:
     auth = await _setup(client, "jf5@example.com")
     right = "First Adam's passport, then his residence visa, then his Emirates ID."
     _override_llm([LLMResponse(text=None, tool_calls=[_pack("Adam", "a")]), LLMResponse(text=right, tool_calls=[])])
-    body = await _ask(client, auth, "Now prepare Adam's renewals" + WHY)
+    body = await _ask(client, auth, "Now prepare Adam's renewals")
     assert body["reply"].startswith(right)
     [check] = [s for s in body["trace"] if s["kind"] == "grounding"]
     assert check["detail"]["ungrounded"] == []
@@ -182,7 +180,7 @@ def test_weather_is_credited_only_when_used(reply: str, credited: bool) -> None:
 async def test_the_steps_do_not_keep_the_waiting_list_either(client: AsyncClient) -> None:
     auth = await _setup(client, "jf8@example.com")
     _override_llm([LLMResponse(text=None, tool_calls=[_pack("me", "a")]), LLMResponse(text="Ready.", tool_calls=[])])
-    body = await _ask(client, auth, "Prepare my renewals" + WHY)
+    body = await _ask(client, auth, "Prepare my renewals")
     assert [s["title"] for s in body["trace"] if s["kind"] == "replied"] == ["Ready."]
 
 

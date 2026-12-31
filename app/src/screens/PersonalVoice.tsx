@@ -46,7 +46,7 @@ export function PersonalVoice({ client, desk }: { client: SpidyClient; desk: Des
   const c = consent.data;
   const granted = !!c?.voice_clone?.granted;
   return (
-    <Card title={tr("voice.title")}
+    <Card title={tr("voice.title")} icon="record-voice-over"
       right={c ? <Tag label={!c.enabled ? tr("privacy.off") : granted ? tr("voice.consented") : tr("voice.noConsent")}
         color={!c.enabled ? t.muted : granted ? t.ok : t.text} /> : undefined}>
       {!c ? <ErrorLine text={consent.error} /> : !c.enabled ? (

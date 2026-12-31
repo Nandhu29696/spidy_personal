@@ -59,11 +59,10 @@ describe("Chat", () => {
     expect(screen.getByTestId("chat-steps")).toBeOnTheScreen();
   });
 
-  it("holds the chats in the phone's menu, and the theme, language and signing out at the top like every page", async () => {
+  it("holds the chats, the language and signing out in the phone's menu", async () => {
     await size(390);
     await render(<ChatScreen desk={desk()} />);
-    expect(screen.queryByText("Trip to London")).toBeNull();
-    expect(button("theme.to.night")).toBeOnTheScreen();
+    expect(button("home.signOut")).toBeNull();
     await fireEvent.press(button("chat.menu")!);
     expect(button("home.signOut")).toBeOnTheScreen();
     expect(button("lang.other")).toBeOnTheScreen();

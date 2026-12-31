@@ -60,7 +60,7 @@ export function Skeleton({ shape = "rows", count = 3, delay = 300 }: { shape?: S
 
   if (!shown) return null;
   const block = (style: ViewStyle, key?: React.Key) => (
-    <View key={key} style={[{ backgroundColor: t.panel2, borderRadius: 4 }, style]} />
+    <View key={key} style={[{ backgroundColor: t.panel2, borderRadius: 10 }, style]} />
   );
   const items = Array.from({ length: count }, (_, i) => i);
   let body: React.ReactNode;

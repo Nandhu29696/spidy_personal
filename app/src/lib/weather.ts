@@ -7,10 +7,8 @@ export type TodayWeather = {
 };
 
 /** The words key (weather.sky.*) for a WMO weather code, as Open-Meteo documents them. */
-export function skyOf(code: number | null | undefined, rainChance?: number | null): string {
+export function skyOf(code: number | null | undefined): string {
   const c = typeof code === "number" ? code : -1;
-  // A dry sky is not promised for a day that will probably be wet: the same limit as the chat's answer (weather.py).
-  if (c >= 0 && c <= 3 && (rainChance ?? 0) >= 50) return "rain_likely";
   if (c === 0 || c === 1) return "clear";
   if (c === 2) return "partly";
   if (c === 3) return "cloudy";

@@ -56,7 +56,7 @@ from app.compliance.service import find_employee
 from app.providers.llm import MADE_BY_CODE, ConversationTurn, LLMProvider, LLMResponse, ToolCall, ToolDeclaration
 from app.tools import ToolContext, ToolRegistry, ToolResult
 from app.tools import nationality
-from app.tools.compliance import pack_days, pack_records
+from app.tools.compliance import pack_records
 from app.tools.weather import EMIRATES
 from app.tools.weather import plain_day, sentence
 from app.tools.picture import pictures_on
@@ -732,8 +732,8 @@ async def run_agent_turn(
     ready: str | None = None  # the words beside what code writes, when nothing is left to ask the model
     flagged_people: set[str] = set()  # travellers with a blocked or caution result
     simple = not files and not _OTHER_SCRIPT.search(user_text)
-    if asked and simple and lists.asks_one_thing(user_text):
-        ready = ""  # whose pack is known: the tool runs below, without asking the model which one
+    if asked and simple and lists.asks_one_thing(user_text) and set(asked) <= set((await pack_records(db, context.user_id))[1]):
+        ready = ""  # approved already: the tool runs below, without asking the model which one
     # Which tool a list question needs is known, so the model is asked only for its closing sentence.
     if listing is not None and not files and (spec := tools.get(listing.name)) is not None:
         first = await run_tool(listing, spec, 0)
@@ -923,13 +923,5 @@ async def run_agent_turn(
         if asked and not proposals and {e["member"] for e in done_before} >= set(asked) and {
                 t.tool_name for t in history if t.role == "tool"} <= pack_state.RENEWAL_TOOLS:
             return await done(await already_done())
-        if asked and ready == "":
-            # The packs asked for wait for approval: code writes the answer from them. Else (nothing due) the model does.
-            made = [p.args for p, _ in proposals if (p.args or {}).get("renewals")]
-            ready = None
-            if made and {p["member"] for p in made} | {e["member"] for e in done_before} >= set(asked):
-                people = await pack_days(db, context.user_id, made)
-                history.append(ConversationTurn(role="tool", tool_name="prepare_renewal_pack", tool_response={"members": people}))
-                ready = "\n\n".join(lists.pack(p["name"], p["documents"], lang) for p in people)
 
     return await done("" if proposals else arabic.fixed("rephrase", lang))

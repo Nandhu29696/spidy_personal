@@ -144,7 +144,7 @@ async def test_the_live_answer_is_all_found_and_a_wrong_one_is_not(client: Async
                         (ANSWER.replace("visa: expires in 26", "visa: expires in 27"), "1 not found"),
                         ("For Adam:\n" + ANSWER, "3 not found")]:
         _override_llm([LLMResponse(text=None, tool_calls=[_pack("Omar", "a")]), LLMResponse(text=reply, tool_calls=[])])
-        turn = await _ask(client, auth, "Prepare Omar's renewals first, then tell me about them")
+        turn = await _ask(client, auth, "Prepare Omar's renewals first")
         [step] = [s for s in turn["trace"] if s["kind"] == "grounding"]
         assert said in step["title"], (reply, step)
 
