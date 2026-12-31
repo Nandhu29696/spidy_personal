@@ -8,7 +8,7 @@ import { Icon, IconName } from "./icon";
 import { T, useFont } from "./text";
 import { useTheme } from "./theme";
 
-export function CommandBar({ onSubmit, busy, suggestions = [], placeholder, onMic, listening, disabledNote, talk, send: sendLook, leading, emptyText, draft, foot }: {
+export function CommandBar({ onSubmit, busy, suggestions = [], placeholder, onMic, listening, disabledNote, talk, send: sendLook, leading, emptyText, draft, foot, tight }: {
   onSubmit: (text: string) => void; busy?: boolean; suggestions?: string[]; placeholder?: string;
   onMic?: () => void; listening?: boolean;
   /** When set, the bar cannot send and says why (offline: "Chat needs a connection."). */
@@ -23,6 +23,8 @@ export function CommandBar({ onSubmit, busy, suggestions = [], placeholder, onMi
   emptyText?: string;
   /** Under the suggestions, e.g. the note about the AI agent. */
   foot?: React.ReactNode;
+  /** Less height, for a wide screen: a lower box, and two questions before "More questions". */
+  tight?: boolean;
   /** Puts these words in the box and the cursor after them; a new object does it again. */
   draft?: { text: string } | null;
 }) {
@@ -33,6 +35,8 @@ export function CommandBar({ onSubmit, busy, suggestions = [], placeholder, onMi
   const [text, setText] = useState("");
   const [all, setAll] = useState(false);
   const off = !!disabledNote;
+  const shown = tight ? 2 : 3;
+  const tall = tight ? 40 : 44;
   const input = useRef<any>(null);
   useEffect(() => {
     if (!draft) return;
@@ -46,8 +50,8 @@ export function CommandBar({ onSubmit, busy, suggestions = [], placeholder, onMi
     setText("");
   };
   return (
-    <View style={{ gap: 12 }}>
-      <View style={[styles.row, { backgroundColor: t.panel2, borderColor: t.lineStrong, borderWidth: 1, borderRadius: t.radiusControl, paddingStart: leading ? 6 : 14, paddingEnd: 6, paddingVertical: 6 }]}>
+    <View style={{ gap: tight ? 6 : 12 }}>
+      <View style={[styles.row, { backgroundColor: t.panel2, borderColor: t.lineStrong, borderWidth: 1, borderRadius: t.radiusControl, paddingStart: leading ? 6 : 14, paddingEnd: tight ? 4 : 6, paddingVertical: tight ? 4 : 6 }]}>
         {leading}
         <TextInput
           ref={input}
@@ -62,11 +66,11 @@ export function CommandBar({ onSubmit, busy, suggestions = [], placeholder, onMi
           editable={!busy && !off}
           returnKeyType="send"
           accessibilityLabel={tr("ask.label")}
-          style={{ flex: 1, minWidth: 0, minHeight: 44, color: t.text, fontSize: 15, paddingVertical: 6, textAlign: rtl ? "right" : "left", ...font(500), outlineStyle: "none" } as any}
+          style={{ flex: 1, minWidth: 0, minHeight: tall, color: t.text, fontSize: 15, paddingVertical: 6, textAlign: rtl ? "right" : "left", ...font(500), outlineStyle: "none" } as any}
         />
         {onMic && !off ? (
           <Pressable ref={hoverTitle(listening ? tr("ask.listening") : tr("ask.mic"))} onPress={onMic} accessibilityRole="button" accessibilityLabel={listening ? tr("ask.listening") : tr("ask.mic")}
-            style={{ width: 44, height: 44, marginHorizontal: -3, borderRadius: t.radiusControl, alignItems: "center", justifyContent: "center", backgroundColor: listening ? t.expired : "transparent" }}>
+            style={{ width: 44, height: tall, marginHorizontal: -3, borderRadius: t.radiusControl, alignItems: "center", justifyContent: "center", backgroundColor: listening ? t.expired : "transparent" }}>
             <Icon name={listening ? "graphic-eq" : "mic"} size={21} color={listening ? t.onExpired : t.text} />
           </Pressable>
         ) : null}
@@ -90,7 +94,7 @@ export function CommandBar({ onSubmit, busy, suggestions = [], placeholder, onMi
         ) : (
           <Pressable onPress={() => send(text)} disabled={busy || off} accessibilityRole="button" accessibilityLabel={tr("ask.run")}
             aria-disabled={busy || off}
-            style={{ backgroundColor: t.accent, borderRadius: t.radiusControl, paddingHorizontal: 16, minHeight: 44, justifyContent: "center", opacity: busy || off ? 0.55 : 1 }}>
+            style={{ backgroundColor: t.accent, borderRadius: t.radiusControl, paddingHorizontal: 16, minHeight: tall, justifyContent: "center", opacity: busy || off ? 0.55 : 1 }}>
             <T w={600} size={14} color={t.onAccent}>{busy ? tr("ask.working") : tr("ask.run")}</T>
           </Pressable>
         )}
@@ -98,11 +102,11 @@ export function CommandBar({ onSubmit, busy, suggestions = [], placeholder, onMi
       {off ? <T size={13} muted accessibilityLiveRegion="polite">{disabledNote}</T> : null}
       {suggestions.length && !off ? (
         <View>
-          {(all ? suggestions : suggestions.slice(0, SHOWN)).map((q) => (
-            <Question key={q} label={q} icon="arrow-forward" onPress={() => send(q)} />
+          {(all ? suggestions : suggestions.slice(0, shown)).map((q) => (
+            <Question key={q} label={q} tight={tight} icon="arrow-forward" onPress={() => send(q)} />
           ))}
-          {suggestions.length > SHOWN ? (
-            <Question label={tr(all ? "ask.fewer" : "ask.more")} icon={all ? "expand-less" : "expand-more"} muted open={all} onPress={() => setAll(!all)} />
+          {suggestions.length > shown ? (
+            <Question label={tr(all ? "ask.fewer" : "ask.more")} icon={all ? "expand-less" : "expand-more"} muted tight={tight} open={all} onPress={() => setAll(!all)} />
           ) : null}
         </View>
       ) : null}
@@ -111,16 +115,13 @@ export function CommandBar({ onSubmit, busy, suggestions = [], placeholder, onMi
   );
 }
 
-/** How many suggested questions show before "More questions". */
-const SHOWN = 3;
-
 /** One suggested question: a row with a thin line under it. `open` is for the row that shows the rest. */
-function Question({ label, icon, onPress, muted, open }: { label: string; icon: IconName; onPress: () => void; muted?: boolean; open?: boolean }) {
+function Question({ label, icon, onPress, muted, open, tight }: { label: string; icon: IconName; onPress: () => void; muted?: boolean; open?: boolean; tight?: boolean }) {
   const t = useTheme();
   const { rtl } = useI18n();
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} aria-expanded={open}
-      style={({ pressed }) => [styles.row, { gap: 12, minHeight: 44, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: t.line, opacity: pressed ? 0.8 : 1 }]}>
+      style={({ pressed }) => [styles.row, { gap: 12, minHeight: tight ? 36 : 44, paddingVertical: tight ? 6 : 10, borderBottomWidth: 1, borderBottomColor: t.line, opacity: pressed ? 0.8 : 1 }]}>
       <T w={500} size={14} muted={muted} style={{ flex: 1 }}>{label}</T>
       <View style={{ transform: [{ scaleX: rtl && icon === "arrow-forward" ? -1 : 1 }] }}><Icon name={icon} size={18} color={t.muted} /></View>
     </Pressable>

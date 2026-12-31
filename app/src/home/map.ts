@@ -60,7 +60,7 @@ export function mapLayout(chain: Chain, byKey: Record<string, ChainNode>, order:
 
   // Rows, from the top. With many people a row that others wait for has a strip under its words for that link.
   const y: number[] = [];
-  if (!many) people.forEach((_, i) => y.push(110 + 88 * i));
+  if (!many) people.forEach((_, i) => y.push(100 + 88 * i));
   else {
     let at = 60;
     people.forEach((p) => {
@@ -95,7 +95,7 @@ export function mapLayout(chain: Chain, byKey: Record<string, ChainNode>, order:
         return `M${x0} ${y0}l${half} ${d * half}H${x1 - half}l${half} ${d * half}`;
       });
       links.push({ from, to, path: parts.join("") });
-      to.forEach((n, k) => texts.push({ node: n, sponsor: from, x: x0 + half + 6, y: 130 - 19 * k, width: linkWidth(n, from) }));
+      to.forEach((n, k) => texts.push({ node: n, sponsor: from, x: x0 + half + 6, y: 120 - 19 * k, width: linkWidth(n, from) }));
       continue;
     }
     // Out of the station to the clear strip on its near side, down past its words, along, and into each station's strip.

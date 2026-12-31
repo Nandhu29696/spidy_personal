@@ -57,6 +57,17 @@ export function replyBlocks(reply: string): Block[] {
   return out;
 }
 
+/** The paragraph a reply opens with, or null when it opens with a list, a heading or the words that lead into a list. */
+export function opening(reply: string): string | null {
+  const lines: string[] = [];
+  for (const line of reply.trim().split(/\r?\n/)) {
+    if (!line.trim() || ITEM.test(line) || HEADING.test(line)) break;
+    lines.push(line.trim());
+  }
+  const text = lines.join("\n");
+  return text && !/[:：]\**$/.test(text) ? text : null;
+}
+
 /** Is this reply written in Arabic? Its layout follows its own language, whatever the screen's. A Latin name inside it changes nothing. */
 export function isArabic(reply: string): boolean {
   const arabic = (reply.match(/[\u0621-\u064a]/g) ?? []).length;

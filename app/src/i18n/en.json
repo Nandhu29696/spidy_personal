@@ -107,7 +107,10 @@
     "expires": "Expires {time}",
     "packFor": "Renewal pack · {name}",
     "reminder": "Reminder: {title} · {date}",
-    "calendar": "Calendar file with {n} event(s)",
+    "calendar": {
+      "one": "Calendar file with 1 event",
+      "other": "Calendar file with {n} events"
+    },
     "draftTo": "Draft to {name} (not sent)",
     "technical": "Technical details",
     "fingerprint": "Fingerprint of this exact content (SHA-256)",
@@ -248,7 +251,10 @@
   "result": {
     "section": "Done",
     "title": "Done · {name}",
-    "reminders": "{n} reminder(s) created",
+    "reminders": {
+      "one": "1 reminder created",
+      "other": "{n} reminders created"
+    },
     "calendar": "Calendar file ready",
     "draft": "Draft message ready (you send it)",
     "ics": "Calendar (.ics)",
@@ -1413,6 +1419,8 @@
     "prepare": "Prepare {name}'s renewals first",
     "preparing": "Preparing…",
     "review": "See the approval",
+    "ready": "I've prepared {name}'s renewals, in the order that works.",
+    "notYet": "Nothing has been done yet.",
     "prepared": "Prepared",
     "why": "Why this order?",
     "approval": "Nothing is submitted or paid. Preparing asks for your approval on this device first."

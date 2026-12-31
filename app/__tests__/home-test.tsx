@@ -119,6 +119,18 @@ describe("Ask SPIDY's questions", () => {
   });
 });
 
+describe("Ask SPIDY on a wide Home", () => {
+  it("shows two, and keeps every other question under More questions", async () => {
+    const onSubmit = jest.fn();
+    await render(<CommandBar tight onSubmit={onSubmit} suggestions={["one?", "two?", "three?", "four?"]} />);
+    expect(screen.getByText("two?")).toBeOnTheScreen();
+    expect(screen.queryByText("three?")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: tr("ask.more") }));
+    await fireEvent.press(screen.getByRole("button", { name: "three?" }));
+    expect(onSubmit).toHaveBeenCalledWith("three?");
+  });
+});
+
 describe("Preparing renewals", () => {
   const omar = family[0];
   const pack = (over: object = {}) => ({

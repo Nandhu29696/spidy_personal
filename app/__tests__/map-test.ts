@@ -68,8 +68,8 @@ describe("the renewals map", () => {
   it("follows the design for the demo family", () => {
     const map = layout([omar, child("adam")], 1202);
     expect(map.headers.map((h) => h.x)).toEqual([139, 429, 719, 1009]);
-    expect(map.lines.map((l) => [l.member.id, l.y, l.from, l.to])).toEqual([["omar", 110, 150, 730], ["adam", 198, 150, 1020]]);
-    expect(map.links.map((l) => l.path)).toEqual(["M440 110l44 44H686l44 44"]);
+    expect(map.lines.map((l) => [l.member.id, l.y, l.from, l.to])).toEqual([["omar", 100, 150, 730], ["adam", 188, 150, 1020]]);
+    expect(map.links.map((l) => l.path)).toEqual(["M440 100l44 44H686l44 44"]);
   });
 
   it.each([

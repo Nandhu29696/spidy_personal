@@ -81,7 +81,7 @@ function expiryTime(action: PendingAction): string {
 
 function PackSummary({ args }: { args: Record<string, any> }) {
   const t = useTheme();
-  const { t: tr, date } = useI18n();
+  const { t: tr, tn, date } = useI18n();
   return (
     <View style={{ gap: 8 }}>
       {(args.reminders ?? []).map((r: any, i: number) => (
@@ -93,7 +93,7 @@ function PackSummary({ args }: { args: Record<string, any> }) {
       {args.calendar_events ? (
         <View style={styles.row}>
           <Icon name="event" size={17} color={t.muted} />
-          <T size={14} style={{ flex: 1 }}>{tr("approval.calendar", { n: args.calendar_events.length })}</T>
+          <T size={14} style={{ flex: 1 }}>{tn("approval.calendar", args.calendar_events.length)}</T>
         </View>
       ) : null}
       {args.email_to?.masked ? (
@@ -314,7 +314,7 @@ export function ResultCard({ action, onCalendar, onCopy, onWhatsApp, onMail }: {
   onMail?: (url: string) => void;
 }) {
   const t = useTheme();
-  const { t: tr } = useI18n();
+  const { t: tr, tn } = useI18n();
   const r = action.result ?? {};
   if (action.tool_id === "email_draft" && r.draft) {
     const d = r.draft;
@@ -356,7 +356,7 @@ export function ResultCard({ action, onCalendar, onCopy, onWhatsApp, onMail }: {
         <Icon name="check-circle" size={20} color={t.ok} />
         <T w={800} size={16} style={{ flex: 1 }}>{tr("result.title", { name: actionSubject(action) ?? action.tool_id })}</T>
       </View>
-      {line("alarm", tr("result.reminders", { n: (r.reminder_ids ?? []).length }))}
+      {line("alarm", tn("result.reminders", (r.reminder_ids ?? []).length))}
       {line("event", tr("result.calendar"))}
       {draft ? line("edit-note", tr("result.draft")) : null}
       {draft ? <T size={14} style={{ ...t.inner, backgroundColor: t.panel2, padding: 8, borderRadius: t.radiusInner }}>{draft.text}</T> : null}

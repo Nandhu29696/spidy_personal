@@ -13,6 +13,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 
 import { AgentsSheet } from "../home/Agents";
+import { Answer } from "../home/Answer";
 import { Caught } from "../home/Caught";
 import { FamilyWallet, sortMembers } from "../home/Family";
 import { packFor, prepareState } from "../home/Prepare";
@@ -341,7 +342,7 @@ function HomeScreen({ desk, go, tour, readAloud, setReadAloud, askFromTour }: {
         // On phones the note runs full width (three lines) with Tour and Start over side by side under it;
         // wider, the buttons sit beside the note when there is room.
         <View style={[phone ? { gap: 8 } : [styles.row, { flexWrap: "wrap" }], { backgroundColor: t.panel, borderColor: t.line,
-          borderWidth: 1, borderRadius: t.radius, paddingStart: phone ? 16 : 20, paddingEnd: phone ? 16 : 10, paddingVertical: phone ? 12 : 9 }]}>
+          borderWidth: 1, borderRadius: t.radius, paddingStart: phone ? 16 : 20, paddingEnd: phone ? 16 : 10, paddingVertical: phone ? 12 : 4 }]}>
           <View style={[styles.row, { flex: phone ? undefined : 1, minWidth: phone ? undefined : 220, alignItems: phone ? "flex-start" : "center", gap: 12 }]}>
             <Icon name="science" size={18} color={t.muted} />
             <T size={width < 360 ? 12 : 13} style={{ flex: 1 }}>{tr(DEMO ? "demo.banner" : "home.synthetic")}</T>
@@ -372,13 +373,13 @@ function HomeScreen({ desk, go, tour, readAloud, setReadAloud, askFromTour }: {
 
   const brief = (
     <View testID="brief" onLayout={(e) => setHeroSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
-      style={{ backgroundColor: t.hero, borderRadius: t.radius, borderWidth: 1, borderColor: t.heroLine, paddingVertical: wide ? 22 : 18, paddingHorizontal: wide ? 24 : 16, gap: wide ? 14 : 16, overflow: "hidden", minHeight: wide ? 340 : undefined, flex: wide ? 1 : undefined }}>
+      style={{ backgroundColor: t.hero, borderRadius: t.radius, borderWidth: 1, borderColor: t.heroLine, paddingVertical: wide ? 16 : 18, paddingHorizontal: wide ? 22 : 16, gap: wide ? 10 : 16, overflow: "hidden", flex: wide && !desk.steps.length ? 1 : undefined }}>
       {heroSize.w ? <StarPattern width={heroSize.w} height={heroSize.h} color={t.heroMuted} /> : null}
       <View style={[styles.row, { gap: 8 }]}>
         <T w={600} size={14} color={t.onHero}>{tr("brief.eyebrow")}</T>
         <AiTag small color={t.heroMuted} />
       </View>
-      <T w={700} size={wide ? 25 : 21} color={t.onHero} accessibilityLiveRegion="polite" style={{ fontSize: wide ? 25 : 21, marginTop: wide ? 8 : 4, lineHeight: rtl ? undefined : wide ? 33.75 : 28 }}>{sentence ?? tr("brief.checking")}</T>
+      <T w={700} size={wide ? 24 : 21} color={t.onHero} accessibilityLiveRegion="polite" style={{ fontSize: wide ? 24 : 21, marginTop: wide ? 0 : 4, lineHeight: rtl ? undefined : wide ? 32 : 28 }}>{sentence ?? tr("brief.checking")}</T>
       {wide ? <View style={{ flex: 1 }} /> : null}
       {skyWords ? (
         <View testID="brief-weather" style={{ gap: 2 }}>
@@ -473,17 +474,30 @@ function HomeScreen({ desk, go, tour, readAloud, setReadAloud, askFromTour }: {
 
   // The links under the answer on screen: the same ones Chat shows for it.
   const last = desk.messages[desk.messages.length - 1];
+  const asked = last?.role === "spidy" ? last.approvals ?? [] : [];
   const answerSources = last?.role === "spidy" ? last.sources : undefined;
+
+  const steps = desk.steps.length ? (
+    <View style={{ gap: 8 }}>
+      <View style={[styles.row, { flexWrap: "wrap" }]}>
+        <T w={700} size={12} muted label style={{ flex: 1 }}>{tr("ask.how")}</T>
+        <Button small kind="quiet" icon="hub" label={showGraph ? tr("ask.hideAgents") : tr("ask.showAgents")} onPress={() => setShowGraph(!showGraph)} />
+      </View>
+      {desk.meta ? <T mono size={11} muted>{desk.meta}</T> : null}
+      {showGraph ? <WorkflowGraph steps={desk.steps} finished={desk.runState !== "running" && desk.runState !== "waiting"} /> : null}
+      <TraceTimeline inline={wide} steps={desk.steps} />
+    </View>
+  ) : null;
 
   const ask = (
     <View testID="ask" ref={askRef} style={wide ? { flex: 1 } : undefined} onLayout={(e) => { askY.current = e.nativeEvent.layout.y; }}>
-    <Card style={wide ? { flex: 1 } : undefined}>
+    <Card style={wide ? { flex: 1, paddingVertical: 14, gap: 8 } : undefined}>
       <View style={[styles.row, { gap: 10, flexWrap: "wrap" }]}>
-        <Logo size={36} />
+        <Logo size={wide ? 32 : 36} />
         <T w={700} size={18} style={{ flex: 1 }} accessibilityRole="header">{tr("ask.title")}</T>
         <Button compact kind="quiet" icon="groups" label={tr("agents.open")} onPress={() => setAgentsOpen(true)} />
       </View>
-      <CommandBar onSubmit={askSpidy} busy={desk.runState === "running"} suggestions={withTrip(i18n.list("ask.suggestions"), tripIdea)} onMic={mic} listening={listening}
+      <CommandBar tight={wide} onSubmit={askSpidy} busy={desk.runState === "running"} suggestions={withTrip(i18n.list("ask.suggestions"), tripIdea)} onMic={mic} listening={listening}
         disabledNote={online ? undefined : tr("chat.needsConnection")} foot={<AiNote client={client} />} />
       {desk.reply ? (
         <View testID="answer" style={{ ...t.inner, backgroundColor: t.panel2, borderRadius: t.radiusInner, padding: 16, gap: 8, borderWidth: 1, borderColor: t.line }}>
@@ -491,21 +505,13 @@ function HomeScreen({ desk, go, tour, readAloud, setReadAloud, askFromTour }: {
             <T w={700} size={13} muted>SPIDY</T>
             <AiTag small />
           </View>
-          <View accessibilityLiveRegion="polite"><Reply text={desk.reply} size={16} /></View>
+          <View accessibilityLiveRegion="polite">
+            {asked.length && last ? <Answer text={last.text} approvals={asked} actions={desk.actions ?? desk.pending} onSee={scrollToApprovals} /> : <Reply text={desk.reply} size={16} />}
+          </View>
           {answerSources?.length ? <Sources sources={answerSources} /> : null}
         </View>
       ) : desk.runState === "running" ? <Working /> : null}
-      {desk.steps.length ? (
-        <View style={{ gap: 8 }}>
-          <View style={[styles.row, { flexWrap: "wrap" }]}>
-            <T w={700} size={12} muted label style={{ flex: 1 }}>{tr("ask.how")}</T>
-            <Button small kind="quiet" icon="hub" label={showGraph ? tr("ask.hideAgents") : tr("ask.showAgents")} onPress={() => setShowGraph(!showGraph)} />
-          </View>
-          {desk.meta ? <T mono size={11} muted>{desk.meta}</T> : null}
-          {showGraph ? <WorkflowGraph steps={desk.steps} finished={desk.runState !== "running" && desk.runState !== "waiting"} /> : null}
-          <TraceTimeline steps={desk.steps} />
-        </View>
-      ) : null}
+      {wide ? null : steps}
     </Card>
     </View>
   );
@@ -591,10 +597,13 @@ function HomeScreen({ desk, go, tour, readAloud, setReadAloud, askFromTour }: {
         </View>
       ) : wide ? (
         <>
-          {/* Two cards of the same height; while an answer is showing, the brief keeps its own. */}
+          {/* Two columns of the same height. While SPIDY works, its steps fill the space under the brief. */}
           <View onLayout={(e) => { columnY.current = e.nativeEvent.layout.y; }}
-            style={{ flexDirection: "row", gap: 16, alignItems: answering ? "flex-start" : "stretch" }}>
-            <View style={{ flex: 1 }}>{brief}</View>
+            style={{ flexDirection: "row", gap: 16, alignItems: answering && !steps ? "flex-start" : "stretch" }}>
+            <View style={{ flex: 1, gap: 16 }}>
+              {brief}
+              {steps ? <Card style={{ flex: 1 }}>{steps}</Card> : null}
+            </View>
             {ask}
           </View>
           {fromAsk ? approvals : null}

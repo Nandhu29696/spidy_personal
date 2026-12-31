@@ -24,6 +24,7 @@ from app.compliance.service import UAE_TZ, Trace, uae_today
 from app.core.outbox import emit
 from app.core.problems import ProblemException
 from app.core.time import as_aware_utc, utcnow
+from app.core.words import count
 from app.db.membership import Access, first_household_id
 from app.db.models.membership import Membership, Permission, Role, RolePermission
 from app.providers.gateway import allowance
@@ -558,7 +559,7 @@ async def add_items(
                              quantity=i.quantity, added_by=user.id) for i in payload.items]
     db.add_all(rows)
     await db.flush()
-    hs.log(db, user.id, "doer", "saved", f"Added {len(rows)} item(s) to '{sl.name}' in the app",
+    hs.log(db, user.id, "doer", "saved", f"Added {count(len(rows), 'item')} to '{sl.name}' in the app",
            {"list_id": str(sl.id), "level": 2 if sl.visibility == "household" or len(rows) > 5 else 1})
     await db.commit()
     return [_item_out(i) for i in rows]
