@@ -4,7 +4,7 @@ import * as ImagePicker from "expo-image-picker";
 import React from "react";
 
 import { I18nProvider } from "../src/i18n";
-import { personalTheme, ScanPanel, ThemeProvider } from "../src/ui";
+import { nightTheme, ScanPanel, ThemeProvider } from "../src/ui";
 import { ownerOf } from "../src/ui/scan";
 
 jest.mock("expo-image-picker", () => ({ launchImageLibraryAsync: jest.fn(), requestCameraPermissionsAsync: jest.fn() }));
@@ -17,7 +17,7 @@ async function read(full_name: string) {
     extractDocument: jest.fn().mockResolvedValue({ status: "ok", run_id: "r", full_name, doc_type: "passport", document_number: "P1", issue_date: "2022-01-01", expiry_date: "2032-01-01", confidence: 0.95, issues: [] }),
     saveDocument: jest.fn().mockResolvedValue({ member: full_name }),
   };
-  await render(<I18nProvider><ThemeProvider theme={personalTheme}><ScanPanel client={client as any} members={members} onRun={jest.fn()} onSaved={jest.fn()} /></ThemeProvider></I18nProvider>);
+  await render(<I18nProvider><ThemeProvider theme={nightTheme}><ScanPanel client={client as any} members={members} onRun={jest.fn()} onSaved={jest.fn()} /></ThemeProvider></I18nProvider>);
   await fireEvent.press(screen.getByLabelText(/^(Choose photo|Upload a document photo)$/));
   await waitFor(() => expect(screen.getByLabelText("Name on document").props.value).toBe(full_name));
   return client;

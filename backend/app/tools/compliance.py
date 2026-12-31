@@ -109,6 +109,14 @@ async def pack_records(db: AsyncSession, user_id: uuid.UUID) -> tuple[list[str],
     return left, approved
 
 
+async def pack_days(db: AsyncSession, user_id: uuid.UUID, packs: list[dict]) -> list[dict]:
+    """The renewals of prepared packs with their days left, by person, in each pack's order."""
+    _, plans = await service.company_plans(db, user_id, service.uae_today())
+    left = {str(m.id): {service.DOC_LABELS[d.doc_type]: d.days_left for d in plan.documents} for m, plan in plans}
+    return [{"name": p["member"], "documents": [{"type": r, "days_left": left[p["member_id"]][r]} for r in p["renewals"]]}
+            for p in packs]
+
+
 async def _prepare_pack(args: dict, context: ToolContext, db: AsyncSession) -> Proposal:
     employee, plan, error = await _resolve(args, context, db)
     if error:

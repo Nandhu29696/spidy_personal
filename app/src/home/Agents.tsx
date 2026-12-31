@@ -9,11 +9,11 @@
  * each tool belongs to one specialist (app/tools/*.py, `agent=`).
  */
 import React, { useEffect, useRef } from "react";
-import { Modal, Platform, ScrollView, View } from "react-native";
+import { Modal, Platform, ScrollView, useWindowDimensions, View } from "react-native";
 
 import { useI18n } from "../i18n";
 import { tripDates } from "../lib";
-import { agentColor, Button, Card, Icon, IconButton, IconName, styles, T, useTheme } from "../ui";
+import { agentColor, Button, Card, Icon, IconButton, IconName, Logo, styles, T, useTheme } from "../ui";
 
 type Agent = { key: string; icon: IconName; tryIt?: boolean };
 
@@ -160,13 +160,20 @@ export function AgentsSheet({ wide, today, onTry, onClose }: {
 /** The card on More that opens the sheet. */
 export function AgentsCard({ onOpen }: { onOpen: () => void }) {
   const { t: tr } = useI18n();
+  const phone = useWindowDimensions().width < 640;
+  const open = <Button small icon="groups" label={tr("agents.open")} onPress={onOpen} block={phone} />;
   return (
     <View testID="agents-card">
-      <Card title={tr("agents.title")} icon="groups">
-        <T size={14} muted style={{ lineHeight: 21 }}>{tr("agents.cardBody", { core: AGENT_COUNT.core, specialists: AGENT_COUNT.specialists })}</T>
-        <View style={styles.wrap}>
-          <Button small icon="groups" label={tr("agents.open")} onPress={onOpen} />
+      <Card>
+        <View style={[styles.row, { gap: phone ? 14 : 20 }]}>
+          <Logo size={56} />
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <T w={700} size={18} accessibilityRole="header">{tr("agents.title")}</T>
+            <T size={14} muted>{tr("agents.cardBody", { core: AGENT_COUNT.core, specialists: AGENT_COUNT.specialists })}</T>
+          </View>
+          {phone ? null : <View>{open}</View>}
         </View>
+        {phone ? open : null}
       </Card>
     </View>
   );

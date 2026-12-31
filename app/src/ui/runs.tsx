@@ -40,9 +40,9 @@ function RunRow({ run, first, onOpen }: { run: RunSummary; first: boolean; onOpe
       <View style={{ flex: 1, gap: 8 }}>
         <T size={14} w={700} numberOfLines={2}>{run.asked}</T>
         <View style={[styles.row, { gap: 8, flexWrap: "wrap" }]}>
-          <View style={[styles.row, { gap: 4, backgroundColor: l.tint, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4 }]}>
+          <View style={[styles.row, { gap: 4 }]}>
             <Icon name={l.icon} size={14} color={l.color} />
-            <T size={12} w={700} color={l.color}>{status}</T>
+            <T size={13} w={600} color={l.color}>{status}</T>
           </View>
           <T size={12} muted>{facts}</T>
         </View>

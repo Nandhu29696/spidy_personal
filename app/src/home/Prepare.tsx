@@ -31,8 +31,8 @@ export function prepareState(person: MemberOverview, working: string | null, pen
   return made ? "prepared" : "idle";
 }
 
-export function PrepareButton({ state = "idle", label, onPress, small, disabled, kind }: {
-  state?: PrepareState; label: string; onPress: () => void; small?: boolean; disabled?: boolean;
+export function PrepareButton({ state = "idle", label, onPress, small, disabled, kind, block }: {
+  state?: PrepareState; label: string; onPress: () => void; small?: boolean; disabled?: boolean; block?: boolean;
   /** "ghost" when another button in the same card is the filled one. */
   kind?: ButtonKind;
 }) {
@@ -40,13 +40,13 @@ export function PrepareButton({ state = "idle", label, onPress, small, disabled,
   const { t: tr } = useI18n();
   if (state === "prepared") {
     return (
-      <View testID="prepared" style={[styles.row, { gap: 8, minHeight: small ? 36 : 48, paddingHorizontal: 8 }]}>
-        <Icon name="check-circle" size={small ? 17 : 20} color={t.ok} />
-        <T w={700} size={small ? 13 : 15} color={t.ok} accessibilityLiveRegion="polite">{tr("caught.prepared")}</T>
+      <View testID="prepared" style={[styles.row, { gap: 8, minHeight: small ? 42 : 48, paddingHorizontal: 8 }]}>
+        <Icon name="check-circle" size={small ? 18 : 20} color={t.ok} />
+        <T w={700} size={small ? 14 : 15} color={t.ok} accessibilityLiveRegion="polite">{tr("caught.prepared")}</T>
       </View>
     );
   }
-  if (state === "waiting") return <Button kind={kind} small={small} icon="verified-user" label={tr("caught.review")} onPress={onPress} />;
-  return <Button kind={kind} small={small} icon="auto-awesome" busy={state === "working"} disabled={disabled}
+  if (state === "waiting") return <Button kind={kind} small={small} block={block} icon="verified-user" label={tr("caught.review")} onPress={onPress} />;
+  return <Button kind={kind} small={small} block={block} busy={state === "working"} disabled={disabled}
     label={state === "working" ? tr("caught.preparing") : label} onPress={onPress} />;
 }

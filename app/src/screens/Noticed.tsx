@@ -70,13 +70,13 @@ export function Noticed({ client, hid, changes, onChanged }: {
   };
 
   if (found.loading && !found.data) {
-    return <Card title={tr("learn.title")} icon="auto-awesome"><Skeleton shape="rows" count={2} /></Card>;
+    return <Card title={tr("learn.title")} style={{ flexGrow: 1 }}><Skeleton shape="rows" count={2} /></Card>;
   }
   if (!found.data) return null;
 
   if (!found.data.enabled) {
     return (
-      <Card title={tr("learn.title")} icon="auto-awesome" right={<AiTag small />}>
+      <Card title={tr("learn.title")} style={{ flexGrow: 1 }} right={<AiTag small />}>
         <T w={700} size={15}>{tr("learn.inviteTitle")}</T>
         <T size={14} muted style={{ lineHeight: 21 }}>{tr("learn.inviteBody")}</T>
         <View style={styles.wrap}>
@@ -90,7 +90,7 @@ export function Noticed({ client, hid, changes, onChanged }: {
 
   const items = found.data.items;
   return (
-    <Card title={tr("learn.title")} icon="auto-awesome" right={<AiTag small />}>
+    <Card title={tr("learn.title")} style={{ flexGrow: 1 }} right={<AiTag small />}>
       {!items.length ? <T size={14} muted>{tr("learn.none")}</T> : null}
       {items.map((item, k) => (
         <Suggestion key={item.id} item={item} first={k === 0} busy={busy === item.id}
