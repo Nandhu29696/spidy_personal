@@ -40,6 +40,7 @@ from app.agent.grounding import Claim, PackCheck, check_packs
 from app.agent.grounding import check as check_grounding
 from app.agent.grounding import without_facts
 from app.agent import lists, pack_state
+from app.agent import trip as trips_said
 from app.agent.trip import NOTE as TRIP_NOTE
 from app.agent.trip import entry_rules
 from app.agent.trip import findings as trip_findings
@@ -55,7 +56,9 @@ from app.compliance.service import find_employee
 from app.providers.llm import MADE_BY_CODE, ConversationTurn, LLMProvider, LLMResponse, ToolCall, ToolDeclaration
 from app.tools import ToolContext, ToolRegistry, ToolResult
 from app.tools import nationality
+from app.tools.compliance import pack_records
 from app.tools.weather import EMIRATES
+from app.tools.weather import plain_day, sentence
 from app.tools.picture import pictures_on
 from app.tools.placeholders import left_in, refusal
 
@@ -123,9 +126,8 @@ _SYSTEM_PROMPT = (
     "writes every blocked and caution result above your answer: do not repeat them. If forecast_available is true, also call weather_forecast for "
     "the destination with the trip's start_date and end_date; never give today's weather as the trip's. "
     "Never state or guess anyone's nationality unless the user said it in this chat or a record holds it. "
-    "For entry rules call web_research with a general question about the destination's entry "
-    "rules for UAE residents, without names or numbers. trip_check books nothing and its rules are SPIDY's "
-    "planning policy: say so, and offer reminders to renew anything blocked. "
+    "For a trip, SPIDY itself says where to check entry rules and offers to prepare renewals: write nothing about "
+    "visas, an ETA or entry rules, and do not call web_research for them. trip_check books nothing. "
     "Reply in the language the user writes in, Arabic or English; keep names and document numbers as the tools "
     "give them. Today in the UAE is {today}. A time the user gives is UAE time: pass it to a tool as "
     "they said it, with +04:00, and take a weekday's date from the list above."
@@ -654,7 +656,8 @@ async def run_agent_turn(
                           {"error": failure, "attempt": attempt}, duration_ms=ms)
             else:
                 trace.add(spec.agent, "tool_result",
-                          f"{call.name}: {'ok' if result.ok else result.data.get('error', 'failed')}",
+                          f"{call.name}: " + (result.data.get("error", "failed") if not result.ok
+                                              else "unfinished" if result.data.get("unfinished") else "ok"),
                           _brief(result.data), duration_ms=ms)
             await db.commit()
             if not (retryable and attempt < attempts):
@@ -708,16 +711,37 @@ async def run_agent_turn(
                 args |= {"start_date": trip["depart_date"], "end_date": trip.get("return_date") or trip["depart_date"]}
         return dataclasses.replace(call, args=args)
 
+    async def offer_what_is_left(text: str, listed_renewals: bool) -> str:
+        """The offer to prepare renewals, from the approval records and never the model's: it offered a pack that
+        was approved already. Only the travellers with something to renew are named for a trip."""
+        text, offered = pack_state.without_offers(text, beside_list=listed_renewals or bool(flagged_people))
+        if not (offered or listed_renewals or flagged_people) or done_before:
+            return text
+        left, approved = await pack_records(db, context.user_id)
+        if flagged_people and not listed_renewals:
+            left, approved = ([n for n in people if n in flagged_people] for people in (left, approved))
+        held = {str((w.args or {}).get("member")) for w in await _waiting(db, context.user_id)
+                if w.tool_id == "prepare_renewal_pack"}
+        closing = pack_state.closing_offer([n for n in left if n not in held], approved, lang)
+        return f"{text}\n\n{closing}".strip()
+
     async def already_done() -> str:
         """The answer when a pack asked for is approved already: all by code, unless the turn was about more."""
         return pack_state.already_done(done_before, lang, offer=not proposals)
 
+    ready: str | None = None  # the words beside what code writes, when nothing is left to ask the model
+    flagged_people: set[str] = set()  # travellers with a blocked or caution result
+    simple = not files and not _OTHER_SCRIPT.search(user_text)
+    if asked and simple and lists.asks_one_thing(user_text) and set(asked) <= set((await pack_records(db, context.user_id))[1]):
+        ready = ""  # approved already: the tool runs below, without asking the model which one
     # Which tool a list question needs is known, so the model is asked only for its closing sentence.
     if listing is not None and not files and (spec := tools.get(listing.name)) is not None:
         first = await run_tool(listing, spec, 0)
         if first.ok:
             seen[(listing.name, json.dumps(listing.args, sort_keys=True, default=str))] = first
             note = lists.RENEWALS_NOTE if listing.name == "compliance_overview" else lists.COMING_NOTE
+            if simple and lists.only_renewals(user_text, names):
+                ready = ""
             history += [ConversationTurn(role="model", tool_call=dataclasses.replace(listing, thought_signature=MADE_BY_CODE)),
                         ConversationTurn(role="tool", tool_name=listing.name, tool_response={**first.data, "note": note})]
 
@@ -728,7 +752,8 @@ async def run_agent_turn(
             return await stop("stopped", "Took too long, so the turn was stopped", "too_long")
         started = time.perf_counter()
         try:
-            response = await llm.complete(system_prompt=system_prompt, history=history, tools=tool_declarations)
+            response = (LLMResponse(text=ready, tool_calls=[]) if ready is not None else
+                        await llm.complete(system_prompt=system_prompt, history=history, tools=tool_declarations))
         except Exception as exc:  # noqa: BLE001 — any provider failure degrades the same way
             trace.add("spidy", "model_error", "The reasoning model was unavailable",
                       {"error": type(exc).__name__, "message": str(getattr(exc, "detail", "") or exc)[:200]})
@@ -762,9 +787,13 @@ async def run_agent_turn(
                 text = text or ("" if proposals or done_before else arabic.fixed("nothing_waiting", lang))
             # Every blocked or caution result of the trip check, by code: the model left some out.
             trips = [t.tool_response for t in history if t.role == "tool" and t.tool_name == "trip_check"]
+            rules = entry_rules(trips, f"{user_text}\n{text}", lang, any(
+                t.role == "tool" and t.tool_name == "web_research" for t in history))
             if trips:
-                text = without_origin(text)
+                flagged_people.update(name for r in trips for name, _ in trip_flagged(r))
+                text = trips_said.without(without_origin(text), trips_said.about_entry)
                 if no_forecast(trips, text):
+                    text = trips_said.without(text, trips_said.about_weather)
                     text = f"{arabic.fixed('no_forecast', lang)}\n\n{text}".strip()
             guessed: list[str] = []
             if not files:  # a file may show one
@@ -772,15 +801,13 @@ async def run_agent_turn(
                 text, guessed = nationality.take_out(text, known, None if about_us else lambda s: bool(
                     re.search(r"\byour?\b|عائلتك", s, re.IGNORECASE)
                     or any(re.search(rf"\b{re.escape(n)}\b", s) for n in names)))
-            rules = "" if known else entry_rules(trips, text, lang, bool(guessed) or any(
-                t.role == "tool" and t.tool_name == "web_research" for t in history))
-            if rules and not (re.search(r"depends? on [^.\n]{0,40}(passport|nationalit)", text, re.IGNORECASE)
-                              and re.search(r"gov\.uk|official", text, re.IGNORECASE)):
+            if rules:
                 text = f"{rules}\n\n{text}".strip()
             text = with_findings(text, trip_findings(trips, lang))
             if ours := await listed():
                 text = lists.with_list(text, ours)
-            if (response.text or ours) and not files:  # facts from a file are not in SPIDY's records
+            text = await offer_what_is_left(text, bool(ours) and listing.name == "compliance_overview")
+            if (response.text or ours or ready is not None) and not files:  # facts from a file are not in SPIDY's records
                 text = _check_grounding(trace, text, history, memories, packs, names, [p["member"] for p in packed],
                                         guessed) or arabic.fixed("news_unconfirmed", lang)
             if any(t.role == "tool" and t.tool_response.get("unfinished") for t in history):
@@ -813,6 +840,14 @@ async def run_agent_turn(
             call = before_it_runs(call, response.tool_calls)
             if await cancelled():  # Stop is honoured before each tool, never in the middle of one
                 return await stop("cancelled", "Stopped by the user", "cancelled")
+            if call.name == "web_research" and (result_of("trip_check") or any(
+                    c.name == "trip_check" for c in response.tool_calls)) and trips_said.about_entry(
+                    str((call.args or {}).get("question"))):
+                # The answer points to the official page, so nobody waits for a search about entry rules.
+                trace.add("scout", "tool_result", "web_research: not_needed", {})
+                history.append(ConversationTurn(role="tool", tool_name=call.name, tool_response={
+                    "status": "not_needed", "say": "SPIDY itself says where to check entry rules; write nothing about them."}))
+                continue
             calls_made += 1
             if calls_made > settings.agent_max_tool_calls:
                 history.append(ConversationTurn(role="tool", tool_name=call.name, tool_response={
@@ -873,6 +908,16 @@ async def run_agent_turn(
             if listing is not None and tool_result.ok and call.name == listing.name:
                 data = {**data, "note": lists.RENEWALS_NOTE if call.name == "compliance_overview" else lists.COMING_NOTE}
             history.append(ConversationTurn(role="tool", tool_name=call.name, tool_response=data))
+
+        if simple and not proposals and not asked:
+            used = {t.tool_name for t in history if t.role == "tool"}
+            trip = result_of("trip_check") or {}
+            weather = result_of("weather_forecast") if used == {"weather_forecast"} else None
+            if (used <= {"trip_check", "web_research", "weather_forecast"} and trip.get("forecast_available") is not True
+                    and trip_flagged(trip) and trips_said.only_documents(user_text)):
+                ready = ""
+            elif weather and (ahead := plain_day(user_text)) is not None:
+                ready = sentence(weather, ahead, lang) or None
 
         # Every pack asked for is approved already: the answer is known, without asking the model again.
         if asked and not proposals and {e["member"] for e in done_before} >= set(asked) and {

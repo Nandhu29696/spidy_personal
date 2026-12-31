@@ -51,16 +51,54 @@ def asked_for(text: str, family: list[tuple[str, str]]) -> list[str]:
 
 def already_done(errors: list[dict], lang: str, *, offer: bool = True) -> str:
     """The whole answer for packs that are approved: that they are, where their reminders are, and what is left."""
-    who = list(dict.fromkeys(e["member"].split()[0] for e in errors))
-    said = [arabic.fixed("already_prepared", lang).format(who=n) for n in who]
+    who = [e["member"] for e in errors] + [n for e in errors for n in e.get("approved") or []]
+    who = list(dict.fromkeys(n.split()[0] for n in who))
+    said = [_approved(who, lang)]
     if offer:
-        left = [n.split()[0] for n in errors[-1].get("left_to_prepare") or []]
-        if left:
-            joined = " و".join(left) if lang == "ar" else " and ".join(f"{n}'s" for n in left)
-            said.append(arabic.fixed("prepare_the_rest", lang).format(who=joined))
-        else:
-            said.append(arabic.fixed("none_left", lang))
+        left = errors[-1].get("left_to_prepare") or []
+        said.append(closing_offer(left, [], lang) if left else arabic.fixed("none_left", lang))
     return " ".join(said)
+
+
+def _joined(firsts: list[str], lang: str) -> str:
+    if lang == "ar":
+        return " و".join(firsts)
+    whose = [f"{n}'s" for n in firsts]
+    return " and ".join([", ".join(whose[:-1]), whose[-1]] if len(whose) > 1 else whose)
+
+
+def _approved(firsts: list[str], lang: str) -> str:
+    if len(firsts) == 1:
+        return arabic.fixed("already_prepared", lang).format(who=firsts[0])
+    return arabic.fixed("all_prepared", lang).format(who=_joined(firsts, lang))
+
+
+def closing_offer(left: list[str], approved: list[str], lang: str) -> str:
+    """The last sentence of an answer that lists renewals, from the approval records: an offer for the people whose
+    pack is not approved yet; with nobody left, whose packs are approved. "" when there is neither."""
+    if left:
+        return arabic.fixed("prepare_the_rest", lang).format(who=_joined([n.split()[0] for n in left], lang))
+    return _approved([n.split()[0] for n in approved], lang) if approved else ""
+
+
+_OFFERS = re.compile(
+    r"\b(?:shall|should|can|may|could) i\b|\bwould you like\b|\bdo you want\b|\bwant me to\b|\blet me know\b|"
+    r"\bi(?:'d be happy to| can| could|'ll| will)\b|\b(?:just )?(?:say|tell me)\b"
+    r"|هل (?:تريد|تود|ترغب|تحب|أ|يمكنني)|يمكنني|أستطيع|بإمكاني|أخبرني", re.IGNORECASE)
+_OF_RENEWALS = re.compile(r"\brenew\w*|\b(?:renewal )?packs? for\b|تجديد|حزم", re.IGNORECASE)
+_OF_THE_LIST = re.compile(r"\brenew\w*|\bpacks?\b|\b(?:prepare|sort|start|set up)\b|\breminders?\b|تجديد|حزم|تجهيز|"
+                          r"أ?جه[ّ]?ز|إعداد|أ?عدّ|ترتيب|تذكير", re.IGNORECASE)
+
+
+def without_offers(text: str, *, beside_list: bool) -> tuple[str, bool]:
+    """The text without the model's own offers to prepare renewals: it offered a pack that was approved already.
+    `beside_list`: the answer lists renewals, so "Shall I prepare them?" is such an offer too."""
+    of = _OF_THE_LIST if beside_list else _OF_RENEWALS
+    parts = [m.group(0) for m in _SENTENCE.finditer(text)]
+    kept = [p for p in parts if not (_OFFERS.search(p) and of.search(p))]
+    if len(kept) == len(parts):
+        return text, False
+    return re.sub(r"\n{3,}", "\n\n", "".join(kept)).strip(), True
 
 
 _PACK = re.compile(r"\bpacks?\b|(?:حزمة|باقة|حزم)", re.IGNORECASE)

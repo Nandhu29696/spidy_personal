@@ -62,6 +62,22 @@ export function toolName(tool: string, tr: (key: string) => string): string {
   return name.startsWith("toolName.") ? tool.replace(/_/g, " ") : name;
 }
 
+const RESULT_GROUP: Record<string, string> = {
+  lookup_unfinished: "unfinished", timeout: "unfinished", document_not_found: "not_found", membership_not_found: "not_found",
+  research_unavailable: "unavailable", weather_unavailable: "unavailable", no_household: "unavailable", unknown_tool: "unavailable",
+  missing_fields: "needs_more", missing_title: "needs_more", missing_start: "needs_more", missing_dates: "needs_more",
+  invalid_date: "needs_more", invalid_due_at: "needs_more", invalid_amount: "needs_more", date_in_past: "needs_more",
+  end_before_start: "needs_more", ambiguous_member: "needs_more", empty_question: "needs_more", empty_topic: "needs_more",
+  empty_draft: "needs_more", no_items: "needs_more", placeholder_left: "needs_more",
+  too_many_approvals: "too_many", too_many_tool_calls: "too_many",
+};
+
+/** What a tool reported besides "done", in the screen's language. A code without wording is "not done". */
+function toolResult(code: string, tr: (key: string) => string): string {
+  const said = tr(`trace.result.${RESULT_GROUP[code] ?? code}`);
+  return said.startsWith("trace.") ? tr("trace.result.other") : said;
+}
+
 /** Steps whose wording the device owns; others keep the server's English title. */
 export function stepTitle(step: TraceStep, tn: (key: string, n: number, vars?: Record<string, string | number>) => string,
   tr: (key: string, vars?: Record<string, string | number>) => string): string {
@@ -97,7 +113,7 @@ export function stepTitle(step: TraceStep, tn: (key: string, n: number, vars?: R
   }
   if (step.kind === "tool_result" && /^[a-z_]+: /.test(step.title)) {
     const found = step.title.slice(step.title.indexOf(": ") + 2);
-    return found === "ok" ? tr("trace.toolOk", { tool }) : `${tool}: ${found.replace(/_/g, " ")}`;
+    return found === "ok" ? tr("trace.toolOk", { tool }) : `${tool}: ${toolResult(found, tr)}`;
   }
   if (step.agent === "memory" && step.kind === "recalled" && typeof d.memories === "number") {
     return tn("privacy.memoryUsed", d.memories, { m: Number(d.relevant ?? 0) });

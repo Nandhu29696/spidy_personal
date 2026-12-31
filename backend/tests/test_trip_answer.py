@@ -14,7 +14,8 @@ from app.tools.travel import check_documents
 from tests.test_agent import _override_llm
 from tests.test_travel import _ctx, _trip
 
-ASK = "We're going to London. Are our documents ready?"
+ASK = "We're going to London. Are our documents ready, and what should we pack?"  # the model writes a part
+OFFER = "Would you like me to prepare Adam's and Omar's renewals?"
 
 
 def _words(day: date) -> str:
@@ -34,7 +35,7 @@ async def _turn(me, text: str, reply: str | None, args: dict | None = None):
 async def test_a_visa_that_ends_on_the_day_they_return_is_in_the_answer(client: AsyncClient, db_session) -> None:
     """The reported case: Adam's visa runs out on the return date and the model left it out."""
     me, ctx = await _ctx(client, db_session, "ta1@example.com")
-    body, fake = await _turn(me, ASK, "The UK asks most visitors for an ETA or a visa.")
+    body, fake = await _turn(me, ASK, "Pack warm coats.")
     back = uae_today() + timedelta(days=30)
     assert f"• Adam's residence visa (caution): expires on {_words(back)}, the day you return." in body["reply"]
     # And so is every other blocked or caution result, one line each, blocked first.
@@ -47,7 +48,7 @@ async def test_a_visa_that_ends_on_the_day_they_return_is_in_the_answer(client: 
         assert _words(date.fromisoformat(check["expiry_date"])) in line
     assert ["(blocked)" in line for line in lines] == sorted(("(blocked)" in line for line in lines), reverse=True)
     assert body["reply"].startswith("Not ready yet for London, ")
-    assert body["reply"].endswith("The UK asks most visitors for an ETA or a visa.")
+    assert body["reply"].endswith(f"Pack warm coats.\n\n{OFFER}")
     # The model is told not to write this part, and the Guardian checked the dates in it.
     assert "Do not repeat" in next(t.tool_response for t in fake.calls[1] if t.role == "tool")["note"]
     [check] = [s for s in body["trace"] if s["kind"] == "grounding"]
@@ -70,9 +71,9 @@ async def test_a_trip_with_nothing_to_flag_keeps_the_models_words(client: AsyncC
 
 async def test_an_arabic_question_gets_the_list_in_arabic(client: AsyncClient, db_session) -> None:
     me, _ = await _ctx(client, db_session, "ta4@example.com")
-    body, _ = await _turn(me, "سنسافر إلى لندن. هل مستنداتنا جاهزة؟", "راجع شروط الدخول.")
+    body, _ = await _turn(me, "سنسافر إلى لندن. هل مستنداتنا جاهزة وماذا نحضر معنا؟", "أحضر معطفًا.")
     assert "• تأشيرة الإقامة، Adam (تنبيه): تنتهي في " in body["reply"] and "في يوم العودة نفسه" in body["reply"]
-    assert "expires" not in body["reply"] and body["reply"].endswith("راجع شروط الدخول.")
+    assert "expires" not in body["reply"] and body["reply"].endswith("أحضر معطفًا.\n\nهل تريد أن أجهّز تجديدات Adam وOmar؟")
 
 
 # --- the sentences --------------------------------------------------------------

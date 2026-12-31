@@ -5,6 +5,8 @@ the exact payload, and only an approval signed by the owner's device runs it.
 There is deliberately no tool that pays, submits to a government portal or
 sends a message on its own."""
 
+import uuid
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.compliance import service
@@ -93,12 +95,18 @@ async def _plan_handler(args: dict, context: ToolContext, db: AsyncSession) -> T
     return ToolResult(ok=True, data=plan.as_dict(), spoken_hint=f"Plan ready for {employee.full_name}.")
 
 
-async def _still_to_prepare(db: AsyncSession, context: ToolContext, household: str) -> list[str]:
-    """The family members with renewals due whose pack was not approved yet."""
-    _, plans = await service.company_plans(db, context.user_id, service.uae_today())
-    return [m.full_name for m, plan in plans
-            if (pack := service.build_renewal_pack(m, plan, household)) is not None
-            and not await service.already_prepared(db, context.user_id, pack)]
+async def pack_records(db: AsyncSession, user_id: uuid.UUID) -> tuple[list[str], list[str]]:
+    """The family members with renewals due, by full name: those whose pack is not approved yet, and those whose is."""
+    company = await service.get_company(db, user_id)
+    if company is None:
+        return [], []
+    left: list[str] = []
+    approved: list[str] = []
+    _, plans = await service.company_plans(db, user_id, service.uae_today())
+    for member, plan in plans:
+        if (pack := service.build_renewal_pack(member, plan, company.name)) is not None:
+            (approved if await service.already_prepared(db, user_id, pack) else left).append(member.full_name)
+    return left, approved
 
 
 async def _prepare_pack(args: dict, context: ToolContext, db: AsyncSession) -> Proposal:
@@ -122,11 +130,12 @@ async def _prepare_pack(args: dict, context: ToolContext, db: AsyncSession) -> P
                                else "your Google Calendar"}
     if (await service.already_prepared(db, context.user_id, pack)
             and not await service.sending_changed(db, context.user_id, pack)):
-        left = await _still_to_prepare(db, context, company.name)
+        left, approved = await pack_records(db, context.user_id)
         offer = (f"Offer to prepare the renewals that are left, and nothing else: {', '.join(left)}'s. Prepare them only if the user asked for it too."
                  if left else "Nothing is left to prepare for the family.")
         return Proposal(args=None, error={
             "error": "already_prepared", "member": employee.full_name, "left_to_prepare": left,
+            "approved": approved,
             "say": f"{employee.full_name}'s renewal pack is already approved and its reminders are in Plan; nothing "
                    f"has changed since. Say that; don't prepare it again. {offer}"})
     return Proposal(args=pack, summary=service.pack_summary(pack))

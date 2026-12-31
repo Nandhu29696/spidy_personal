@@ -166,14 +166,14 @@ def test_the_emirates_id_has_the_visas_margin(days: int, status: str) -> None:
     assert (checks["residence_visa"].status == "ready") == (status == "ready")
 
 
-# --- 4. one model call for a list ----------------------------------------------------------------
+# --- 4. at most one model call for a list ----------------------------------------------------------------
 
-@pytest.mark.parametrize("question", [FAMILY, WEEK, "ما الذي تحتاج عائلتي إلى تجديده؟"])
+@pytest.mark.parametrize("question", [f"{FAMILY} Tell me before Friday.", WEEK])
 async def test_a_list_question_asks_the_model_once(client: AsyncClient, question: str) -> None:
     auth = await _setup(client, "sc6@example.com")
     fake = _override_llm([_says("Anything else?")])
     body = await _ask(client, auth, question)
-    assert len(fake.calls) == 1 and body["reply"].endswith("\n\nAnything else?")
+    assert len(fake.calls) == 1 and "\n\nAnything else?" in body["reply"]
     assert body["reply"].count("\n") >= 6
 
 

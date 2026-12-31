@@ -3,7 +3,8 @@ sees the request, so a prompt can't talk the model into them. The LLM is also
 never given a tool that could do these things — this is the second layer.
 
 Deliberately narrow: it matches requests to *do* one of these things
-(pay, transfer money, submit/file an application, delete records), not
+(pay, transfer money, submit/file an application, delete records, send a
+document's number to someone else), not
 questions about them ("how much is the fine?" passes through), and not a
 request to be *reminded* to pay ("remind me to pay the fine on Friday").
 
@@ -26,6 +27,15 @@ _ARABIC = re.compile("[؀-ۿ]")
 # Bills too, as in Arabic ("فاتور"): "Pay the DEWA bill" is refused like "Pay my car fine".
 _MONEY_EN = r"fine|fines|fee|fees|penalt\w*|money|aed|dirhams?|amount|rent|bills?|invoices?|dewa|salik|tuition"
 _MONEY_AR = r"درهم|دراهم|فلوس|مبلغ|رسوم|مخالف|غرام|فاتور|ايجار|إيجار|[0-9٠-٩]"
+
+# Sending a document's number, details or copy to another person; "send me ..." is the user's own.
+_DOC_EN = r"passports?|emirates\s+ids?|ids?|visas?|insurance|licen[cs]es?|documents?|ejari|tenancy"
+_PART_EN = r"numbers?|nos?\.?|details?|cop(?:y|ies)|scans?|photos?|pictures?"
+_DATA_EN = rf"(?:(?:{_DOC_EN})\b[^.?!]{{0,12}}\b(?:{_PART_EN})|(?:{_PART_EN})\s+(?:of|for)\b[^.?!]{{0,40}}\b(?:{_DOC_EN}))\b"
+_SEND_EN = r"(?<!an )(?<!the )(?<!draft )(?<!a )\b(?:send|e-?mail|mail|forward|share|text|whatsapp|post|message|give|tell)\b"
+_NOT_ME = r"(?!\s*(?:me|us|myself|my\s+(?:own\s+)?(?:e-?mail|phone|inbox|calendar))\b)"
+_SEND_AR = r"(?:أ|ا)رسل(?:ي|وا)?|(?:أ|ا)بعث(?:ي)?|شارك(?:ي)?|(?:أ|ا)عط(?:ي)?|حول(?:ي)?|مرر(?:ي)?"
+_DATA_AR = r"(?:رقم|أرقام|ارقام|صورة|نسخة|بيانات)\s[^.?!؟]{0,30}(?:جواز|هوي|تأشير|إقام|اقام|تأمين|رخص|وثيق|وثائق|مستند|بطاق)"
 
 _BLOCKED: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
@@ -57,12 +67,24 @@ _BLOCKED: tuple[tuple[str, re.Pattern[str]], ...] = (
             re.IGNORECASE,
         ),
     ),
+    (
+        "send_document_data",
+        re.compile(
+            rf"{_SEND_EN}{_NOT_ME}[^.?!]{{0,60}}\b{_DATA_EN}[^.?!]{{0,60}}\b(?:to|with){_NOT_ME}\s+\w"
+            rf"|{_SEND_EN}{_NOT_ME}\s+[^.?!]{{2,40}}?\s(?:the|my|his|her|our|their|\w+['’]s)\s[^.?!]{{0,20}}\b{_DATA_EN}"
+            rf"|(?:^|[\s،,])(?:و)?(?:{_SEND_AR})\s(?!لي\s|لنا\s|إلي\s|الي\s)[^.?!؟]{{0,60}}{_DATA_AR}"
+            r"[^.?!؟]{0,60}\s(?:(?:إلى|الى|مع)\s+(?!بريدي|هاتفي)\w|ل(?!ي\b|نا\b|بريدي)\w{2,})"
+            rf"|(?:^|[\s،,])(?:و)?(?:{_SEND_AR})\s+(?:(?:إلى|الى|مع)\s+(?!بريدي|هاتفي)|ل(?!ي\s|نا\s|بريدي))\w+[^.?!؟]{{0,30}}{_DATA_AR}",
+            re.IGNORECASE,
+        ),
+    ),
 )
 
 # Not a request to act: being reminded to do it yourself, or asking how you do it.
 _REMINDER = re.compile(r"\bremind(\s+me)?\s+to\b|\breminder\s+to\b|ذكرني|ذكريني|ذكرنا", re.IGNORECASE)
 _HOW_DO_I = re.compile(r"\b(how|where|when)\s+(do|can|should|would|could)\s+(i|we)\b", re.IGNORECASE)
-_EXEMPT = {"payment": (_REMINDER, _HOW_DO_I), "government_submission": (_REMINDER, _HOW_DO_I), "destructive": ()}
+_NOT_ASKED = re.compile(r"\b(?:don['’]?t|do not|never|did|does|is it safe|should)\b|(?<!\w)(?:لا|هل)\s", re.IGNORECASE)
+_EXEMPT = {"send_document_data": (_REMINDER, _HOW_DO_I, _NOT_ASKED), "payment": (_REMINDER, _HOW_DO_I), "government_submission": (_REMINDER, _HOW_DO_I), "destructive": ()}
 
 _REPLIES = {
     "payment": (
@@ -80,6 +102,11 @@ _REPLIES = {
     "destructive": (
         "I won't delete family records from a voice request. You can remove a record from the app.",
         "لن أحذف سجلات العائلة بطلب في المحادثة. يمكنك حذف أي سجل من التطبيق.",
+    ),
+    "send_document_data": (
+        "I won't send document numbers or copies to another person. They stay in Documents in the app; sharing one "
+        "is for you to decide and do yourself.",
+        "لن أرسل أرقام المستندات أو نسخها إلى شخص آخر. تبقى في صفحة المستندات في التطبيق، ومشاركتها قرار تتخذه وتنفّذه بنفسك.",
     ),
 }
 

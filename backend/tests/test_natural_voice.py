@@ -75,7 +75,7 @@ def speech_on(monkeypatch):
     monkeypatch.setattr(settings, "gemini_api_key", "test-key-not-real")
 
 
-async def _reply(me, text: str = "Adam's passport has expired. Shall I prepare the renewal pack?",
+async def _reply(me, text: str = "Adam's passport has expired. Its renewal comes first.",
                  fake: SpeakingLLM | None = None) -> tuple[str, SpeakingLLM]:
     if fake is None:
         fake = SpeakingLLM([LLMResponse(text=text, tool_calls=[], usage=USAGE)])
@@ -106,7 +106,7 @@ async def test_a_reply_is_read_in_the_natural_voice_and_metered_once(client: Asy
     assert out["cached"] is False and out["model"] == "gemini-3.8-flash-lite-tts"
     with wave.open(io.BytesIO(base64.b64decode(out["base64"]))) as w:
         assert w.getframerate() == 24000 and w.getnframes() == 2400
-    assert fake.spoken == [("Adam's passport has expired. Shall I prepare the renewal pack?", "Kore",
+    assert fake.spoken == [("Adam's passport has expired. Its renewal comes first.", "Kore",
                             "gemini-3.8-flash-lite-tts")]
 
     again = (await me.send("POST", NATURAL, {"message_id": message_id})).json()

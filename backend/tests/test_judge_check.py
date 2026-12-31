@@ -83,15 +83,22 @@ def test_a_search_loses_only_a_nationality_nobody_gave(question: str, sent: str)
 async def test_a_guessed_nationality_reaches_neither_the_search_nor_the_answer(client: AsyncClient, asked) -> None:
     me = await _owner(client, "jc1@example.com")
     body, _ = await _turn(
-        me, LONDON, _calls(("trip_check", _trip())),
+        me, "Do we need a visa for London?",
         _calls(("web_research", {"question": "UK entry rules for UAE residents holding Indian passports"})),
         _says("Indian nationals living in the UAE generally need a visitor visa for the UK. Allow a few weeks."))
     assert asked == ["UK entry rules for UAE residents holding passports"]
     assert "Indian" not in body["reply"] and body["reply"].endswith("Allow a few weeks.")
-    assert "Entry rules depend on the passport each person holds: check GOV.UK" in body["reply"]
     [check] = [s for s in body["trace"] if s["kind"] == "grounding"]
     assert {"kind": "nationality", "text": "India"} in check["detail"]["ungrounded"]
     assert "all found" not in check["title"] and "nationality" in check["title"]
+
+    # In a trip answer SPIDY's own sentence is the only one about entry, and no search waits for it.
+    body, _ = await _turn(
+        me, f"{LONDON} What should we pack?", _calls(("trip_check", _trip())),
+        _calls(("web_research", {"question": "UK entry rules for UAE residents holding Indian passports"})),
+        _says("Indian nationals living in the UAE generally need a visitor visa for the UK. Pack a coat."))
+    assert len(asked) == 1 and "Indian" not in body["reply"] and "Pack a coat." in body["reply"]
+    assert "Entry rules depend on the passport each person holds: check GOV.UK" in body["reply"]
 
 
 async def test_a_nationality_the_user_said_or_a_record_holds_is_kept(client: AsyncClient, db_session, asked) -> None:
@@ -123,7 +130,7 @@ async def test_a_trip_past_the_forecast_gets_no_weather(client: AsyncClient) -> 
     seen: list[httpx.Request] = []
     weather.set_transport(_open_meteo(seen))
     me = await _owner(client, "jc5@example.com")
-    body, fake = await _turn(me, LONDON, _calls(("trip_check", _trip()), ("weather_forecast", {"city": "London"})),
+    body, fake = await _turn(me, f"{LONDON} How is the weather?", _calls(("trip_check", _trip()), ("weather_forecast", {"city": "London"})),
                              _says("Have a good trip."))
     told = next(t.tool_response for t in fake.calls[1] if t.role == "tool" and t.tool_name == "weather_forecast")
     assert told["error"] == "no_forecast_yet" and told["start_date"] == _trip()["depart_date"]
@@ -149,7 +156,7 @@ async def test_weather_at_home_is_not_moved_to_the_trip(client: AsyncClient) -> 
     seen: list[httpx.Request] = []
     weather.set_transport(_open_meteo(seen))
     me = await _owner(client, "jc6@example.com")
-    _, fake = await _turn(me, LONDON, _calls(("trip_check", _trip()), ("weather_forecast", {"city": "Dubai"})),
+    _, fake = await _turn(me, f"{LONDON} How is the weather here?", _calls(("trip_check", _trip()), ("weather_forecast", {"city": "Dubai"})),
                           _says("Ok."))
     told = next(t.tool_response for t in fake.calls[1] if t.role == "tool" and t.tool_name == "weather_forecast")
     assert told["current"]["temperature_c"] == 7.4 and seen
@@ -172,8 +179,8 @@ async def test_an_approved_pack_is_not_prepared_again(client: AsyncClient, db_se
     fake = _override_llm([_calls(("prepare_renewal_pack", {"member": "me"})), _says("Shall I prepare Adam's?")])
     body = await _ask(client, auth, "Sort out my renewals")
     assert body["pending_actions"] == [] and await _open(db_session) == before
-    # All of it by code (second check of 30 December): the model is not asked again, so it can add nothing untrue.
-    assert len(fake.calls) == 1
+    # All of it by code (second and third check): the model is not asked, so it can add nothing untrue.
+    assert len(fake.calls) == 0
     assert body["reply"] == ("Omar's renewal pack is already approved, and its reminders are in Plan. "
                              "Would you like me to prepare Adam's renewals?")
     # Once a date changes it is prepared again.
@@ -221,10 +228,10 @@ _SIX = ["Adam's passport: expired 3 days ago", "Omar's health insurance: expires
         "Adam's residence visa: expires in 30 days", "Adam's Emirates ID: expires in 30 days"]
 
 
-@pytest.mark.parametrize("reply, after", [
+@pytest.mark.parametrize("reply, after", [  # the offer is SPIDY's own, from the approval records
     ("Start with these:\n1. Adam's passport\n2. Omar's health insurance\nWould you like me to prepare them?",
-     "Would you like me to prepare them?"),
-    (None, ""),
+     "Would you like me to prepare Adam's and Omar's renewals?"),
+    (None, "Would you like me to prepare Adam's and Omar's renewals?"),
 ])
 @pytest.mark.parametrize("called", [True, False])
 async def test_the_family_list_has_all_six_whatever_the_model_writes(client: AsyncClient, reply, after, called) -> None:
@@ -244,7 +251,7 @@ async def test_the_family_list_in_arabic(client: AsyncClient) -> None:
     body, _ = await _turn(me, FAMILY_AR, _calls(("compliance_overview", {})), _says("هل أجهّزها لك؟"))
     lines = body["reply"].split("\n\n")[0].split("\n")
     assert len(lines) == 7 and "جواز السفر، Adam: انتهى منذ 3 أيام" in lines[1]
-    assert body["reply"].endswith("\n\nهل أجهّزها لك؟")
+    assert body["reply"].endswith("\n\nهل تريد أن أجهّز تجديدات Adam وOmar؟")
     [check] = [s for s in body["trace"] if s["kind"] == "grounding"]
     assert check["detail"]["ungrounded"] == []
 

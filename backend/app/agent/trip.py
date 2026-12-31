@@ -17,9 +17,10 @@ FLAGGED = ("blocked", "caution")  # in the order they are listed
 
 # For the model, beside the tool's result.
 NOTE = ("SPIDY writes the blocked and caution results above your answer, complete and in order. Do not repeat or "
-        "summarise them and do not say whether the documents are ready; write only what else helps, such as documents "
-        "that are not recorded, entry rules, weather, or an offer to set reminders, in at most three plain sentences and no "
-        "list. Do not say where any of it came from: the app lists the sources.")
+        "summarise them and do not say whether the documents are ready. SPIDY also says where to check entry rules and "
+        "offers to prepare what is left, so write nothing about visas, an ETA, entry rules or preparing renewals. Write only "
+        "what else helps, such as documents that are not recorded or the weather, in at most two plain sentences and no list. "
+        "Do not say where any of it came from: the app lists the sources.")
 
 _EN = {
     "passport_expired": "expired on {expiry}. Renew it through the embassy before booking.",
@@ -119,14 +120,53 @@ def findings(results: list[dict], lang: str = "en") -> str:
 
 _UK = re.compile(r"\b(uk|u\.k\.|united kingdom|(?:great )?britain|england|scotland|wales|london|manchester|birmingham|"
                  r"liverpool|leeds|glasgow|edinburgh|bristol|belfast|cardiff)\b|لندن|بريطانيا|المملكة المتحدة", re.IGNORECASE)
-_ABOUT_ENTRY = re.compile(r"\b(visas?|entry|eta|immigration|passport holders?)\b|تأشير|الدخول", re.IGNORECASE)
+_ABOUT_ENTRY = re.compile(
+    r"\b(visas?|visa-free|entry|enter(?:ing)?|etas?|electronic travel authori[sz]ations?|travel authori[sz]ations?|"
+    r"immigration|border|passport holders?|nationalit(?:y|ies)|nationals|citizens(?:hip)?|uae residents?|"
+    r"residen(?:ts?|ce permits?)|(?:standard|ordinary|valid) passport|gov\.uk|uk (?:rules|requirements)|"
+    r"(?:official|embassy|government) (?:web)?site)\b"
+    r"|تأشير|دخول|تدخل|تصريح (?:ال)?سفر|جنسي|مواطن|(?:ال)?مقيم|الموقع الرسمي|(?:ال)?سفارة", re.IGNORECASE)
+# The family's own documents are not entry rules: "Omar's residence visa".
+_OWN_VISA = re.compile(r"\b(?:residen(?:ce|cy)|uae)\s+visas?\b|تأشير(?:ة|ات)\s+(?:ال)?إقام(?:ة|ات)", re.IGNORECASE)
+
+
+def about_entry(text: str) -> bool:
+    return bool(_ABOUT_ENTRY.search(_OWN_VISA.sub(" ", text)))
+
+
+def without(text: str, unwanted) -> str:
+    """The text without the sentences `unwanted` says yes to."""
+    kept = [m.group(0) for m in _SENTENCE.finditer(text) if not unwanted(m.group(0))]
+    return re.sub(r"\n{3,}", "\n\n", "".join(kept)).strip()
+
+
+def about_weather(text: str) -> bool:
+    """Whether it speaks of the weather on the trip, not of what is usual there."""
+    return bool(_FORECAST.search(text)) and not _USUAL.search(text)
+
+
+# "Are our documents ready?" and no more: everything in its answer is written by code.
+_READY = re.compile(
+    r"\b(?:documents?|papers?|paperwork|passports?)\b[^.?!\n]*\b(?:ready|ok|okay|valid|in order|fine|good)\b"
+    r"|(?:مستند|وثائق|أوراق|جواز)\w*[^.؟!\n]*(?:جاهز|صالح|ساري|سارية)", re.IGNORECASE)
+_MORE = re.compile(
+    r"\b(?:also|then|plus|remind\w*|prepare|pack(?:ing)?|sort|book\w*|weather|forecast|visas?|entry|enter|eta|how|why|what|"
+    r"which|who|where|costs?|if|need|add|email|draft|news|hotels?|flights?)\b"
+    r"|طقس|تأشير|دخول|ذك[ّ]?ر|جه[ّ]?ز|رت[ّ]?ب|ماذا|كيف|لماذا|متى|(?<!\w)كم(?!\w)|أين|ثم|أيض|حجز|احجز|فندق|أضف|اكتب", re.IGNORECASE)
+
+
+def only_documents(text: str) -> bool:
+    """Whether the message asks only if the documents are ready for a trip."""
+    return (bool(_READY.search(text)) and not _MORE.search(text) and len(re.findall(r"[?؟]", text)) <= 1
+            and len(text.split()) <= 30)
 
 
 def entry_rules(results: list[dict], text: str, lang: str, looked_up: bool) -> str:
-    """For a trip when nobody's nationality is known: entry rules depend on each passport, and where to check them.
-    "" when the answer says nothing about the trip's documents or entry."""
+    """The one sentence about entry rules in a trip answer: they depend on each passport, and where to check them.
+    The model's own are taken out: it once said a UAE resident needs no visa for the UK. "" when the answer says
+    nothing about the trip's documents or entry."""
     trips = [r for r in results if r.get("travellers")]
-    if not trips or not (looked_up or _ABOUT_ENTRY.search(text) or any(flagged(r) for r in trips)):
+    if not trips or not (looked_up or about_entry(text) or any(flagged(r) for r in trips)):
         return ""
     uk = any(_UK.search(r["destination"]) for r in trips)
     if lang == "ar":
@@ -142,7 +182,8 @@ _ORIGIN_FIRST = re.compile(
     r"|(?:وفق|بحسب|حسب|بناء|استناد)[^،,\n]{0,45}(?:الويب|الإنترنت|الانترنت|البحث)[^،,\n]{0,20}[،,]\s*(?:فإن\s+)?)",
     re.IGNORECASE)
 _SENTENCE = re.compile(r"[^\n]*?[^\d\s][.!?؟](?=\s|$)\s*|[^\n]+|\n+")
-_FORECAST = re.compile(r"\b(forecasts?|weather)\b|طقس|توقعات", re.IGNORECASE)
+_FORECAST = re.compile(r"\b(forecasts?|weather)\b|°|طقس|توقعات|درجة مئوية", re.IGNORECASE)
+_USUAL = re.compile(r"\b(usual(?:ly)?|typical(?:ly)?|on average|normally)\b|عادة", re.IGNORECASE)
 
 
 def without_origin(text: str) -> str:
@@ -157,8 +198,10 @@ def without_origin(text: str) -> str:
 
 
 def no_forecast(results: list[dict], text: str) -> bool:
-    """Whether the answer beside a list of findings must still say that no weather forecast reaches the trip yet."""
-    return any(r.get("travellers") and r.get("forecast_available") is False and flagged(r) for r in results) and not _FORECAST.search(text)
+    """Whether the answer says, in SPIDY's own words, that no weather forecast reaches the trip yet: beside a list of
+    findings, or when the model wrote about the weather itself."""
+    late = [r for r in results if r.get("travellers") and r.get("forecast_available") is False]
+    return bool(late) and (any(flagged(r) for r in late) or about_weather(text))
 
 
 def with_findings(text: str, listed: str) -> str:
