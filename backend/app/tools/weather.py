@@ -45,6 +45,11 @@ _WMO = {
 }
 
 
+_DRY = {"clear sky", "mainly clear", "partly cloudy", "overcast"}
+RAIN_LIKELY = "rain likely"
+RAIN_LIKELY_PCT = 50  # Home uses the same limit (app/src/lib/weather.ts)
+
+
 def set_transport(transport: httpx.AsyncBaseTransport | None) -> None:
     """For tests: route every weather request through `transport`."""
     global _transport
@@ -57,6 +62,13 @@ def _describe(code) -> str:
         return _WMO.get(int(code), "unknown")
     except (TypeError, ValueError):
         return "unknown"
+
+
+def _day_words(code, rain_chance) -> str:
+    """A day's conditions. The code can say "clear sky" for a day that will probably be wet: with a 50% chance of
+    rain or more, a dry sky is "rain likely"."""
+    words = _describe(code)
+    return RAIN_LIKELY if words in _DRY and (rain_chance or 0) >= RAIN_LIKELY_PCT else words
 
 
 def _unavailable(error: str) -> ToolResult:
@@ -105,12 +117,13 @@ async def _fetch(city: str, days: int) -> dict | str:
             "feels_like_c": current.get("apparent_temperature"),
             "humidity_pct": current.get("relative_humidity_2m"),
             "wind_kmh": current.get("wind_speed_10m"),
-            "conditions": _describe(current.get("weather_code")),
+            # Beside a wet day "clear sky now" reads as a contradiction.
+            "conditions": _day_words(current.get("weather_code"), rain[0] if rain else None),
             "weather_code": current.get("weather_code"),
         },
         "daily": [
             {"date": day, "high_c": highs[i], "low_c": lows[i], "rain_chance_pct": rain[i],
-             "conditions": _describe(codes[i]), "weather_code": codes[i]}
+             "conditions": _day_words(codes[i], rain[i]), "weather_code": codes[i]}
             for i, day in enumerate(dates)
         ],
         "source": ATTRIBUTION,
@@ -148,6 +161,7 @@ _TOMORROW = re.compile(r"\btomorrow\b|(?<!\w)غد[اًا]*(?!\w)|بكرة", re.I
 _CITY_AR = {"Dubai": "دبي", "Abu Dhabi": "أبوظبي", "Sharjah": "الشارقة", "Ajman": "عجمان", "Umm Al Quwain": "أم القيوين",
             "Ras Al Khaimah": "رأس الخيمة", "Fujairah": "الفجيرة", "London": "لندن"}
 _WMO_AR = {
+    RAIN_LIKELY: "مطر محتمل",
     "clear sky": "سماء صافية", "mainly clear": "صافٍ غالبًا", "partly cloudy": "غائم جزئيًا", "overcast": "غائم",
     "fog": "ضباب", "freezing fog": "ضباب متجمد", "light drizzle": "رذاذ خفيف", "drizzle": "رذاذ",
     "heavy drizzle": "رذاذ كثيف", "freezing drizzle": "رذاذ متجمد", "light rain": "مطر خفيف", "rain": "مطر",
@@ -174,12 +188,33 @@ def sentence(data: dict, ahead: int, lang: str) -> str:
         return ""
     low, high, rain = round(day["low_c"]), round(day["high_c"]), round(day["rain_chance_pct"])
     now = (data.get("current") or {}).get("temperature_c") if ahead == 0 else None
+    likely = day["conditions"] == RAIN_LIKELY  # the chance then stands beside the words, and is said once
     if lang == "ar":
+        sky = _WMO_AR.get(day["conditions"], day["conditions"]) + (f" ({rain}%)" if likely else "")
         said = (f"{'غدًا' if ahead else 'اليوم'} في {_CITY_AR.get(data['city'], data['city'])}: "
-                f"{_WMO_AR.get(day['conditions'], day['conditions'])}، والحرارة بين {low} و{high}°C، واحتمال المطر {rain}%")
+                f"{sky}، والحرارة بين {low} و{high}°C" + ("" if likely else f"، واحتمال المطر {rain}%"))
         return said + (f"، والحرارة الآن {round(now)}°C." if now is not None else ".")
-    said = f"{'Tomorrow' if ahead else 'Today'} in {data['city']}: {day['conditions']}, {low} to {high}°C, with a {rain}% chance of rain"
+    sky = f"{day['conditions']} ({rain}%)" if likely else day["conditions"]
+    said = tidy(f"{'Tomorrow' if ahead else 'Today'} in {data['city']}: {sky}, {low} to {high}°C"
+                + ("" if likely else f", with a {rain}% chance of rain"))
     return said + (f"; it is {round(now)}°C now." if now is not None else ".")
+
+
+_ARTICLE = re.compile(r"\b([Aa]) (?=(?:8|11|18|8\d)\s?(?:%|per ?cent\b))")
+_CHANCE = re.compile(r"(\d{1,3})\s?%")
+_CLEAR = re.compile(r"\b(?:clear sk(?:y|ies)|mainly clear)\b|سماء صافية|صافٍ غالبًا", re.IGNORECASE)
+
+
+def tidy(text: str) -> str:
+    """Weather words, the model's too: "an 85% chance", and no clear sky in a sentence that gives rain 50% or more."""
+    def wet(sentence: str) -> str:
+        chances = [int(n) for n in _CHANCE.findall(sentence)]
+        if not chances or min(chances) < RAIN_LIKELY_PCT or not re.search(r"\brain\b|مطر", sentence, re.IGNORECASE):
+            return sentence
+        return _CLEAR.sub(lambda m: _WMO_AR[RAIN_LIKELY] if m[0][0] > "z" else
+                          RAIN_LIKELY.capitalize() if m[0][0].isupper() else RAIN_LIKELY, sentence)
+
+    return _ARTICLE.sub(r"\1n ", "".join(wet(s) for s in re.split(r"(?<=[.!?؟\n])", text)))
 
 
 def home_city(emirate: str | None) -> str:

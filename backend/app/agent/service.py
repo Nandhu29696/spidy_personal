@@ -60,6 +60,7 @@ from app.tools import nationality
 from app.tools.compliance import pack_records
 from app.tools.weather import EMIRATES
 from app.tools.weather import plain_day, sentence
+from app.tools.weather import tidy as tidy_weather
 from app.tools.picture import pictures_on
 from app.tools.placeholders import left_in, refusal
 
@@ -774,6 +775,8 @@ async def run_agent_turn(
         if not response.tool_calls:
             trace.add("spidy", "thought", "Composed the answer", {"usage": response.usage}, duration_ms=think_ms)
             text = plain_text(response.text or "")
+            if any(t.role == "tool" and t.tool_name == "weather_forecast" for t in history):
+                text = tidy_weather(text)
             packs = None
             if packed := [p.args for p, _ in proposals if (p.args or {}).get("renewals")]:
                 packs = check_packs(text, packed, names)
