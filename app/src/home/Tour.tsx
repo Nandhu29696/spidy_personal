@@ -11,7 +11,7 @@ import { Platform, Pressable, useWindowDimensions, View } from "react-native";
 
 import { useI18n } from "../i18n";
 import type { SpidyClient } from "../lib";
-import { Button, hoverTitle, Icon, IconName, styles, T, tap, personalTheme, useTheme } from "../ui";
+import { Button, hoverTitle, Icon, IconName, styles, T, tap, nightTheme, useTheme } from "../ui";
 import { speak, stopSpeaking } from "./voice";
 
 export type TourTab = "home" | "chat" | "docs" | "plan" | "money" | "more";
@@ -97,7 +97,7 @@ function ringRound(testId: string, ring: string): (() => void) | null {
   const before = { outline: el.style.outline, offset: el.style.outlineOffset, radius: el.style.borderRadius };
   el.style.outline = `2px solid ${ring}`;
   el.style.outlineOffset = "2px";
-  if (!before.radius) el.style.borderRadius = `${personalTheme.radius}px`;
+  if (!before.radius) el.style.borderRadius = `${nightTheme.radius}px`;
   return () => {
     el.style.outline = before.outline;
     el.style.outlineOffset = before.offset;

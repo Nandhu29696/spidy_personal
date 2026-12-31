@@ -12,7 +12,7 @@ import { agentColor, ApprovalSheet, Button, CommandBar, hoverTitle, Icon, IconBu
 import { plainReply } from "../lib/reply";
 import { approvalState, AttachError, canAttachDocuments, pick, splitFiles, tripDates, useOnline, useSession, withTrip, type Attachment, type ApprovalState, type PendingAction, type Picture, type ReplyApproval, type Source } from "../lib";
 import { canListen, listenOnce, speak, speakReply, stopSpeaking } from "../home/voice";
-import { Bell, ConfirmInline, ErrorLine, useToast, useWide } from "./kit";
+import { Bell, ConfirmInline, ErrorLine, ThemeSwitch, useToast, useWide } from "./kit";
 import { Desk } from "./Shell";
 import { AiTag } from "./Trust";
 import { useLiveVoice } from "./LiveVoice";
@@ -234,11 +234,11 @@ function Bubble({ m, actions, onReview, onSend, reading, onRead }: {
           borderWidth: mine ? 0 : 1, borderColor: m.failed ? t.expired : t.line,
           borderBottomEndRadius: mine ? 6 : 18, borderTopStartRadius: mine ? 18 : 6,
         }}>
-          {mine ? <T size={15} style={{ lineHeight: 23 }}>{asked.text}</T> : m.text ? <Reply text={m.text} /> : null}
+          {mine ? <T size={15} color={t.onHero} style={{ lineHeight: 23 }}>{asked.text}</T> : m.text ? <Reply text={m.text} /> : null}
           {asked.files.map((name, k) => (
             <View key={k} style={[styles.row, { gap: 8 }]}>
-              <Icon name="attach-file" size={14} color={t.heroMuted} />
-              <T size={13} color={t.heroMuted} numberOfLines={1} style={{ flexShrink: 1 }}>{name}</T>
+              <Icon name="attach-file" size={14} color={mine ? t.heroMuted : t.muted} />
+              <T size={13} color={mine ? t.heroMuted : t.muted} numberOfLines={1} style={{ flexShrink: 1 }}>{name}</T>
             </View>
           ))}
           {m.pictures?.map((p, k) => <Drawn key={k} picture={p} />)}
@@ -526,9 +526,9 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
 
   const stepsLabel = tr(showSteps ? "chat.hideSteps" : "chat.showSteps");
   const languageButton = <View><Button small kind="ghost" label={tr("lang.other")} onPress={i18n.toggle} /></View>;
-  const signOutButton = <IconButton icon="logout" label={tr("home.signOut")} onPress={() => void signOut()} />;
+  const signOutButton = <IconButton small={wide} icon="logout" label={tr("home.signOut")} onPress={() => void signOut()} />;
   const header = (
-    <View style={[styles.row, { gap: 8, minHeight: 64, paddingHorizontal: wide ? 24 : 12, borderBottomWidth: 1, borderBottomColor: t.line }]}>
+    <View style={[styles.row, { gap: 8, minHeight: wide ? 52 : 64, paddingHorizontal: wide ? 24 : 12, borderBottomWidth: 1, borderBottomColor: t.line }]}>
       {wide ? null : (
         <IconButton icon={showList ? "close" : "menu"} label={tr(showList ? "chat.closeMenu" : "chat.menu")} active={showList}
           onPress={() => setShowList(!showList)} />
@@ -536,12 +536,13 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
       <T w={800} size={17} numberOfLines={1} style={{ flex: 1, minWidth: 0 }} accessibilityRole="header">{current?.title ?? tr("chat.newChat")}</T>
       {wide ? (
         <Pressable onPress={() => setShowSteps(!showSteps)} accessibilityRole="button" accessibilityLabel={stepsLabel} aria-expanded={showSteps}
-          style={({ pressed }) => [styles.row, { gap: 8, minHeight: 44, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1,
+          style={({ pressed }) => [styles.row, { gap: 8, minHeight: 36, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1,
             borderColor: showSteps ? t.accent : t.lineStrong, opacity: pressed ? 0.8 : 1 }]}>
           <Icon name="timeline" size={18} color={showSteps ? t.accent : t.text} />
           <T w={700} size={13} color={showSteps ? t.accent : undefined}>{stepsLabel}</T>
         </Pressable>
       ) : <IconButton icon="timeline" label={stepsLabel} active={showSteps} onPress={() => { setShowList(false); setShowSteps(!showSteps); }} />}
+      {wide ? <ThemeSwitch /> : null}
       <Bell />
       {wide ? languageButton : null}
       {wide ? signOutButton : null}
@@ -567,7 +568,7 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
             <View style={{ flexGrow: 1 }} />
             <View style={[styles.row, { gap: 12, justifyContent: "space-between", borderTopWidth: 1, borderTopColor: t.line, paddingTop: 16 }]}>
               {languageButton}
-              {signOutButton}
+              <View style={[styles.row, { gap: 12 }]}><ThemeSwitch />{signOutButton}</View>
             </View>
           </View>
         ) : (

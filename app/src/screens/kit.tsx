@@ -5,7 +5,7 @@ import { Modal, Platform, Pressable, ScrollView, TextInput, useWindowDimensions,
 
 import { useI18n } from "../i18n";
 import { uaeClock, useSession, type SpidyClient, type UndoRef } from "../lib";
-import { Button, Icon, IconButton, IconName, Logo, styles, T, useFont, useTheme, Wordmark } from "../ui";
+import { Button, Icon, IconButton, IconName, Logo, NIGHT_READY, styles, T, useAppearance, useFont, useTheme, Wordmark } from "../ui";
 
 // ---------------------------------------------------------------- data
 
@@ -117,35 +117,48 @@ export const BellProvider = BellCtx.Provider;
  * notifications and approvals waiting, since both live on that screen. */
 export function Bell() {
   const bell = useContext(BellCtx);
+  const { wide } = useWide();
   const { t: tr } = useI18n();
   if (!bell) return null;
   const count = bell.unread + bell.pending;
   return (
-    <IconButton icon={count ? "notifications-active" : "notifications-none"} badge={count || undefined} onPress={bell.open}
+    <IconButton small={wide} icon={count ? "notifications-active" : "notifications-none"} badge={count || undefined} onPress={bell.open}
       label={count ? tr("notif.bellUnread", { n: count }) : tr("notif.bell")} />
   );
 }
 
 // ---------------------------------------------------------------- layout
 
+/** Day or Night, in every header: the moon changes to Night, the sun to Day. */
+export function ThemeSwitch() {
+  const { mode, setMode } = useAppearance();
+  const { t: tr } = useI18n();
+  const { wide } = useWide();
+  if (!NIGHT_READY) return null;
+  const next = mode === "day" ? "night" : "day";
+  return <IconButton small={wide} icon={next === "night" ? "dark-mode" : "light-mode"} label={tr(`theme.to.${next}`)} onPress={() => setMode(next)} />;
+}
+
 /** The same bar on top of every screen: SPIDY on the start side; the bell, the
  * language and signing out on the end side. `extra` goes before the bell. */
 export function TopBar({ extra }: { extra?: React.ReactNode }) {
+  const t = useTheme();
   const { t: tr, toggle } = useI18n();
   const { signOut } = useSession();
   // Below 400 px (small phones) the controls sit closer, and with an extra button the logo stands in for the wordmark (audit U3).
   const { wide, width } = useWide();
   const tight = width < 400;
   return (
-    <View style={[styles.row, { gap: 8, minHeight: 44 }]}>
+    <View style={[styles.row, { gap: 8, minHeight: wide ? 36 : 44, paddingBottom: wide ? 8 : 12, borderBottomWidth: 1, borderBottomColor: t.line }]}>
       {/* On a wide screen the robot is already above the menu at the side. */}
       {wide ? null : <Logo size={38} />}
       {tight && extra ? null : <Wordmark />}
       <View style={{ flex: 1 }} />
       {extra}
+      <ThemeSwitch />
       <Bell />
-      <Button small kind="ghost" label={tr("lang.other")} onPress={toggle} />
-      <IconButton icon="logout" label={tr("home.signOut")} onPress={() => void signOut()} />
+      <View><Button small kind="ghost" label={tr("lang.other")} onPress={toggle} /></View>
+      <IconButton small={wide} icon="logout" label={tr("home.signOut")} onPress={() => void signOut()} />
     </View>
   );
 }
@@ -242,16 +255,18 @@ export function useWide() {
   return { width, wide: width >= 900, narrow: width < 640 };
 }
 
-export function Screen({ title, subtitle, right, children, hideBar }: {
+export function Screen({ title, subtitle, right, children, hideBar, max = 1240 }: {
   title: string; subtitle?: string; right?: React.ReactNode; children: React.ReactNode;
   /** No scrollbar, for a page made to fit the window; a small window can still scroll it. */
   hideBar?: boolean;
+  /** How wide the page may grow. */
+  max?: number;
 }) {
   const t = useTheme();
   const { wide } = useWide();
   return (
     <ScrollView showsVerticalScrollIndicator={!hideBar} style={{ flex: 1, backgroundColor: t.bg }}
-      contentContainerStyle={{ padding: wide ? 32 : 16, paddingTop: wide ? 24 : 16, paddingBottom: wide ? 32 : 24, gap: 16, maxWidth: 1240, width: "100%", alignSelf: "center" }}>
+      contentContainerStyle={{ padding: wide ? 32 : 16, paddingTop: 16, paddingBottom: wide ? 32 : 24, gap: 16, maxWidth: max, width: "100%", alignSelf: "center" }}>
       <TopBar />
       <TitleRow title={title} subtitle={subtitle} right={right} />
       {children}

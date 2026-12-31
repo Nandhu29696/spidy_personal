@@ -47,7 +47,7 @@ export function Avatar({ name, size = 44, status }: { name: string; size?: numbe
   return (
     <View style={{ padding: ring ? 2 : 0, borderRadius: 999, borderWidth: ring ? 2 : 0, borderColor: ring ?? "transparent" }}>
       <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: avatarColor(name, people, t.avatars), alignItems: "center", justifyContent: "center" }}>
-        <T w={800} size={Math.round(size * 0.34)} style={{ fontFamily: "PlusJakartaSans_800ExtraBold" }}>{initials}</T>
+        <T w={800} size={Math.round(size * 0.34)} color={t.onAvatar} style={{ fontFamily: "PlusJakartaSans_800ExtraBold" }}>{initials}</T>
       </View>
     </View>
   );

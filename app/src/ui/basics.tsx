@@ -15,11 +15,7 @@ export function Card({ children, style, title, icon, right }: {
     <View style={[{ backgroundColor: t.panel, borderColor: t.line, borderWidth: 1, borderRadius: t.radius, padding: 16, gap: 12 }, t.card, style]}>
       {title ? (
         <View style={styles.row}>
-          {icon ? (
-            <View style={{ width: 34, height: 34, borderRadius: 12, backgroundColor: t.panel2, alignItems: "center", justifyContent: "center" }}>
-              <Icon name={icon} size={19} color={t.muted} />
-            </View>
-          ) : null}
+          {icon ? <Icon name={icon} size={20} color={t.muted} /> : null}
           <T w={800} size={17} style={{ flex: 1 }} accessibilityRole="header">{title}</T>
           {right}
         </View>
@@ -37,7 +33,7 @@ export function Body({ children, style, muted, size }: { children: React.ReactNo
   return <T size={size ?? 15} muted={muted} style={style}>{children}</T>;
 }
 
-export type ButtonKind = "primary" | "ghost" | "quiet" | "danger" | "hero";
+export type ButtonKind = "primary" | "ghost" | "quiet" | "danger" | "hero" | "heroMain";
 
 export function Button({ label, onPress, kind = "primary", busy, disabled, small, icon, block, iconEnd }: {
   label: string; onPress: () => void; kind?: ButtonKind; busy?: boolean; disabled?: boolean; small?: boolean; icon?: IconName; block?: boolean;
@@ -50,7 +46,9 @@ export function Button({ label, onPress, kind = "primary", busy, disabled, small
     ghost: { bg: "transparent", fg: t.text, border: t.lineStrong },
     quiet: { bg: t.panel2, fg: t.text, border: t.panel2 },
     danger: { bg: "transparent", fg: t.expired, border: t.expired },
-    hero: { bg: "transparent", fg: t.text, border: t.heroMuted },
+    // The two on the brief card.
+    hero: { bg: "transparent", fg: t.onHero, border: t.heroMuted },
+    heroMain: { bg: t.heroButton, fg: t.onHeroButton, border: t.heroButton },
   }[kind];
   return (
     <Pressable
@@ -105,15 +103,15 @@ export function Toggle({ value, onValueChange, disabled, accessibilityLabel }: {
   );
 }
 
-export function IconButton({ icon, label, onPress, active, badge }: { icon: IconName; label: string; onPress: () => void; active?: boolean; badge?: number }) {
+export function IconButton({ icon, label, onPress, active, badge, small }: { icon: IconName; label: string; onPress: () => void; active?: boolean; badge?: number; /** For a mouse; the touch area stays 44. */ small?: boolean }) {
   const t = useTheme();
   return (
     <Pressable ref={hoverTitle(label)} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={4}
-      style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, backgroundColor: active ? t.accentTint : t.panel2, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.8 : 1 })}>
-      <Icon name={icon} size={21} color={active ? t.accent : t.text} />
+      style={({ pressed }) => ({ width: small ? 36 : 44, height: small ? 36 : 44, borderRadius: 22, backgroundColor: active ? t.accentTint : t.panel2, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.8 : 1 })}>
+      <Icon name={icon} size={small ? 19 : 21} color={active ? t.accent : t.text} />
       {badge ? (
         <View style={{ position: "absolute", top: 4, end: 4, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: t.expired, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 }}>
-          <T w={800} size={11} color={t.bg} style={{ lineHeight: 14 }}>{badge}</T>
+          <T w={800} size={11} color={t.onExpired} style={{ lineHeight: 14 }}>{badge}</T>
         </View>
       ) : null}
     </Pressable>

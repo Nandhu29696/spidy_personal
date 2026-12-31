@@ -56,7 +56,7 @@ export function phoneSize(size: number, width: number): number {
 }
 
 /** Text in the brand type scale. `w` weight, `size` px, `color` (defaults to text),
- * `muted` for secondary text, `mono` for hashes and ids, `label` for small caps labels
+ * `muted` for secondary text, `mono` for hashes and ids, `label` for small headings
  * (letter-spaced in Latin only: Arabic letters must stay joined). */
 export function T({ w = 400, size = 15, color, muted, mono, label, style, children, ...rest }: TextProps & {
   w?: Weight; size?: number; color?: string; muted?: boolean; mono?: boolean; label?: boolean; children?: React.ReactNode;
@@ -73,7 +73,6 @@ export function T({ w = 400, size = 15, color, muted, mono, label, style, childr
     // Latin text (names, server replies) inside an Arabic layout still lines up on the right.
     ...(rtl ? { textAlign: "right" } : null),
     ...(mono ? { fontFamily: MONO } : font(w)),
-    ...(label ? { textTransform: rtl ? "none" : "uppercase", letterSpacing: rtl ? 0 : 1.2 } : null),
   };
   return (
     <Text {...rest} style={[base, style]}>

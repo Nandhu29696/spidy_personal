@@ -18,10 +18,12 @@ import { PrepareButton, type PrepareState } from "./Prepare";
 
 const first = (name: string) => name.split(" ")[0];
 
-export function Caught({ people, onPrepare, onWhy, stateOf, busy }: {
+export function Caught({ people, onPrepare, onWhy, stateOf, busy, tight }: {
   people: MemberOverview[]; onPrepare: (name: string) => void; onWhy: (name: string) => void;
   /** How far each person's renewals are prepared; `busy` while SPIDY is answering anything. */
   stateOf?: (person: MemberOverview) => PrepareState; busy?: boolean;
+  /** A low window: smaller buttons and no introduction, so Home fits on one screen. */
+  tight?: boolean;
 }) {
   const t = useTheme();
   const i18n = useI18n();
@@ -55,12 +57,12 @@ export function Caught({ people, onPrepare, onWhy, stateOf, busy }: {
   return (
     <View testID="caught">
       <Card title={tr("caught.title")} icon="account-tree" right={<AiTag small />}>
-        <T w={800} size={19} style={{ lineHeight: 27 }}>
+        <T w={700} size={16} style={{ lineHeight: 23 }}>
           {chain.people > 1
             ? tr("caught.headline", { n: chain.nodes.length, people: chain.people })
             : tr("caught.headlineOne", { n: chain.nodes.length })}
         </T>
-        <T size={14} muted style={{ lineHeight: 21 }}>{tr("caught.sub")}</T>
+        {tight ? null : <T size={13} muted style={{ lineHeight: 19 }}>{tr("caught.sub")}</T>}
 
         {/* The short view leaves these out: each step below says what it waits for. */}
         {facts.length ? <View style={{ gap: 8 }}>
@@ -82,13 +84,13 @@ export function Caught({ people, onPrepare, onWhy, stateOf, busy }: {
                 </View>
                 {s < chain.stages.length - 1 ? <View style={{ flex: 1, width: 2, backgroundColor: t.line, marginVertical: 2 }} /> : null}
               </View>
-              <View style={{ flex: 1, gap: 8, paddingBottom: s < chain.stages.length - 1 ? 16 : 0 }}>
+              <View style={{ flex: 1, gap: 8, paddingBottom: s < chain.stages.length - 1 ? 12 : 0 }}>
                 <T w={700} size={12} color={s === 0 ? t.accent : t.muted} label style={{ marginTop: 4 }}>
                   {s === 0 ? tr("caught.stageNow") : tr("caught.stageAfter", { n: s })}
                 </T>
                 {stage.map((n) => (
                   <View key={n.key} testID={`caught-step-${first(n.member.name).toLowerCase()}-${n.step.doc_type}`}
-                    style={{ ...t.inner, backgroundColor: t.panel2, borderRadius: t.radiusInner, paddingHorizontal: 12, paddingVertical: 8, gap: 4 }}>
+                    style={{ gap: 2 }}>
                     <View style={[styles.row, { gap: 8 }]}>
                       <Avatar name={n.member.name} size={26} />
                       {/* On the narrowest phones the status drops under the name instead of running off the edge. */}
@@ -115,8 +117,8 @@ export function Caught({ people, onPrepare, onWhy, stateOf, busy }: {
         ))}
 
         <View testID="caught-actions" style={styles.wrap}>
-          <PrepareButton state={stateOf?.(lead)} disabled={busy} label={tr("caught.prepare", { name: first(lead.name) })} onPress={() => onPrepare(lead.name)} />
-          <Button kind="ghost" icon="help-outline" label={tr("caught.why")} onPress={() => onWhy(lead.name)} />
+          <PrepareButton small={tight} state={stateOf?.(lead)} disabled={busy} label={tr("caught.prepare", { name: first(lead.name) })} onPress={() => onPrepare(lead.name)} />
+          <Button small={tight} kind="ghost" icon={tight ? undefined : "help-outline"} label={tr("caught.why")} onPress={() => onWhy(lead.name)} />
         </View>
         <T size={12} muted>{tr("caught.approval")}</T>
       </Card>

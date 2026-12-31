@@ -3,6 +3,15 @@
     "name": "SPIDY Personal AI Agent",
     "wordmark": "SPIDY"
   },
+  "theme": {
+    "title": "Appearance",
+    "day": "Day",
+    "night": "Night",
+    "to": {
+      "day": "Switch to Day",
+      "night": "Switch to Night"
+    }
+  },
   "lang": {
     "other": "العربية",
     "switch": "Switch to Arabic",
@@ -747,6 +756,7 @@
     "born": "born {date}",
     "emergency": "Emergency contact",
     "add": "Add a person",
+    "addClose": "Close",
     "name": "Full name",
     "nameHint": "e.g. Sara Haddad",
     "birth": "Birth date",
@@ -1253,6 +1263,23 @@
     "retry": "Try again",
     "banner": "Demo family, made up. Resets every 24 hours. Nothing happens until you approve it.",
     "startOver": "Start over"
+  },
+  "tryOwn": {
+    "open": "Test it yourself",
+    "title": "Test it yourself",
+    "intro": "Add a made-up person and a document with any expiry date. SPIDY works out the new order with the same rules. Please don't enter real details; Start over clears everything.",
+    "person": "1. A person",
+    "document": "2. A document",
+    "whose": "Whose document?",
+    "which": "Which document?",
+    "allThere": "Every document is already on record. Open Documents to change one.",
+    "expires": "When does it expire?",
+    "inDays": "In {n} days",
+    "save": "Save document",
+    "saved": "Saved {name}'s {doc}. SPIDY has worked out the order again.",
+    "see": "See the new order",
+    "ask": "Ask what to renew",
+    "askText": "What does my family need to renew?"
   },
   "tour": {
     "open": "Tour",
