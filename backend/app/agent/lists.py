@@ -140,6 +140,22 @@ def renewals(result: dict, lang: str = "en") -> str:
     return "\n".join([head, *lines])
 
 
+def pack(member: str, documents: list[dict], lang: str = "en") -> str:
+    """The answer beside a renewal pack that waits for approval: one sentence, then its renewals in the pack's order,
+    each with the days left. `documents`: type and days_left, in that order."""
+    who = member.split()[0]
+    if lang == "ar":
+        head = f"جهّزت تجديدات {who} لموافقتك، بالترتيب الآمن:"
+    else:
+        head = f"I've prepared {who}'s renewals for your approval, in the safe order:"
+
+    def item(d: dict) -> str:
+        label = DOC_AR.get(d["type"], d["type"]) if lang == "ar" else d["type"][0].upper() + d["type"][1:]
+        return f"{label}: {_state(d['type'], d['days_left'], lang)}"
+
+    return "\n".join([head, *(f"{i}. {item(d)}" for i, d in enumerate(documents, 1))])
+
+
 _WEEKDAYS_AR = ("الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد")
 
 

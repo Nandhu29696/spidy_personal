@@ -896,6 +896,7 @@
   },
   "more": {
     "title": "More",
+    "build": "Build {id}",
     "subtitle": "Family, memory and privacy, settings.",
     "settings": "Settings",
     "showAll": "Show all",
@@ -1484,6 +1485,7 @@
       "fog": "fog",
       "drizzle": "drizzle",
       "rain": "rain",
+      "rain_likely": "rain likely",
       "showers": "showers",
       "snow": "snow",
       "thunder": "thunderstorms",

@@ -61,7 +61,7 @@ async def test_two_packs_in_one_turn_keep_the_plan_and_list_both(client: AsyncCl
 async def test_proposals_survive_a_model_failure_after_them(client: AsyncClient) -> None:
     auth = await _setup(client, "plan2@example.com")
     _override_llm([LLMResponse(text=None, tool_calls=[_pack("me", "a")])])  # no further reply scripted
-    body = await _ask(client, auth, "Sort out my renewals")
+    body = await _ask(client, auth, "Sort out my renewals, then tell me about them")  # more than the pack: the model answers
     assert len(body["pending_actions"]) == 1
     assert body["reply"].startswith(WAITING)  # not "please rephrase": the approval stands
     assert arabic.fixed("model_error", "en") not in body["reply"]

@@ -127,7 +127,7 @@ async def test_end_to_end_plan_propose_approve_execute(client: AsyncClient, db_s
         ]
     )
     response = await _post_signed(client, "/api/v1/agent/message", key, device_id, token,
-                                  {"text": "Sort out my renewals"})
+                                  {"text": "Look at my documents, then sort out my renewals"})
     assert response.status_code == 200, response.text
     body = response.json()
     action = body["pending_action"]

@@ -179,7 +179,7 @@ function greeting(i: I18n): string {
 
 /** An icon for each kind of sky in the brief's weather line. */
 const SKY_ICON: Record<string, React.ComponentProps<typeof Icon>["name"]> = {
-  clear: "wb-sunny", partly: "wb-cloudy", cloudy: "cloud", fog: "cloud", drizzle: "grain", rain: "umbrella",
+  clear: "wb-sunny", partly: "wb-cloudy", cloudy: "cloud", fog: "cloud", drizzle: "grain", rain: "umbrella", rain_likely: "umbrella",
   showers: "umbrella", snow: "ac-unit", thunder: "thunderstorm", unknown: "wb-cloudy",
 };
 
@@ -307,11 +307,11 @@ function HomeScreen({ desk, go, tour, readAloud, setReadAloud, askFromTour }: {
   const skyWords = sky ? (() => {
     const named = tr(`weather.city.${cityKey(sky.city)}`);
     const vars = {
-      city: named.startsWith("weather.") ? sky.city ?? "" : named, sky: tr(`weather.sky.${skyOf(sky.weather_code)}`),
+      city: named.startsWith("weather.") ? sky.city ?? "" : named, sky: tr(`weather.sky.${skyOf(sky.weather_code, sky.rain_chance_pct)}`),
       high: Math.round(sky.high_c as number), low: Math.round(sky.low_c as number), n: Math.round(sky.rain_chance_pct ?? 0),
     };
     return {
-      icon: SKY_ICON[skyOf(sky.weather_code)] ?? "wb-cloudy",
+      icon: SKY_ICON[skyOf(sky.weather_code, sky.rain_chance_pct)] ?? "wb-cloudy",
       line: [tr("weather.today", vars), tr("weather.range", vars), vars.sky, tr("weather.rain", vars)].join(" · "),
       spoken: tr("weather.spoken", vars),
     };

@@ -11,7 +11,7 @@ import { Linking, Platform, Pressable, View } from "react-native";
 
 import { AgentsCard, AgentsSheet } from "../home/Agents";
 import { useI18n } from "../i18n";
-import { isPasskeyCancel, passkeysAvailable, SIMPLE } from "../lib";
+import { COMMIT, isPasskeyCancel, passkeysAvailable, SIMPLE } from "../lib";
 import type { ConsentState, FamilyMember, HouseholdAccessRow, Invitation, InvitationPreview, Memory, PendingAction, SpidyClient } from "../lib";
 import { Avatar, Button, Card, Chip, hoverTitle, Icon, Skeleton, styles, T, Tag, tap, Toggle, useTheme } from "../ui";
 import { ConfirmInline, Empty, ErrorLine, Field, Row, Screen, useLoad, useToast, useUndo, useWide } from "./kit";
@@ -931,6 +931,7 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut, onTryAgent }: 
           <DeleteAccount client={client} desk={desk} />
         </>
       )}
+      <T testID="build" mono size={11} muted style={{ textAlign: "center" }}>{tr("more.build", { id: COMMIT })}</T>
     </Screen>
   );
 }
