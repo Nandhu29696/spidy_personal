@@ -654,6 +654,7 @@
     }
   },
   "plan": {
+    "noDate": "No date",
     "title": "Plan",
     "subtitle": "Tasks, bills, the shared list and the family calendar.",
     "seg": {
