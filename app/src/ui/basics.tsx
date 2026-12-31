@@ -103,11 +103,11 @@ export function Toggle({ value, onValueChange, disabled, accessibilityLabel }: {
   );
 }
 
-export function IconButton({ icon, label, onPress, active, badge, small }: { icon: IconName; label: string; onPress: () => void; active?: boolean; badge?: number; /** For a mouse; the touch area stays 44. */ small?: boolean }) {
+export function IconButton({ icon, label, onPress, active, badge, small, disabled }: { disabled?: boolean; icon: IconName; label: string; onPress: () => void; active?: boolean; badge?: number; /** For a mouse; the touch area stays 44. */ small?: boolean }) {
   const t = useTheme();
   return (
-    <Pressable ref={hoverTitle(label)} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={4}
-      style={({ pressed }) => ({ width: small ? 36 : 44, height: small ? 36 : 44, borderRadius: 22, backgroundColor: active ? t.accentTint : t.panel2, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.8 : 1 })}>
+    <Pressable ref={hoverTitle(label)} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} disabled={disabled} aria-disabled={disabled} hitSlop={4}
+      style={({ pressed }) => ({ width: small ? 36 : 44, height: small ? 36 : 44, borderRadius: 22, backgroundColor: active ? t.accentTint : t.panel2, alignItems: "center", justifyContent: "center", opacity: disabled ? 0.4 : pressed ? 0.8 : 1 })}>
       <Icon name={icon} size={small ? 19 : 21} color={active ? t.accent : t.text} />
       {badge ? (
         <View style={{ position: "absolute", top: 4, end: 4, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: t.expired, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 }}>
@@ -153,7 +153,7 @@ export function Chip({ label, onPress, selected }: { label: string; onPress: () 
       style={{ minHeight: 44, marginVertical: -4, justifyContent: "center" }}>
       {({ pressed }) => (
         <View style={{
-          borderColor: selected ? t.accent : t.line, borderWidth: 1, borderRadius: 999, paddingHorizontal: 16, minHeight: 36, minWidth: 44,
+          borderColor: selected ? t.accent : t.line, borderWidth: 1, borderRadius: 24, paddingHorizontal: 16, paddingVertical: 4, minHeight: 36, minWidth: 44,
           alignItems: "center", justifyContent: "center",
           backgroundColor: selected ? t.accentTint : pressed ? t.panel2 : t.panel,
         }}>

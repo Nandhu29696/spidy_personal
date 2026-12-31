@@ -197,6 +197,8 @@
     "empty": "Nothing in the next 90 days."
   },
   "ask": {
+    "ideaNext": "Next question",
+    "ideaBack": "Previous question",
     "title": "Ask SPIDY",
     "placeholder": "e.g. Sort out my renewals",
     "label": "Task for SPIDY",

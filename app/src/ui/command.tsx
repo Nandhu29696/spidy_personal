@@ -1,12 +1,48 @@
 import { useI18n } from "../i18n";
 import React, { useEffect, useId, useRef, useState } from "react";
-import { Pressable, ScrollView, TextInput, View } from "react-native";
+import { Platform, Pressable, ScrollView, TextInput, View } from "react-native";
 
-import { Chip, styles } from "./basics";
+import { Chip, IconButton, styles } from "./basics";
 import { hoverTitle } from "./hover";
 import { Icon } from "./icon";
 import { T, useFont } from "./text";
 import { useTheme } from "./theme";
+
+/** Questions to tap, in one row. Each is never wider than the row, and arrows bring the next or the one before. */
+function Ideas({ ideas, onPick }: { ideas: string[]; onPick: (idea: string) => void }) {
+  const { t: tr, rtl } = useI18n();
+  const row = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const widths = useRef<Record<string, number>>({});
+  const [room, setRoom] = useState(0);
+  const [full, setFull] = useState(0);
+  const [at, setAt] = useState(0);
+  const more = room > 0 && full > room + 2;
+  const go = (way: 1 | -1) => {
+    // How far each question is from the start of the row, from the widths before it (the same in Arabic).
+    const far = ideas.map((_, k) => ideas.slice(0, k).reduce((sum, s) => sum + (widths.current[s] ?? 0) + 8, 0));
+    const to = way > 0 ? far.find((d) => d > at + 4) ?? at : [...far].reverse().find((d) => d < at - 4) ?? 0;
+    row.current?.scrollTo({ x: rtl && Platform.OS === "web" ? -to : to, animated: true });
+  };
+  return (
+    <View style={[styles.row, { gap: 8 }]}>
+      <ScrollView testID="ideas" ref={row} horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ gap: 8, paddingVertical: 4, alignItems: "center" }}
+        onLayout={(e) => setRoom(e.nativeEvent.layout.width)} onContentSizeChange={(w) => setFull(w)}
+        scrollEventThrottle={50} onScroll={(e) => setAt(Math.abs(e.nativeEvent.contentOffset.x))}>
+        {ideas.map((s) => (
+          <View key={s} style={room ? { maxWidth: room } : undefined} onLayout={(e) => { widths.current[s] = e.nativeEvent.layout.width; }}>
+            <Chip label={s} onPress={() => onPick(s)} />
+          </View>
+        ))}
+      </ScrollView>
+      {more ? (
+        <View testID="idea-arrows" style={[styles.row, { gap: 4 }]}>
+          <IconButton small icon={rtl ? "chevron-right" : "chevron-left"} label={tr("ask.ideaBack")} disabled={at <= 4} onPress={() => go(-1)} />
+          <IconButton small icon={rtl ? "chevron-left" : "chevron-right"} label={tr("ask.ideaNext")} disabled={at + room >= full - 4} onPress={() => go(1)} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
 
 export function CommandBar({ onSubmit, busy, suggestions = [], placeholder, onMic, listening, disabledNote, talk, send: sendLook, leading, emptyText, draft }: {
   onSubmit: (text: string) => void; busy?: boolean; suggestions?: string[]; placeholder?: string;
@@ -94,11 +130,7 @@ export function CommandBar({ onSubmit, busy, suggestions = [], placeholder, onMi
       </View>
       {off ? <T size={13} muted accessibilityLiveRegion="polite">{disabledNote}</T> : null}
       {suggestions.length && !off ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          {suggestions.map((s) => (
-            <Chip key={s} label={s} onPress={() => send(s)} />
-          ))}
-        </ScrollView>
+        <Ideas ideas={suggestions} onPick={send} />
       ) : null}
     </View>
   );
