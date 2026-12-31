@@ -6,8 +6,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
     <title>%WEB_TITLE%</title>
     <meta name="description" content="Your family's documents in the right renewal order. SPIDY prepares reminders, drafts and dates, and never pays or submits. It emails only you, only what you approved or switched on." />
-    <meta name="theme-color" content="#0B1413" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#F4F8F6" />
+    <meta name="color-scheme" content="light" />
+    <script src="/theme.js"></script>
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="SPIDY Personal AI Agent" />
     <meta property="og:title" content="SPIDY Personal AI Agent: your family's papers in order" />
@@ -20,10 +21,19 @@
     <meta name="twitter:card" content="summary_large_image" />
     <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
     <style id="expo-reset">
-      /* The app's own background, so nothing white shows before it starts (theme.tsx: bg) */
+      /* The app's own background, so no other colour shows before it starts (theme.tsx: bg) */
       html {
-        background-color: #0b1413;
-        color-scheme: dark;
+        background-color: #f4f8f6;
+        color-scheme: light;
+      }
+      [role="button"]:focus-visible,
+      [role="tab"]:focus-visible,
+      [role="switch"]:focus-visible,
+      [role="link"]:focus-visible,
+      a:focus-visible,
+      button:focus-visible {
+        outline: 2px solid var(--spidy-focus, currentColor);
+        outline-offset: 2px;
       }
       /* These styles make the body full-height */
       html,

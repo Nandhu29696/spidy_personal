@@ -30,4 +30,15 @@ describe("A reply's layout", () => {
   it("copies and reads aloud without marks", () => {
     expect(plainReply("## Top\n* **One** two\n- three")).toBe("Top\n• One two\n• three");
   });
+  it("shows a trip check's own lines as rows, and never guesses a status from other words", () => {
+    const trip = "Not ready yet for London, 19 Jan to 29 Jan:\n• Adam's passport (blocked): expired on 27 Dec 2026.\n• Omar's Emirates ID (caution): expires on 26 Jan.\nCheck GOV.UK.";
+    expect(replyBlocks(trip).map((b) => [b.kind, b.status, b.word, b.mark])).toEqual([
+      ["heading", undefined, undefined, undefined], ["check", "blocked", "Blocked", "Adam's passport"],
+      ["check", "caution", "Caution", "Omar's Emirates ID"], ["text", undefined, undefined, undefined]]);
+    const ar = "المستندات غير جاهزة بعد لرحلة لندن، من 19 يناير إلى 29 يناير:\n• جواز السفر، آدم (يمنع السفر): انتهى.";
+    expect(replyBlocks(ar)[1]).toMatchObject({ kind: "check", status: "blocked", word: "يمنع السفر" });
+    for (const other of ["• Adam's passport (blocked): expired.", "Some notes for London:\n• The road (blocked): use another."])
+      expect(replyBlocks(other).some((b) => b.kind === "check")).toBe(false);
+    for (const said of ["Adam's passport", "blocked", "expired on 27 Dec 2026"]) expect(plainReply(trip).toLowerCase()).toContain(said.toLowerCase());
+  });
 });

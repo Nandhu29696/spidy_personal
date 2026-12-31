@@ -33,6 +33,7 @@ from app.compliance.service import Trace, payload_hash, uae_now_words, uae_today
 from app.core.config import get_settings
 from app.core.outbox import emit
 from app.core.time import is_past, utcnow
+from app.core.words import count
 from app.agent import arabic, conversations
 from app.agent.files import NOTE as FILES_NOTE
 from app.agent.files import ChatFile, stored_text
@@ -458,7 +459,7 @@ def _brief(data: dict) -> dict:
                           **({"rules": False} if s.get("rules") is False else {})}
                          for s in value[:6] if isinstance(s, dict)]
         elif isinstance(value, list):
-            keep[key] = f"{len(value)} item(s)"
+            keep[key] = count(len(value), "item")
     return keep
 
 

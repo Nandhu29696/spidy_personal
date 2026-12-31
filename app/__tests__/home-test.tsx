@@ -8,6 +8,7 @@ import { Caught } from "../src/home/Caught";
 import { prepareState } from "../src/home/Prepare";
 import { I18nProvider, makeI18n } from "../src/i18n";
 import type { MemberOverview, PlanStep } from "../src/lib";
+import { CommandBar } from "../src/ui";
 
 const { t: tr } = makeI18n("en", () => {});
 
@@ -82,6 +83,51 @@ describe("SPIDY caught this", () => {
   it("shows nothing when no renewal waits on another", async () => {
     await render(<Caught people={[{ ...family[0], steps: [step(1, "health_insurance")] }]} onPrepare={jest.fn()} onWhy={jest.fn()} />);
     expect(screen.queryByTestId("caught")).not.toBeOnTheScreen();
+  });
+});
+
+describe("SPIDY caught this, as a list and on the map", () => {
+  const spoken = ["Step 1: Adam's passport, expired 3 days ago", "Step 1: Omar's health insurance, in 12 days",
+    "Step 2: Omar's residence visa, in 26 days, after Omar's health insurance",
+    "Step 3: Adam's residence visa, in 40 days, after Adam's passport and Omar's residence visa"];
+  const read = () => screen.getAllByTestId(/^caught-step-/).map((e) => e.props.accessibilityLabel);
+
+  it("is read out as steps in order, on a phone and on a wide screen", async () => {
+    await render(<Caught people={family} onPrepare={jest.fn()} onWhy={jest.fn()} />);
+    expect(read()).toEqual(spoken);
+    const inner = screen.getByTestId("caught-head");
+    await fireEvent(inner, "layout", { nativeEvent: { layout: { width: 1200, height: 40, x: 0, y: 0 } } });
+    expect(read()).toEqual(spoken);
+    expect(screen.getByText(tr("caught.needs", { name: "Adam", sponsor: "Omar" }), { includeHiddenElements: true })).toBeOnTheScreen();
+  });
+
+  it("says that everything is up to date when nothing is due", async () => {
+    await render(<Caught people={family.map((p) => ({ ...p, documents: [], steps: [] }))} onPrepare={jest.fn()} onWhy={jest.fn()} />);
+    expect(screen.getByText(tr("caught.upToDate"))).toBeOnTheScreen();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+});
+
+describe("Ask SPIDY's questions", () => {
+  it("shows three, and the rest under More questions", async () => {
+    const onSubmit = jest.fn();
+    await render(<CommandBar onSubmit={onSubmit} suggestions={["one?", "two?", "three?", "four?"]} />);
+    expect(screen.queryByText("four?")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: tr("ask.more") }));
+    await fireEvent.press(screen.getByRole("button", { name: "four?" }));
+    expect(onSubmit).toHaveBeenCalledWith("four?");
+  });
+});
+
+describe("Ask SPIDY on a wide Home", () => {
+  it("shows two, and keeps every other question under More questions", async () => {
+    const onSubmit = jest.fn();
+    await render(<CommandBar tight onSubmit={onSubmit} suggestions={["one?", "two?", "three?", "four?"]} />);
+    expect(screen.getByText("two?")).toBeOnTheScreen();
+    expect(screen.queryByText("three?")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: tr("ask.more") }));
+    await fireEvent.press(screen.getByRole("button", { name: "three?" }));
+    expect(onSubmit).toHaveBeenCalledWith("three?");
   });
 });
 

@@ -8,6 +8,7 @@ from app.auth import passkeys
 from app.compliance.service import Trace, payload_hash
 from app.core.outbox import emit
 from app.core.time import is_past, utcnow
+from app.core.words import count
 from app.db.membership import first_household_id
 from app.db.models.device import Device
 from app.db.models.pending_action import PendingAction
@@ -116,7 +117,7 @@ async def authorize_action(
     action.result = ({**result.data, **({"verification": check.as_dict()} if check else {})}
                      if action.payload_hash is not None else None)
     trace.add(spec.agent if spec else "doer", "executed" if result.ok else "failed", result.spoken_hint,
-              {k: (f"{len(v)} item(s)" if isinstance(v, list) else v) for k, v in result.data.items()
+              {k: (count(len(v), "item") if isinstance(v, list) else v) for k, v in result.data.items()
                if k != "calendar_ics" and not isinstance(v, dict)})
     if check is not None:
         trace.add("guardian", check.status, check.summary,

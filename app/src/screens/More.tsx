@@ -11,17 +11,17 @@ import { Linking, Platform, Pressable, View } from "react-native";
 
 import { AgentsCard, AgentsSheet } from "../home/Agents";
 import { useI18n } from "../i18n";
-import { isPasskeyCancel, passkeysAvailable, SIMPLE } from "../lib";
+import { COMMIT, isPasskeyCancel, passkeysAvailable, SIMPLE } from "../lib";
 import type { ConsentState, FamilyMember, HouseholdAccessRow, Invitation, InvitationPreview, Memory, PendingAction, SpidyClient } from "../lib";
-import { Avatar, Button, Card, Chip, hoverTitle, Icon, Skeleton, styles, T, Tag, tap, Toggle, useTheme } from "../ui";
+import { Avatar, Button, Card, Chip, hoverTitle, Icon, NIGHT_READY, Skeleton, styles, T, Tag, tap, Toggle, useAppearance, useTheme } from "../ui";
 import { ConfirmInline, Empty, ErrorLine, Field, Row, Screen, useLoad, useToast, useUndo, useWide } from "./kit";
+import { AddPerson } from "./AddPerson";
 import { AiUsage } from "./AiUsage";
 import { NotificationSettings } from "./NotificationSettings";
 import { PersonPopup } from "./Person";
 import { PersonalVoice } from "./PersonalVoice";
 import { Approvals, Desk } from "./Shell";
 
-const RELATIONSHIPS = ["spouse", "child", "parent", "domestic_worker", "other"];
 const PURPOSES = ["memory_long_term", "learning", "cross_border_model_calls", "scan_storage", "calendar_sync", "voice"];
 // Purposes whose feature is not built yet: the switch is shown but disabled.
 const NOT_BUILT = new Set(["scan_storage", "calendar_sync"]);
@@ -31,15 +31,8 @@ function Members({ client, hid, desk, form }: { client: SpidyClient; hid: string
   const { t: tr, dateYear, rtl } = useI18n();
   const toast = useToast();
   const members = useLoad(() => client.get<FamilyMember[]>(`/households/${hid}/members`), [client, hid, desk.changes]);
-  const [name, setName] = useState("");
-  const [relationship, setRelationship] = useState("child");
-  const [sponsor, setSponsor] = useState<string | null>(null);
-  const [birth, setBirth] = useState("");
-  const [phone, setPhone] = useState("");
-  const [emergency, setEmergency] = useState(false);
-  const [confirming, setConfirming] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const people = members.data ?? [];
 
@@ -55,43 +48,20 @@ function Members({ client, hid, desk, form }: { client: SpidyClient; hid: string
     }
   };
 
-  const add = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await client.send("POST", `/households/${hid}/members`, {
-        full_name: name.trim(), relationship, sponsor_id: sponsor, birth_date: birth || null, phone: phone || null,
-        is_emergency_contact: emergency,
-      });
-      toast({ text: tr("members.added", { name: name.trim() }) });
-      setName(""); setBirth(""); setPhone(""); setEmergency(false); setConfirming(false);
-      members.reload();
-    } catch (e: any) {
-      setError(e?.message ?? tr("plan.failed"));
-    } finally {
-      setBusy(false);
-    }
-  };
-
   return (
     <View testID="members">
-    <Card title={tr("members.title")} icon="family-restroom">
+    <Card title={tr("members.title")}>
       <ErrorLine text={members.error} />
       {open ? <PersonPopup client={client} hid={hid} desk={desk} id={open} onClose={() => setOpen(null)} /> : null}
       <View>
-        {people.map((m, k) => (
-          <View key={m.id} style={[styles.row, { gap: 8, borderTopWidth: k ? 1 : 0, borderTopColor: t.line }]}>
+        {people.map((m) => (
+          <View key={m.id} style={[styles.row, { gap: 12, borderTopWidth: 1, borderTopColor: t.line }]}>
           <View style={{ flex: 1 }}>
           <Row first onPress={() => setOpen(m.id)} testId={tr("person.open", { name: m.full_name.split(" ")[0] })}
-            lead={<Avatar name={m.full_name} size={34} />} title={m.full_name}
+            lead={<Avatar name={m.full_name} />} title={m.full_name}
             sub={[tr(`members.rel.${m.relationship ?? "other"}`), m.birth_date ? tr("members.born", { date: dateYear(m.birth_date) }) : null,
                   m.phone].filter(Boolean).join(" · ")}
-            trail={
-              <View style={[styles.row, { gap: 8 }]}>
-                {m.is_emergency_contact ? <Tag label={tr("members.emergency")} color={t.text} icon="emergency" /> : null}
-                <Icon name={rtl ? "chevron-left" : "chevron-right"} size={20} color={t.muted} />
-              </View>
-            } />
+            trail={m.is_emergency_contact ? <Tag label={tr("members.emergency")} color={t.text} icon="emergency" /> : undefined} />
           </View>
                 {m.relationship !== "self" ? (
                   <Pressable ref={hoverTitle(tr("members.remove", { name: m.full_name }))} onPress={() => remove(m)} accessibilityRole="button" hitSlop={6} style={tap(19)}
@@ -99,35 +69,19 @@ function Members({ client, hid, desk, form }: { client: SpidyClient; hid: string
                     <Icon name="person-remove" size={19} color={t.muted} />
                   </Pressable>
                 ) : null}
+                {/* The same press as the row; read out once, by the row. */}
+                <Pressable onPress={() => setOpen(m.id)} accessible={false} {...({ tabIndex: -1, "aria-hidden": true } as object)} style={tap(20)}>
+                  <Icon name={rtl ? "chevron-left" : "chevron-right"} size={20} color={t.muted} />
+                </Pressable>
           </View>
         ))}
       </View>
-      {form ? <>
-      <T w={700} size={12} muted label style={{ marginTop: 8 }}>{tr("members.add")}</T>
-      <View style={styles.wrap}>
-        <Field label={tr("members.name")} value={name} onChange={setName} placeholder={tr("members.nameHint")} />
-        <Field label={tr("members.birth")} value={birth} onChange={setBirth} ltr placeholder="YYYY-MM-DD" />
-        <Field label={tr("members.phone")} value={phone} onChange={setPhone} ltr keyboard="phone-pad" placeholder="+971 …" />
-      </View>
-      <View style={styles.wrap}>
-        {RELATIONSHIPS.map((r) => <Chip key={r} label={tr(`members.rel.${r}`)} selected={relationship === r} onPress={() => setRelationship(r)} />)}
-      </View>
-      <T size={12} muted>{tr("members.sponsorQ")}</T>
-      <View style={styles.wrap}>
-        <Chip label={tr("members.noSponsor")} selected={!sponsor} onPress={() => setSponsor(null)} />
-        {people.map((m) => <Chip key={m.id} label={m.full_name.split(" ")[0]} selected={sponsor === m.id} onPress={() => setSponsor(m.id)} />)}
-      </View>
-      <View style={[styles.row, { gap: 8 }]}>
-        <Toggle value={emergency} onValueChange={setEmergency} accessibilityLabel={tr("members.emergencyQ")} />
-        <T size={14} style={{ flex: 1 }}>{tr("members.emergencyQ")}</T>
-      </View>
-      {confirming ? (
-        <ConfirmInline busy={busy} onConfirm={add} onCancel={() => setConfirming(false)} text={tr("members.confirm", { name: name.trim() })} />
-      ) : (
-        <Button icon="person-add" label={tr("members.addButton")} disabled={!name.trim()} onPress={() => setConfirming(true)} />
-      )}
-      <T size={12} muted>{tr("members.note")}</T>
+      {form || adding ? <>
+        <T w={700} size={12} muted label style={{ marginTop: 8 }}>{tr("members.add")}</T>
+        <AddPerson client={client} hid={hid} people={people.map((m) => ({ id: m.id, name: m.full_name }))} onAdded={() => { setAdding(false); desk.refreshAll(); members.reload(); }} />
+        <T size={12} muted>{tr("members.note")}</T>
       </> : null}
+      {form ? null : <Button small kind="ghost" icon={adding ? "close" : "person-add"} label={tr(adding ? "members.addClose" : "members.add")} onPress={() => setAdding(!adding)} />}
       <ErrorLine text={error} />
     </Card>
     </View>
@@ -194,7 +148,7 @@ function HouseholdAccess({ client, hid, desk }: { client: SpidyClient; hid: stri
   const statusColor = { pending: t.text, accepted: t.ok, revoked: t.muted, expired: t.expired };
 
   return (
-    <Card title={tr("access.title")} icon="group-add">
+    <Card title={tr("access.title")}>
       <T size={13} muted>{tr("access.note")}</T>
       <T w={700} size={12} muted label>{tr("access.roleQ")}</T>
       <View style={styles.wrap}>
@@ -263,7 +217,7 @@ function PeopleWithAccess({ client, hid, desk }: { client: SpidyClient; hid: str
   };
   const list = rows.data ?? [];
   return (
-    <Card title={tr("access.peopleTitle")} icon="manage-accounts">
+    <Card title={tr("access.peopleTitle")}>
       <T size={13} muted>{tr("access.peopleNote")}</T>
       <ErrorLine text={rows.error ?? error} />
       <View>
@@ -300,7 +254,7 @@ function YourHouseholds({ client, desk }: { client: SpidyClient; desk: Desk }) {
   const list = desk.households;
   if (list.length < 2) return null;
   return (
-    <Card title={tr("household.listTitle")} icon="holiday-village">
+    <Card title={tr("household.listTitle")}>
       <T size={13} muted>{tr("household.listNote")}</T>
       <View>
         {list.map((h, k) => {
@@ -370,7 +324,7 @@ function JoinHousehold({ client }: { client: SpidyClient }) {
     : "";
 
   return (
-    <Card title={tr("join.title")} icon="login">
+    <Card title={tr("join.title")}>
       <T size={13} muted>{tr("join.note")}</T>
       <Field label={tr("join.field")} value={code} onChange={(v) => { setCode(v); setPreview(null); }} ltr onSubmit={() => check()} />
       {preview ? (
@@ -435,7 +389,7 @@ function EmailDeliveryCard({ client }: { client: SpidyClient }) {
   };
   const typed = address.trim() || s.address || "";
   return (
-    <Card title={tr("delivery.title")} icon="mail"
+    <Card title={tr("delivery.title")}
       right={s.verified ? <Tag label={tr("delivery.verified")} color={t.ok} /> : null}>
       <T size={13} muted>{tr("delivery.note")}</T>
       {s.mock ? <T size={12} color={t.muted}>{tr("delivery.mockNote")}</T> : null}
@@ -548,7 +502,7 @@ function GoogleCalendarCard({ client }: { client: SpidyClient }) {
     }
   };
   return (
-    <Card title={tr("calendar.title")} icon="event"
+    <Card title={tr("calendar.title")}
       right={s.connected ? <Tag label={tr("calendar.connected")} color={t.ok} /> : null}>
       <T size={13} muted>{tr("calendar.note")}</T>
       {s.status === "needs_reconnect" ? <T size={13} color={t.muted}>{tr("calendar.reconnectNote")}</T> : null}
@@ -620,15 +574,15 @@ function Privacy({ client, hid, desk, all }: { client: SpidyClient; hid: string;
 
   return (
     <View style={{ gap: 16 }}>
-      <Card title={tr("privacy.consents")} icon="verified-user">
+      <Card title={tr("privacy.consents")}>
         <T size={13} muted>{tr("privacy.consentsNote")}</T>
-        {PURPOSES.filter((p) => all || !NOT_BUILT.has(p)).map((p, k) => {
+        {PURPOSES.filter((p) => all || !NOT_BUILT.has(p)).map((p) => {
           const c = (consents.data ?? []).find((x) => x.purpose === p);
           const off = NOT_BUILT.has(p);
           return (
-            <View key={p} style={[styles.row, { gap: 12, paddingVertical: 8, borderTopWidth: k ? 1 : 0, borderTopColor: t.line, alignItems: "flex-start" }]}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <T w={700} size={14}>{tr(`privacy.purpose.${p}.title`)}</T>
+            <View key={p} style={[styles.row, { gap: 22, paddingVertical: 13, marginBottom: -12, borderTopWidth: 1, borderTopColor: t.line }]}>
+              <View style={{ flex: 1 }}>
+                <T w={600} size={15}>{tr(`privacy.purpose.${p}.title`)}</T>
                 <T size={13} muted>{tr(`privacy.purpose.${p}.body`)}</T>
                 {off ? <T size={12} color={t.muted}>{tr("privacy.notBuilt")}</T> : null}
               </View>
@@ -640,7 +594,7 @@ function Privacy({ client, hid, desk, all }: { client: SpidyClient; hid: string;
       {all ? <>
       <EmailDeliveryCard client={client} />
       <GoogleCalendarCard client={client} />
-      {!desk.can("memory.own") ? null : <Card title={tr("privacy.memoryTitle")} icon="psychology" right={<Tag label={enabled ? tr("privacy.on") : tr("privacy.off")} color={enabled ? t.ok : t.muted} />}>
+      {!desk.can("memory.own") ? null : <Card title={tr("privacy.memoryTitle")} right={<Tag label={enabled ? tr("privacy.on") : tr("privacy.off")} color={enabled ? t.ok : t.muted} />}>
         <T size={13} muted>{enabled ? tr("privacy.memoryOn") : tr("privacy.memoryOff")}</T>
         {!memories.loading && !(memories.data?.items ?? []).length ? <Empty icon="psychology" text={tr("privacy.noMemories")} /> : null}
         <View>
@@ -667,7 +621,7 @@ function Privacy({ client, hid, desk, all }: { client: SpidyClient; hid: string;
           </View>
         ) : null}
       </Card>}
-      <Card title={tr("privacy.yourData")} icon="download">
+      <Card title={tr("privacy.yourData")}>
         <T size={13} muted>{tr("privacy.exportNote")}</T>
         <View style={styles.wrap}>
           <Button small kind="ghost" icon="download" label={tr("privacy.export")} onPress={() => propose("/me/export")} />
@@ -721,7 +675,7 @@ function DeleteAccount({ client, desk }: { client: SpidyClient; desk: Desk }) {
     }
   };
   return (
-    <Card title={tr("privacy.deleteTitle")} icon="person-off">
+    <Card title={tr("privacy.deleteTitle")}>
       <T size={13} muted>{tr("privacy.deleteNote")}</T>
       <View style={styles.wrap}>
         {exported.ready ? <Button small icon="file-download" label={tr("privacy.download")} onPress={exported.download} />
@@ -769,7 +723,7 @@ function Passkeys({ client }: { client: SpidyClient }) {
   };
   const list = keys.data ?? [];
   return (
-    <Card title={tr("passkey.title")} icon="fingerprint">
+    <Card title={tr("passkey.title")}>
       <T size={13} muted>{tr("passkey.note")}</T>
       <ErrorLine text={keys.error} />
       {!keys.loading && !list.length ? <Empty icon="key-off" text={tr("passkey.none")} /> : null}
@@ -801,6 +755,31 @@ function Passkeys({ client }: { client: SpidyClient }) {
   );
 }
 
+/** Day or Night, the same choice as the header's icon. */
+function AppearanceRow() {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const { mode, setMode } = useAppearance();
+  if (!NIGHT_READY) return null;
+  return (
+    <View testID="appearance" style={[styles.row, { flexWrap: "wrap", justifyContent: "space-between", paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: t.line }]}>
+      <T w={600} size={14}>{tr("theme.title")}</T>
+      <View accessibilityRole="radiogroup" accessibilityLabel={tr("theme.title")}
+        style={{ flexDirection: "row", gap: 2, borderWidth: 1, borderColor: t.lineStrong, borderRadius: t.radiusControl, paddingHorizontal: 2, backgroundColor: t.panel }}>
+        {(["day", "night"] as const).map((m) => (
+          <Pressable key={m} onPress={() => setMode(m)} accessibilityRole="radio" accessibilityLabel={tr(`theme.${m}`)} aria-checked={mode === m}
+            style={{ minHeight: 44, minWidth: 44, justifyContent: "center" }}>
+            <View style={[styles.row, { gap: 6, height: 38, paddingHorizontal: 11, borderRadius: 6, backgroundColor: mode === m ? t.accentTint : "transparent" }]}>
+              <Icon name={m === "day" ? "light-mode" : "dark-mode"} size={18} color={mode === m ? t.accent : t.muted} />
+              <T w={600} size={13} color={mode === m ? t.accent : t.muted}>{tr(`theme.${m}`)}</T>
+            </View>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 export function MoreScreen({ client, desk, deviceNote, onSignOut, onTryAgent }: {
   client: SpidyClient; desk: Desk; deviceNote?: string; onSignOut: () => void;
   /** Asks an agent's example question on Home (SPIDY's agents, "Try it"). */
@@ -826,7 +805,8 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut, onTryAgent }: 
   ) : null;
   const settings = (
     <>
-    <Card title={tr("more.settings")} icon="settings">
+    <Card title={tr("more.settings")}>
+      <AppearanceRow />
       <View style={styles.wrap}>
         <Button small kind="ghost" icon="translate" label={tr("lang.other")} onPress={i18n.toggle} />
         <Button small kind="ghost" icon="logout" label={tr("home.signOut")} onPress={onSignOut} />
@@ -845,12 +825,12 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut, onTryAgent }: 
     </>
   );
   const roadmap = (
-    <Card title={tr("more.roadmap")} icon="map">
+    <Card title={tr("more.roadmap")}>
       <T size={13} muted>{tr("more.roadmapNote")}</T>
       {["voice", "calendarSync", "push", "scans", "beta"].map((k) => (
-        <View key={k} style={[styles.row, { alignItems: "flex-start" }]}>
-          <Icon name="chevron-right" size={16} color={t.muted} />
-          <T size={13} style={{ flex: 1 }}>{tr(`more.planned.${k}`)}</T>
+        <View key={k} style={[styles.row, { alignItems: "flex-start", marginTop: -4 }]}>
+          <T size={14} style={{ width: 10 }}>•</T>
+          <T size={14} style={{ flex: 1 }}>{tr(`more.planned.${k}`)}</T>
         </View>
       ))}
     </Card>
@@ -878,13 +858,13 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut, onTryAgent }: 
         </>
       ) : !all ? (
         wide ? (
+          <>
+          {agents}
           <View style={{ flexDirection: "row", gap: 16, alignItems: "flex-start" }}>
-            <View style={{ flex: 1, gap: 16 }}>{agents}{members}{settings}</View>
-            <View style={{ flex: 1, gap: 16 }}>
-              <Privacy client={client} hid={hid} desk={desk} all={false} />
-              {roadmap}
-            </View>
+            <View style={{ flex: 1, gap: 16 }}>{members}{settings}{roadmap}</View>
+            <View style={{ flex: 1, gap: 16 }}><Privacy client={client} hid={hid} desk={desk} all={false} /></View>
           </View>
+          </>
         ) : (
           <>
             {agents}
@@ -895,9 +875,10 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut, onTryAgent }: 
           </>
         )
       ) : wide ? (
+        <>
+        {agents}
         <View style={{ flexDirection: "row", gap: 16, alignItems: "flex-start" }}>
           <View style={{ flex: 1, gap: 16 }}>
-            {agents}
             <YourHouseholds client={client} desk={desk} />
             {members}
             <NotificationSettings client={client} />
@@ -914,6 +895,7 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut, onTryAgent }: 
             <DeleteAccount client={client} desk={desk} />
           </View>
         </View>
+        </>
       ) : (
         <>
           {agents}
@@ -931,6 +913,7 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut, onTryAgent }: 
           <DeleteAccount client={client} desk={desk} />
         </>
       )}
+      <T testID="build" mono size={11} muted style={{ textAlign: "center" }}>{tr("more.build", { id: COMMIT })}</T>
     </Screen>
   );
 }

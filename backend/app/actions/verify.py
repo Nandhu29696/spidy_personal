@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.words import count
 from app.db.models.household import CalendarEvent, Task
 from app.db.models.reminder import Reminder
 
@@ -54,7 +55,7 @@ async def _renewal_pack(db: AsyncSession, user_id: uuid.UUID, approved: dict, re
     found = {row.id: row for row in rows}
     problems: list[str] = []
     if len(ids) != len(wanted):
-        problems.append(f"{len(wanted)} reminder(s) approved, {len(ids)} reported created")
+        problems.append(f"{count(len(wanted), 'reminder')} approved, {len(ids)} reported created")
     for item, rid in zip(wanted, ids):
         row = found.get(rid)
         if row is None:
@@ -67,7 +68,7 @@ async def _renewal_pack(db: AsyncSession, user_id: uuid.UUID, approved: dict, re
             problems.append(f"reminder '{row.title[:60]}' has a different date")
     if problems:
         return Verification("unverified", "SPIDY couldn't confirm every reminder was saved as approved.", problems)
-    return Verification("verified", f"Read back {len(rows)} reminder(s): titles and dates match the approval.")
+    return Verification("verified", f"Read back {count(len(rows), 'reminder')}: titles and dates match the approval.")
 
 
 async def _task(db: AsyncSession, user_id: uuid.UUID, approved: dict, result: dict) -> Verification:

@@ -81,7 +81,7 @@ function expiryTime(action: PendingAction): string {
 
 function PackSummary({ args }: { args: Record<string, any> }) {
   const t = useTheme();
-  const { t: tr, date } = useI18n();
+  const { t: tr, tn, date } = useI18n();
   return (
     <View style={{ gap: 8 }}>
       {(args.reminders ?? []).map((r: any, i: number) => (
@@ -93,7 +93,7 @@ function PackSummary({ args }: { args: Record<string, any> }) {
       {args.calendar_events ? (
         <View style={styles.row}>
           <Icon name="event" size={17} color={t.muted} />
-          <T size={14} style={{ flex: 1 }}>{tr("approval.calendar", { n: args.calendar_events.length })}</T>
+          <T size={14} style={{ flex: 1 }}>{tn("approval.calendar", args.calendar_events.length)}</T>
         </View>
       ) : null}
       {args.email_to?.masked ? (
@@ -216,9 +216,9 @@ function OneTapCard({ action, onApprove, onDecline, busy }: {
   const online = useOnline();
   const press = useOneDecision(onApprove, onDecline);
   return (
-    <View style={{ ...t.card, backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.lineStrong, padding: 16, gap: 8 }}>
+    <View style={{ ...t.page, backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.lineStrong, padding: 16, gap: 8 }}>
       <View style={[styles.row, { justifyContent: "space-between", flexWrap: "wrap" }]}>
-        <Tag label={tr("approval.oneTapTag")} color={t.text} tint={t.raised} icon="touch-app" />
+        <Tag label={tr("approval.oneTapTag")} color={t.text} icon="touch-app" />
         <T size={12} muted>{tr(action.tool_id === "email_draft" ? "approval.oneTapWhyDraft" : "approval.oneTapWhy")}</T>
       </View>
       <T w={800} size={17}>{tr(`approval.tool.${action.tool_id}`)}</T>
@@ -276,9 +276,9 @@ export function ApprovalCard({ action, onApprove, onDecline, busy, deviceNote, e
   const stepUp = action.level >= 4;
   const expires = expiryTime(action);
   return (
-    <View style={bare ? { gap: 12 } : { ...t.card, backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.lineStrong, padding: 16, gap: 12 }}>
+    <View style={bare ? { gap: 12 } : { ...t.page, backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.lineStrong, padding: 16, gap: 12 }}>
       <View style={[styles.row, { justifyContent: "space-between", flexWrap: "wrap" }]}>
-        <Tag label={tr("approval.tag")} color={t.text} tint={t.raised} icon="verified-user" />
+        <Tag label={tr("approval.tag")} color={t.text} icon="verified-user" />
         <View style={[styles.row, { gap: 4 }]}>
           <Icon name="timer" size={16} />
           <T size={13} muted>{tr("approval.expires", { time: expires })}</T>
@@ -314,13 +314,13 @@ export function ResultCard({ action, onCalendar, onCopy, onWhatsApp, onMail }: {
   onMail?: (url: string) => void;
 }) {
   const t = useTheme();
-  const { t: tr } = useI18n();
+  const { t: tr, tn } = useI18n();
   const r = action.result ?? {};
   if (action.tool_id === "email_draft" && r.draft) {
     const d = r.draft;
     const masked = action.args.email_to?.masked;
     return (
-      <View style={{ ...t.card, backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.ok, padding: 16, gap: 8 }}>
+      <View style={{ backgroundColor: t.approved, borderRadius: t.radius, borderWidth: 1, borderColor: t.approvedLine, padding: 16, gap: 8 }}>
         <View style={styles.row}>
           <Icon name="mail-outline" size={20} color={t.ok} />
           <T w={800} size={16} style={{ flex: 1 }}>{tr("result.emailDraft", { to: d.to })}</T>
@@ -351,12 +351,12 @@ export function ResultCard({ action, onCalendar, onCopy, onWhatsApp, onMail }: {
     </View>
   );
   return (
-    <View style={{ ...t.card, backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.ok, padding: 16, gap: 8 }}>
+    <View style={{ backgroundColor: t.approved, borderRadius: t.radius, borderWidth: 1, borderColor: t.approvedLine, padding: 16, gap: 8 }}>
       <View style={styles.row}>
         <Icon name="check-circle" size={20} color={t.ok} />
         <T w={800} size={16} style={{ flex: 1 }}>{tr("result.title", { name: actionSubject(action) ?? action.tool_id })}</T>
       </View>
-      {line("alarm", tr("result.reminders", { n: (r.reminder_ids ?? []).length }))}
+      {line("alarm", tn("result.reminders", (r.reminder_ids ?? []).length))}
       {line("event", tr("result.calendar"))}
       {draft ? line("edit-note", tr("result.draft")) : null}
       {draft ? <T size={14} style={{ ...t.inner, backgroundColor: t.panel2, padding: 8, borderRadius: t.radiusInner }}>{draft.text}</T> : null}

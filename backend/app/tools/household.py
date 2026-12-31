@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.compliance.rules import DOC_LABELS
 from app.compliance.service import UAE_TZ, find_employee, uae_today
 from app.core.time import as_aware_utc, utcnow
+from app.core.words import count
 from app.db.models.compliance import FamilyGroup, FamilyMember, Document
 from app.db.models.user import User
 from app.db.models.household import (
@@ -230,7 +231,7 @@ async def _task_list(args: dict, context: ToolContext, db: AsyncSession) -> Tool
     people = {m.id: m.full_name for m in await hs.members(db, household.id)}
     items = [{"title": t.title, "kind": t.kind, "due_at": _iso(t.due_at), "member": people.get(t.assignee_member_id),
               "amount": hs.money(t.amount), "recurrence": t.recurrence} for t in rows]
-    return ToolResult(ok=True, data={"count": len(items), "items": items}, spoken_hint=f"{len(items)} open item(s).")
+    return ToolResult(ok=True, data={"count": len(items), "items": items}, spoken_hint=f"{count(len(items), 'open item')}.")
 
 
 TASK_LIST_TOOL = SimpleToolSpec(
@@ -333,7 +334,7 @@ async def _shopping_add(args: dict, context: ToolContext, db: AsyncSession) -> T
                                 quantity=item["quantity"], added_by=context.user_id))
     await db.commit()
     return ToolResult(ok=True, data={"list": shopping_list.name, "added": len(payload["items"])},
-                      spoken_hint=f"Added {len(payload['items'])} item(s) to {shopping_list.name}.")
+                      spoken_hint=f"Added {count(len(payload['items']), 'item')} to {shopping_list.name}.")
 
 
 SHOPPING_ADD_TOOL = SimpleToolSpec(
@@ -482,7 +483,7 @@ async def _calendar_list(args: dict, context: ToolContext, db: AsyncSession) -> 
     items = await hs.calendar_view(db, household, context.user_id, today, today + timedelta(days=days), access=access)
     return ToolResult(ok=True, data={"from": today.isoformat(), "to": (today + timedelta(days=days)).isoformat(), "days": days, "total": len(items), "items": [
         {k: v for k, v in i.items() if k in ("type", "title", "at", "members", "location", "amount")} for i in items[:30]
-    ]}, spoken_hint=f"{len(items)} item(s) coming up.")
+    ]}, spoken_hint=f"{count(len(items), 'item')} coming up.")
 
 
 CALENDAR_LIST_TOOL = SimpleToolSpec(

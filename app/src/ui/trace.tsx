@@ -7,19 +7,20 @@ import { plainReply } from "../lib/reply";
 import { T } from "./text";
 import { agentColor, useTheme } from "./theme";
 
-export function TraceTimeline({ steps, emptyText }: { steps: TraceStep[]; emptyText?: string }) {
+/** `inline` puts the agent, what it did and the time on one line, for a wide card. */
+export function TraceTimeline({ steps, emptyText, inline }: { steps: TraceStep[]; emptyText?: string; inline?: boolean }) {
   const { t: tr } = useI18n();
   if (!steps.length) return <T size={14} muted>{emptyText ?? tr("ask.emptyTrace")}</T>;
   return (
     <View>
       {steps.map((s, i) => (
-        <Step key={`${s.run_id}:${s.seq}`} step={s} last={i === steps.length - 1} />
+        <Step key={`${s.run_id}:${s.seq}`} step={s} inline={inline} last={i === steps.length - 1} />
       ))}
     </View>
   );
 }
 
-function Step({ step, last }: { step: TraceStep; last: boolean }) {
+function Step({ step, last, inline }: { step: TraceStep; last: boolean; inline?: boolean }) {
   const t = useTheme();
   const { t: tr, tn } = useI18n();
   const [open, setOpen] = useState(false);
@@ -39,13 +40,15 @@ function Step({ step, last }: { step: TraceStep; last: boolean }) {
         <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: mark, marginTop: 4 }} />
         {last ? null : <View style={{ flex: 1, width: 2, backgroundColor: t.line, marginTop: 2 }} />}
       </View>
-      <View style={{ flex: 1, gap: 2, paddingBottom: last ? 0 : 12 }}>
-        <T w={800} size={11} color={mark} label>{agentName.startsWith("agent.") ? step.agent : agentName}</T>
+      <View style={{ flex: 1, gap: 2, paddingBottom: last ? 0 : inline ? 8 : 12 }}>
+        <View style={inline ? { flexDirection: "row", gap: 12, alignItems: "baseline" } : { gap: 2 }}>
+        <T w={800} size={11} color={mark} label style={inline ? { width: 76 } : undefined}>{agentName.startsWith("agent.") ? step.agent : agentName}</T>
         {/* The whole answer is in the chat; here two lines of it are enough. */}
         {step.agent === "spidy" && step.kind === "replied"
-          ? <T size={14} numberOfLines={2}>{plainReply(step.title).replace(/\s+/g, " ")}</T>
-          : <T size={14}>{stepTitle(step, tn, tr)}</T>}
+          ? <T size={14} numberOfLines={inline ? 1 : 2} style={inline ? { flex: 1 } : undefined}>{plainReply(step.title).replace(/\s+/g, " ")}</T>
+          : <T size={14} style={inline ? { flex: 1 } : undefined}>{stepTitle(step, tn, tr)}</T>}
         {meta ? <T mono size={11} muted>{meta}</T> : null}
+        </View>
         {open ? (
           <T mono selectable size={11} muted style={{ backgroundColor: t.panel2, padding: 8, borderRadius: t.radiusInner, writingDirection: "ltr", textAlign: "left" }}>
             {JSON.stringify(step.detail, null, 2)}

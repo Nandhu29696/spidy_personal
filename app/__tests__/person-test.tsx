@@ -4,7 +4,7 @@ import React from "react";
 
 import { I18nProvider } from "../src/i18n";
 import { PersonPopup } from "../src/screens/Person";
-import { personalTheme, ThemeProvider } from "../src/ui";
+import { nightTheme, ThemeProvider } from "../src/ui";
 
 const doc = (id: string, member_id: string, member: string, doc_type: string, label: string) => ({
   id, member_id, member, doc_type, label, number_last4: "1234", issue_date: null, expiry_date: "2027-03-01", days_left: 60, status: "due", source: "synthetic" });
@@ -21,7 +21,7 @@ test("shows only the chosen person's records", async () => {
   const desk = { can: () => true, changes: 0, overview: { members: [
     { id: "a", name: "Adam Haddad", relationship: "child", sponsor_id: "o", documents: [], steps: [] },
     { id: "o", name: "Omar Haddad", relationship: "self", documents: [], steps: [] }] } } as any;
-  await render(<I18nProvider><ThemeProvider theme={personalTheme}><PersonPopup client={client} hid="h" desk={desk} id="a" onClose={() => {}} /></ThemeProvider></I18nProvider>);
+  await render(<I18nProvider><ThemeProvider theme={nightTheme}><PersonPopup client={client} hid="h" desk={desk} id="a" onClose={() => {}} /></ThemeProvider></I18nProvider>);
   await waitFor(() => expect(screen.getByText("Football practice")).toBeTruthy());
   expect(screen.getByText("Passport")).toBeTruthy();
   expect(screen.getByText(/visa sponsored by Omar/)).toBeTruthy();
