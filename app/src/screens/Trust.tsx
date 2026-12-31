@@ -15,7 +15,7 @@ export function AiTag({ small, color }: { small?: boolean; color?: string }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   if (small) {
-    return <T w={600} size={13} color={color ?? t.violet}>{tr("trust.aiAgent")}</T>;
+    return <T w={color === t.muted ? 400 : 600} size={13} color={color ?? t.violet}>{tr("trust.aiAgent")}</T>;
   }
   return <Tag label={tr("trust.aiAgent")} color={t.violet} />;
 }

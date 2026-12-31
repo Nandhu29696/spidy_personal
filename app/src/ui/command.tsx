@@ -67,16 +67,16 @@ export function CommandBar({ onSubmit, busy, suggestions = [], placeholder, onMi
         {onMic && !off ? (
           <Pressable ref={hoverTitle(listening ? tr("ask.listening") : tr("ask.mic"))} onPress={onMic} accessibilityRole="button" accessibilityLabel={listening ? tr("ask.listening") : tr("ask.mic")}
             style={{ width: 44, height: 44, marginHorizontal: -3, borderRadius: t.radiusControl, alignItems: "center", justifyContent: "center", backgroundColor: listening ? t.expired : "transparent" }}>
-            <Icon name={listening ? "graphic-eq" : "mic"} size={21} color={listening ? t.bg : t.text} />
+            <Icon name={listening ? "graphic-eq" : "mic"} size={21} color={listening ? t.onExpired : t.text} />
           </Pressable>
         ) : null}
         {talk && !off ? (
           <Pressable ref={hoverTitle(talk.label)} onPress={talk.onPress} disabled={busy} accessibilityRole="button" accessibilityLabel={talk.label}
             aria-disabled={busy}
-            style={[styles.row, { gap: 8, minWidth: 44, minHeight: 44, borderRadius: t.radiusControl, justifyContent: "center", backgroundColor: t.accentTint,
+            style={[styles.row, { gap: 8, minWidth: 44, minHeight: 44, borderRadius: t.radiusControl, justifyContent: "center", borderWidth: 1, borderColor: t.accent,
               paddingHorizontal: sendLook?.compact ? 0 : 16, opacity: busy ? 0.55 : 1 }]}>
             <Icon name="graphic-eq" size={19} color={t.accent} />
-            {sendLook?.compact ? null : <T w={700} size={14} color={t.accent}>{talk.label}</T>}
+            {sendLook?.compact ? null : <T w={600} size={14} color={t.accent}>{talk.label}</T>}
           </Pressable>
         ) : null}
         {sendLook ? (
@@ -84,7 +84,7 @@ export function CommandBar({ onSubmit, busy, suggestions = [], placeholder, onMi
             accessibilityLabel={sendLook.label} aria-disabled={busy || off}
             style={[styles.row, { gap: 8, minWidth: 44, minHeight: 44, borderRadius: t.radiusControl, justifyContent: "center", backgroundColor: t.accent,
               paddingHorizontal: sendLook.compact ? 0 : 16, opacity: busy || off ? 0.55 : 1 }]}>
-            {sendLook.compact ? null : <T w={800} size={14} color={t.onAccent}>{busy ? tr("ask.working") : sendLook.label}</T>}
+            {sendLook.compact ? null : <T w={600} size={14} color={t.onAccent}>{busy ? tr("ask.working") : sendLook.label}</T>}
             <View style={{ transform: [{ scaleX: rtl ? -1 : 1 }] }}><Icon name="send" size={18} color={t.onAccent} /></View>
           </Pressable>
         ) : (

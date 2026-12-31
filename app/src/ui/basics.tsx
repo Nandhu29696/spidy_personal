@@ -1,4 +1,4 @@
-import React from "react";
+import React, { createContext, useContext } from "react";
 import { ActivityIndicator, Platform, Pressable, StyleSheet, TextStyle, useWindowDimensions, View, ViewStyle } from "react-native";
 
 import { hoverTitle } from "./hover";
@@ -6,10 +6,14 @@ import { Icon, IconName } from "./icon";
 import { T } from "./text";
 import { statusColor, useTheme } from "./theme";
 
+/** True on every page but Home, whose cards are a little tighter on a wide screen. */
+export const PageCards = createContext(false);
+
 /** The inside edges of a card, by the width of the screen. */
 export function useCardPadding() {
   const { width } = useWindowDimensions();
-  return width < 640 ? { paddingVertical: 18, paddingHorizontal: 16 } : { paddingVertical: 20, paddingHorizontal: 22 };
+  const page = useContext(PageCards);
+  return width < 640 ? { paddingVertical: 18, paddingHorizontal: 16 } : page ? { paddingVertical: 22, paddingHorizontal: 24 } : { paddingVertical: 20, paddingHorizontal: 22 };
 }
 
 /** Surface card: flat, with its title alone at the top. */
@@ -109,9 +113,9 @@ export function Toggle({ value, onValueChange, disabled, accessibilityLabel }: {
     <Pressable onPress={() => onValueChange(!value)} disabled={disabled} accessibilityRole="switch"
       aria-checked={value} aria-disabled={!!disabled} accessibilityLabel={accessibilityLabel}
       style={{ minWidth: 48, minHeight: 44, alignItems: "center", justifyContent: "center", opacity: disabled ? 0.45 : 1 }}>
-      <View style={{ width: 42, height: 24, borderRadius: 12, padding: 3, backgroundColor: value ? t.accent : t.panel,
+      <View style={{ width: 46, height: 26, borderRadius: 13, padding: 3, backgroundColor: value ? t.accent : t.panel,
         borderWidth: 1, borderColor: value ? t.accent : t.lineStrong, alignItems: value ? "flex-end" : "flex-start" }}>
-        <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: value ? t.onAccent : t.muted }} />
+        <View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: value ? t.onAccent : t.muted }} />
       </View>
     </Pressable>
   );
@@ -163,22 +167,25 @@ export function Chip({ label, onPress, selected }: { label: string; onPress: () 
       style={{ minHeight: 44, marginVertical: -4, justifyContent: "center" }}>
       {({ pressed }) => (
         <View style={{
-          borderBottomColor: selected ? t.accent : "transparent", borderBottomWidth: 2, marginEnd: 14, minHeight: 32, minWidth: 28,
+          borderBottomColor: selected ? t.accent : "transparent", borderBottomWidth: 2, marginEnd: 10, minHeight: 32, minWidth: 28,
           alignItems: "center", justifyContent: "center", opacity: pressed ? 0.8 : 1,
         }}>
-          <T w={600} size={14} color={selected ? t.accent : t.muted}>{label}</T>
+          <T w={600} size={13.5} color={selected ? t.text : t.muted}>{label}</T>
         </View>
       )}
     </Pressable>
   );
 }
 
-export function Metric({ value, label }: { value: string | number; label: string }) {
+/** A figure in its own box. `wide` is its share of the row. */
+export function Metric({ value, label, wide = 1 }: { value: string | number; label: string; wide?: number }) {
   const t = useTheme();
+  const phone = useWindowDimensions().width < 640;
   return (
-    <View style={{ flexGrow: 1, flexBasis: 120, ...t.inner, backgroundColor: t.panel2, borderRadius: t.radiusInner, padding: 12 }}>
-      <T w={800} size={22}>{value}</T>
-      <T size={12} muted>{label}</T>
+    <View style={{ flexGrow: wide, flexShrink: 1, flexBasis: phone ? (wide > 1 ? "100%" : "40%") : 0, minWidth: 0, ...t.inner, backgroundColor: t.panel2, borderRadius: t.radiusInner,
+      paddingVertical: phone ? 12 : 15, paddingHorizontal: phone ? 14 : 18, gap: 2 }}>
+      <T w={700} size={22} style={{ fontSize: phone ? 19 : 22, lineHeight: phone ? 26 : 30 }}>{value}</T>
+      <T size={13} muted>{label}</T>
     </View>
   );
 }

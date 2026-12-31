@@ -61,8 +61,8 @@ export interface Theme {
   dark: boolean;
 }
 
-/** Every gap, padding and margin, from the approved "live map" pages. */
-export const SPACE = [0, 2, 4, 6, 8, 10, 11, 12, 14, 16, 18, 20, 22, 24, 28, 32, 48, 64, 120];
+/** Every gap, padding and margin, from the approved "day and night" pages. */
+export const SPACE = [0, 2, 4, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 22, 24, 26, 28, 32, 48, 64, 120];
 
 const FLAT = { boxShadow: "none" };
 const DEPTH = { card: { boxShadow: "0px 8px 24px rgba(0,0,0,0.35)" }, page: FLAT, inner: FLAT };

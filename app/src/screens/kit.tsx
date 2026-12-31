@@ -5,7 +5,7 @@ import { Modal, Platform, Pressable, ScrollView, TextInput, useWindowDimensions,
 
 import { useI18n } from "../i18n";
 import { uaeClock, useSession, type SpidyClient, type UndoRef } from "../lib";
-import { Button, Icon, IconButton, IconName, Logo, mirrored, NIGHT_READY, styles, T, useAppearance, useFont, useTheme } from "../ui";
+import { Button, Icon, IconButton, IconName, Logo, mirrored, NIGHT_READY, PageCards, styles, T, useAppearance, useFont, useTheme } from "../ui";
 
 // ---------------------------------------------------------------- data
 
@@ -151,7 +151,7 @@ export function TopBar({ extra, children }: { extra?: React.ReactNode; children:
       <Bell />
       <Pressable onPress={toggle} accessibilityRole="button" accessibilityLabel={tr("lang.other")}
         style={({ pressed }) => ({ minWidth: 44, height: 44, marginHorizontal: -3, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.8 : 1 })}>
-        <T size={13}>{tr("lang.other")}</T>
+        <T w={600} size={13}>{tr("lang.other")}</T>
       </Pressable>
       <IconButton icon="logout" label={tr("home.signOut")} onPress={() => void signOut()} />
     </View>
@@ -285,7 +285,7 @@ export function Screen({ title, subtitle, right, children, hideBar }: {
     <ScrollView showsVerticalScrollIndicator={!hideBar} style={{ flex: 1, backgroundColor: t.bg }}
       contentContainerStyle={pageStyle(wide)}>
       <TopBar><TitleRow title={title} subtitle={subtitle} right={right} /></TopBar>
-      {children}
+      <PageCards.Provider value={true}>{children}</PageCards.Provider>
     </ScrollView>
   );
 }
@@ -297,15 +297,19 @@ export function Segments<K extends string>({ value, options, onChange, filter }:
   const t = useTheme();
   const { narrow } = useWide();
   return (
-    <View accessibilityRole="tablist" style={{ flexDirection: "row", flexWrap: "wrap", columnGap: filter ? (narrow ? 18 : 24) : narrow ? 20 : 28 }}>
+    <View accessibilityRole="tablist" style={{ flexDirection: "row", flexWrap: "wrap", columnGap: filter ? (narrow ? 18 : 24) : narrow ? 0 : 26,
+      ...(filter ? null : { borderBottomWidth: 1, borderBottomColor: t.line }) }}>
       {options.map((o) => {
         const on = o.key === value;
         return (
           <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="tab" aria-selected={on}
-            style={({ pressed }) => ({ minWidth: filter ? undefined : 44, minHeight: 44, justifyContent: "center", opacity: pressed ? 0.8 : 1 })}>
-            <View style={[styles.row, { gap: 8, minHeight: filter ? 34 : 40, justifyContent: "center", borderBottomWidth: 2, borderBottomColor: on ? t.accent : "transparent" }]}>
-              {o.icon && !(narrow && options.length > 3) ? <Icon name={o.icon} size={20} color={on ? t.accent : t.muted} /> : null}
-              <T w={600} size={filter ? 13.5 : 14.5} color={on ? (filter ? t.text : t.accent) : t.muted}>{o.label}</T>
+            style={({ pressed }) => ({ minWidth: filter ? undefined : 44, minHeight: 44, flexGrow: !filter && narrow ? 1 : undefined, flexBasis: !filter && narrow ? 0 : undefined,
+              marginBottom: filter ? 0 : -1, justifyContent: "center", opacity: pressed ? 0.8 : 1 })}>
+            {/* A phone shares its width between the tabs, each with its icon above the word. */}
+            <View style={{ flexDirection: !filter && narrow ? "column" : "row", alignItems: "center", gap: narrow && !filter ? 4 : 8, minHeight: filter ? 34 : 44, justifyContent: "center",
+              paddingVertical: !filter && narrow ? 8 : 0, borderBottomWidth: 2, borderBottomColor: on ? t.accent : "transparent" }}>
+              {o.icon ? <Icon name={o.icon} size={19} color={on ? t.text : t.muted} /> : null}
+              <T w={600} size={filter ? 13.5 : 15} numberOfLines={1} color={on ? t.text : t.muted}>{o.label}</T>
               {o.count != null ? <T w={500} size={13.5} muted>{o.count}</T> : null}
             </View>
           </Pressable>
@@ -386,15 +390,18 @@ export function ErrorLine({ text }: { text: string | null }) {
 }
 
 /** A row in a list: leading icon or avatar, text block, trailing content. */
-export function Row({ lead, title, sub, trail, onPress, first, testId }: {
+export function Row({ lead, title, sub, trail, onPress, first, testId, near }: {
   lead?: React.ReactNode; title: string; sub?: string; trail?: React.ReactNode; onPress?: () => void; first?: boolean; testId?: string;
+  /** The lead stands close to the words, as a tick box does. */
+  near?: boolean;
 }) {
   const t = useTheme();
+  const { rtl } = useI18n();
   const body = (
-    <View style={[styles.row, { gap: 12, paddingVertical: 12, borderTopWidth: first ? 0 : 1, borderTopColor: t.line }]}>
+    <View style={[styles.row, { gap: near ? 14 : 20, paddingVertical: near ? 12 : 13, borderTopWidth: first ? 0 : 1, borderTopColor: t.line }]}>
       {lead}
-      <View style={{ flex: 1, gap: 2 }}>
-        <T w={600} size={15}>{title}</T>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <T w={600} size={15} style={rtl ? undefined : { lineHeight: 20 }}>{title}</T>
         {sub ? <T size={13} muted>{sub}</T> : null}
       </View>
       {trail}
