@@ -72,6 +72,12 @@ describe("the renewals map", () => {
     expect(map.links.map((l) => l.path)).toEqual(["M440 100l44 44H686l44 44"]);
   });
 
+  it("spreads the stations evenly over the whole width of a large screen", () => {
+    const map = layout([omar, child("adam")], 1556);
+    expect(map.headers.map((h) => h.x)).toEqual([139, 547, 955, 1363]);
+    expect(map.width).toBeLessThanOrEqual(1556);
+  });
+
   it.each([
     ["one person", [omar]],
     ["two people", [omar, child("adam")]],
@@ -81,7 +87,7 @@ describe("the renewals map", () => {
     ["two documents in one step", [car]],
     ["two documents in one step, and a child", [car, child("adam")]],
   ])("puts nothing on top of a word: %s", (_, people) => {
-    for (const width of [680, 900, 1202]) expect(clashes(layout(people, width))).toEqual([]);
+    for (const width of [680, 900, 1202, 1556]) expect(clashes(layout(people, width))).toEqual([]);
   });
 
   it("gives every document its own station and every wait between people its link", () => {

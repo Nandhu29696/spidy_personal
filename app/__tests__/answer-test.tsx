@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 import React from "react";
 
 import { Answer } from "../src/home/Answer";
-import { makeI18n } from "../src/i18n";
+import { I18nProvider, makeI18n } from "../src/i18n";
 import { opening } from "../src/lib/reply";
 
 const en = makeI18n("en", () => {});
@@ -41,6 +41,13 @@ describe("The answer on Home when an approval is waiting", () => {
     expect(screen.queryByText(tr("caught.notYet"))).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.getByText(tr(`chat.approvalState.${state}`))).toBeOnTheScreen();
+  });
+
+  it("says it in Arabic on an Arabic screen, though Home asks in English", async () => {
+    await render(<I18nProvider initial="ar"><Answer text="I've prepared Omar's renewals." approvals={[pack()]} actions={[pack()]} onSee={jest.fn()} /></I18nProvider>);
+    expect(screen.getByText(ar.t("caught.ready", { name: "Omar" }))).toBeOnTheScreen();
+    expect(screen.getByText(ar.t("caught.notYet"))).toBeOnTheScreen();
+    expect(screen.queryByText(/prepared/)).toBeNull();
   });
 
   it("keeps the whole text of any other answer", async () => {

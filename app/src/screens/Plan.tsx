@@ -69,6 +69,7 @@ function TaskList({ client, hid, kinds, members, changes, bills, can }: {
   client: SpidyClient; hid: string; kinds: string[]; members: FamilyMember[]; changes: number; bills?: boolean; can: Can;
 }) {
   const t = useTheme();
+  const { narrow } = useWide();
   const { t: tr, date } = useI18n();
   const tasks = useLoad(() => client.get<HouseholdTask[]>(`/households/${hid}/tasks?kind=${kinds.join(",")}`), [client, hid, kinds.join(), changes]);
   const undo = useUndo(client, hid, tasks.reload);
@@ -129,9 +130,11 @@ function TaskList({ client, hid, kinds, members, changes, bills, can }: {
         right={
           <View style={[styles.row, { gap: 12 }]}>
             {bills && rows.length ? <T w={700} size={13} muted>{money(total)}</T> : null}
-            {can("tasks.write") ? <Button small icon="add" label={bills ? tr("plan.addBill") : tr("plan.addTask")} onPress={() => setAdding(true)} /> : null}
+            {can("tasks.write") && !(bills && narrow) ? <Button small icon="add" label={bills ? tr("plan.addBill") : tr("plan.addTask")} onPress={() => setAdding(true)} /> : null}
           </View>}>
         {bills ? <T size={13} muted>{tr("plan.billsNote")}</T> : null}
+        {/* On a phone the long label does not fit beside the title. */}
+        {bills && narrow && can("tasks.write") ? <Button small block icon="add" label={tr("plan.addBill")} onPress={() => setAdding(true)} /> : null}
         <ErrorLine text={tasks.error} />
         {tasks.loading && !tasks.data ? <Skeleton shape="rows" count={4} /> : null}
         {!tasks.loading && !tasks.error && !rows.length ? <Empty icon="inbox" text={tr("plan.none")} /> : null}

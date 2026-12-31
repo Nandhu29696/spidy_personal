@@ -11,7 +11,7 @@ import type { Chain, ChainNode } from "./chain";
 export const RING = 11;          // a station's radius
 const NAMES = 150;               // from the edge to the first station: the badge and the name
 const AFTER = 182;               // after the last station: its words
-const COLUMN = 290;              // between stations, when there is room
+const COLUMN = 290;              // for a map with one column; more columns share the whole width
 const TEXT = 37;                 // the name and the days left, one line each
 
 export interface Station { node: ChainNode; x: number; y: number; row: number; /** Where its words begin. */ textY: number; above: boolean; width: number }
@@ -51,7 +51,7 @@ export function mapLayout(chain: Chain, byKey: Record<string, ChainNode>, order:
   const start = wide.map((_, s) => wide.slice(0, s).reduce((a, b) => a + b, 0));
   const columns = wide.reduce((a, b) => a + b, 0);
   const least = Math.max(150, textWidth + (many ? 36 : 16));
-  const gap = columns > 1 ? Math.min(COLUMN, Math.max(least, (width - NAMES - AFTER) / (columns - 1))) : COLUMN;
+  const gap = columns > 1 ? Math.max(least, (width - NAMES - AFTER) / (columns - 1)) : COLUMN;
   const xOf = (n: ChainNode) => NAMES + gap * (start[n.stage] + inStep(n.member.id, n.stage).indexOf(n));
 
   // Who waits for whom, across people: one link per document waited for.

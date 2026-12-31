@@ -7,7 +7,7 @@ import { View } from "react-native";
 
 import { useI18n } from "../i18n";
 import { approvalState, type PendingAction, type ReplyApproval } from "../lib";
-import { opening } from "../lib/reply";
+import { isArabic, opening } from "../lib/reply";
 import { Button, Icon, Reply, styles, T, useTheme } from "../ui";
 
 const PACK = "prepare_renewal_pack";
@@ -17,12 +17,15 @@ export function Answer({ text, approvals, actions, onSee }: {
   text: string; approvals: ReplyApproval[]; actions: PendingAction[]; onSee: () => void;
 }) {
   const t = useTheme();
-  const { t: tr } = useI18n();
+  const { t: tr, rtl } = useI18n();
   const states = [...new Set(approvals.map((a) => approvalState(a, actions)))];
   let words = text;
   if (approvals.every((a) => a.tool_id === PACK)) {
     const name = approvals.length === 1 ? actions.find((a) => a.id === approvals[0].id)?.args?.member : undefined;
-    words = opening(text) ?? (name ? tr("caught.ready", { name: String(name).split(" ")[0] }) : text);
+    const said = opening(text);
+    // Home asks in English for every language: an answer in another language than the screen's is said in the screen's own words.
+    const fits = said !== null && isArabic(said) === rtl;
+    words = fits || !name ? said ?? text : tr("caught.ready", { name: String(name).split(" ")[0] });
   }
   return (
     <View style={{ gap: 8 }}>

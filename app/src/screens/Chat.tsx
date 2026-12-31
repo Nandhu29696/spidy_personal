@@ -12,7 +12,7 @@ import { agentColor, ApprovalSheet, Button, CommandBar, hoverTitle, Icon, IconBu
 import { plainReply } from "../lib/reply";
 import { approvalState, AttachError, canAttachDocuments, pick, splitFiles, tripDates, useOnline, useSession, withTrip, type Attachment, type ApprovalState, type PendingAction, type Picture, type ReplyApproval, type Source } from "../lib";
 import { canListen, listenOnce, speak, speakReply, stopSpeaking } from "../home/voice";
-import { ConfirmInline, ErrorLine, TopBar, useToast, useWide } from "./kit";
+import { CONTENT, ConfirmInline, ErrorLine, sidePadding, TopBar, useToast, useWide } from "./kit";
 import { Desk } from "./Shell";
 import { AiTag } from "./Trust";
 import { useLiveVoice } from "./LiveVoice";
@@ -110,7 +110,7 @@ const TEAM: { agent: string; icon: IconName }[] = [
   { agent: "you", icon: "fingerprint" },
 ];
 
-function AgentTeam() {
+export function AgentTeam() {
   const t = useTheme();
   const { t: tr } = useI18n();
   return (
@@ -170,7 +170,7 @@ function Bubble({ m, actions, onReview, onSend, reading, onRead }: {
 }) {
   const t = useTheme();
   const { t: tr, rtl } = useI18n();
-  const { narrow } = useWide();
+  const { narrow, broad } = useWide();
   const toast = useToast();
   const mine = m.role === "user";
   const approvals = (m.approvals ?? []).map((a) => ({ ...a, state: approvalState(a, actions) }));
@@ -230,7 +230,7 @@ function Bubble({ m, actions, onReview, onSend, reading, onRead }: {
         justifyContent: mine ? "flex-end" : "flex-start" }]}>
         {!mine ? <Logo size={narrow ? 30 : 40} /> : null}
         <View style={{
-          ...(mine ? { maxWidth: "80%", flexShrink: 1 } : { flex: 1, minWidth: 0 }), borderRadius: t.radius, gap: 8,
+          ...(mine ? { maxWidth: "80%", flexShrink: 1 } : { flex: 1, minWidth: 0, ...(broad ? { maxWidth: 960 } : {}) }), borderRadius: t.radius, gap: 8,
           paddingVertical: mine ? 12 : narrow ? 14 : 16, paddingHorizontal: mine ? 17 : narrow ? 14 : 18,
           backgroundColor: mine ? t.hero : m.failed ? t.expiredTint : t.panel,
           borderWidth: mine ? 0 : 1, borderColor: m.failed ? t.expired : t.line,
@@ -310,7 +310,10 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
   const { client } = useSession();
   const i18n = useI18n();
   const { t: tr } = i18n;
-  const { wide, width } = useWide();
+  const { wide, width, broad } = useWide();
+  // A large screen uses its width, beside the list of chats; smaller, the chat keeps a column in the middle.
+  const side = broad ? sidePadding(width) : wide ? 24 : 16;
+  const column = { maxWidth: broad ? CONTENT : 858, width: "100%", alignSelf: broad ? "flex-start" : "center" } as const;
   /** Room for the steps beside the chat; otherwise they open under the messages. */
   const beside = width >= 1180;
   const [listening, setListening] = useState(false);
@@ -530,7 +533,7 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
   const stepsLabel = tr(showSteps ? "chat.hideSteps" : "chat.showSteps");
   const title = <T w={700} size={wide ? 19 : 17} numberOfLines={1} style={{ flex: 1, minWidth: 0 }} accessibilityRole="header">{current?.title ?? tr("chat.newChat")}</T>;
   const header = wide ? (
-    <View style={{ paddingTop: 22, paddingBottom: 16, paddingStart: 28, paddingEnd: 48, borderBottomWidth: 1, borderBottomColor: t.line }}>
+    <View style={{ paddingTop: 22, paddingBottom: 16, paddingStart: broad ? side : 28, paddingEnd: broad ? side : 48, borderBottomWidth: 1, borderBottomColor: t.line }}>
       <TopBar extra={<Pressable onPress={() => setShowSteps(!showSteps)} accessibilityRole="button" accessibilityLabel={stepsLabel} aria-expanded={showSteps}
         style={({ pressed }) => [styles.row, { gap: 8, minHeight: 44, paddingHorizontal: 17, marginEnd: 4, borderRadius: t.radiusControl, borderWidth: 1,
           borderColor: showSteps ? t.accent : t.lineStrong, opacity: pressed ? 0.8 : 1 }]}>
@@ -559,7 +562,7 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
     <View style={{ flex: 1, minWidth: 0 }}>
       <ScrollView ref={scroller} style={{ flex: 1 }} showsVerticalScrollIndicator={false}
         contentContainerStyle={{ flexGrow: 1, justifyContent: desk.messages.length || desk.threadLoading ? "flex-start" : "center",
-          paddingHorizontal: wide ? 24 : 16, paddingVertical: wide ? 22 : 16, gap: 16, maxWidth: 858 + (wide ? 48 : 32), width: "100%", alignSelf: "center" }}>
+          paddingHorizontal: side, paddingVertical: wide ? 22 : 16, gap: 16, ...column, maxWidth: column.maxWidth + 2 * side }}>
         {waitingCount && !sheet ? (
           <View style={[styles.row, { gap: 12, backgroundColor: t.panel2, borderColor: t.lineStrong, borderWidth: 1, borderRadius: t.radiusInner,
             paddingVertical: 8, paddingHorizontal: 16 }]}>
@@ -579,8 +582,8 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
           </>
         )}
       </ScrollView>
-      <View style={{ paddingHorizontal: wide ? 24 : 16, paddingTop: wide ? 8 : 10, paddingBottom: wide ? 16 : 8, borderTopWidth: wide ? 0 : 1, borderTopColor: t.line }}>
-        <View testID="chat-box" style={{ maxWidth: 858, width: "100%", alignSelf: "center", gap: 8 }}>
+      <View style={{ paddingHorizontal: side, paddingTop: wide ? 8 : 10, paddingBottom: wide ? 16 : 8, borderTopWidth: wide ? 0 : 1, borderTopColor: t.line }}>
+        <View testID="chat-box" style={{ ...column, gap: 8 }}>
           {live.panel}
           {showAttach ? (
             <View testID="attach-menu" style={{ gap: 8, padding: 12, borderRadius: t.radiusInner, borderWidth: 1, borderColor: t.line, backgroundColor: t.panel, ...t.card }}>

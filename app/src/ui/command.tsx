@@ -8,7 +8,7 @@ import { Icon, IconName } from "./icon";
 import { T, useFont } from "./text";
 import { useTheme } from "./theme";
 
-export function CommandBar({ onSubmit, busy, suggestions = [], placeholder, onMic, listening, disabledNote, talk, send: sendLook, leading, emptyText, draft, foot, tight }: {
+export function CommandBar({ onSubmit, busy, suggestions = [], placeholder, onMic, listening, disabledNote, talk, send: sendLook, leading, emptyText, draft, foot, tight, fill }: {
   onSubmit: (text: string) => void; busy?: boolean; suggestions?: string[]; placeholder?: string;
   onMic?: () => void; listening?: boolean;
   /** When set, the bar cannot send and says why (offline: "Chat needs a connection."). */
@@ -25,6 +25,8 @@ export function CommandBar({ onSubmit, busy, suggestions = [], placeholder, onMi
   foot?: React.ReactNode;
   /** Less height, for a wide screen: a lower box, and two questions before "More questions". */
   tight?: boolean;
+  /** Every question shows, and the rows share the height of the card. */
+  fill?: boolean;
   /** Puts these words in the box and the cursor after them; a new object does it again. */
   draft?: { text: string } | null;
 }) {
@@ -35,7 +37,7 @@ export function CommandBar({ onSubmit, busy, suggestions = [], placeholder, onMi
   const [text, setText] = useState("");
   const [all, setAll] = useState(false);
   const off = !!disabledNote;
-  const shown = tight ? 2 : 3;
+  const shown = fill ? suggestions.length : tight ? 2 : 3;
   const tall = tight ? 40 : 44;
   const input = useRef<any>(null);
   useEffect(() => {
@@ -50,7 +52,7 @@ export function CommandBar({ onSubmit, busy, suggestions = [], placeholder, onMi
     setText("");
   };
   return (
-    <View style={{ gap: tight ? 6 : 12 }}>
+    <View style={[{ gap: tight ? 6 : 12 }, fill ? { flexGrow: 1 } : null]}>
       <View style={[styles.row, { backgroundColor: t.panel2, borderColor: t.lineStrong, borderWidth: 1, borderRadius: t.radiusControl, paddingStart: leading ? 6 : 14, paddingEnd: tight ? 4 : 6, paddingVertical: tight ? 4 : 6 }]}>
         {leading}
         <TextInput
@@ -101,9 +103,9 @@ export function CommandBar({ onSubmit, busy, suggestions = [], placeholder, onMi
       </View>
       {off ? <T size={13} muted accessibilityLiveRegion="polite">{disabledNote}</T> : null}
       {suggestions.length && !off ? (
-        <View>
+        <View style={fill ? { flexGrow: 1 } : undefined}>
           {(all ? suggestions : suggestions.slice(0, shown)).map((q) => (
-            <Question key={q} label={q} tight={tight} icon="arrow-forward" onPress={() => send(q)} />
+            <Question key={q} label={q} tight={tight} fill={fill} icon="arrow-forward" onPress={() => send(q)} />
           ))}
           {suggestions.length > shown ? (
             <Question label={tr(all ? "ask.fewer" : "ask.more")} icon={all ? "expand-less" : "expand-more"} muted tight={tight} open={all} onPress={() => setAll(!all)} />
@@ -116,12 +118,12 @@ export function CommandBar({ onSubmit, busy, suggestions = [], placeholder, onMi
 }
 
 /** One suggested question: a row with a thin line under it. `open` is for the row that shows the rest. */
-function Question({ label, icon, onPress, muted, open, tight }: { label: string; icon: IconName; onPress: () => void; muted?: boolean; open?: boolean; tight?: boolean }) {
+function Question({ label, icon, onPress, muted, open, tight, fill }: { label: string; icon: IconName; onPress: () => void; muted?: boolean; open?: boolean; tight?: boolean; fill?: boolean }) {
   const t = useTheme();
   const { rtl } = useI18n();
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} aria-expanded={open}
-      style={({ pressed }) => [styles.row, { gap: 12, minHeight: tight ? 36 : 44, paddingVertical: tight ? 6 : 10, borderBottomWidth: 1, borderBottomColor: t.line, opacity: pressed ? 0.8 : 1 }]}>
+      style={({ pressed }) => [styles.row, { gap: 12, minHeight: tight ? 36 : 44, paddingVertical: tight ? 6 : 10, borderBottomWidth: 1, borderBottomColor: t.line, opacity: pressed ? 0.8 : 1 }, fill ? { flexGrow: 1 } : null]}>
       <T w={500} size={14} muted={muted} style={{ flex: 1 }}>{label}</T>
       <View style={{ transform: [{ scaleX: rtl && icon === "arrow-forward" ? -1 : 1 }] }}><Icon name={icon} size={18} color={t.muted} /></View>
     </Pressable>

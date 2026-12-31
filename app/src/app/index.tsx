@@ -20,8 +20,8 @@ import { packFor, prepareState } from "../home/Prepare";
 import { ReadAloudButton } from "../home/ReadAloud";
 import { showPart, Tour, useTour } from "../home/Tour";
 import { canListen, listenOnce, speak, speakReply } from "../home/voice";
-import { ChatScreen } from "../screens/Chat";
-import { Bell, BellProvider, Empty, money, pageStyle, Row, ToastHost, TopBar, useLoad, useWide } from "../screens/kit";
+import { AgentTeam, ChatScreen } from "../screens/Chat";
+import { Bell, BellProvider, BROAD, Empty, money, pageStyle, Row, ToastHost, TopBar, useLoad, useWide } from "../screens/kit";
 import { MoneyScreen } from "../screens/Money";
 import { inviteFromUrl, MoreScreen } from "../screens/More";
 import { Noticed } from "../screens/Noticed";
@@ -220,6 +220,8 @@ function HomeScreen({ desk, go, tour, readAloud, setReadAloud, askFromTour }: {
   const { t: tr, rtl } = i18n;
   const { width } = useWindowDimensions();
   const wide = width >= 1000;
+  /** A large screen: the brief, Ask SPIDY and the family's cards side by side, with the map under them. */
+  const three = width >= BROAD;
   const [listening, setListening] = useState(false);
   const [showGraph, setShowGraph] = useState(false);
   const [heroSize, setHeroSize] = useState({ w: 0, h: 0 });
@@ -282,7 +284,7 @@ function HomeScreen({ desk, go, tour, readAloud, setReadAloud, askFromTour }: {
   const home = desk.overview?.household;
   const docs = people.flatMap((p) => p.documents.map((d) => ({ ...d, person: p.name })));
   const ready = readiness(docs);
-  const soonest = docs.filter((d) => d.status !== "ok").sort((a, b) => a.days_left - b.days_left).slice(0, 3);
+  const soonest = docs.filter((d) => d.status !== "ok").sort((a, b) => a.days_left - b.days_left).slice(0, three ? 5 : 3);
   const sentence = briefSentence(i18n, desk.briefing, people, !!home);
   const firstAlert = desk.briefing?.alerts?.[0];
 
@@ -373,7 +375,7 @@ function HomeScreen({ desk, go, tour, readAloud, setReadAloud, askFromTour }: {
 
   const brief = (
     <View testID="brief" onLayout={(e) => setHeroSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
-      style={{ backgroundColor: t.hero, borderRadius: t.radius, borderWidth: 1, borderColor: t.heroLine, paddingVertical: wide ? 16 : 18, paddingHorizontal: wide ? 22 : 16, gap: wide ? 10 : 16, overflow: "hidden", flex: wide && !desk.steps.length ? 1 : undefined }}>
+      style={{ backgroundColor: t.hero, borderRadius: t.radius, borderWidth: 1, borderColor: t.heroLine, paddingVertical: wide ? 16 : 18, paddingHorizontal: wide ? 22 : 16, gap: wide ? 10 : 16, overflow: "hidden", flex: wide && !three && !desk.steps.length ? 1 : undefined }}>
       {heroSize.w ? <StarPattern width={heroSize.w} height={heroSize.h} color={t.heroMuted} /> : null}
       <View style={[styles.row, { gap: 8 }]}>
         <T w={600} size={14} color={t.onHero}>{tr("brief.eyebrow")}</T>
@@ -414,8 +416,8 @@ function HomeScreen({ desk, go, tour, readAloud, setReadAloud, askFromTour }: {
   ) : null;
 
   const readinessCard = docs.length ? (
-    <View testID="documents" style={wide ? { flex: 1 } : undefined}>
-    <Card title={tr("readiness.title")} style={wide ? { flex: 1 } : undefined} right={
+    <View testID="documents" style={wide && !three ? { flex: 1 } : undefined}>
+    <Card title={tr("readiness.title")} style={wide && !three ? { flex: 1 } : undefined} right={
       <Pressable onPress={() => go("docs")} accessibilityRole="button" style={{ minHeight: 44, marginVertical: -12, justifyContent: "center" }}>
         <T w={500} size={13.5} color={t.accent}>{tr("readiness.openAll", { n: ready.total })}</T>
       </Pressable>
@@ -489,6 +491,14 @@ function HomeScreen({ desk, go, tour, readAloud, setReadAloud, askFromTour }: {
     </View>
   ) : null;
 
+  /** Before the first question on a large screen: the agents that will work on it. */
+  const team = (
+    <View style={{ gap: 12 }}>
+      <T w={700} size={12} muted label>{tr("ask.how")}</T>
+      <AgentTeam />
+    </View>
+  );
+
   const ask = (
     <View testID="ask" ref={askRef} style={wide ? { flex: 1 } : undefined} onLayout={(e) => { askY.current = e.nativeEvent.layout.y; }}>
     <Card style={wide ? { flex: 1, paddingVertical: 14, gap: 8 } : undefined}>
@@ -497,7 +507,7 @@ function HomeScreen({ desk, go, tour, readAloud, setReadAloud, askFromTour }: {
         <T w={700} size={18} style={{ flex: 1 }} accessibilityRole="header">{tr("ask.title")}</T>
         <Button compact kind="quiet" icon="groups" label={tr("agents.open")} onPress={() => setAgentsOpen(true)} />
       </View>
-      <CommandBar tight={wide} onSubmit={askSpidy} busy={desk.runState === "running"} suggestions={withTrip(i18n.list("ask.suggestions"), tripIdea)} onMic={mic} listening={listening}
+      <CommandBar tight={wide} fill={three || (wide && desk.steps.length > 0 && desk.reply.length < 400)} onSubmit={askSpidy} busy={desk.runState === "running"} suggestions={withTrip(i18n.list("ask.suggestions"), tripIdea)} onMic={mic} listening={listening}
         disabledNote={online ? undefined : tr("chat.needsConnection")} foot={<AiNote client={client} />} />
       {desk.reply ? (
         <View testID="answer" style={{ ...t.inner, backgroundColor: t.panel2, borderRadius: t.radiusInner, padding: 16, gap: 8, borderWidth: 1, borderColor: t.line }}>
@@ -586,7 +596,7 @@ function HomeScreen({ desk, go, tour, readAloud, setReadAloud, askFromTour }: {
   return (
     <View style={{ flex: 1 }}>
     <ScrollView ref={scroller} style={{ flex: 1, backgroundColor: t.bg }}
-      contentContainerStyle={pageStyle(wide)}>
+      contentContainerStyle={pageStyle(wide, width)}>
       {header}
       {shared ? (
         <View style={{ gap: 16, maxWidth: 720 }}>
@@ -599,18 +609,19 @@ function HomeScreen({ desk, go, tour, readAloud, setReadAloud, askFromTour }: {
         <>
           {/* Two columns of the same height. While SPIDY works, its steps fill the space under the brief. */}
           <View onLayout={(e) => { columnY.current = e.nativeEvent.layout.y; }}
-            style={{ flexDirection: "row", gap: 16, alignItems: answering && !steps ? "flex-start" : "stretch" }}>
+            style={{ flexDirection: "row", gap: 16, alignItems: answering && !steps && !three ? "flex-start" : "stretch" }}>
             <View style={{ flex: 1, gap: 16 }}>
               {brief}
-              {steps ? <Card style={{ flex: 1 }}>{steps}</Card> : null}
+              {steps || three ? <Card style={{ flex: 1 }}>{steps ?? team}</Card> : null}
             </View>
             {ask}
+            {three && (readinessCard || noticed) ? <View style={{ flex: 1, gap: 16 }}>{readinessCard}{noticed}</View> : null}
           </View>
           {fromAsk ? approvals : null}
           {caught}
           {fromAsk ? null : approvals}
           {done}
-          {readinessCard || noticed ? (
+          {!three && (readinessCard || noticed) ? (
             <View style={{ flexDirection: "row", gap: 16 }}>
               {readinessCard ? <View style={{ flex: 1 }}>{readinessCard}</View> : null}
               {noticed ? <View style={{ flex: 1 }}>{noticed}</View> : null}

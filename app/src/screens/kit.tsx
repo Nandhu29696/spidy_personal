@@ -265,13 +265,20 @@ export function Pager({ paged }: { paged: { at: number; pages: number; size: num
 
 export function useWide() {
   const { width } = useWindowDimensions();
-  return { width, wide: width >= 900, narrow: width < 640 };
+  return { width, wide: width >= 900, narrow: width < 640, broad: width >= BROAD };
 }
 
+/** From this width the page uses the room of a large screen: Home has three columns, and Chat a wider one. */
+export const BROAD = 1600;
+/** How wide a page's content grows; it stays beside the side menu. */
+export const CONTENT = 1600;
+/** The space at a page's sides: it grows with the screen, from 24 to 64. */
+export const sidePadding = (width: number) => Math.min(64, Math.max(24, Math.round(width / 30)));
+
 /** The page's edges, the space between its cards, and how wide it grows. */
-export const pageStyle = (wide: boolean) => ({
-  paddingHorizontal: wide ? 48 : 16, paddingTop: wide ? 22 : 16, paddingBottom: wide ? 32 : 24, gap: wide ? 16 : 12,
-  maxWidth: 1344, width: "100%", alignSelf: "center",
+export const pageStyle = (wide: boolean, width: number) => ({
+  paddingHorizontal: wide ? sidePadding(width) : 16, paddingTop: wide ? 22 : 16, paddingBottom: wide ? 32 : 24, gap: wide ? 16 : 12,
+  maxWidth: CONTENT + 2 * sidePadding(width), width: "100%", alignSelf: "flex-start",
 } as const);
 
 export function Screen({ title, subtitle, right, children, hideBar }: {
@@ -280,10 +287,10 @@ export function Screen({ title, subtitle, right, children, hideBar }: {
   hideBar?: boolean;
 }) {
   const t = useTheme();
-  const { wide } = useWide();
+  const { wide, width } = useWide();
   return (
     <ScrollView showsVerticalScrollIndicator={!hideBar} style={{ flex: 1, backgroundColor: t.bg }}
-      contentContainerStyle={pageStyle(wide)}>
+      contentContainerStyle={pageStyle(wide, width)}>
       <TopBar><TitleRow title={title} subtitle={subtitle} right={right} /></TopBar>
       <PageCards.Provider value={true}>{children}</PageCards.Provider>
     </ScrollView>
