@@ -12,7 +12,7 @@ import { agentColor, ApprovalSheet, Button, CommandBar, hoverTitle, Icon, IconBu
 import { plainReply } from "../lib/reply";
 import { approvalState, AttachError, canAttachDocuments, pick, splitFiles, tripDates, useOnline, useSession, withTrip, type Attachment, type ApprovalState, type PendingAction, type Picture, type ReplyApproval, type Source } from "../lib";
 import { canListen, listenOnce, speak, speakReply, stopSpeaking } from "../home/voice";
-import { CONTENT, ConfirmInline, ErrorLine, sidePadding, TopBar, useToast, useWide } from "./kit";
+import { ConfirmInline, ErrorLine, sidePadding, TopBar, useToast, useWide } from "./kit";
 import { Desk } from "./Shell";
 import { AiTag } from "./Trust";
 import { useLiveVoice } from "./LiveVoice";
@@ -170,7 +170,7 @@ function Bubble({ m, actions, onReview, onSend, reading, onRead }: {
 }) {
   const t = useTheme();
   const { t: tr, rtl } = useI18n();
-  const { narrow, broad } = useWide();
+  const { narrow } = useWide();
   const toast = useToast();
   const mine = m.role === "user";
   const approvals = (m.approvals ?? []).map((a) => ({ ...a, state: approvalState(a, actions) }));
@@ -230,7 +230,7 @@ function Bubble({ m, actions, onReview, onSend, reading, onRead }: {
         justifyContent: mine ? "flex-end" : "flex-start" }]}>
         {!mine ? <Logo size={narrow ? 30 : 40} /> : null}
         <View style={{
-          ...(mine ? { maxWidth: "80%", flexShrink: 1 } : { flex: 1, minWidth: 0, ...(broad ? { maxWidth: 960 } : {}) }), borderRadius: t.radius, gap: 8,
+          ...(mine ? { maxWidth: "80%", flexShrink: 1 } : { flex: 1, minWidth: 0 }), borderRadius: t.radius, gap: 8,
           paddingVertical: mine ? 12 : narrow ? 14 : 16, paddingHorizontal: mine ? 17 : narrow ? 14 : 18,
           backgroundColor: mine ? t.hero : m.failed ? t.expiredTint : t.panel,
           borderWidth: mine ? 0 : 1, borderColor: m.failed ? t.expired : t.line,
@@ -311,9 +311,9 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
   const i18n = useI18n();
   const { t: tr } = i18n;
   const { wide, width, broad } = useWide();
-  // A large screen uses its width, beside the list of chats; smaller, the chat keeps a column in the middle.
+  // The chat keeps a column in the middle, between its list and the steps; a large screen has a wider one.
   const side = broad ? sidePadding(width) : wide ? 24 : 16;
-  const column = { maxWidth: broad ? CONTENT : 858, width: "100%", alignSelf: broad ? "flex-start" : "center" } as const;
+  const column = { maxWidth: broad ? 1100 : 858, width: "100%", alignSelf: "center" } as const;
   /** Room for the steps beside the chat; otherwise they open under the messages. */
   const beside = width >= 1180;
   const [listening, setListening] = useState(false);
