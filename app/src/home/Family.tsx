@@ -41,7 +41,7 @@ export function FamilyWallet({ people, onPlan, onPrepare, stateOf, busy }: {
         return (
           <View key={p.id} style={{ ...t.inner, backgroundColor: t.panel2, borderRadius: t.radiusInner, padding: 16, gap: 12 }}>
             <View style={[styles.row, { gap: 12 }]}>
-              <Avatar name={p.name} />
+              <Avatar name={p.name} status={p.severity} />
               <View style={{ flex: 1 }}>
                 <T w={800} size={17}>{p.name}</T>
                 <T size={13} muted>

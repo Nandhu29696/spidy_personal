@@ -10,7 +10,7 @@ import { Modal, Platform, ScrollView, View } from "react-native";
 import { useI18n } from "../i18n";
 import { parseTime, type Outcome, type PendingAction } from "../lib";
 import { ApprovalCard } from "./actions";
-import { Button, IconButton, mirrored, styles } from "./basics";
+import { Button, IconButton, styles } from "./basics";
 import { Icon, IconName } from "./icon";
 import { T } from "./text";
 import { useTheme } from "./theme";
@@ -34,10 +34,10 @@ function clock(seconds: number): string {
   return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
 }
 
-function Banner({ icon, color, title, body }: { icon: IconName; color: string; title: string; body?: string }) {
+function Banner({ icon, color, tint, title, body }: { icon: IconName; color: string; tint: string; title: string; body?: string }) {
   const t = useTheme();
   return (
-    <View accessibilityLiveRegion="polite" style={{ backgroundColor: t.panel2, borderColor: color, borderWidth: 1, borderRadius: t.radiusInner, padding: 16, gap: 8 }}>
+    <View accessibilityLiveRegion="polite" style={{ backgroundColor: tint, borderColor: color, borderWidth: 1, borderRadius: t.radiusInner, padding: 16, gap: 8 }}>
       <View style={[styles.row, { gap: 8 }]}>
         <Icon name={icon} size={22} color={color} />
         <T w={800} size={16} style={{ flex: 1 }}>{title}</T>
@@ -57,7 +57,7 @@ export function ApprovalSheet({ action, wide, decide, error, deviceNote, onClose
   onClose: () => void;
 }) {
   const t = useTheme();
-  const { t: tr, rtl } = useI18n();
+  const { t: tr } = useI18n();
   const [phase, setPhase] = useState<Phase>("review");
   const left = useSecondsLeft(action.expires_at);
   const expired = left <= 0 && (phase === "review" || phase === "failed");
@@ -90,16 +90,16 @@ export function ApprovalSheet({ action, wide, decide, error, deviceNote, onClose
     : expired ? "sheet.titleExpired" : phase === "failed" ? "sheet.titleFailed" : "sheet.title";
   let status: React.ReactNode = null;
   if (phase === "stepUp") {
-    status = <Banner icon="fingerprint" color={t.lineStrong} title={tr("sheet.stepUp")} body={tr("sheet.stepUpBody")} />;
+    status = <Banner icon="fingerprint" color={t.lineStrong} tint={t.panel2} title={tr("sheet.stepUp")} body={tr("sheet.stepUpBody")} />;
   } else if (phase === "done") {
-    status = <Banner icon="check-circle" color={t.ok}
+    status = <Banner icon="check-circle" color={t.ok} tint={t.okTint}
       title={action.tool_id === "prepare_renewal_pack" ? tr("sheet.donePack") : tr("sheet.done")} />;
   } else if (phase === "declined") {
-    status = <Banner icon="block" color={t.muted} title={tr("sheet.declined")} />;
+    status = <Banner icon="block" color={t.muted} tint={t.panel2} title={tr("sheet.declined")} />;
   } else if (expired) {
-    status = <Banner icon="timer-off" color={t.expired} title={tr("sheet.expired")} />;
+    status = <Banner icon="timer-off" color={t.expired} tint={t.expiredTint} title={tr("sheet.expired")} />;
   } else if (phase === "failed") {
-    status = <Banner icon="error-outline" color={t.expired} title={tr("sheet.failed")} body={error} />;
+    status = <Banner icon="error-outline" color={t.expired} tint={t.expiredTint} title={tr("sheet.failed")} body={error} />;
   }
 
   const content = (
@@ -136,14 +136,14 @@ export function ApprovalSheet({ action, wide, decide, error, deviceNote, onClose
   return (
     <Modal visible transparent animationType="fade" onRequestClose={working ? () => {} : onClose}>
       {wide ? (
-        <View {...mirrored(rtl)} style={[mirrored(rtl).style, { flex: 1, backgroundColor: t.scrim, alignItems: "center", justifyContent: "center", padding: 24 }]}>
+        <View style={{ flex: 1, backgroundColor: t.scrim, alignItems: "center", justifyContent: "center", padding: 24 }}>
           <View accessibilityViewIsModal {...({ role: "dialog", "aria-modal": true } as any)}
             style={{ width: 560, maxWidth: "100%", maxHeight: "92%", ...t.card, backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.lineStrong }}>
             <ScrollView contentContainerStyle={{ padding: 24 }}>{content}</ScrollView>
           </View>
         </View>
       ) : (
-        <View accessibilityViewIsModal {...({ role: "dialog", "aria-modal": true } as any)} {...mirrored(rtl)} style={[mirrored(rtl).style, { flex: 1, backgroundColor: t.bg }]}>
+        <View accessibilityViewIsModal {...({ role: "dialog", "aria-modal": true } as any)} style={{ flex: 1, backgroundColor: t.bg }}>
           <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 24, paddingBottom: 64 }}>{content}</ScrollView>
         </View>
       )}

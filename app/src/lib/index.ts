@@ -7,7 +7,6 @@ export * from "./types";
 export * from "./runs";
 export * from "./trip";
 export * from "./weather";
-export * from "./build";
 export * from "./platform";
 export * from "./session";
 export * from "./useDesk";

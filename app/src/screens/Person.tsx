@@ -42,7 +42,7 @@ export function PersonPopup({ client, hid, desk, id, onClose }: {
   return (
     <Popup title={name} icon="person" onClose={onClose}>
       <View style={[styles.row, { gap: 12 }]}>
-        <Avatar name={name} />
+        <Avatar name={name} size={44} />
         <View style={{ flex: 1, gap: 2 }}>
           <T size={14}>{about}</T>
           {more?.phone ? <T size={13} muted style={{ writingDirection: "ltr" }}>{more.phone}</T> : null}
