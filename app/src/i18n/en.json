@@ -1115,6 +1115,23 @@
     "chose": "Decided to use: {tools}",
     "composed": "Composed the answer",
     "toolOk": "{tool}: done",
+    "result": {
+      "unfinished": "stopped at the time limit, may be incomplete",
+      "no_forecast_yet": "no forecast yet for these dates",
+      "already_prepared": "already approved",
+      "not_needed": "not needed",
+      "not_asked_for": "not asked for",
+      "nothing_due": "nothing to renew now",
+      "no_answer": "no answer found",
+      "no_news": "no news found",
+      "city_not_found": "city not found",
+      "member_not_found": "family member not found",
+      "not_found": "not found",
+      "unavailable": "not available right now",
+      "needs_more": "needs more details",
+      "too_many": "limit reached for one message",
+      "other": "not done"
+    },
     "retrieved": {
       "one": "Found 1 household record matching this message",
       "other": "Found {n} household records matching this message"
@@ -1122,7 +1139,8 @@
     "category": {
       "payment": "payment",
       "government_submission": "submitting to a government service",
-      "destructive": "deleting many things at once"
+      "destructive": "deleting many things at once",
+      "send_document_data": "sending document details to someone else"
     }
   },
   "voice": {

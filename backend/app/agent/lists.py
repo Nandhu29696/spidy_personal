@@ -14,7 +14,8 @@ from app.agent.trip import _MONTHS_AR, _day
 from app.compliance.rules import DOC_LABELS
 
 RENEWALS_NOTE = ("SPIDY writes the complete list of renewals, with each one's state and order, above your answer. Do not "
-                 "list or repeat any of them; write one short closing sentence only, such as an offer to prepare them.")
+                 "list or repeat any of them; write one short closing sentence only. "
+                 "SPIDY also offers to prepare what is left, so offer nothing yourself.")
 COMING_NOTE = ("SPIDY writes the complete list of these items above your answer. Do not list or repeat any of them; "
                "write one short closing sentence only.")
 
@@ -55,6 +56,21 @@ def asks_renewals(text: str, names: list[str]) -> bool:
     if _RENEW_AR.search(text):
         return bool(_FAMILY_AR.search(text))
     return bool(_RENEW.search(text)) and not _ONE_PERSON.search(text)
+
+
+_BESIDES = re.compile(
+    r"\b(and|also|then|plus|weather|news|trips?|travel\w*|before|after|if|when|who|where|email|tasks?|bills?|budget|shopping|"
+    r"calendar|picture)\b|طقس|أخبار|سفر|رحلة|متى|أيض|ثم|قبل|بعد|إذا", re.IGNORECASE)
+
+
+def asks_one_thing(text: str) -> bool:
+    """A short message with nothing beside its one request."""
+    return not _BESIDES.search(text) and len(re.findall(r"[?؟]", text)) <= 1 and len(text.split()) <= 14
+
+
+def only_renewals(text: str, names: list[str]) -> bool:
+    """Whether the message asks for the family's renewals and nothing else: the whole answer is then written by code."""
+    return asks_renewals(text, names) and asks_one_thing(text)
 
 
 def asks_coming_up(text: str, names: list[str]) -> int | None:

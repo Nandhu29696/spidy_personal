@@ -10,6 +10,7 @@ tests/conftest.py installs one that refuses every request unless a test
 supplies its own.
 """
 
+import re
 import time
 from datetime import date, timedelta
 
@@ -132,6 +133,53 @@ async def forecast(city: str, days: int) -> dict | str:
     if isinstance(fetched, dict):
         _cache[key] = (time.monotonic(), fetched)
     return fetched
+
+
+# --- "What's the weather in Dubai tomorrow?", answered by code -------------------------------
+
+_PLAIN = re.compile(r"^\W*(?:(?:hi|hello|hey|spidy|please)\W+)*(?:what(?:['’]?s| is| will)|how(?:['’]?s| is| will)|tell me|"
+                    r"show me|give me)\b.*\b(?:weather|forecast)\b|طقس", re.IGNORECASE)
+_NOT_PLAIN = re.compile(
+    r"\b(?:and|or|should|need|week\w*|month|trips?|travel\w*|days?|next|after|before|than|compared?|news|hour\w*|morning|"
+    r"afternoon|evening|night|tonight|wind\w*|humid\w*|feels?|sea|why|usually|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b"
+    r"|\d|[,،;:]|أسبوع|شهر|رحل|سفر|بعد|هل|صباح|مساء|ليل|رياح|رطوبة|يوم ال|الاثنين|الثلاثاء|الأربعاء|الخميس|الجمعة|السبت|الأحد|أيام",
+    re.IGNORECASE)
+_TOMORROW = re.compile(r"\btomorrow\b|(?<!\w)غد[اًا]*(?!\w)|بكرة", re.IGNORECASE)
+_CITY_AR = {"Dubai": "دبي", "Abu Dhabi": "أبوظبي", "Sharjah": "الشارقة", "Ajman": "عجمان", "Umm Al Quwain": "أم القيوين",
+            "Ras Al Khaimah": "رأس الخيمة", "Fujairah": "الفجيرة", "London": "لندن"}
+_WMO_AR = {
+    "clear sky": "سماء صافية", "mainly clear": "صافٍ غالبًا", "partly cloudy": "غائم جزئيًا", "overcast": "غائم",
+    "fog": "ضباب", "freezing fog": "ضباب متجمد", "light drizzle": "رذاذ خفيف", "drizzle": "رذاذ",
+    "heavy drizzle": "رذاذ كثيف", "freezing drizzle": "رذاذ متجمد", "light rain": "مطر خفيف", "rain": "مطر",
+    "heavy rain": "مطر غزير", "freezing rain": "مطر متجمد", "light snow": "ثلج خفيف", "snow": "ثلج",
+    "heavy snow": "ثلج كثيف", "snow grains": "حبيبات ثلج", "light showers": "زخات خفيفة", "showers": "زخات مطر",
+    "heavy showers": "زخات غزيرة", "snow showers": "زخات ثلج", "heavy snow showers": "زخات ثلج كثيفة",
+    "thunderstorm": "عاصفة رعدية", "thunderstorm with hail": "عاصفة رعدية مع برد",
+}
+
+
+def plain_day(text: str) -> int | None:
+    """0 or 1 when the message asks only for the weather today or tomorrow, else None: the model answers the rest."""
+    if not _PLAIN.search(text) or _NOT_PLAIN.search(text) or len(text.split()) > 12:
+        return None
+    return 1 if _TOMORROW.search(text) else 0
+
+
+def sentence(data: dict, ahead: int, lang: str) -> str:
+    """The forecast for today or tomorrow in one sentence; "" when a figure is missing. The Arabic is a DRAFT, written
+    by Claude; not reviewed by a native speaker (W53)."""
+    wanted = (uae_today() + timedelta(days=ahead)).isoformat()
+    day = next((d for d in data.get("daily") or [] if d["date"] == wanted), None)
+    if day is None or None in (day["high_c"], day["low_c"], day["rain_chance_pct"]) or day["conditions"] == "unknown":
+        return ""
+    low, high, rain = round(day["low_c"]), round(day["high_c"]), round(day["rain_chance_pct"])
+    now = (data.get("current") or {}).get("temperature_c") if ahead == 0 else None
+    if lang == "ar":
+        said = (f"{'غدًا' if ahead else 'اليوم'} في {_CITY_AR.get(data['city'], data['city'])}: "
+                f"{_WMO_AR.get(day['conditions'], day['conditions'])}، والحرارة بين {low} و{high}°C، واحتمال المطر {rain}%")
+        return said + (f"، والحرارة الآن {round(now)}°C." if now is not None else ".")
+    said = f"{'Tomorrow' if ahead else 'Today'} in {data['city']}: {day['conditions']}, {low} to {high}°C, with a {rain}% chance of rain"
+    return said + (f"; it is {round(now)}°C now." if now is not None else ".")
 
 
 def home_city(emirate: str | None) -> str:

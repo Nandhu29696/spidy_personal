@@ -40,6 +40,8 @@ FIXED = {
                        "لم يكتمل البحث على الويب في الوقت المحدد، لذا قد تكون الإجابة ناقصة."),
     "already_prepared": ("{who}'s renewal pack is already approved, and its reminders are in Plan.",
                          "تمت الموافقة على حزمة تجديد {who} من قبل، وتذكيراتها موجودة في الخطة."),
+    "all_prepared": ("{who} renewal packs are already approved, and their reminders are in Plan.",
+                     "تمت الموافقة على حزم تجديد {who} من قبل، وتذكيراتها موجودة في الخطة."),
     "prepare_the_rest": ("Would you like me to prepare {who} renewals?", "هل تريد أن أجهّز تجديدات {who}؟"),
     "none_left": ("Nothing else is left to prepare for the family.", "لا يوجد ما يحتاج إلى تجهيز لبقية العائلة."),
     "nothing_waiting": ("Nothing is waiting for your approval right now.", "لا يوجد ما ينتظر موافقتك الآن."),

@@ -162,17 +162,20 @@ class GeminiProvider:
     async def complete(
         self, *, system_prompt: str, history: list[ConversationTurn], tools: list[ToolDeclaration]
     ) -> LLMResponse:
-        """Primary model first; on timeout or a provider error, one retry: the fallback
-        model at once, or the same model when there is none. Each try has its own time limit,
-        the first a short one, since a slow answer is usually quicker asked again; a turn
-        with files gets the long limit. When the fallback is refused outright (its quota is used up, or it is
-        overloaded), no answer was tried yet: the first model is asked again after the wait Google gives. The model that answered is reported in `usage["model"]`.
+        """Primary model first; when it is slow or fails, one retry: the fallback
+        model at once, or the same model when there is none. After `first_try_seconds` without an
+        answer the retry starts beside the first try, and the first of the two answers is used: on
+        31 December 2026 the same short question took this model 0.7 s or 4.4 s, with no error, while the
+        fallback answered in 1.3 s. A turn with files waits the long limit first. When the fallback is refused outright
+        (its quota is used up, or it is overloaded), no answer was tried yet: the first model is asked again after the
+        wait Google gives. The model that answered is reported in `usage["model"]`.
         Thought signatures are model-specific, so a fallback call that
         continues a primary model's tool round replaces them with Google's
         documented placeholder."""
-        first = self._timeout if any(t.files for t in history) else self._first_try
         try:
-            return await self._complete_with(self._model, system_prompt, history, tools, first,
+            if self._fallback_model is not None and not any(t.files for t in history):
+                return await self._first_answer(system_prompt, history, tools)
+            return await self._complete_with(self._model, system_prompt, history, tools, self._timeout,
                                              retry=self._fallback_model is None)
         except (httpx.TimeoutException, httpx.TransportError, HTTPException) as exc:
             if self._fallback_model is None:
@@ -194,6 +197,34 @@ class GeminiProvider:
                 logger.warning("%s refused (%s); asking %s again", self._fallback_model, refused.upstream_status,
                                self._model)
                 return await self._complete_with(self._model, system_prompt, history, tools, self._timeout, retry=False)
+
+    async def _first_answer(
+        self, system_prompt: str, history: list[ConversationTurn], tools: list[ToolDeclaration]
+    ) -> LLMResponse:
+        """The primary model's answer, or the fallback's when it comes first after a slow start. A fallback that
+        fails changes nothing: the primary may still answer. Raises the primary's error."""
+        slow = asyncio.create_task(
+            self._complete_with(self._model, system_prompt, history, tools, self._timeout, retry=False))
+        tried = running = {slow}
+        try:
+            done, _ = await asyncio.wait(running, timeout=self._first_try)
+            if not done:
+                logger.warning("%s has not answered in %g s; asking %s too", self._model, self._first_try,
+                               self._fallback_model)
+                tried = running = {slow, asyncio.create_task(self._complete_with(
+                    self._fallback_model, system_prompt, history, tools, self._timeout, retry=False))}
+            while running:
+                done, running = await asyncio.wait(running, return_when=asyncio.FIRST_COMPLETED)
+                for task in sorted(done, key=lambda t: t is not slow):
+                    if task.exception() is None:
+                        return task.result()
+            return slow.result()
+        finally:
+            for task in tried:
+                if not task.done():
+                    task.cancel()
+                elif not task.cancelled():
+                    task.exception()  # looked at, so a refused second try is not logged as a crash
 
     async def _complete_with(
         self, model: str, system_prompt: str, history: list[ConversationTurn], tools: list[ToolDeclaration],
