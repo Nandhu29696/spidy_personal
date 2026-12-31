@@ -218,7 +218,7 @@ function OneTapCard({ action, onApprove, onDecline, busy }: {
   return (
     <View style={{ ...t.card, backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.lineStrong, padding: 16, gap: 8 }}>
       <View style={[styles.row, { justifyContent: "space-between", flexWrap: "wrap" }]}>
-        <Tag label={tr("approval.oneTapTag")} color={t.text} tint={t.raised} icon="touch-app" />
+        <Tag label={tr("approval.oneTapTag")} color={t.text} icon="touch-app" />
         <T size={12} muted>{tr(action.tool_id === "email_draft" ? "approval.oneTapWhyDraft" : "approval.oneTapWhy")}</T>
       </View>
       <T w={800} size={17}>{tr(`approval.tool.${action.tool_id}`)}</T>
@@ -278,7 +278,7 @@ export function ApprovalCard({ action, onApprove, onDecline, busy, deviceNote, e
   return (
     <View style={bare ? { gap: 12 } : { ...t.card, backgroundColor: t.panel, borderRadius: t.radius, borderWidth: 1, borderColor: t.lineStrong, padding: 16, gap: 12 }}>
       <View style={[styles.row, { justifyContent: "space-between", flexWrap: "wrap" }]}>
-        <Tag label={tr("approval.tag")} color={t.text} tint={t.raised} icon="verified-user" />
+        <Tag label={tr("approval.tag")} color={t.text} icon="verified-user" />
         <View style={[styles.row, { gap: 4 }]}>
           <Icon name="timer" size={16} />
           <T size={13} muted>{tr("approval.expires", { time: expires })}</T>

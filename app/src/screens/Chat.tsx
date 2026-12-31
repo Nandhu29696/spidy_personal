@@ -246,7 +246,7 @@ function Bubble({ m, actions, onReview, onSend, reading, onRead }: {
           {approvals.map((a) => <Asked key={a.id} approval={a} state={a.state} first={!m.text} />)}
           {waiting ? (
             <Pressable onPress={onReview} accessibilityRole="button" style={{ alignSelf: "flex-start" }}>
-              <Tag label={tr("chat.reviewApproval")} color={t.text} tint={t.raised} icon="touch-app" />
+              <Tag label={tr("chat.reviewApproval")} color={t.text} icon="touch-app" />
             </Pressable>
           ) : null}
         </View>
@@ -510,7 +510,7 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
       {desk.transport ? (
         <View style={{ alignSelf: "flex-start" }}>
           <Tag label={desk.transport === "stream" ? tr("chat.streamed") : tr("chat.polled")}
-            color={desk.transport === "stream" ? t.ok : t.muted} tint={t.panel2} icon={desk.transport === "stream" ? "bolt" : "sync"} />
+            color={desk.transport === "stream" ? t.ok : t.muted} icon={desk.transport === "stream" ? "bolt" : "sync"} />
         </View>
       ) : null}
       {desk.meta ? <T mono size={11} muted>{desk.meta}</T> : null}
@@ -624,8 +624,7 @@ export function ChatScreen({ desk, deviceNote }: { desk: Desk; deviceNote?: stri
   );
 
   return (
-    // `dir` makes the web build mirror start and end spacing in Arabic.
-    <View {...({ dir: i18n.rtl ? "rtl" : "ltr" } as object)} style={{ flex: 1, flexDirection: "row" }}>
+    <View style={{ flex: 1, flexDirection: "row" }}>
       {wide ? (
         <ScrollView showsVerticalScrollIndicator={false} style={{ width: 250, flexGrow: 0, flexShrink: 0, borderEndWidth: 1, borderEndColor: t.line }} contentContainerStyle={{ padding: 16, paddingTop: 16 }}>
           <ChatList desk={desk} onOpened={opened} />

@@ -5,7 +5,7 @@ import { Modal, Platform, Pressable, ScrollView, TextInput, useWindowDimensions,
 
 import { useI18n } from "../i18n";
 import { uaeClock, useSession, type SpidyClient, type UndoRef } from "../lib";
-import { Button, Icon, IconButton, IconName, Logo, styles, T, useFont, useTheme, Wordmark } from "../ui";
+import { Button, Icon, IconButton, IconName, Logo, mirrored, styles, T, useFont, useTheme } from "../ui";
 
 // ---------------------------------------------------------------- data
 
@@ -128,24 +128,34 @@ export function Bell() {
 
 // ---------------------------------------------------------------- layout
 
-/** The same bar on top of every screen: SPIDY on the start side; the bell, the
- * language and signing out on the end side. `extra` goes before the bell. */
-export function TopBar({ extra }: { extra?: React.ReactNode }) {
+/** The top of every screen: its title (`children`) with the bell, the language and signing out on the same line.
+ * On a phone the logo stands beside them and the title is below. `extra` goes before the bell. */
+export function TopBar({ extra, children }: { extra?: React.ReactNode; children: React.ReactNode }) {
   const { t: tr, toggle } = useI18n();
   const { signOut } = useSession();
-  // Below 400 px (small phones) the controls sit closer, and with an extra button the logo stands in for the wordmark (audit U3).
-  const { wide, width } = useWide();
-  const tight = width < 400;
-  return (
-    <View style={[styles.row, { gap: 8, minHeight: 44 }]}>
-      {/* On a wide screen the robot is already above the menu at the side. */}
-      {wide ? null : <Logo size={38} />}
-      {tight && extra ? null : <Wordmark />}
-      <View style={{ flex: 1 }} />
+  const { wide } = useWide();
+  const { width } = useWindowDimensions();
+  const controls = (
+    <View style={[styles.row, { gap: 8 }]}>
       {extra}
       <Bell />
-      <Button small kind="ghost" label={tr("lang.other")} onPress={toggle} />
+      <Pressable onPress={toggle} accessibilityRole="button" accessibilityLabel={tr("lang.other")}
+        style={({ pressed }) => ({ minWidth: 44, height: 44, marginHorizontal: -3, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.8 : 1 })}>
+        <T size={13}>{tr("lang.other")}</T>
+      </Pressable>
       <IconButton icon="logout" label={tr("home.signOut")} onPress={() => void signOut()} />
+    </View>
+  );
+  // On a wide screen the robot is already above the menu at the side, so the title has the line's start.
+  if (wide) return <View style={[styles.row, { gap: 16, alignItems: "flex-start" }]}><View style={{ flex: 1 }}>{children}</View>{controls}</View>;
+  return (
+    <View style={{ gap: 16 }}>
+      <View style={[styles.row, { gap: 10, minHeight: 44 }]}>
+        <Logo size={44} />
+        {width < 340 && extra ? null : <T w={700} size={15} style={{ flex: 1, letterSpacing: 0.5, writingDirection: "ltr" }}>SPIDY</T>}
+        <View style={{ marginStart: "auto" }}>{controls}</View>
+      </View>
+      <View>{children}</View>
     </View>
   );
 }
@@ -153,7 +163,7 @@ export function TopBar({ extra }: { extra?: React.ReactNode }) {
 /** A form in a pop-up: centred over the screen, closed with the X, Escape or a press outside. */
 export function Popup({ title, icon, onClose, children }: { title: string; icon?: IconName; onClose: () => void; children: React.ReactNode }) {
   const t = useTheme();
-  const { t: tr } = useI18n();
+  const { t: tr, rtl } = useI18n();
   useEffect(() => {
     if (Platform.OS !== "web" || typeof document === "undefined") return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
@@ -162,7 +172,7 @@ export function Popup({ title, icon, onClose, children }: { title: string; icon?
   }, [onClose]);
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 16 }}>
+      <View {...mirrored(rtl)} style={[mirrored(rtl).style, { flex: 1, alignItems: "center", justifyContent: "center", padding: 16 }]}>
         <Pressable onPress={onClose} accessible={false} {...({ tabIndex: -1, "aria-hidden": true } as any)}
           style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, backgroundColor: t.scrim }} />
         <View testID="popup" accessibilityViewIsModal {...({ role: "dialog", "aria-modal": true, "aria-label": title } as any)}
@@ -190,8 +200,8 @@ export function TitleRow({ title, subtitle, right }: { title: string; subtitle?:
   return (
     <View style={[styles.row, { flexWrap: "wrap", gap: 12 }]}>
       <View style={{ flex: 1, minWidth: 200, gap: 2 }}>
-        <T w={800} size={wide ? 32 : 28} accessibilityRole="header">{title}</T>
-        {subtitle ? <T size={14} muted>{subtitle}</T> : null}
+        <T w={700} size={32} style={{ lineHeight: wide ? 38 : 30, letterSpacing: -0.4 }} accessibilityRole="header">{title}</T>
+        {subtitle ? <T size={13} muted>{subtitle}</T> : null}
       </View>
       {right}
     </View>
@@ -222,9 +232,9 @@ export function Pager({ paged }: { paged: { at: number; pages: number; size: num
         {Array.from({ length: pages }, (_, k) => (
           <Pressable key={k} onPress={() => setPage(k)} accessibilityRole="button"
             accessibilityLabel={tr("vault.pageOf", { n: k + 1, of: pages })} {...({ "aria-current": k === at ? "page" : undefined } as object)}
-            style={{ minWidth: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center",
-              backgroundColor: k === at ? t.accent : "transparent", borderWidth: 1, borderColor: k === at ? t.accent : t.line }}>
-            <T w={800} size={13} color={k === at ? t.onAccent : undefined}>{k + 1}</T>
+            style={{ minWidth: 44, height: 44, borderRadius: t.radiusControl, alignItems: "center", justifyContent: "center",
+              backgroundColor: k === at ? t.accentTint : "transparent" }}>
+            <T w={600} size={14} color={k === at ? t.accent : undefined}>{k + 1}</T>
           </Pressable>
         ))}
       </View>
@@ -242,6 +252,12 @@ export function useWide() {
   return { width, wide: width >= 900, narrow: width < 640 };
 }
 
+/** The page's edges, the space between its cards, and how wide it grows. */
+export const pageStyle = (wide: boolean) => ({
+  paddingHorizontal: wide ? 48 : 16, paddingTop: wide ? 22 : 16, paddingBottom: wide ? 32 : 24, gap: wide ? 16 : 12,
+  maxWidth: 1344, width: "100%", alignSelf: "center",
+} as const);
+
 export function Screen({ title, subtitle, right, children, hideBar }: {
   title: string; subtitle?: string; right?: React.ReactNode; children: React.ReactNode;
   /** No scrollbar, for a page made to fit the window; a small window can still scroll it. */
@@ -251,9 +267,8 @@ export function Screen({ title, subtitle, right, children, hideBar }: {
   const { wide } = useWide();
   return (
     <ScrollView showsVerticalScrollIndicator={!hideBar} style={{ flex: 1, backgroundColor: t.bg }}
-      contentContainerStyle={{ padding: wide ? 32 : 16, paddingTop: wide ? 24 : 16, paddingBottom: wide ? 32 : 24, gap: 16, maxWidth: 1240, width: "100%", alignSelf: "center" }}>
-      <TopBar />
-      <TitleRow title={title} subtitle={subtitle} right={right} />
+      contentContainerStyle={pageStyle(wide)}>
+      <TopBar><TitleRow title={title} subtitle={subtitle} right={right} /></TopBar>
       {children}
     </ScrollView>
   );
@@ -264,18 +279,17 @@ export function Segments<K extends string>({ value, options, onChange }: {
 }) {
   const t = useTheme();
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 28 }}>
       {options.map((o) => {
         const on = o.key === value;
         return (
           <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="tab" aria-selected={on}
             style={({ pressed }) => [styles.row, {
-              gap: 8, borderRadius: 999, paddingHorizontal: 16, minHeight: 44, borderWidth: 1,
-              borderColor: on ? t.accent : t.line, backgroundColor: on ? t.accentTint : pressed ? t.panel2 : t.panel,
+              gap: 8, minWidth: 44, minHeight: 44, justifyContent: "center", borderBottomWidth: 2, borderBottomColor: on ? t.accent : "transparent", opacity: pressed ? 0.8 : 1,
             }]}>
-            {o.icon ? <Icon name={o.icon} size={17} color={on ? t.accent : t.muted} /> : null}
-            <T w={700} size={13} color={on ? t.accent : t.text}>{o.label}</T>
-            {o.count != null ? <T w={700} size={12} muted>{o.count}</T> : null}
+            {o.icon ? <Icon name={o.icon} size={20} color={on ? t.accent : t.muted} /> : null}
+            <T w={600} size={14.5} color={on ? t.accent : t.muted}>{o.label}</T>
+            {o.count != null ? <T w={600} size={13} muted>{o.count}</T> : null}
           </Pressable>
         );
       })}

@@ -65,7 +65,7 @@ export function NotificationSettings({ client }: { client: SpidyClient }) {
   const later = (available?: boolean) => (available ? undefined : tr("notifPrefs.later"));
 
   return (
-    <Card title={tr("notifPrefs.title")} icon="notifications">
+    <Card title={tr("notifPrefs.title")}>
       {!p ? <ErrorLine text={prefs.error} /> : (
         <View style={{ gap: 8 }}>
           <Line icon="inbox" title={tr("notifPrefs.inApp")} sub={tr("notifPrefs.inAppSub")}

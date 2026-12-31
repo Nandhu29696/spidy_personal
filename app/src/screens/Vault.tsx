@@ -67,11 +67,11 @@ function DocumentDetail({ client, hid, doc, onClose, onChanged, desk }: {
   // Correcting and deleting are the owner's (documents.manage, §10.7).
   const manage = desk.can("documents.manage");
   return (
-    <Card title={`${doc.member} · ${docLabel(doc.doc_type, doc.label)}`} icon="description"
+    <Card title={`${doc.member} · ${docLabel(doc.doc_type, doc.label)}`}
       right={<Button small kind="quiet" icon="close" label={tr("vault.close")} onPress={onClose} />}>
       <View style={styles.wrap}>
         <Status status={doc.status === "urgent" ? "expired" : doc.status} label={when(doc.days_left)} size={14} />
-        <Tag label={tr(`vault.source.${doc.source}`)} color={t.muted} tint={t.panel2} />
+        <Tag label={tr(`vault.source.${doc.source}`)} color={t.muted} />
       </View>
       <View style={{ gap: 8 }}>
         <T size={13} muted>{tr("vault.number")}</T>
@@ -135,7 +135,7 @@ export function VaultScreen({ client, desk, deviceNote }: { client: SpidyClient;
 
   const list = (
     <View testID="vault">
-    <Card title={tr("vault.records")} icon="folder-shared">
+    <Card title={tr("vault.records")}>
       <Field label={tr("vault.search")} value={query} onChange={setQuery} placeholder={tr("vault.searchHint")} />
       <Segments<Filter> value={filter} onChange={setFilter} options={(["all", "expired", "urgent", "due", "ok"] as Filter[]).map((f) => ({
         key: f, label: tr(`vault.filter.${f}`), count: count(f),
@@ -152,7 +152,7 @@ export function VaultScreen({ client, desk, deviceNote }: { client: SpidyClient;
       <View>
         {paged.items.map((d, k) => (
           <Row key={d.id} first={k === 0} onPress={() => setOpen(d)} testId={`${d.member} ${docLabel(d.doc_type, d.label)}`}
-            lead={<Avatar name={d.member} size={32} />}
+            lead={<Avatar name={d.member} />}
             title={`${d.member.split(" ")[0]} · ${docLabel(d.doc_type, d.label)}`}
             sub={d.number_last4 ? `•••• ${d.number_last4}` : undefined}
             trail={<Status status={d.status === "urgent" ? "expired" : d.status} label={when(d.days_left, true)} />} />
@@ -164,7 +164,7 @@ export function VaultScreen({ client, desk, deviceNote }: { client: SpidyClient;
   );
 
   const add = !desk.can("household.all_records") ? null : (
-    <Card title={tr("scan.title")} icon="document-scanner">
+    <Card title={tr("scan.title")}>
       <T size={14} muted>{tr("vault.addBody")}</T>
       <ScanPanel client={client} members={desk.overview?.members ?? []} docTypes={DOC_TYPES}
         onRun={(id) => { desk.showRun(id); desk.setRunState("done"); }} onSaved={() => { desk.refreshAll(); docs.reload(); }} />

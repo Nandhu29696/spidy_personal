@@ -162,7 +162,7 @@ export function AgentsCard({ onOpen }: { onOpen: () => void }) {
   const { t: tr } = useI18n();
   return (
     <View testID="agents-card">
-      <Card title={tr("agents.title")} icon="groups">
+      <Card title={tr("agents.title")}>
         <T size={14} muted style={{ lineHeight: 21 }}>{tr("agents.cardBody", { core: AGENT_COUNT.core, specialists: AGENT_COUNT.specialists })}</T>
         <View style={styles.wrap}>
           <Button small icon="groups" label={tr("agents.open")} onPress={onOpen} />

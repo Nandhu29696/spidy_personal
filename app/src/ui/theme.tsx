@@ -30,25 +30,27 @@ export interface Theme {
   expiredTint: string;
   accentTint: string;
   violetTint: string;
-  /** One quiet colour per person. */
+  /** One colour per person, everywhere: their line on Home's map and their round badge. Never a status colour. */
   avatars: string[];
+  /** The letter on a badge. */
+  onAvatar: string;
   /** Behind a pop-up. */
   scrim: string;
   radius: number;
   radiusInner: number;
   radiusControl: number;
-  /** Depth: a soft shadow under it and a faint light along its top edge. `card` for cards and pop-ups; `inner` for boxes inside them (the light only). */
+  /** Depth: `card` is the soft shadow under pop-ups. Cards on a page, and boxes inside them, are flat. */
   card: { boxShadow: string };
   inner: { boxShadow: string };
   dark: boolean;
 }
 
-/** Every gap, padding and margin: an 8px scale, with 2, 4 and 12 for tight spots. */
-export const SPACE = [0, 2, 4, 8, 12, 16, 24, 32, 48, 64, 120];
+/** Every gap, padding and margin, from the approved "live map" pages. */
+export const SPACE = [0, 2, 4, 6, 8, 10, 11, 12, 14, 16, 18, 20, 22, 24, 28, 32, 48, 64, 120];
 
 const DEPTH = {
   card: { boxShadow: "0px 8px 24px rgba(0,0,0,0.35), inset 0px 1px 0px rgba(255,255,255,0.05)" },
-  inner: { boxShadow: "inset 0px 1px 0px rgba(255,255,255,0.05)" },
+  inner: { boxShadow: "none" },
 };
 
 // Business: the night-shift mission console (unchanged).
@@ -58,7 +60,7 @@ export const businessTheme: Theme = {
   gold: "#F5C451", violet: "#9B6BFF", focus: "#7CC4FF", hero: "#1A2142", hero2: "#141A33", heroLine: "#222A4D", heroMuted: "#C9D2F5",
   ok: "#2FD39A", due: "#F5C451", urgent: "#FF8A4C", expired: "#FF4F6D",
   okTint: "#10302A", dueTint: "#33290F", urgentTint: "#3A2414", expiredTint: "#3A1820", accentTint: "#17224A", violetTint: "#1E1F3D",
-  avatars: ["#24524B", "#3B3463", "#5A4520", "#1F3D52"], scrim: "rgba(0,0,0,0.55)",
+  avatars: ["#24524B", "#3B3463", "#5A4520", "#1F3D52"], onAvatar: "#E8ECFF", scrim: "rgba(0,0,0,0.55)",
   radius: 14, radiusInner: 12, radiusControl: 10, dark: true, ...DEPTH,
 };
 
@@ -72,8 +74,8 @@ export const personalTheme: Theme = {
   gold: "#9DB0AB", violet: "#A9A3DB", focus: "#4FC3A1", hero: "#0C4B45", hero2: "#0B3340", heroLine: "#1E6B60", heroMuted: "#CFE5DF",
   ok: "#4FC3A1", due: "#DDB266", urgent: "#DDB266", expired: "#E5808A",
   okTint: "#1A3831", dueTint: "#332D1F", urgentTint: "#332D1F", expiredTint: "#352628", accentTint: "#1A3831", violetTint: "#1B2B28",
-  avatars: ["#2B4C46", "#3C4058", "#4C4537", "#2F4558"], scrim: "rgba(0,0,0,0.55)",
-  radius: 22, radiusInner: 14, radiusControl: 14, dark: true, ...DEPTH,
+  avatars: ["#5BB8F0", "#F2B38C", "#C9A6F5", "#F29BCB", "#D5DCE8"], onAvatar: "#0B1311", scrim: "rgba(0,0,0,0.55)",
+  radius: 10, radiusInner: 8, radiusControl: 8, dark: true, ...DEPTH,
 };
 
 const ThemeContext = createContext<Theme>(personalTheme);

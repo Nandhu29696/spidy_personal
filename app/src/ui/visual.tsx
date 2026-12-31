@@ -3,10 +3,9 @@
 // decorative data. Colour is never the only cue: each visual has text beside it.
 import React, { createContext, useContext } from "react";
 import { Image, View } from "react-native";
-import Svg, { Circle, G, Path } from "react-native-svg";
+import Svg, { Path } from "react-native-svg";
 
 import type { DocStatus } from "../lib";
-import { useI18n } from "../i18n";
 import { T } from "./text";
 import { statusColor, useTheme } from "./theme";
 
@@ -38,17 +37,21 @@ export function avatarColor(name: string, people: string[], colors: string[]): s
   return colors[(at >= 0 ? at : [...name].reduce((sum, c) => sum + c.charCodeAt(0), 0)) % colors.length];
 }
 
-/** Initials avatar; the ring colour is the person's most severe status. */
-export function Avatar({ name, size = 44, status }: { name: string; size?: number; status?: string }) {
+/** Each person's colour, by name: the same on their badge and on their line in Home's map. */
+export function usePersonColor(): (name: string) => string {
   const people = useContext(PeopleOrder);
   const t = useTheme();
-  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("");
-  const ring = status ? statusColor(t, status) : null;
+  return (name) => avatarColor(name, people, t.avatars);
+}
+
+/** A person's round badge: the first letter of their name on their own colour. */
+export function Avatar({ name, size = 28 }: { name: string; size?: number }) {
+  const people = useContext(PeopleOrder);
+  const t = useTheme();
   return (
-    <View style={{ padding: ring ? 2 : 0, borderRadius: 999, borderWidth: ring ? 2 : 0, borderColor: ring ?? "transparent" }}>
-      <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: avatarColor(name, people, t.avatars), alignItems: "center", justifyContent: "center" }}>
-        <T w={800} size={Math.round(size * 0.34)} style={{ fontFamily: "PlusJakartaSans_800ExtraBold" }}>{initials}</T>
-      </View>
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+      style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: avatarColor(name, people, t.avatars), alignItems: "center", justifyContent: "center" }}>
+      <T w={700} size={Math.round(size * 0.46)} color={t.onAvatar} style={{ fontFamily: "PlusJakartaSans_700Bold" }}>{[...name.trim()][0]?.toUpperCase()}</T>
     </View>
   );
 }
@@ -66,94 +69,31 @@ export function readiness(docs: DocStatus[]): Readiness {
   return r;
 }
 
-/** Ring of the household's documents: expired, due soon, valid. */
-export function ReadinessRing({ r, size = 112 }: { r: Readiness; size?: number }) {
+const WORST_FIRST: Record<string, number> = { expired: 0, urgent: 1, due: 2 };
+
+/** One square-ended block for each document, in the colour of its status, the ones to renew first. */
+export function StatusBlocks({ docs }: { docs: { status: string; days_left: number }[] }) {
   const t = useTheme();
-  const { t: tr } = useI18n();
-  const radius = 46;
-  const C = 2 * Math.PI * radius;
-  const parts = [
-    { n: r.expired, c: t.expired },
-    { n: r.due, c: t.due },
-    { n: r.ok, c: t.ok },
-  ].filter((p) => p.n > 0);
-  const gap = parts.length > 1 ? 6 : 0;
-  let start = 0;
-  const toRenew = r.expired + r.due;
+  const sorted = [...docs].sort((a, b) => (WORST_FIRST[a.status] ?? 3) - (WORST_FIRST[b.status] ?? 3) || a.days_left - b.days_left);
+  // The counts under it say the same in words.
   return (
-    <View style={{ width: size, height: size }}
-      accessible accessibilityLabel={`${toRenew} ${tr("readiness.toRenew")} ${tr("readiness.of", { n: r.total })}`}>
-      <Svg width={size} height={size} viewBox="0 0 112 112">
-        {/* An SVG transform string: on web, rotation/origin props become an invalid
-            transform-origin DOM attribute. Start the ring at 12 o'clock. */}
-        <G transform="rotate(-90 56 56)">
-          <Circle cx="56" cy="56" r={radius} fill="none" stroke={t.raised} strokeWidth={12} />
-          {parts.map((p, i) => {
-            const len = Math.max((C * p.n) / Math.max(r.total, 1) - gap, 1);
-            const el = (
-              <Circle key={i} cx="56" cy="56" r={radius} fill="none" stroke={p.c} strokeWidth={12} strokeLinecap="round"
-                strokeDasharray={`${len} ${C - len}`} strokeDashoffset={-(start + gap / 2)} />
-            );
-            start += (C * p.n) / Math.max(r.total, 1);
-            return el;
-          })}
-        </G>
-      </Svg>
-      <View style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, alignItems: "center", justifyContent: "center" }}>
-        <T w={800} size={26} style={{ lineHeight: 30 }}>{toRenew}</T>
-        <T size={11} muted style={{ lineHeight: 14 }}>{tr("readiness.of", { n: r.total })}</T>
-        <T size={11} muted style={{ lineHeight: 14 }}>{tr("readiness.toRenew")}</T>
-      </View>
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: "row", gap: sorted.length > 40 ? 2 : 4 }}>
+      {sorted.map((d, k) => <View key={k} style={{ flex: 1, height: 14, backgroundColor: statusColor(t, d.status) }} />)}
     </View>
   );
 }
 
-const TL_FROM = -7;
-const TL_TO = 90;
-
-/** 90-day timeline: one marker per day that has documents ending, with the count. */
-export function Timeline90({ days }: { days: { days_left: number; status: string }[] }) {
+/** How many documents have each status: the number, with its word under it. */
+export function StatusCounts({ counts }: { counts: { status: string; n: number; label: string }[] }) {
   const t = useTheme();
-  const { t: tr, rtl } = useI18n();
-  // Positions are percentages of the track, so nothing waits for a layout measurement.
-  const pos = (d: number) => ((Math.min(Math.max(d, TL_FROM), TL_TO) - TL_FROM) / (TL_TO - TL_FROM)) * 100;
-  const groups = new Map<number, { n: number; status: string }>();
-  const rank: Record<string, number> = { expired: 3, urgent: 2, due: 1, ok: 0 };
-  for (const d of days) {
-    if (d.days_left > TL_TO) continue;
-    const key = Math.max(d.days_left, TL_FROM);
-    const g = groups.get(key) ?? { n: 0, status: d.status };
-    g.n++;
-    if ((rank[d.status] ?? 0) > (rank[g.status] ?? 0)) g.status = d.status;
-    groups.set(key, g);
-  }
-  // In Arabic, time runs right to left: mirror by measuring from the right edge.
-  const at = (pct: number, width: number) =>
-    rtl ? { right: `${pct}%` as const, marginRight: -width / 2 } : { left: `${pct}%` as const, marginLeft: -width / 2 };
-  const ticks = [
-    { d: 0, label: tr("readiness.today"), today: true },
-    { d: 30, label: tr("readiness.days", { n: 30 }) },
-    { d: 60, label: tr("readiness.days", { n: 60 }) },
-    { d: 90, label: tr("readiness.days", { n: 90 }) },
-  ];
   return (
-    <View style={{ height: 72, marginHorizontal: 24 }}
-      accessible accessibilityLabel={[...groups.entries()].map(([d, g]) => `${g.n} · ${d < 0 ? tr("readiness.expired") : tr("readiness.days", { n: d })}`).join(", ")}>
-      <>
-          <View style={{ position: "absolute", left: 0, right: 0, top: 34, height: 4, borderRadius: 2, backgroundColor: t.raised }} />
-          <View style={{ position: "absolute", top: 22, height: 28, width: 2, backgroundColor: t.text, ...at(pos(0), 2) }} />
-          {[...groups.entries()].map(([d, g]) => (
-            <View key={d} style={{ position: "absolute", top: 8, width: 24, alignItems: "center", ...at(pos(d), 24) }}>
-              <T w={800} size={11} style={{ lineHeight: 14 }}>{g.n}</T>
-              <View style={{ marginTop: 4, width: 16, height: 16, borderRadius: 8, borderWidth: 3, borderColor: t.panel, backgroundColor: statusColor(t, g.status) }} />
-            </View>
-          ))}
-          {ticks.map((k) => (
-            <View key={k.d} style={{ position: "absolute", top: 54, width: 60, alignItems: "center", ...at(pos(k.d), 60) }}>
-              <T w={k.today ? 800 : 500} size={11} color={k.today ? t.text : t.muted} style={{ lineHeight: 14 }}>{k.label}</T>
-            </View>
-          ))}
-      </>
+    <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 28, rowGap: 8 }}>
+      {counts.map((c) => (
+        <View key={c.status} accessible accessibilityLabel={`${c.n} ${c.label}`}>
+          <T w={600} size={24} color={statusColor(t, c.status)} style={{ fontSize: 24, lineHeight: 34 }}>{c.n}</T>
+          <T size={13} muted>{c.label}</T>
+        </View>
+      ))}
     </View>
   );
 }

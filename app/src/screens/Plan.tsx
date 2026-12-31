@@ -105,7 +105,7 @@ function TaskList({ client, hid, kinds, members, changes, bills, can }: {
   const paged = usePaged(rows, PAGE, [kinds.join()]);
   return (
     <>
-      <Card title={bills ? tr("plan.billsTitle") : tr("plan.tasksTitle")} icon={bills ? "receipt-long" : "checklist"}
+      <Card title={bills ? tr("plan.billsTitle") : tr("plan.tasksTitle")}
         right={
           <View style={[styles.row, { gap: 12 }]}>
             {bills && rows.length ? <T w={700} size={13} muted>{money(total)}</T> : null}
@@ -214,8 +214,8 @@ function Shopping({ client, hid, changes, can }: { client: SpidyClient; hid: str
   };
 
   return (
-    <Card title={list?.name ?? tr("plan.shoppingTitle")} icon="shopping-cart"
-      right={list ? <Tag label={tr("plan.sharedList")} color={t.muted} tint={t.panel2} icon="group" /> : undefined}>
+    <Card title={list?.name ?? tr("plan.shoppingTitle")}
+      right={list ? <Tag label={tr("plan.sharedList")} color={t.muted} icon="group" /> : undefined}>
       <ErrorLine text={lists.error ?? error} />
       {lists.loading && !lists.data ? <Skeleton shape="rows" count={4} /> : null}
       {!lists.loading && !lists.error && !list ? <Empty icon="shopping-cart" text={tr("plan.noList")} /> : null}
@@ -288,7 +288,7 @@ function Calendar({ client, hid, members, changes, can }: { client: SpidyClient;
 
   return (
     <>
-      <Card title={tr("plan.calendarTitle")} icon="calendar-month"
+      <Card title={tr("plan.calendarTitle")}
         right={can("calendar.write") ? <Button small icon="add" label={tr(wide ? "plan.addEvent" : "plan.add")} onPress={() => setAdding(true)} /> : undefined}>
         <T size={13} muted>{tr("plan.calendarNote")}</T>
         <ErrorLine text={cal.error} />

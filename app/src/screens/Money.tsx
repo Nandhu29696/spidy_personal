@@ -92,7 +92,7 @@ export function MoneyScreen({ client, desk, deviceNote }: { client: SpidyClient;
 
   const change = s?.change_pct;
   const overview = (
-    <Card title={tr("money.month")} icon="insights" right={
+    <Card title={tr("money.month")} right={
       <View style={[styles.row, { gap: 4 }]}>
         <IconButton icon={rtl ? "chevron-right" : "chevron-left"} label={tr("money.prev")} onPress={() => setPeriod(shiftMonth(period, -1))} />
         <T w={700} size={14} style={{ minWidth: 76, textAlign: "center" }}>{date(`${period}-01`).split(" ").slice(-1)[0]} {period.slice(0, 4)}</T>
@@ -127,7 +127,7 @@ export function MoneyScreen({ client, desk, deviceNote }: { client: SpidyClient;
 
   const budgets = (
     <View testID="budgets">
-    <Card title={tr("money.budgets")} icon="savings"
+    <Card title={tr("money.budgets")}
       right={<Button small kind="ghost" icon="tune" label={tr("money.setBudget")} onPress={() => setOpen("budget")} />}>
       {s && !s.budgets.length ? <Empty icon="savings" text={tr("money.noBudgets")} /> : null}
       {(s?.budgets ?? []).map((b) => {
@@ -181,7 +181,7 @@ export function MoneyScreen({ client, desk, deviceNote }: { client: SpidyClient;
 
   const spending = expenses.data ?? [];
   const list = (
-    <Card title={tr("money.expenses")} icon="receipt-long"
+    <Card title={tr("money.expenses")}
       right={<Button small icon="add" label={tr("money.add")} onPress={() => setOpen("spend")} />}>
       <ErrorLine text={expenses.error} />
       {expenses.loading && !expenses.data ? <Skeleton shape="rows" count={4} /> : null}
