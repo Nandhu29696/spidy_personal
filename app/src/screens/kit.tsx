@@ -309,7 +309,7 @@ export function Segments<K extends string>({ value, options, onChange, filter }:
             <View style={{ flexDirection: !filter && narrow ? "column" : "row", alignItems: "center", gap: narrow && !filter ? 4 : 8, minHeight: filter ? 34 : 44, justifyContent: "center",
               paddingVertical: !filter && narrow ? 8 : 0, borderBottomWidth: 2, borderBottomColor: on ? t.accent : "transparent" }}>
               {o.icon ? <Icon name={o.icon} size={19} color={on ? t.text : t.muted} /> : null}
-              <T w={600} size={filter ? 13.5 : 15} numberOfLines={1} color={on ? t.text : t.muted}>{o.label}</T>
+              <T w={600} size={filter ? 13.5 : narrow && options.length > 4 ? 12.5 : 15} numberOfLines={1} color={on ? t.text : t.muted}>{o.label}</T>
               {o.count != null ? <T w={500} size={13.5} muted>{o.count}</T> : null}
             </View>
           </Pressable>
@@ -332,13 +332,13 @@ export function Field({ label, value, onChange, placeholder, keyboard, multiline
   const id = useId();
   return (
     <View style={{ gap: 4, flexGrow: 1, minWidth: 160 }}>
-      {icon ? <View style={{ position: "absolute", start: 16, top: 0, bottom: 0, zIndex: 1, justifyContent: "center", pointerEvents: "none" }}><Icon name={icon} size={20} color={t.muted} /></View>
+      {icon ? <View style={{ position: "absolute", start: 14, top: 0, bottom: 0, zIndex: 1, justifyContent: "center", pointerEvents: "none" }}><Icon name={icon} size={20} color={t.muted} /></View>
         : <T w={600} size={13} muted>{label}</T>}
       <TextInput id={id} value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={t.muted}
         keyboardType={keyboard ?? "default"} multiline={multiline} accessibilityLabel={label} onSubmitEditing={onSubmit}
         style={{
-          backgroundColor: t.panel2, borderColor: t.lineStrong, borderWidth: 1, borderRadius: t.radiusControl, color: t.text, fontSize: 15,
-          paddingStart: icon ? 44 : 16, paddingEnd: 16, paddingVertical: 8, minHeight: multiline ? 72 : icon ? 48 : 44, ...font(500), outlineStyle: "none",
+          backgroundColor: t.panel2, borderColor: t.lineStrong, borderWidth: 1, borderRadius: t.radiusControl, color: t.text, fontSize: icon ? 14.5 : 15,
+          paddingStart: icon ? 40 : 16, paddingEnd: icon ? 8 : 16, paddingVertical: 8, minHeight: multiline ? 72 : icon ? 48 : 44, ...font(500), outlineStyle: "none",
           textAlign: ltr ? "left" : rtl ? "right" : "left", writingDirection: ltr ? "ltr" : undefined,
         } as any} />
     </View>
