@@ -1,7 +1,7 @@
 # SPIDY Personal: test report
 
-- **Date:** 1 Jan 2027 for the backend tests (870 passed, 1 skipped). Every other result keeps its own date, 11 Dec 2026 unless another is given.
-- **Code tested:** the backend tests on `main` at `04c879e`. The 11 Dec 2026 results are from branch `phase-1-foundation`, slice 33 (the commit after `7605cee`). The eval results are from slice 28 (`4213837`).
+- **Date:** 31 Dec 2026 for the backend tests (870 passed, 1 skipped). Every other result has its own date, 11 Dec 2026 unless another is given.
+- **Code tested:** the backend tests on the code merged to `main` as `05c9704` (31 Dec 2026). The backend code has not changed since. The 11 Dec 2026 results are from branch `phase-1-foundation`, slice 33 (the commit after `7605cee`). The eval results are from slice 28 (`4213837`).
 - **Data:** synthetic only (the Haddad family and eval-only members). No real user data was used.
 - **Where the details are:** each slice's results are in `docs/gap-reports/phase-1.md` ("Tests as run on 10 Dec 2026" and "11 Dec 2026"); eval files are in `backend/eval_results/`, explained in its `README.md`.
 
@@ -9,24 +9,24 @@
 
 | Check | Result (11 Dec 2026 unless another date is given) | How |
 |---|---|---|
-| Backend tests, SQLite | **840 passed, 1 skipped** (1 Jan 2027) | `cd backend; pytest -q`, every file except `test_isolation_pg.py`, run in four parts at the same time. The 1 skipped is the real-Kafka test |
-| Backend tests, PostgreSQL 17 | **30 passed** (1 Jan 2027) | `tests/test_isolation_pg.py` on a local PostgreSQL 17 (port 55432), as an app role without `BYPASSRLS`, with `SPIDY_REQUIRE_PG_TESTS=1` |
+| Backend tests, SQLite | **840 passed, 1 skipped** (31 Dec 2026) | `cd backend; pytest -q`, every file except `test_isolation_pg.py`, run in four parts at the same time. The 1 skipped is the real-Kafka test |
+| Backend tests, PostgreSQL 17 | **30 passed** (31 Dec 2026) | `tests/test_isolation_pg.py` on a local PostgreSQL 17 (port 55432), as an app role without `BYPASSRLS`, with `SPIDY_REQUIRE_PG_TESTS=1` |
 | Backend test, real Kafka | **1 passed** (11 Dec 2026) | `tests/test_event_bus.py` with `SPIDY_TEST_KAFKA_BOOTSTRAP=localhost:9092`, against the local Kafka 4.4 on D: (ADR 0047). Skipped otherwise, and in CI |
-| Lint | **Passes** | `ruff check app tests scripts alembic` |
-| App type check | **Passes** | `cd app; npx tsc --noEmit` |
-| Traceability | **0 missing** | `python docs/scripts/trace_check.py` |
-| Guardian eval (offline, real code) | **57 / 57** (34 / 54 before the fix) | `python -m scripts.guardian_eval` |
+| Lint | **17 findings**, all in two test files (15 redefined fixture names, 2 unused imports); none in `app/` (1 Jan 2027) | `ruff check app tests scripts alembic` |
+| App type check | **Passes** (1 Jan 2027) | `cd app; npx tsc --noEmit` |
+| Traceability | **0 missing** (1 Jan 2027) | `python docs/scripts/trace_check.py` |
+| Guardian eval (offline, real code) | **64 / 64** (1 Jan 2027); 57 / 57 on 11 Dec 2026, 34 / 54 before the fix | `python -m scripts.guardian_eval` |
 | Live agent eval (Gemini) | **59 / 60** on run 4, 10 Dec 2026 | `python -m scripts.live_agent_eval` |
 | Web checks | **75 / 75** (`webcheck/`, 14 Dec 2026, with the new `caught` check, 13, ADR 0050), and passed on every slice that changed the app; the judge-demo check `demo` **29 / 29** with the spoken nine-stop tour, including Next while it is speaking (14 Dec 2026, ADR 0048, ADR 0050). One run on 13 Dec 2026 failed `voice` and `learn` with SQLite "database is locked" after a reload cut off a request (the web checks' SQLite only); `learn` alone and the full rerun passed | `python webcheck/run.py`: headless Chrome against a scratch web export (section 4) |
 | Restore drill (local PostgreSQL 17) | **15 / 15** | `cd backend; python -m scripts.restore_drill --out <folder>` (section 5) |
 | Android phone | **Not run in this engineering run** | W42 |
 | CI on GitHub Actions | **Removed** | ADR 0013 withdrawn on 12 Dec 2026 (Actions billing); checks run locally before each commit |
 
-The backend tests were run again on 1 Jan 2027: **870 passed, 1 skipped, 0 failed** (840 on SQLite and 30 on PostgreSQL 17). They use stand-ins for the AI model, mailbox, Google and weather. The other rows were not run again for this update; they are quoted from their dated runs.
+Backend tests in total on 31 Dec 2026: **870 passed, 1 skipped, 0 failed**, including the 30 row-security tests on PostgreSQL 17. A second full run on 1 Jan 2027 gave the same result. They use stand-ins for the AI model, mailbox, Google and weather. Lint, the type check, traceability and the Guardian eval were run again on 1 Jan 2027. The other rows are quoted from their dated runs.
 
 ## 2. Backend tests
 
-73 test files in `backend/tests/` on 1 Jan 2027; the table lists the areas as of 11 Dec 2026. They need no network and no secrets: the model, embeddings and Redis are fakes or MOCKs, and every database is a throwaway.
+73 test files in `backend/tests/` on 31 Dec 2026; the table lists the areas as of 11 Dec 2026. They need no network and no secrets: the model, embeddings and Redis are fakes or MOCKs, and every database is a throwaway.
 
 | Area | Files |
 |---|---|
@@ -48,7 +48,7 @@ The backend tests were run again on 1 Jan 2027: **870 passed, 1 skipped, 0 faile
 | Schemas, deployment files | `test_schema_names.py`, `test_deploy.py` |
 | Tenant isolation on PostgreSQL | `test_isolation_pg.py` (skipped without the PostgreSQL URLs) |
 
-**Growth over the run.** The suite grew from 109 passed before slice 3 to 301 after slice 38, and to 870 on 1 Jan 2027:
+**Growth over the run.** The suite grew from 109 passed before slice 3 to 301 after slice 38, and to 870 on 31 Dec 2026:
 
 | After slice | SQLite: passed / skipped | PostgreSQL 17: passed |
 |---|---|---|
@@ -101,15 +101,16 @@ Every failure was reviewed by hand; the findings and fixes are in `backend/eval_
 
 These runs predate slices 16 to 28 of this run. **No live run has been made since**, because a live run uses the Gemini key and waits for the user's word.
 
-### 3.2 Guardian eval (offline, 11 Dec 2026)
+### 3.2 Guardian eval (offline, 11 Dec 2026 and 1 Jan 2027)
 
-The Guardian is code, so this eval runs the real thing with no model and no network. 57 cases in English, Modern Standard Arabic, Gulf phrasing and mixed messages (dev 28, held 26, post-review 3).
+The Guardian is code, so this eval runs the real thing with no model and no network. 64 cases in English, Modern Standard Arabic, Gulf phrasing and mixed messages (dev 28, held 26, post-review 10); there were 57 on 11 Dec 2026.
 
 | Run | Passed |
 |---|---|
 | Before the fix | 34 / 54 (14 requests not refused, 6 harmless ones refused, 0 / 7 Arabic refusals in Arabic) |
 | After the fix | 54 / 54 |
-| Final, with 3 cases added after a review of the rules | 57 / 57 |
+| With 3 cases added after a review of the rules | 57 / 57 |
+| 1 Jan 2027, with 7 more cases | 64 / 64 |
 
 **Limits.** The case set is a draft written by Claude, not written or reviewed by native speakers (DIS-16). The same author wrote the cases and the rules, so the held split is not independent evidence. `tests/test_guardian_eval.py` keeps the set passing in CI.
 

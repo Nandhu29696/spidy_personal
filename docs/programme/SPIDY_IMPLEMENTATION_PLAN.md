@@ -48,7 +48,7 @@ W25 is marked Completed in the updated tracker (code done). Turning it on in Ren
 | 15 | **W65**: **done, slice 31** | README audit. **Done 11 Dec 2026:** the root, backend and eval-results READMEs and `app/.env.example` corrected |
 | 16 | **W64**: **done, slice 30 (ADR 0039)** | Agent replies in Arabic when the UI is Arabic. **Done 11 Dec 2026 (slice 30, ADR 0039):** fixed replies, chat approval summaries and the trace steps follow the request's language. Draft Arabic, not native-reviewed (W53) |
 | 17 | **W61** | Android live feed: native SSE. Needs the phone (W42) to verify |
-| 18 | **W37** partly, **W38** open | Pitch numbers checked against results files; DIS-04. These touch the competition branch: only after the 15 Dec submission or with the user's word. **Done 11 Dec 2026 (slice 31):** `competition/PERSONAL_PITCH_NUMBERS.md` on this branch, the competition branch untouched. **Open:** checking the deck itself once it is written; W38's decision |
+| 18 | **W37** partly, **W38** open | Pitch numbers checked against results files; DIS-04. These touch the competition branch: only after the 15 Dec submission or with the user's word. **Done 11 Dec 2026 (slice 31):** the pitch numbers sheet (kept outside this repository since 1 Jan 2027) on this branch, the competition branch untouched. **Open:** checking the deck itself once it is written; W38's decision |
 | 19 | **W39**, part | **Done 11 Dec 2026 (slice 31):** a restore drill on the local PostgreSQL, 15/15 (`docs/ops/RESTORE_DRILL.md`). **Open:** Neon's restore, billing, the paid beta |
 
 ### Voice (after the decisions)
