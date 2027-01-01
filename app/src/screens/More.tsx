@@ -913,7 +913,14 @@ export function MoreScreen({ client, desk, deviceNote, onSignOut, onTryAgent }: 
           <DeleteAccount client={client} desk={desk} />
         </>
       )}
-      <T testID="build" mono size={11} muted style={{ textAlign: "center" }}>{tr("more.build", { id: COMMIT })}</T>
+      {/* The build number is for checking a deploy: only a packaged build has one, and it stays in the corner. */}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <View style={{ flex: 1 }} />
+        <T testID="footer" size={12} muted style={{ textAlign: "center" }}>{tr("more.footer", { year: String(new Date().getFullYear()) })}</T>
+        <View style={{ flex: 1, alignItems: "flex-end" }}>
+          {COMMIT !== "development" ? <T testID="build" mono size={10} muted>{tr("more.build", { id: COMMIT })}</T> : null}
+        </View>
+      </View>
     </Screen>
   );
 }
