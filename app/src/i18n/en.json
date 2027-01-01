@@ -923,6 +923,7 @@
   },
   "more": {
     "title": "More",
+    "footer": "SPIDY Personal AI Agent · {year}",
     "build": "Build {id}",
     "subtitle": "Family, memory and privacy, settings.",
     "settings": "Settings",

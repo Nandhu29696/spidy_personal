@@ -938,6 +938,7 @@
   },
   "more": {
     "title": "المزيد",
+    "footer": "SPIDY Personal AI Agent · {year}",
     "build": "الإصدار {id}",
     "subtitle": "العائلة والذاكرة والخصوصية والإعدادات.",
     "settings": "الإعدادات",

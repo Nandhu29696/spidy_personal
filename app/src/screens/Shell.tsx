@@ -1,12 +1,12 @@
 // Navigation for the Phase 2 app: a rail on wide screens (web, tablets), a
 // bottom bar on phones. Approvals waiting for this device are shown above
-// every screen, so an L2 confirm or an L3 approval is never hidden.
-import React from "react";
+// every screen, as a line that opens the approval, so an L2 confirm or an L3 approval is never hidden.
+import React, { useEffect, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { useI18n } from "../i18n";
-import type { useDesk } from "../lib";
-import { ApprovalCard, Icon, IconName, OfflineBanner, Logo, mirrored, styles, T, useTheme } from "../ui";
+import { parseTime, uaeClock, type PendingAction, type useDesk } from "../lib";
+import { actionSubject, ApprovalSheet, Button, Icon, IconName, OfflineBanner, Logo, mirrored, styles, T, Tag, useTheme } from "../ui";
 import { useWide } from "./kit";
 
 export type Tab = "home" | "chat" | "docs" | "plan" | "money" | "more";
@@ -48,16 +48,39 @@ function NavItem({ tab, icon, on, rail, badge, onPress }: {
   );
 }
 
+/** Approvals waiting, above every screen but Home and Chat (which place their own): one line each, so the page itself
+ *  stays in view. The line opens the same pop-up as Chat. One asked for on this screen opens by itself. */
 export function Approvals({ desk, deviceNote }: { desk: Desk; deviceNote?: string }) {
+  const t = useTheme();
   const { t: tr } = useI18n();
-  if (!desk.pending.length) return null;
+  const { wide } = useWide();
+  const [sheet, setSheet] = useState<PendingAction | null>(null);
+  const seen = useRef(new Set(desk.pending.map((a) => a.id)));
+  useEffect(() => {
+    const fresh = desk.pending.filter((a) => !seen.current.has(a.id));
+    fresh.forEach((a) => seen.current.add(a.id));
+    if (fresh.length) setSheet((open) => open ?? fresh[0]);
+  }, [desk.pending]);
+  if (!desk.pending.length && !sheet) return null;
   return (
-    <View style={{ gap: 12 }}>
-      <T w={700} size={15}>{tr("approval.section")}</T>
-      {desk.pending.map((a) => (
-        <ApprovalCard key={a.id} action={a} busy={desk.busyAction === a.id} error={desk.errorFor(a.id)} deviceNote={deviceNote}
-          onApprove={() => desk.decide(a, true)} onDecline={() => desk.decide(a, false)} />
-      ))}
+    <View style={{ gap: 8 }}>
+      {desk.pending.map((a) => {
+        const subject = a.tool_id === "prepare_renewal_pack" ? actionSubject(a) : undefined;
+        const title = subject ? tr("approval.packFor", { name: subject }) : tr(`approval.tool.${a.tool_id}`);
+        return (
+          <View key={a.id} testID="approval-line" style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, borderRadius: t.radius,
+            borderWidth: 1, borderColor: t.lineStrong, backgroundColor: t.panel, paddingVertical: 8, paddingHorizontal: 16 }}>
+            <View><Tag label={tr("approval.tag")} color={t.text} icon="verified-user" /></View>
+            <T w={700} size={15} style={{ flexGrow: 1, flexShrink: 1 }}>{title}</T>
+            <T size={13} muted>{tr("approval.expires", { time: uaeClock(parseTime(a.expires_at)).slice(11) })}</T>
+            <Button label={tr("caught.review")} compact icon="verified-user" onPress={() => setSheet(a)} />
+          </View>
+        );
+      })}
+      {sheet ? (
+        <ApprovalSheet action={sheet} wide={wide} deviceNote={deviceNote} error={desk.errorFor(sheet.id)} onClose={() => setSheet(null)}
+          decide={(approve, onStep) => desk.decide(sheet, approve, onStep)} />
+      ) : null}
     </View>
   );
 }
