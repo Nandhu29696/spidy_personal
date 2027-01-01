@@ -2,11 +2,11 @@
 
 An AI agent that plans a family's document renewals (visas, Emirates IDs, health and car insurance, car registration) around the sponsor link and prepares the renewal pack. Nothing happens until you approve it on your device.
 
-- **Web and Android:** one React Native (Expo) app in `app/`.
+- **Web app:** built with Expo (React Native for Web), in `app/`.
 - **Backend:** FastAPI agent backend in `backend/`, using Gemini function calling.
 - **Design:** [SPIDY_ARCHITECTURE.md](SPIDY_ARCHITECTURE.md) is the architecture as built, with a built, partly built and not built table. [ARCHITECTURE.md](ARCHITECTURE.md) is the Phase 0 competition design.
 - **Status:** [SPIDY_RELEASE_NOTES.md](SPIDY_RELEASE_NOTES.md), [SPIDY_TEST_REPORT.md](SPIDY_TEST_REPORT.md), [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md) (the ADR index) and `docs/programme/SPIDY_EXECUTION_STATE.md`.
-- **Demo data:** all demo data is synthetic. SPIDY never pays, submits or sends anything.
+- **Demo data:** all demo data is synthetic. SPIDY never pays or submits, and emails only your own verified address, only what you approved or switched on.
 
 ## Run locally
 
@@ -28,8 +28,7 @@ App (Node 22):
 cd app
 npm install
 cp .env.example .env              # EXPO_PUBLIC_SPIDY_API_URL=http://localhost:8001
-npx expo start --web              # web
-npx expo start                    # Android: run a development build on the phone
+npx expo start --web
 ```
 
 ## Deploy
@@ -41,9 +40,8 @@ npx expo start                    # Android: run a development build on the phon
 ## Layout
 
 ```
-app/          Expo React Native app (src/screens, src/lib API client and signing, src/ui components, src/i18n English and Arabic)
+app/          Expo web app (src/screens, src/lib API client and signing, src/ui components, src/i18n English and Arabic)
 backend/      FastAPI: agent loop, tools, Guardian, planner, reader, approvals, MCP server
-competition/  entry documents (pitch, demo script, test results)
 docs/         decisions (ADRs), gap reports, programme state, runbooks, voice design
 webcheck/     browser checks of the web app (headless Chrome, MOCK model)
 ENGINE_CHANGES.md  how this repo's engine differs from the shared SPIDY engine it was copied from

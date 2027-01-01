@@ -1,16 +1,16 @@
 # SPIDY Personal: test report
 
-- **Date:** 11 Dec 2026
-- **Code tested:** branch `phase-1-foundation`, slice 33 (the commit after `7605cee`). The eval results are from slice 28 (`4213837`).
+- **Date:** 1 Jan 2027 for the backend tests (870 passed, 1 skipped). Every other result keeps its own date, 11 Dec 2026 unless another is given.
+- **Code tested:** the backend tests on `main` at `04c879e`. The 11 Dec 2026 results are from branch `phase-1-foundation`, slice 33 (the commit after `7605cee`). The eval results are from slice 28 (`4213837`).
 - **Data:** synthetic only (the Haddad family and eval-only members). No real user data was used.
 - **Where the details are:** each slice's results are in `docs/gap-reports/phase-1.md` ("Tests as run on 10 Dec 2026" and "11 Dec 2026"); eval files are in `backend/eval_results/`, explained in its `README.md`.
 
 ## 1. Summary
 
-| Check | Result on 11 Dec 2026 | How |
+| Check | Result (11 Dec 2026 unless another date is given) | How |
 |---|---|---|
-| Backend tests, SQLite | **321 passed, 26 skipped** (13 Dec 2026) | `cd backend; pytest -q`. The 26 skipped are the 25 PostgreSQL tests and the real-Kafka test |
-| Backend tests, PostgreSQL 17 | **25 passed** (12 Dec 2026) | `tests/test_isolation_pg.py` on a local PostgreSQL 17 (port 55432), as an app role without `BYPASSRLS`, with `SPIDY_REQUIRE_PG_TESTS=1` |
+| Backend tests, SQLite | **840 passed, 1 skipped** (1 Jan 2027) | `cd backend; pytest -q`, every file except `test_isolation_pg.py`, run in four parts at the same time. The 1 skipped is the real-Kafka test |
+| Backend tests, PostgreSQL 17 | **30 passed** (1 Jan 2027) | `tests/test_isolation_pg.py` on a local PostgreSQL 17 (port 55432), as an app role without `BYPASSRLS`, with `SPIDY_REQUIRE_PG_TESTS=1` |
 | Backend test, real Kafka | **1 passed** (11 Dec 2026) | `tests/test_event_bus.py` with `SPIDY_TEST_KAFKA_BOOTSTRAP=localhost:9092`, against the local Kafka 4.4 on D: (ADR 0047). Skipped otherwise, and in CI |
 | Lint | **Passes** | `ruff check app tests scripts alembic` |
 | App type check | **Passes** | `cd app; npx tsc --noEmit` |
@@ -22,11 +22,11 @@
 | Android phone | **Not run in this engineering run** | W42 |
 | CI on GitHub Actions | **Removed** | ADR 0013 withdrawn on 12 Dec 2026 (Actions billing); checks run locally before each commit |
 
-All counts above were re-run on 11 Dec 2026 for this report, except the evals and web checks, which are quoted from their dated runs.
+The backend tests were run again on 1 Jan 2027: **870 passed, 1 skipped, 0 failed** (840 on SQLite and 30 on PostgreSQL 17). They use stand-ins for the AI model, mailbox, Google and weather. The other rows were not run again for this update; they are quoted from their dated runs.
 
 ## 2. Backend tests
 
-37 test files in `backend/tests/`. They need no network and no secrets: the model, embeddings and Redis are fakes or MOCKs, and every database is a throwaway.
+73 test files in `backend/tests/` on 1 Jan 2027; the table lists the areas as of 11 Dec 2026. They need no network and no secrets: the model, embeddings and Redis are fakes or MOCKs, and every database is a throwaway.
 
 | Area | Files |
 |---|---|
@@ -48,7 +48,7 @@ All counts above were re-run on 11 Dec 2026 for this report, except the evals an
 | Schemas, deployment files | `test_schema_names.py`, `test_deploy.py` |
 | Tenant isolation on PostgreSQL | `test_isolation_pg.py` (skipped without the PostgreSQL URLs) |
 
-**Growth over the run.** The suite grew from 109 passed before slice 3 to 301 now:
+**Growth over the run.** The suite grew from 109 passed before slice 3 to 301 after slice 38, and to 870 on 1 Jan 2027:
 
 | After slice | SQLite: passed / skipped | PostgreSQL 17: passed |
 |---|---|---|

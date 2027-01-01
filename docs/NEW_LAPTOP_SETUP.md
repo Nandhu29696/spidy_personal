@@ -198,7 +198,7 @@ docs/security/       the data protection audit
 webcheck/            browser checks with Chrome and a mock AI model
 voice_engine/        the optional self-hosted voice server
 infra/, render.yaml  other hosting options
-competition/, design/   pitch notes and the design system
+design/              the design system
 ```
 
 **Read in this order:** `README.md`, `SPIDY_ARCHITECTURE.md`, `TECHNICAL_DECISIONS.md`, then
